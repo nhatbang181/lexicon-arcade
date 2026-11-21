@@ -15,6 +15,14 @@ export const recordingRepo = {
     return database.recordings.get(id);
   },
 
+  async update(
+    id: number,
+    patch: Partial<Omit<RecordingRecord, 'id'>>,
+    database: LexiconV3DB = defaultDb,
+  ): Promise<void> {
+    await database.recordings.update(id, patch);
+  },
+
   async list(
     filter: { part?: 1 | 2 | 3 | 'full'; promptId?: string } = {},
     database: LexiconV3DB = defaultDb,
@@ -63,3 +71,6 @@ export const recordingRepo = {
     return { prunedCount, freedBytes };
   },
 };
+
+/** Alias for Speaking persistence (Dexie `recordings` table). */
+export const speakingRepo = recordingRepo;

@@ -212,6 +212,7 @@ const READY_GAME_LOADERS: Partial<
   r2: () => import('./r2-headline-editor'),
   w1: () => import('./w1-essay-lab'),
   w2: () => import('./w2-writing-sprints'),
+  s1: () => import('./s1-mock-examiner'),
 };
 
 export const GAME_REGISTRY: GameDefinition[] = GAME_METAS.map((meta) => {
