@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ReadingPassage } from '../../core/content/schemas';
-import { playSfx } from '../../core/audio/sfx';
+import { playSfx, computeComboRate } from '../../core/audio/sfx';
+import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -99,9 +100,13 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   mode: initialModeProp,
   level: initialLevelProp,
   onExit,
+  nextTask,
+  onNextTask,
 }) => {
   const prefersReduced = useReducedMotion();
   const gameMode: 'training' | 'exam' = initialModeProp === 'exam' ? 'exam' : 'training';
+  const isExam = gameMode === 'exam';
+  const fx = useFxTier({ examMode: isExam });
 
   const [catalog, setCatalog] = useState<HeadlineCatalogItem[]>([]);
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');
@@ -124,6 +129,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [rejectedHeadingKey, setRejectedHeadingKey] = useState<string | null>(null);
   const [sessionSaved, setSessionSaved] = useState(false);
+  // Lật nhịp Balatro: lần lượt hiện kết quả từng đoạn, cách nhau 120ms (01-GAME §6.3)
+  const [revealedParaCount, setRevealedParaCount] = useState(0);
 
   const pendingSrsCardsRef = useRef<SRSCard[]>([]);
   const activeParaElRef = useRef<HTMLDivElement | null>(null);
@@ -316,23 +323,30 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, gradedEvt.srsCard];
       }
       if (gradedEvt.result.headingCorrect) {
-        playSfx('correct', { examMode: gameMode === 'exam' });
+        playSfx('correct', { examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        // Spark tại vùng đoạn hiện tại (03§3)
+        if (fx.allowParticles && activeParaElRef.current) {
+          const rect = activeParaElRef.current.getBoundingClientRect();
+          emit('spark', { x: rect.left + rect.width / 2, y: rect.top + 20, count: Math.min(fx.maxParticles, 8), examMode: isExam });
+        }
       } else {
         setShakeTrigger((n) => n + 1);
-        playSfx('wrong', { examMode: gameMode === 'exam' });
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
       }
     }
     void persistSnapshot(transition.state, false);
-  }, [session, paraElapsedSec, gameMode, persistSnapshot]);
+  }, [session, paraElapsedSec, isExam, fx.allowParticles, fx.maxParticles, persistSnapshot]);
 
   const handleAdvanceNext = useCallback(() => {
     if (!session) return;
-    playSfx('page', { examMode: gameMode === 'exam' });
+    playSfx('page', { examMode: isExam });
     const transition = advanceAfterParagraphGrade(session);
     setParaElapsedSec(0);
     sessionRef.current = transition.state;
     setSession(transition.state);
-  }, [session, gameMode]);
+  }, [session, isExam]);
 
   const handleSubmitAllPassage = useCallback(() => {
     if (!session || !canSubmitPassage(session)) return;
@@ -349,12 +363,25 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, ...gradedEvt.srsCards];
       // R2-4: phản hồi âm thanh khi nộp cả bài
       const anyCorrect = gradedEvt.results.some((r) => r.headingCorrect);
-      playSfx(anyCorrect ? 'correct' : 'wrong', { examMode: gameMode === 'exam' });
+      playSfx(anyCorrect ? 'correct' : 'wrong', { examMode: isExam });
+      haptic(anyCorrect ? 'correct' : 'wrong', { examMode: isExam });
+      // Lật nhịp Balatro: lần lượt hiện kết quả từng đoạn, cách nhau 120ms (01-GAME §6.3)
+      if (!isExam) {
+        setRevealedParaCount(0);
+        const totalParas = gradedEvt.results.length;
+        for (let i = 0; i < totalParas; i++) {
+          window.setTimeout(() => {
+            setRevealedParaCount(i + 1);
+            const r = gradedEvt.results[i];
+            playSfx(r?.headingCorrect ? 'tick' : 'tap', {});
+          }, (i + 1) * 120);
+        }
+      }
     }
     setParaElapsedSec(0);
     sessionRef.current = transition.state;
     setSession(transition.state);
-  }, [session, paraElapsedSec, gameMode]);
+  }, [session, paraElapsedSec, isExam]);
 
   const handleRestart = useCallback(() => {
     if (!passage) return;
@@ -501,8 +528,18 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           winStatement={winStatement}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
+          correctCount={correctCount}
+          bonusLabel={correctCount === editableTasks.length ? '📰 Tòa soạn hoàn hảo!' : undefined}
+          mascotSay={
+            accuracyPercent >= 90 ? 'Tiêu đề sắc bén! Mọi đoạn đều có tít chuẩn.' :
+            accuracyPercent >= 70 ? 'Khá tốt! Vài tiêu đề cần đọc kỹ hơn.' :
+            'Tiếp tục ôn — tòa soạn cần thêm biên tập viên.'
+          }
           mistakes={mistakes}
           onRetryMistakes={handleRetryMistakes}
+          nextTask={nextTask}
+          onNextTask={onNextTask}
+          autoCelebrate={!isExam && accuracyPercent >= 80}
           onGoToday={() =>
             onExit({
               gameId: 'r2',
@@ -543,15 +580,20 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           </div>
 
           <div className="space-y-6">
-            {passage.paragraphs.map((para) => {
+            {passage.paragraphs.map((para, paraIdx) => {
               const task = session.tasks.find((t) => t.paragraphLabel === para.label);
               const res = session.results[para.label];
               const finalKey = task?.correctHeadingKey;
               const finalHeadingText = finalKey ? headingByKey[finalKey] : undefined;
+              // Lật nhịp Balatro: đoạn chỉ hiện khi đến lượt (revealedParaCount)
+              const isRevealed = isExam || revealedParaCount === 0 || paraIdx < revealedParaCount;
 
               return (
-                <article
+                <motion.article
                   key={para.label}
+                  initial={!isExam && revealedParaCount > 0 && !prefersReduced ? { opacity: 0, y: 12 } : { opacity: 1 }}
+                  animate={{ opacity: isRevealed ? 1 : 0, y: 0 }}
+                  transition={{ duration: 0.25 }}
                   className="p-4 sm:p-5 rounded-[var(--radius-md)] border space-y-3"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
@@ -617,7 +659,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     answerSpans={task?.mainIdeaSpan ? [task.mainIdeaSpan] : []}
                     autoScrollToAnswer={false}
                   />
-                </article>
+                </motion.article>
               );
             })}
           </div>
@@ -713,7 +755,9 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             </span>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <div
+              {/* layoutId cho Tít bay: transform + opacity only, không animate width/height (SR-44) */}
+              <motion.div
+                layoutId={!isExam && !prefersReduced ? `r2-heading-${h.key}` : undefined}
                 className="text-sm font-medium leading-snug break-words"
                 style={{
                   color: 'var(--color-text)',
@@ -721,7 +765,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 }}
               >
                 {h.text}
-              </div>
+              </motion.div>
               {usedByPara && (
                 <div
                   className="text-xs font-semibold"
@@ -1093,6 +1137,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     {printedHeadingKey && printedHeadingText && (
                       <motion.div
                         key={`${para.label}-${printedHeadingKey}`}
+                        layoutId={!isExam && !prefersReduced ? `r2-heading-${printedHeadingKey}` : undefined}
                         initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0 }}
