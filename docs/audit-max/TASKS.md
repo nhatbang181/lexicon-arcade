@@ -13,6 +13,7 @@
 5. Cần file của task khác / không đồng ý lỗi → `docs/audit-max/HANDOFF.md`.
 
 ## Lệnh kiểm chung (mọi task phải chạy trước khi báo Done)
+> **Lưu ý khi chạy worktree song song (`D:\English-wt\<task>`):** bảng port riêng ở `antigravity/03-CAC-BUOC.md` §3 **thắng** port `5199` / `npm run e2e` trần dưới đây (luôn truyền `PW_PORT=<pw> PW_PREVIEW_PORT=<preview>` và `BASE_URL=http://localhost:<vite>`, tránh bẫy N-01 đo nhầm worktree; tên route của `audit-ui.mjs` là `today`, `play/<id>` không có `/` đầu).
 ```
 npx tsc --noEmit -p .
 npm test

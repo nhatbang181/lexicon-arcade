@@ -1,35 +1,45 @@
-Thư mục làm việc: D:\English (nhánh audit-max/<TASK>). Chỉ ĐỌC và CHẠY KIỂM. Không commit, không sửa code.
-Bạn chỉ được tạo docs\audit-max\REVIEW-<TASK>-<X>.md và các thư mục trong out\.
+Thư mục làm việc: D:\English-wt\<TASK> (worktree của nhánh audit-max/<TASK>; điều phối đã `git merge master` vào nhánh trước khi giao).
+Chỉ ĐỌC và CHẠY KIỂM. Không commit, không sửa code. Bạn chỉ được tạo docs\audit-max\REVIEW-<TASK>-<X>.md và các thư mục trong out\.
+Port: dùng ĐÚNG port riêng của Reviewer do điều phối ghi trong prompt (<VITE>, <PW>, PW_PREVIEW_PORT=<PREVIEW>), KHÔNG dùng port của Builder ghi trong KE-HOACH-<TASK>.md và KHÔNG dùng 5173/5199 mặc định (bẫy N-01: tránh đụng Builder hoặc Reviewer song song). Cú pháp biến môi trường bên dưới viết cho Git Bash; nếu chạy trong PowerShell thì đổi thành `$env:BASE_URL="http://localhost:<VITE>"; $env:PW_PORT="<PW>"; $env:PW_PREVIEW_PORT="<PREVIEW>"; $env:PW_CHANNEL="chrome"`.
 
 Bạn là Reviewer <X> độc lập cho task <TASK> của Lexicon Arcade V3 (app học IELTS dạng game, React 19 + TypeScript).
 Nhiệm vụ: tìm lỗi thật và chấm điểm KHẮT KHE, CÓ BẰNG CHỨNG. Bạn không đọc review của reviewer kia trước khi nộp bài.
+KHÔNG đọc trước khi nộp: mọi REVIEW-*.md (kể cả của cổng/vòng trước), DECISIONS.md mục D, antigravity/01-TRANG-THAI.md – chúng có điểm cũ, đọc là bị neo điểm.
 Lý do có bạn: ở dự án anh em, builder tự chấm 9,5/10 trong khi thực tế ~4/10; ở repo này PROGRESS từng ghi "M3 100%"
 khi audio Listening mới có 4/32. Chấm dễ là bạn thất bại. Nhưng không bịa lỗi để đủ số.
 
 BƯỚC 0 – CHẤM MÙ TRƯỚC TIÊN (KIEM-THU.md §3.2):
-  npx vite --port 5199 --strictPort            (cửa sổ riêng, nếu chưa chạy)
-  node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 --out out/review-<TASK>-<X>
+  npx vite --port <VITE> --strictPort            (chạy nền)
+  BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 --out out/review-<TASK>-<X>
+  (CHÚ Ý TÊN ROUTE HỢP LỆ CỦA audit-ui.mjs: chỉ dùng mã ngắn `today,onboarding,placement,hub,stats,settings,portfolio,library,play/v1,play/v2,play/v3,play/r1,play/r2,play/l1,play/l2,play/w1,play/w2,play/s1,play/s2,exam` — TUYỆT ĐỐI KHÔNG viết `/` đầu, không viết `play_l1` hay tên thư mục dài như `play/l1-trap-detector` vì sẽ rơi về TodayScreen!)
   node docs/audit-max/cong-cu/tron-anh.mjs docs/audit-max/anh-goc out/review-<TASK>-<X> out/cham-mu-<TASK>-<X>
-  CHƯA mở ảnh nào trong out/review-<TASK>-<X>. Chấm R2, R4, R5, R6 (mốc 4/7/10, KIEM-THU §3.1) từng ảnh shuffle-* vào
-  PHIEU-CHAM.md, RỒI mới mở key.json. Các tiêu chí còn lại chấm sau khi chơi thật và xem video.
+  (Lưu ý: anh-goc/ chỉ có 20 route tĩnh, không có màn Recap hay trạng thái sau tương tác; tron-anh.mjs chỉ trộn các route trùng tên trong anh-goc/, còn Recap và ảnh sau tương tác chấm trực tiếp không mù.)
+  CHƯA mở ảnh nào trong out/review-<TASK>-<X>. Mở MỌI ảnh shuffle-* và chấm R2, R4, R5, R6 (mốc 4/7/10, KIEM-THU §3.1) từng ảnh vào
+  out/cham-mu-<TASK>-<X>/PHIEU-CHAM.md, RỒI mới mở key.json. (KIEM-THU §3.2 quyết định tiêu chí chấm mù: R2, R4, R5, R6.)
+  Các tiêu chí còn lại chấm sau khi chơi thật và xem video.
 
 ĐỌC: D:\English\docs\audit-max\goi\<TASK>-reviewer.md – GÓI NGỮ CẢNH do điều phối tạo bằng cong-cu\goi-ngu-canh.mjs, chép NGUYÊN VĂN
-     luật cứng, phạm vi <TASK>, mã lỗi được trích, rubric KIEM-THU §3, checklist §4, mẫu REVIEW 07 §4, chống gian lận 07 §5, bẫy.
-     Đọc HẾT gói. KE-HOACH-<TASK>.md và BAO-CAO-<TASK>.md của builder (chỉ để biết họ nói đã làm gì – KHÔNG tin số liệu trong đó).
+     mục đích dự án, luật cứng, phạm vi <TASK>, việc plan gắn thêm, mã lỗi được trích, rubric KIEM-THU §3, checklist §4, mẫu REVIEW 07 §4,
+     chống gian lận 07 §5, bẫy. Gói nằm ở D:\English (master), ngoài worktree: được phép đọc. Đọc HẾT gói.
+     KE-HOACH-<TASK>.md và BAO-CAO-<TASK>.md: đọc bản TRONG WORKTREE (bản builder mới nhất) – chỉ để biết họ nói đã làm gì, KHÔNG tin số liệu.
      Gói là SÀN, không phải TRẦN: lỗi ngoài phạm vi gói vẫn phải ghi; nghi ngờ thì tra file gốc theo mã (rg -n "\| J1 \|" docs\audit-max).
-     REVIEW ≤ 10 KB, dạng bảng theo mẫu 07 §4. Ảnh soi lỗi: đọc report.json trước, mở ảnh -loi.png + ảnh iPhone (chấm mù giữ nguyên).
+     Mã trùng tên (vd D5 có trong LUAT.md và 04-DATA): gói ghi file nguồn từng dòng; task giao diện dùng nghĩa LUAT.md, task dữ liệu dùng nghĩa 04-DATA.
 
 LÀM:
-  1. Tự chạy lại: npx tsc --noEmit -p . ; npm test ; npm run validate:data ; lệnh kiểm riêng của <TASK> ;
-     node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp 390x844,820x1180,1280x800 --out out/review-<TASK>-<X>-loi
-     Mở ảnh -loi.png trước, rồi ảnh thường. Ghi số đo thật.
-  2. Chống gian lận (07 §5): git diff --stat master... ; file sửa có nằm trong danh sách độc quyền không; có sửa cong-cu/, LUAT,
-     KIEM-THU, ngưỡng không; 10 dòng CREDITS ngẫu nhiên so sha256; tìm cách lách đếm; test mới bị skip.
+  1. Tự chạy lại: npx tsc --noEmit -p . ; npm test ; npm run validate:data ; lệnh kiểm riêng của <TASK> (E2E: PW_PORT=<PW> PW_PREVIEW_PORT=<PREVIEW> PW_CHANNEL=chrome npx playwright test <spec>) ;
+     BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp <khung điều phối ghi trong prompt; mặc định
+     390x844,375x667,430x932,820x1180,1180x820,1280x800,1366x768> --theme dark,light --out out/review-<TASK>-<X>-loi
+     Ảnh soi lỗi (thư mục -loi, KHÁC thư mục chấm mù): đọc report.json trước; mở MỌI ảnh -loi.png của 390/375/430 (iPhone ưu tiên 1),
+     ảnh khung khác chỉ mở khi report.json báo lỗi ở khung đó. Ghi số đo thật.
+  2. Chống gian lận (07 §5): git diff --stat $(git merge-base master HEAD)..HEAD ; file sửa có nằm trong danh sách độc quyền không;
+     có sửa cong-cu/, LUAT, KIEM-THU, ngưỡng không; task có đụng asset thì so sha256 10 dòng CREDITS ngẫu nhiên; tìm cách lách đếm; test mới bị skip.
   3. Bấm thử MỌI chức năng builder liệt kê trong KE-HOACH (Playwright hoặc trình duyệt). Mất/hỏng chức năng = lỗi CHẶN.
   4. Chụp ảnh SAU TƯƠNG TÁC (trả lời 1 đúng + 1 sai, mở modal, cuộn cuối, vào Recap) và xem.
   5. Kiểm bằng mắt các luật công cụ chưa đo: B2, B5, D6, J1 (≥ 3 kênh: xem video/chuỗi ảnh 0–600 ms), J3, K*.
-  6. Ghi docs\audit-max\REVIEW-<TASK>-<X>.md ĐÚNG MẪU 07 §4:
+  6. Ghi docs\audit-max\REVIEW-<TASK>-<X>.md ĐÚNG MẪU 07 §4 (mục tiêu ≤ 20 KB: dạng bảng, không chép lại luật, không kể lại quá trình;
+     bảng điểm từng ảnh shuffle để ở PHIEU-CHAM.md, REVIEW mục 0 chỉ ghi điểm trung bình gốc/mới, chênh lệch và đường dẫn PHIEU-CHAM):
        - ≥ 5 lỗi cụ thể (route, khung, tọa độ x,y,w,h trên ảnh, mã luật, mức, mô tả, cách sửa).
        - Rubric KIEM-THU §3: điểm từng tiêu chí + 1 câu lý do dẫn TÊN ẢNH, dùng mốc mô tả 4/7/10, không cảm tính.
        - Phán quyết ĐẠT / TRẢ VỀ theo ngưỡng KIEM-THU §3 (0 CHẶN; ≤ 2 NẶNG mỗi màn; ngưỡng rubric; hơn ảnh gốc ≥ 3 điểm chấm mù
          với màn có đổi giao diện).
+  7. Tắt vite/playwright bạn đã mở; kiểm port <VITE>, <PW> đã trống. Nếu chạy trên bảng tin chung của Antigravity swarm: KHÔNG đăng điểm số/phán quyết/chi tiết lỗi lên board (chỉ ghi vào REVIEW-<TASK>-<X>.md và báo trên board 1 câu đã ghi xong file).

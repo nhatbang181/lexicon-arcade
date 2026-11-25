@@ -3,6 +3,7 @@
 > Project: **Lexicon Arcade V3 "Lộ trình 8.0"**, app học IELTS Academic dạng game, đưa Bang từ khoảng 6.0 lên 8.0.
 > **Đợt nâng cấp đang chạy (từ 23/11/2026): đọc `docs/audit-max/BAN-GIAO-AGENT.md` trước tiên** – luật, bước, ngưỡng chất lượng của đợt audit-max.
 > Đọc theo thứ tự: file này → `docs/00-SPEC.md` → các file docs ghi trong brief → `DECISIONS.md` → `PROGRESS.md`.
+> **Agent con audit-max có GÓI NGỮ CẢNH** (prompt đưa đường dẫn `docs/audit-max/goi/<TASK>-<vai>.md`, từ 25/11/2026): đọc gói thay cho thứ tự đọc tài liệu ở đây (luật code của `AGENTS.md` §2 trở đi vẫn áp dụng). Gói đã chép nguyên văn mục đích dự án, `DECISIONS` §A–B và dòng liên quan, luật cứng, phạm vi task, việc plan gắn thêm, mã lỗi, rubric, bẫy. Chỉ mở file khác khi gói thiếu hoặc cần tra một mã cụ thể. Điều phối và phiên không có gói thì đọc theo thứ tự thường (`docs/audit-max/antigravity/00-DOC-DAU-TIEN.md` dẫn đường). **Không đọc / không áp dụng `docs/nang-cap-max/**` khi đang làm task của `audit-max`** (bộ đó chỉ chạy sau Cổng G4, trừ mục Bang chốt riêng vào `DECISIONS.md`).
 
 ## 1. Nguồn sự thật
 - **Mâu thuẫn thì xử theo thứ tự ưu tiên:** `DECISIONS.md` > `docs/games/*.md` và `docs/01…13` > `docs/00-SPEC.md` > code hiện có.
@@ -22,7 +23,7 @@
   npm run build
   npm test
   npm run validate:data
-  npm run e2e
+  npm run e2e              # chỉ dùng trên CI / 1 nhánh đơn; khi chạy worktree song song dùng PW_PORT=<pw> PW_PREVIEW_PORT=<preview> theo antigravity/03-CAC-BUOC.md §3
   npm run shots
   ```
 

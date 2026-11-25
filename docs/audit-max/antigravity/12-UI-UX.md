@@ -84,6 +84,25 @@ iPhone không có hover: mọi thông tin chỉ hiện khi hover phải có các
 - Viết lại một màn từ đầu chỉ khi AD đồng ý **và** KE-HOACH liệt kê đủ chức năng cũ để reviewer bấm thử (Q6).
 - Game mới (S1, S2, X1, Bùa) làm **sau** khi game cũ đạt ngưỡng (`02-KE-HOACH.md`).
 
+## 8b. Tóm tắt mã `UX-01..UX-12` từ Plan nghiên cứu (`07-PLAN-TONG.md` §2–§3)
+
+> Các mã dưới đây được trích trong `07-PLAN-TONG.md`. Chỗ nào lệch với `LUAT.md`, áp dụng quyết định `L-1..L-12` đã chốt ở `DECISIONS.md` (ghi trong ngoặc).
+
+| Mã | Nội dung cốt lõi |
+|---|---|
+| UX-01 | **Màn drill một tay (iPhone):** thanh tiến độ gọn trên cùng, câu hỏi giữa/trên (`top ≤ 80 px`), 2–4 đáp án ≥ 44–56 px, 1 nút chính full-width 52–56 px dính đáy trên `safe-area`, sheet giải thích trượt lên tái dùng vị trí ngón cái |
+| UX-02 | **Chữ tiếng Việt chuẩn:** Be Vietnam Pro + Source Serif 4 cho nội dung, Baloo 2 cho tiêu đề/số (`L-8`); nội dung học ≥ 17–18 px, không cắt dấu chồng tiếng Việt, woff2 subset `latin`+`vietnamese` |
+| UX-03 | **Màu & chế độ sáng/tối:** token ngữ nghĩa đạt AA ở cả 2 theme (`contrast.mjs` 0 lỗi); báo đúng/sai luôn có icon ✓/✕ kèm chữ, không chỉ đổi màu |
+| UX-04 | **Recap có giá trị học:** đưa độ chính xác, từ mới vững, combo lên đầu; đếm điểm kiểu Balatro có nhãn lý do, bấm/Enter để hiện hết ngay; 0 giá trị mặc định giả |
+| UX-05 | **Vào việc nhanh:** giữ onboarding 4 bước đã làm (`L-4`), tổng thời gian tới câu hỏi đầu tiên ≤ 60–90 s chỉ bằng Enter/chạm |
+| UX-06 | **Juice mức High, không Extreme (Kao 2020):** đúng pop nhẹ + hạt vừa phải + SFX; **sai = lắc thẻ câu `±6 px × 3` trong `300 ms`, viền đỏ, 0 hạt, không rung màn hình (`L-7`)**; không animation nào chặn thao tác > 400 ms |
+| UX-07 | **Giảm chuyển động:** `prefers-reduced-motion` hoặc công tắc Cài đặt chuyển sang fade ≤ 100–150 ms, tắt lắc/hạt/nghiêng, giữ màu + icon + âm thanh (`J8`) |
+| UX-08 | **Lật thẻ 3D không ngược chữ:** `perspective` ngoài, phần tử `preserve-3d` không có `overflow`/`opacity < 1`/`filter` (WebKit bug 71624), 2 mặt `backface-visibility: hidden`, mặt sau xoay sẵn `rotateY(180deg)` (`13` §5.1, `SR-45`) |
+| UX-09 | **Âm thanh dễ chịu:** cao độ `correct` tăng 1 bán cung mỗi bậc combo (tối đa +12 rồi về 1.0×), jitter ±4% cho `tap`/`flip`, chuẩn hoá SFX `-20 LUFS`, tắt mọi SFX khi audio học phát (`J7`) |
+| UX-10 | **Haptic tuỳ chọn:** Safari iOS không có `navigator.vibrate`, nên haptic chỉ là kênh phụ thứ 4, có công tắc tắt ở Cài đặt (`J1`) |
+| UX-11 | **Asset sạch bản quyền:** tải gói miễn phí Fluent Emoji 3D / Kenney / unDraw, **Lexi tải từ gói Fluent MIT, cấm tự vẽ/AI sinh (`L-1`, `K10`)**; ghi đủ `CREDITS.md` + `assets.manifest.json` |
+| UX-12 | **Mascot tiết chế:** Lexi xuất hiện ở các màn khung + Recap (`L-2`, `M3`), **tuyệt đối 0 mascot trên màn đọc/làm câu/Exam/lúc phát audio (`J10`)** |
+
 ## 9. Kiểm (builder chạy trước khi báo xong)
 ```bash
 node docs/audit-max/cong-cu/audit-ui.mjs --route <routes> --vp 390x844,375x667,820x1180,1280x800 --theme dark,light --out docs/audit-max/anh-sau/<task>

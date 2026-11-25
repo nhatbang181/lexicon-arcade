@@ -7,7 +7,7 @@
 ## 0. Tóm tắt 10 dòng
 1. **Tải, không tự vẽ.** Tải nhiều ứng viên, chọn cái đẹp nhất, cùng một phong cách (tối đa 2 bộ mỗi nhóm).
 2. Bộ chọn sẵn: nhân vật mèo Fluent Emoji (Lexi), icon nội dung Fluent Emoji 3D, minh họa unDraw, Lottie LottieFiles free, hạt Kenney Particle Pack, SFX Kenney + `zzfx`, nhạc HoliznaCC0, font Baloo 2.
-3. Mọi file: 1 dòng `CREDITS.md` + 1 mục manifest đủ 10 trường; sha256 khớp.
+3. Mọi file: 1 dòng trong bảng `CREDITS.md` (8 cột theo `LUAT.md` K2) + 1 mục trong `assets.manifest.json` đủ 10 trường (`+kich_thuoc_goc, so_mau` theo K8/SR-60; ảnh crop thêm `ti_le_khung, object_fit, diem_nhan`); sha256 khớp.
 4. Ngân sách: ảnh ≤ 200 KB, icon WebP ≤ 20 KB, Lottie ≤ 150 KB, SFX sprite ≤ 400 KB, tổng `public/assets` ≤ 10 MB, precache ≤ 1,5 MB.
 5. Raster hiển thị ≤ cỡ gốc (cấp ảnh @1x/@2x đúng cỡ; iPhone là màn 3x nên icon 32 px cần gốc ≥ 96 px).
 6. **Không cắt ảnh lung tung**: mỗi ảnh có khung tỉ lệ cố định + `object-fit` đúng loại + điểm nhấn (`object-position`) ghi trong manifest (§6).
