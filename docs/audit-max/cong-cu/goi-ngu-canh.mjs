@@ -421,7 +421,7 @@ export function buildPack({ root, task, vai, themMa = [] }) {
       if (!rel.endsWith('DECISIONS.md')) continue;
       items = items
         .split('\n')
-        .filter((l) => /^#{1,6}\s/.test(l) || (/phân quyền file|Mở rộng quyền file|sở hữu thêm|sở hữu `e2e/i.test(l) && !/\b\d\.\d{2}\b|ĐẠT|chấm mù/i.test(l)))
+        .filter((l) => /^#{1,6}\s/.test(l) || (/phân quyền file|Mở rộng quyền file|sở hữu thêm|sở hữu `e2e/i.test(l) && !/\b\d\.\d{2}\b|chấm mù/.test(l) && !/\bĐẠT\b/.test(l)))
         .join('\n');
     }
     const fresh = items.split('\n').filter((l) => /^#{1,6}\s/.test(l) || !packSoFar().includes(l)).join('\n');
