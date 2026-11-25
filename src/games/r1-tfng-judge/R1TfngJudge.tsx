@@ -26,7 +26,8 @@ import type {
   ReadingTrap,
   Span,
 } from '../../core/content/schemas';
-import { playSfx } from '../../core/audio/sfx';
+import { playSfx, computeComboRate } from '../../core/audio/sfx';
+import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import {
@@ -449,8 +450,10 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
 // Main R1 · TFNG Judge Component
 // ---------------------------------------------------------------------------
 
-export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
+export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
   const prefersReduced = useReducedMotion();
+  const isExam = mode === 'exam' || mode === 'passage_exam';
+  const fx = useFxTier({ examMode: isExam });
 
   const [catalog, setCatalog] = useState<PassageCatalogItem[]>([]);
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');
@@ -472,6 +475,10 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
   const [gavelHitVerdict, setGavelHitVerdict] = useState<JudgeVerdict | null>(null);
   const [addedParaphraseIds, setAddedParaphraseIds] = useState<Record<string, boolean>>({});
   const [rolling30DayMatrix, setRolling30DayMatrix] = useState<ConfusionMatrix3x3 | null>(null);
+  // Con dấu "Chuẩn": theo dõi chuỗi đúng liên tiếp với bằng chứng chuẩn (01-GAME §6.3)
+  const [consecutiveChuanCount, setConsecutiveChuanCount] = useState(0);
+  const [showPhanQuyetBadge, setShowPhanQuyetBadge] = useState(false);
+  const evidenceHighlightRef = useRef<HTMLSpanElement | null>(null);
   const judgeSavedRef = useRef(false);
   const judgeSaverRef = useRef(
     createProgressSaver({
@@ -782,16 +789,53 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       void persistJudgeSnapshot(next, false);
 
       if (next.lastResult) {
+        const isPerfectWithEvidence =
+          next.lastResult.outcome === 'perfect' && judgeState.selectedSpan !== null;
         if (next.lastResult.outcome === 'perfect') {
-          playSfx('correct');
+          const rate = computeComboRate(consecutiveChuanCount + 1);
+          playSfx('correct', { rate });
+          haptic('correct', { examMode: isExam });
+          // Highlight bằng chứng: highlight SFX + 4 tia sáng (03§3 #10; J9 xoá trong vùng điều khiển)
+          if (isPerfectWithEvidence && !isExam) {
+            playSfx('highlight');
+            if (fx.allowParticles && evidenceHighlightRef.current) {
+              const rect = evidenceHighlightRef.current.getBoundingClientRect();
+              emit('spark', { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, count: Math.min(fx.maxParticles, 4), examMode: isExam });
+            }
+          }
+          // Con dấu "Chuẩn" logic (01-GAME §6.3)
+          if (!isExam && isPerfectWithEvidence) {
+            const newCount = consecutiveChuanCount + 1;
+            setConsecutiveChuanCount(newCount);
+            if (newCount >= 5) {
+              setShowPhanQuyetBadge(true);
+              haptic('celebrate', { examMode: isExam });
+              window.setTimeout(() => setShowPhanQuyetBadge(false), 3000);
+              setConsecutiveChuanCount(0);
+            }
+          } else if (!isExam) {
+            // Đúng nhưng không có bằng chứng → không tính chuỗi Chuẩn
+            setConsecutiveChuanCount(0);
+          }
+          // numberPop XP
+          const xp = next.lastResult.xpEarned ?? 0;
+          if (xp > 0 && !isExam && evidenceHighlightRef.current) {
+            const rect = evidenceHighlightRef.current.getBoundingClientRect();
+            window.setTimeout(() => {
+              numberPop(`+${xp} XP`, { x: rect.left + rect.width / 2, y: rect.top - 10, colorVar: '--color-correct', examMode: isExam });
+            }, 80);
+          }
         } else if (next.lastResult.outcome === 'lucky') {
           playSfx('reveal');
+          if (!isExam) setConsecutiveChuanCount(0);
         } else {
           playSfx('wrong');
+          haptic('wrong', { examMode: isExam });
+          if (!isExam) setConsecutiveChuanCount(0);
         }
       }
     },
-    [judgeState, questionElapsedSec, persistJudgeSnapshot],
+    [judgeState, questionElapsedSec, persistJudgeSnapshot, isExam, fx.allowParticles, fx.maxParticles, consecutiveChuanCount],
   );
 
   const handleJudgeNext = useCallback(() => {
@@ -1539,8 +1583,18 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             winStatement={buildJudgeWinStatement(judgeState)}
             accuracyPercent={accuracyPercent}
             durationSec={durationSec}
+            correctCount={correctCount}
+            bonusLabel={perfectCount === total ? '🔏 Toàn phán quyết chuẩn!' : undefined}
+            mascotSay={
+              accuracyPercent >= 90 ? 'Phán quyết sắc bén! Bằng chứng hoàn hảo.' :
+              accuracyPercent >= 70 ? 'Khá tốt! Vài bằng chứng cần chính xác hơn.' :
+              'Tiếp tục ôn — bẫy TFNG cần thêm phân tích.'
+            }
             mistakes={mistakes}
             onRetryMistakes={startJudgeRetry}
+            nextTask={nextTask}
+            onNextTask={onNextTask}
+            autoCelebrate={!isExam && accuracyPercent >= 80}
             onGoToday={() =>
               onExit({
                 gameId: 'r1',
@@ -1609,6 +1663,23 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
   return (
     <div className="min-h-[calc(100vh-56px)] flex flex-col">
       {topControlBar}
+
+      {/* Huy hiệu "Phán quyết sắc bén" (5 Chuẩn liên tiếp, tắt ở Exam) */}
+      {!isExam && showPhanQuyetBadge && (
+        <div
+          style={{
+            position: 'fixed', top: 80, left: '50%', transform: 'translateX(-50%) scale(1)',
+            zIndex: 999, padding: '10px 20px', borderRadius: 'var(--radius-lg)',
+            backgroundColor: 'var(--color-correct)', color: '#fff',
+            fontWeight: 700, fontSize: '1rem', boxShadow: 'var(--shadow-card)',
+            animation: 'none',
+          }}
+          role="status"
+          aria-live="assertive"
+        >
+          🏅 Phán quyết sắc bén! 5 Chuẩn liên tiếp
+        </div>
+      )}
 
       <div className="flex-1 p-4 sm:p-5 max-w-[1440px] w-full mx-auto">
         <PassageView
@@ -1885,6 +1956,23 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     >
                       +{lastResult.xpEarned} XP
                     </Pill>
+                    {/* Con dấu "Chuẩn" (tắt ở Exam): rotate -8°, scale icon only (SR-45) */}
+                    {!isExam && lastResult.outcome === 'perfect' && judgeState.selectedSpan && (
+                      <span
+                        ref={evidenceHighlightRef}
+                        style={{
+                          display: 'inline-block',
+                          transform: 'rotate(-8deg) scale(1.4)',
+                          fontSize: '1.5rem',
+                          lineHeight: 1,
+                          userSelect: 'none',
+                        }}
+                        aria-label="Con dấu Chuẩn"
+                        title="Bằng chứng chuẩn!"
+                      >
+                        🔏
+                      </span>
+                    )}
                   </div>
 
                   {/* trapType pill */}
