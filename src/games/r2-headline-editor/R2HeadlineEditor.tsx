@@ -1232,7 +1232,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           <div className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-2">
-                <img
+                <motion.img
                   src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/bookmark.webp`}
                   alt=""
                   aria-hidden="true"
@@ -1240,6 +1240,12 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                   width={32}
                   height={32}
                   className="w-8 h-8 shrink-0 object-contain"
+                  animate={
+                    !isExam && !prefersReduced
+                      ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
+                      : undefined
+                  }
+                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
                 />
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--color-text)' }}>
                   Kho tít ({session.headings.length})
