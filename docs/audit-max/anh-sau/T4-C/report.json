@@ -1,5 +1,5 @@
 {
- "at": "2026-11-25T21:19:49.271Z",
+ "at": "2026-11-25T22:19:06.995Z",
  "base": "http://127.0.0.1:5263/#",
  "runs": [
   {
@@ -16,13 +16,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 7,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 322
+      "h": 80,
+      "w": 298
      }
     ]
    },
@@ -33,7 +33,7 @@
    "theme": "dark",
    "route": "play/w2",
    "metrics": {
-    "anims": 1,
+    "anims": 2,
     "infiniteAnims": 1,
     "escapes": 0,
     "overflowX": 0,
@@ -42,13 +42,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 6,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -68,7 +68,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 10,
-    "colorIcons": 8,
+    "colorIcons": 7,
     "bigPictures": 1,
     "mascots": [
      {
@@ -95,13 +95,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 7,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 322
+      "h": 80,
+      "w": 298
      }
     ]
    },
@@ -121,13 +121,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 6,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -147,7 +147,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 10,
-    "colorIcons": 7,
+    "colorIcons": 8,
     "bigPictures": 1,
     "mascots": [
      {
@@ -173,14 +173,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 3,
-    "colorIcons": 5,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 307
+      "h": 80,
+      "w": 283
      }
     ]
    },
@@ -200,13 +200,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 5,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -252,14 +252,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 3,
-    "colorIcons": 5,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 307
+      "h": 80,
+      "w": 283
      }
     ]
    },
@@ -279,13 +279,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 5,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -332,13 +332,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 338
      }
     ]
    },
@@ -358,13 +358,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 6,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -384,7 +384,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 10,
-    "colorIcons": 8,
+    "colorIcons": 7,
     "bigPictures": 1,
     "mascots": [
      {
@@ -411,13 +411,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 338
      }
     ]
    },
@@ -437,13 +437,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 6,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -463,7 +463,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 10,
-    "colorIcons": 8,
+    "colorIcons": 7,
     "bigPictures": 1,
     "mascots": [
      {
@@ -490,13 +490,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -516,13 +516,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 11,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -569,13 +569,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -595,13 +595,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 11,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -648,13 +648,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -674,13 +674,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 11,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -727,13 +727,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -753,13 +753,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 11,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -806,13 +806,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -832,13 +832,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 11,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -885,13 +885,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -911,13 +911,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 11,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -964,13 +964,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -990,13 +990,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },
@@ -1043,13 +1043,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 8,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
-      "h": 84,
-      "w": 352
+      "h": 80,
+      "w": 348
      }
     ]
    },
@@ -1069,13 +1069,13 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 10,
+    "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "vui",
-      "h": 84,
-      "w": 267
+      "h": 80,
+      "w": 263
      }
     ]
    },

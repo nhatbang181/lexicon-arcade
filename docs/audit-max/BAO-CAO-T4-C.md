@@ -1,78 +1,56 @@
 # BÁO CÁO · T4-C Chặng 1 (`C-W`: W1 Essay Lab, W2 Writing Sprints, Portfolio, `_shared`)
 
-- **Nhánh / nền:** `audit-max/T4-C` (từ `master` `caee8a3`)
-- **Worktree:** `D:\English-wt\T4-C`
-- **Phạm vi Chặng 1 (`SR-01`, `SR-92`):** `W1EssayLab`, `W2WritingSprints`, `PortfolioScreen`, `GradingPanel`, `ChartRenderer`, `vocabLoaders`, `e2e/m4.spec.ts`, `e2e/juice-writing.spec.ts`. Chưa đụng hệ Bùa (`charms`, để Chặng 2), `PassageView.tsx`, `e2e/juice.spec.ts`, hay 7 game V1–L2.
+- **Nhánh / nền:** `audit-max/T4-C` (từ `master` `caee8a3`) · **Worktree:** `D:\English-wt\T4-C`
+- **Phạm vi Chặng 1 (`SR-01`, `SR-92`):** `W1EssayLab`, `W2WritingSprints`, `PortfolioScreen`, `GradingPanel`, `ChartRenderer`, `vocabLoaders`, `e2e/m4.spec.ts`, `e2e/juice-writing.spec.ts`. Chưa đụng hệ Bùa (`charms`, Chặng 2), `PassageView.tsx`, `e2e/juice.spec.ts`, hay 7 game V1–L2.
 
 ---
 
-## 1. Kết quả đo tự động (số thật trên commit `254ff7b`)
+## 1. Kết quả đo tự động (commit `f6e52a6`, sau Fixer Vòng 1)
 
-| Cổng kiểm tra | Lệnh chạy | Kết quả trước (`caee8a3`) | Kết quả sau (`254ff7b`) |
+| Cổng kiểm tra | Lệnh chạy | Trước (`caee8a3`) | Sau Fixer Vòng 1 (`f6e52a6`) |
 |---|---|---|---|
 | TypeScript strict | `npx tsc --noEmit -p .` | 0 lỗi | **0 lỗi** |
-| Unit & Component tests | `npm test` | 57 file | **57/57 file · 630/630 test PASS** (W1: 18, W2: 18, ChartRenderer: 27, grading: 45) |
+| Unit & Component | `npm test` | 57 file | **57/57 file · 633/633 PASS** (W1: 18, W2: 20, ChartRenderer: 28, grading: 45) |
 | Kiểm tra dữ liệu | `npm run validate:data` | PASS (dev) | **PASS (dev)** — schema, invariant, manifest, asset credits |
-| Màu cứng toàn repo | `node scripts/qa/hardcoded-colors.mjs` | 7 chỗ `#0f172a` (2 file W1 & Portfolio) | **0 chỗ / 0 file (198 file quét, exit 0)** |
-| Độ tương phản WCAG | `node scripts/qa/contrast.mjs` | 144/144 | **144/144 cặp PASS** (`dark` 48, `light` 48, `exam` 48) |
-| Build + Ngân sách + Rò fixture | `npx vite build && node scripts/qa/size-budget.mjs --strict-leaks` | Còn rò `v2v3_fixtures` qua `vocabLoaders.ts` | **0 chỉ số vượt · 0 chuỗi rò** (JS đầu `#/`: `214.88 KB` ≤ 250; CSS: `80.38 KB` ≤ 130; chunk lazy lớn nhất: `45 KB` ≤ 120; precache PWA: `1445.23 KiB` ≤ 1500; `Select-String dist/assets/*` cho `v2v3_fixtures` / `TASK2_CLAUDE_RESPONSE`: **0 kết quả**) |
-| Audit UI 42 lượt (`play/w1`, `play/w2`, `portfolio` × 7 viewport × 2 theme) | `BASE_URL=http://127.0.0.1:5263 node docs/audit-max/cong-cu/audit-ui.mjs --route play/w1,play/w2,portfolio --vp 390x844,375x667,430x932,820x1180,1180x820,1280x800,1366x768 --theme dark,light --out docs/audit-max/anh-sau/T4-C` | Còn lỗi `D6`, `D10`, `M1–M5`, `J9` | **0 CHẶN · 0 NẶNG · 0 NHẸ** trên 42/42 lượt (`0` tràn ngang, `0` nút `< 44 px`, `0` chữ `< 12 px`) |
-| Reduced motion (`--reduced 1`) | `audit-ui.mjs --route play/w1,play/w2,portfolio --vp 390x844,1280x800 --theme dark --reduced 1` | — | **0 CHẶN · `chuyển động = 0`** trên 6/6 lượt (`infiniteAnims = 0`) |
-| E2E M4 + Juice Writing (2 vòng liên tiếp) | `PW_PORT=5273 PW_PREVIEW_PORT=4203 PW_CHANNEL=chrome npx playwright test e2e/m4.spec.ts e2e/juice-writing.spec.ts --project=chromium` | `m4.spec.ts` (2 test), chưa có `juice-writing.spec.ts` | **6/6 PASS vòng 1 · 6/6 PASS vòng 2 (0 flake)** + **6/6 PASS xác nhận trên commit cuối** |
-| E2E A11y (`play-w1`) | `npx playwright test e2e/a11y.spec.ts -g "play-w1" --project=chromium` | — | **2/2 PASS** (`dark` & `light`, 0 lỗi nghiêm trọng/chặn) |
+| Màu cứng toàn repo | `node scripts/qa/hardcoded-colors.mjs` | 7 chỗ `#0f172a` | **0 chỗ / 0 file (198 file, exit 0)** |
+| Tương phản WCAG | `node scripts/qa/contrast.mjs` | 144/144 | **144/144 cặp PASS** (`dark` 48, `light` 48, `exam` 48) |
+| Build & Rò fixture | `npx vite build && node scripts/qa/size-budget.mjs --strict-leaks` | Còn rò `v2v3_fixtures` | **0 vượt · 0 rò** (JS `#/`: `214.9 KB` ≤ 250; CSS: `80.46 KB` ≤ 130; chunk lazy: `45 KB` ≤ 120; precache: `1445.33 KiB` ≤ 1500; `dist/assets/*` 0 `v2v3_fixtures` / `TASK2_CLAUDE_RESPONSE`) |
+| Audit UI 42 lượt | `audit-ui.mjs --route play/w1,play/w2,portfolio` (7 vp × 2 theme) | Lỗi `D6, D10, M1–M5, J9` | **0 CHẶN · 0 NẶNG · 0 NHẸ** (42/42 lượt; `0` tràn, `0` `<44 px`, `0` `<12 px`; trên `375×667`: W1 `6`, W2 `6`, Portfolio `7` icon màu) |
+| Reduced motion | `audit-ui.mjs ... --reduced 1` (6 lượt) | — | **0 CHẶN · `chuyển động = 0`** trên 6/6 lượt (`infiniteAnims = 0`) |
+| E2E M4 + Juice Writing | `PW_PORT=5273 PW_PREVIEW_PORT=4203 PW_CHANNEL=chrome npx playwright test e2e/m4.spec.ts e2e/juice-writing.spec.ts` | `m4` (2 test) | **6/6 PASS vòng 1 (53.3 s) · 6/6 PASS vòng 2 (52.3 s) · 0 flake** |
+| E2E A11y (`play-w1`) | `npx playwright test e2e/a11y.spec.ts -g "play-w1"` | — | **2/2 PASS** (`dark` & `light`, 24.0 s) |
 
 ---
 
 ## 2. Hai nợ `HANDOFF.md` đã đóng dứt điểm
 
-1. **Nợ T3-A #1 (`D1` màu cứng):** Đổi 7 chỗ `var(--color-on-accent, #0f172a)` trong `src/games/w1-essay-lab/W1EssayLab.tsx` và `src/features/portfolio/PortfolioScreen.tsx` thành `var(--color-on-accent)`. Kết quả `node scripts/qa/hardcoded-colors.mjs`: `0 chỗ / 0 file (quét 198 file)` (exit `0`).
-2. **Nợ T2-A #1 (`SR-73` rò fixture vào bundle production):** Gỡ import tĩnh `../../test/fixtures/v2v3_fixtures` trong `src/games/_shared/vocabLoaders.ts`; chuyển sang `await import('../../test/fixtures/v2v3_fixtures')` bên trong nhánh `if (import.meta.env.DEV || import.meta.env.MODE === 'test')`. Đồng thời cho `loadVocabItems` nạp `data/vocab/words.core.json` trước (fallback `data/vocab/words.json`). Kiểm tra `dist/assets/*` còn `0` chuỗi `v2v3_fixtures` và `0` chuỗi `TASK2_CLAUDE_RESPONSE`.
-
-*(Mục `T4-A` về 3 dòng `test.fixme` trong `e2e/juice.spec.ts` giữ nguyên theo giới hạn phạm vi file Chặng 1.)*
+1. **Nợ T3-A #1 (`D1`):** Đổi 7 chỗ `var(--color-on-accent, #0f172a)` trong `W1EssayLab.tsx` và `PortfolioScreen.tsx` thành `var(--color-on-accent)` → `hardcoded-colors.mjs` báo `0 chỗ / 0 file (198 file, exit 0)`.
+2. **Nợ T2-A #1 (`SR-73`):** Gỡ import tĩnh `v2v3_fixtures` trong `vocabLoaders.ts`, chỉ dynamic `await import` trong nhánh `DEV || test`, ưu tiên `data/vocab/words.core.json` (fallback `words.json`) → `dist/assets/*` còn `0` chuỗi rò.
 
 ---
 
-## 3. Các thay đổi chính theo màn và module
+## 3. Thay đổi chính theo màn và module
 
-### 3.1. `src/games/w1-essay-lab/` (`W1EssayLab.tsx`, `engine.ts`, `engine.test.ts`)
-- **Sảnh `play/w1`:** Thay khung chọn đề bằng `<LiveCard>` Hero, biểu tượng `w1.webp` có chuyển động CSS `transform`-only `.w1-lobby-emblem` (tắt ở `reduced-motion` / Exam), 7–8 icon màu Fluent 3D độc nhất trên khung nhìn đầu, minh hoạ `goals.svg` (`object-contain`), `<Mascot showBubble size={76}>` thoại `≤ 32` ký tự trong vùng `data-mascot-ok="true"`. Giữ đúng **1 nút `variant="primary"`** (`w1-start-selected-btn`, `D6`); thẻ đề phụ dùng `role="button" tabIndex={0} aria-pressed` và tự cuộn về Hero trên mobile khi `scrollY > 240`.
-- **Thuần Việt & điều khiển tùy biến (`D7`, `D10`):** Việt hoá 25 nhãn chủ đề (`TOPIC_LABELS_VI`), dạng bài luận, loại biểu đồ, nhóm sáo rỗng, nhãn ý; thay `<select>` lọc chủ đề bằng `<Sheet side="bottom">`; thay `<input type="checkbox">` tự chấm bằng `role="switch"` `≥ 44×44 px`.
-- **Vùng viết sạch (`J3`, `J7`, `J10`, `SR-42`):** Gỡ hoàn toàn `<Mascot>` và mọi chuyển động lặp khi ở pha viết/sửa/Exam; cỡ chữ đề bài và ô nhập `17 px` trên iPhone (`18 px` desktop); đưa thanh nộp bài bám đáy toàn màn viết (`sticky bottom-0`) và đặt `Toast` ở `top-16 right-4` (tự ẩn sau 3,5 s) để không che nút nộp bài trên `375×667` và `390×844`.
-- **3 mục tiêu nhỏ & 3 ngôi sao (`01` §6.3):** Hàm thuần `evaluateWritingMiniGoals` chấm 3 mục tiêu: (1) `0 cụm sáo rỗng`, (2) `≥ 3 cụm từ học thuật đã rèn`, (3) `Đủ 250 từ trước 35 phút` (Task 2) / `Đủ 150 từ trước 15 phút` (Task 1). Hiển thị thanh 3 mục tiêu tĩnh ngoài ô nhập và dải 3 sao sáng dần ở màn đánh giá.
-- **Tăng Band động `W1-10` & Kinh tế XP (`01` §5, `SR-89`):** `computeEssayXp` tính `+50 XP` nộp đúng giờ không dán, `+20 XP` chấm Claude bản 1 (bản sửa không cộng lặp `+20 XP` chấm), `0 XP` ở Exam/retry/dán đoạn dài. Khi có chênh band, số mới trượt `x: -12 → 0` kèm mũi tên xanh; khi `delta ≥ +0.5` (Training, không reduced-motion) chạy `playSfx('levelUp')` + `celebrate('bandUp')` + `emit('confetti')` + `numberPop` + `haptic`. Nối `<RecapScreen>` Balatro (`w1-recap-screen`, `nextTask`/`onNextTask`).
-- **Chế độ Exam (`B7`, `SR-24`):** Bật `data-theme="exam"` và `sfxEngine.setExamMode(true)`; ẩn sạch Lexi, thanh 3 mục tiêu, sao thưởng, XP, hạt và SFX (trừ `countdownEnd` khi hết giờ tự nộp).
-
-### 3.2. `src/games/w2-writing-sprints/` (`W2WritingSprints.tsx`, `engine.ts`, `engine.test.ts`)
-- **Sảnh `play/w2`:** Hero `<LiveCard>` với `w2.webp` chuyển động `transform`-only (tắt khi `reduced-motion`), `<Mascot showBubble size={76}>`, minh hoạ `placement.svg`, **1 nút `variant="primary"`** (`w2-start-selected-btn`, `D6`), 3 thẻ tóm tắt và 5 thẻ chọn kỹ năng (`w2-select-*`, `role="button" aria-pressed`) dùng 10 icon màu độc nhất. Việt hoá hoàn toàn tiêu đề/mô tả 5 bài luyện (`D7`).
-- **Fold mobile `375×667` & `390×844` (`SR-42`, `B5`):** HUD mobile thu gọn `≤ 22 px`, thẻ câu hỏi bắt đầu ở `top ≤ 80 px`, cả 4 lựa chọn nằm trong màn đầu `375×667`, `0 px` tràn ngang (`overflow-x-clip`), `0` Lexi trong lúc làm bài. Tự chấm dùng `role="switch"` `≥ 44×44 px` (không dùng `<input type="checkbox">`). Không lộ đáp án qua thuộc tính DOM trước khi nộp (`SR-23`).
-- **Juice (`03` §3, `W2-09`, `L-7`, `B2`):** Dùng `useFxTier()`. Lượt đạt: hit-stop nhẹ + nảy thẻ + `playSfx('correct', { rate: 1.00..1.26 })` + `14 spark` + `+XP` pop tại HUD trên + `haptic`. Mốc chuỗi `×3 / ×5 / ×10`: số combo bật `scale 1.3→1` + rung HUD + `playSfx('streak', { rate: 1.0 / 1.12 / 1.25 })` + hạt `ember` + `Chuỗi ×N!` pop + `haptic`. Vỡ chuỗi từ `> 0`: số chuỗi rơi mờ `y:+12` + `6 smoke`, không thêm SFX phạt. Lượt sai từ chuỗi `0`: lắc riêng thẻ câu hỏi `±6 px` trong `300 ms` (không rung `body`) + viền `--color-wrong` + `playSfx('wrong')` + `0` hạt + giải thích và dòng `"Lần sau để ý:"`.
-- **Kinh tế XP & Ôn lại câu sai (`01` §5, `G4`):** `15 XP` gốc × hệ số chuỗi tuyến tính trần `×2.0` (`×1.0` → `×1.5` ở chuỗi 5 → `×2.0` ở chuỗi 10); nối `<RecapScreen>` Balatro; nút `Ôn ngay N câu sai` cắt tối đa `5` câu (`sliceRetryMistakes`), chạy ở `isRetry: true` (`0 XP`, `0 FSRS`).
-
-### 3.3. `src/features/portfolio/PortfolioScreen.tsx` & `src/games/_shared/`
-- **`PortfolioScreen.tsx`:** Hero nền `welcome.svg` (`M1 ≥ 15%` khung nhìn), biểu tượng `w1.webp` chuyển động `transform`-only (`M4`), `<Mascot showBubble size={72}>` (`M3`), 1 nút `variant="primary"` (`Viết bài mới`, `D6`), 4 thẻ KPI `<LiveCard>` dùng 4 icon màu độc nhất (`7` icon màu nhìn thấy ngay trên `375×667`, `M2 = 0`, `M7 = 0`), mục **Thẻ từ & lỗi đã rút từ bài viết** đọc `db.userItems` (`source: 'w1' | 'w2'`), biểu đồ tiến bộ Band ước lượng, bảng đối chiếu điểm thật thuần Việt (bỏ chú thích kỹ thuật nội bộ), và chọn điểm thật bằng `<Sheet side="bottom">` thay `<select>` (`D10`).
-- **`GradingPanel.tsx` & `ChartRenderer.tsx`:** Dùng `useFxTier`, Việt hoá tiêu chí/mức độ/nhãn lỗi, giữ nhãn `"Band ước lượng"` + đếm `≥ 3 nhận xét cụ thể` (`SR-89`), thêm số Band trượt `x: -12 → 0` khi có mốc nền, xử lý triệt để cảnh báo React trộn `borderColor`/`borderLeftColor`, nâng cỡ chữ SVG/nhãn trong `ChartRenderer` lên `≥ 12 px` (`D4`).
+- **W1 Essay Lab (`W1EssayLab.tsx`, `engine.ts`, `engine.test.ts`):** Sảnh `<LiveCard>` 1 nút `primary` (`D6`), `<Mascot showBubble size={72}>` thoại `≤ 32` ký tự, 6–9 icon Fluent 3D độc nhất, `goals.svg` (`object-contain`), lọc chủ đề `<Sheet>` & tự chấm `role="switch"` (`D10`), thuần Việt 25 chủ đề (`D7`). Vùng viết sạch `0` Lexi / `0` animation lặp (`J3/J7/J10`), chữ `17–18 px`, thanh nộp sticky đáy (`SR-42`), 3 mục tiêu nhỏ → 3 ngôi sao (`01 §6.3`), XP chuẩn `+50/+20` bản 1 (`01 §5`), `W1-10` trượt số Band + confetti mép trên `≥ +0.5`, `<RecapScreen>` Balatro, Exam `0 XP / 0 hạt / 0 SFX / 0 Lexi` (`B7`, `SR-24`).
+- **W2 Writing Sprints (`W2WritingSprints.tsx`, `engine.ts`, `engine.test.ts`):** Sảnh `<LiveCard>` 1 nút `primary` (`D6`), `<Mascot size={72}>`, 6–11 icon độc nhất, `placement.svg`. Màn chơi mobile HUD `≤ 22 px`, câu hỏi `top ≤ 80 px`, 4 đáp án gọn trong `375×667`, `0` tràn ngang (`SR-42`, `B5`), `role="switch"` `≥ 44 px`, không lộ đáp án DOM (`SR-23`). Juice `03 §3` & `W2-09` (`correct` tăng pitch + `spark` + `+XP` pop + haptic; mốc `×3/×5/×10` `streak` + `ember` + HUD punch; vỡ chuỗi `6 smoke` 0 SFX phạt; sai lắc riêng thẻ `±6 px` 300 ms + `0` hạt + `"Lần sau để ý:"`). XP `15 × combo` trần `×2.0`, Retry cắt `≤ 5` câu `0 XP / 0 FSRS` (`G4`), `<RecapScreen>` Balatro.
+- **Portfolio (`PortfolioScreen.tsx`) & `_shared` (`GradingPanel.tsx`, `ChartRenderer.tsx`):** Hero nền `welcome.svg` (`M1 ≥ 15%`), `<Mascot size={72}>`, 1 nút `primary` (`Viết bài mới`), 4 `<LiveCard>` KPI (`7–10` icon màu), biểu đồ tiến bộ Band ước lượng, thẻ từ/lỗi rút (`w1|w2`), đối chiếu điểm thật thuần Việt + `<Sheet>` chọn band (`D10`). `GradingPanel` dùng `useFxTier`, `"Band ước lượng"` + `≥ 3 nhận xét cụ thể` (`SR-89`), `ChartRenderer` chữ SVG `≥ 12 px` (`D4`).
 
 ---
 
-## 4. Danh sách file thay đổi (đối chiếu `KE-HOACH-T4-C.md`)
+## 4. Fixer Vòng 1 — Đóng 8 nhóm lỗi từ Review A & B (`f6e52a6`)
 
-- `src/games/_shared/vocabLoaders.ts`, `ChartRenderer.tsx`, `GradingPanel.tsx`
-- `src/games/w1-essay-lab/engine.ts`, `engine.test.ts`, `W1EssayLab.tsx`
-- `src/games/w2-writing-sprints/engine.ts`, `engine.test.ts`, `W2WritingSprints.tsx`
-- `src/features/portfolio/PortfolioScreen.tsx`
-- `e2e/m4.spec.ts`, `e2e/juice-writing.spec.ts`
-- `docs/audit-max/KE-HOACH-T4-C.md`, `docs/audit-max/BAO-CAO-T4-C.md`, `docs/audit-max/HANDOFF.md`, `docs/audit-max/anh-sau/T4-C/**`
-
-Toàn bộ chức năng đã liệt kê trong `KE-HOACH-T4-C.md` (100% nút và luồng hiện có của W1, W2, Portfolio, GradingPanel) đều được giữ nguyên và đã kiểm qua unit test + E2E.
+1. **`[B #1 · NẶNG]` Cột biểu đồ Band `PortfolioScreen.tsx` (`height = 0 px`):** Bọc thanh cột trong khung `h-full` + `flex-1 min-h-[88px] flex items-end justify-center` (`minHeight: 10px`). Đo thực tế trên `390×844` với 2 bài (6.5, 7.0): `portfolio-band-bar-1 = 65 px`, `portfolio-band-bar-2 = 75 px`.
+2. **`[B #2 · NẶNG]` Bản đồ Task 1 `MapComparisonView` cắt nhãn khi `compact=true`:** Đổi `ChartRenderer.tsx:1231` sang `compact ? 'grid-cols-1 gap-3' : 'grid-cols-1 md:grid-cols-2 gap-4'` (thêm unit test trong `ChartRenderer.test.tsx`) và mở rộng cột Task 1 `map` trên desktop (`max-w-7xl`, `lg:col-span-6`, rộng `582 px`) → `Biểu đồ 22` hiển thị trọn vẹn `"Railway Siding"`, `"Timber Yard"`, `"Harbour Road"`, `"Car Park"`.
+3. **`[B #3 & A #5 · NẶNG]` Confetti & vị trí `Toast`:** Neo pháo giấy `W1-10` ở mép trên (`y = 0.12`, `ticks = 70`, tự `reset()` sau `1200 ms`) kèm tự cuộn lên `w1-band-delta-card`; gọi `clearFxCanvas()` + `canvas-confetti.reset()` khi bật `examMode`, quay lại pha viết/sảnh, đóng Recap, hoặc unmount ở cả W1 & W2 (`0` hạt rò sang Exam/`#/portfolio`). Đổi `Toast` W1 sang `bottom-28 right-4` lúc viết (không đè `w1-word-counter` hay nút nộp) và `bottom-4 right-4` ở Sảnh/Đánh giá.
+4. **`[A #1 · NẶNG]` Hụt `15 XP` khi chấm gộp Claude ở W2:** Thêm `resolveLockedCompletionBonusXp` + `sessionCompletionBonusRef` chốt `+20`/`+5`/`0` ngay khi `startSprint()`, dùng cố định cho cả `persistSession` (qua `saveProgress → finalize`) lẫn `handleClaudeGraded` (thêm unit test trong `w2/engine.test.ts`).
+5. **`[A #2 · NẶNG]` Nút `←` HUD mobile W2 `w = 42 px < 44 px` (`D3`):** Bọc `<span className="hidden sm:inline-flex">` ngoài `<Button className="min-w-[44px] min-h-[44px]">` → ẩn hoàn toàn trên `< 640 px` (`W2_MOBILE_BACK_VISIBLE: false`), `cardTop ≤ 80 px`.
+6. **`[A #3 · NẶNG]` Điều hướng chuyển route (`D8`):** Chuyển toàn bộ điều hướng route chính sang `<Link href="...">` (`min-h-[44px]`) ở `PortfolioScreen.tsx` (`/hub`, `/play/w1`, `/play/w2`, `/play/v1`) và `W1EssayLab.tsx` (`/portfolio`), giữ nguyên mọi `data-testid`.
+7. **`[A #4, #8b & B #5]` Thẻ KPI 3, KPI 4 & Hero `PortfolioScreen.tsx`:** KPI 4 hiển thị `${extractedErrorCount} lỗi · ${extractedCollocationCount} cụm từ`; KPI 3 đổi sang `grid-cols-1 sm:grid-cols-2` + `flex justify-between whitespace-nowrap` (hết gãy dòng `TR/TA`); gắn `check.webp` vào chip có nhãn (`Kho bài viết` / `N đã chấm`).
+8. **`[A #6, #7, #8a & B #6, #7]`:** Truyền `<ArrowRight />`/`<Plus />`/`<Check />` qua `leftIcon`/`rightIcon` + `whitespace-nowrap` trong W2; bổ sung phím tắt `1–4` (MCQ), `Enter` (qua câu ở `review`), `Ctrl/Cmd+Enter` (`overview`/`idea`/`thesis`); đổi tab/chip lọc đang chọn ở W1 & Portfolio sang nền pha `color-mix(..., 18%)` + viền `2px`; đồng bộ XP thưởng tự chấm (`+10`) & chấm Claude (`+20/+30`) của W1 vào cả `attemptRepo.finalize`; bổ sung icon độc nhất (`band-80.webp`, `streak-7.webp`) để Sảnh W1 & W2 đều đạt `6` icon màu trong màn đầu `375×667`; viết lại `pickClicheSentenceFrame` theo nhóm từ loại + xoá dấu cách trước dấu câu `, .` (thêm unit test trong `w2/engine.test.ts`).
 
 ---
 
-## 5. Minh chứng hình ảnh & video (`docs/audit-max/anh-sau/T4-C/`)
+## 5. Phạm vi file & minh chứng (`docs/audit-max/anh-sau/T4-C/`)
 
-- 42 ảnh chụp toàn bộ 3 route × 7 viewport × 2 theme + `BAO-CAO.md` / `report.json` (`0 CHẶN · 0 NẶNG · 0 NHẸ`).
-- 4 ảnh trạng thái sau tương tác trên `390×844` (dark):
-  - `390x844-dark-w1-writing.png` (vùng viết W1 sạch, 3 mục tiêu, nút nộp bám đáy)
-  - `390x844-dark-w1-graded.png` (W1 sau dán kết quả chấm: confetti `W1-10`, Band ước lượng 6.5, `+20 XP`)
-  - `390x844-dark-w2-playing-combo.png` (W2 Sửa Cụm Sáo Rỗng: HUD gọn `×3 +55 XP`, 4 lựa chọn trong fold, `"Lần sau để ý:"`)
-  - `390x844-dark-portfolio-seeded.png` (Kho bài viết có dữ liệu: 4 KPI, thẻ từ rút, biểu đồ tiến bộ Band)
-- 1 video `390x844-dark-t4c-demo.webm` ghi luồng tương tác W2 chuỗi ×3 + vỡ combo trên khung `390×844`.
+- **File thay đổi:** `vocabLoaders.ts`, `ChartRenderer.tsx`, `ChartRenderer.test.tsx`, `GradingPanel.tsx`, `w1-essay-lab/{engine.ts,engine.test.ts,W1EssayLab.tsx}`, `w2-writing-sprints/{engine.ts,engine.test.ts,W2WritingSprints.tsx}`, `PortfolioScreen.tsx`, `e2e/m4.spec.ts`, `e2e/juice-writing.spec.ts`, `KE-HOACH-T4-C.md`, `BAO-CAO-T4-C.md`, `HANDOFF.md`, `anh-sau/T4-C/**`. Toàn bộ 100% chức năng trong `KE-HOACH-T4-C.md` được giữ nguyên.
+- **Minh chứng ảnh & video (`docs/audit-max/anh-sau/T4-C/`):** 42 ảnh audit + `BAO-CAO.md` / `report.json` (`0/0/0`), 6 ảnh sau tương tác (`390x844-dark-w1-writing.png`, `390x844-dark-w1-graded.png`, `1280x800-dark-w1-task1-map.png`, `390x844-dark-w2-playing-combo.png`, `390x844-dark-portfolio-seeded.png`, `1280x800-dark-portfolio-seeded.png`) và video `390x844-dark-t4c-demo.webm`.
