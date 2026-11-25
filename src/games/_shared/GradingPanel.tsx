@@ -278,7 +278,7 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
               className="font-mono text-xs font-bold px-2 py-0.5 rounded-[var(--radius-sm)] shrink-0"
               style={{
                 backgroundColor: 'var(--color-surface)',
-                color: barColor,
+                color: 'var(--color-text)',
                 border: '1px solid var(--color-border)',
               }}
             >
@@ -290,10 +290,13 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-mono text-lg font-bold tabular-nums" style={{ color: barColor }}>
+          <span
+            className="font-mono text-lg font-bold tabular-nums"
+            style={{ color: 'var(--color-text)' }}
+          >
             {feedback.band.toFixed(1)}
           </span>
-          <span className="text-xs font-mono" style={{ color: 'var(--color-text-faint)' }}>
+          <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
             /9.0
           </span>
         </div>
@@ -327,8 +330,8 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="inline-flex items-center gap-1.5 min-h-[44px] py-2 text-xs font-medium cursor-pointer"
-            style={{ color: 'var(--color-info)' }}
+            className="inline-flex items-center gap-1.5 min-h-[44px] py-2 text-xs font-semibold cursor-pointer underline decoration-dotted underline-offset-4"
+            style={{ color: 'var(--color-text)' }}
           >
             {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             <span>
@@ -662,7 +665,11 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
           <Pill tone="neutral">{packet.wordCount} từ</Pill>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Tiến trình chấm 3 bước">
+        <div
+          className="flex flex-wrap items-center gap-1.5 text-xs"
+          role="group"
+          aria-label="Tiến trình chấm 3 bước"
+        >
           {([
             [1, '1. Sao chép'],
             [2, '2. Dán kết quả'],
@@ -1237,6 +1244,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                         </span>
                         <div
                           className="flex items-center gap-0.5"
+                          role="img"
                           aria-label={`${item.stars} trên 3 sao`}
                         >
                           {[1, 2, 3].map((n) => (

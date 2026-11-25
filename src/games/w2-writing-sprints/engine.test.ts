@@ -563,6 +563,11 @@ describe('W2 Writing Sprints engine — Claude SprintResult mapping & Recap', ()
       completionBonusXp: lockedFirst,
     });
     expect(beforeClaude.totalXp).toBe(17 + SESSION_COMPLETION_BONUS_XP);
+    expect(beforeClaude.rawBaseXp).toBe(15);
+    expect(beforeClaude.comboBonusXp).toBe(2);
+    expect(
+      beforeClaude.rawBaseXp + beforeClaude.comboBonusXp + beforeClaude.completionBonusXp,
+    ).toBe(beforeClaude.totalXp);
     expect(afterClaude.totalXp - beforeClaude.totalXp).toBe(CLAUDE_SPRINT_BONUS_XP);
   });
 });

@@ -377,7 +377,7 @@ export const PortfolioScreen: React.FC = () => {
 
       {/* Hero Kho bài viết — luôn render ngay (M1 ≥ 15% diện tích khung nhìn, M3 Lexi 72px, M4 sống, D6 1 primary) */}
       <div
-        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3 sm:p-5 min-h-[150px] sm:min-h-[195px] md:min-h-[215px] flex flex-col justify-between gap-2 sm:gap-3"
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-2.5 sm:p-5 min-h-[144px] sm:min-h-[195px] md:min-h-[215px] flex flex-col justify-between gap-1.5 sm:gap-3"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
@@ -398,7 +398,15 @@ export const PortfolioScreen: React.FC = () => {
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
           <div className="space-y-1.5 sm:space-y-2 min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex items-center justify-between md:justify-start gap-2 sm:gap-3">
+              <Link
+                href="/hub"
+                className="design-btn min-h-[44px] px-2.5 py-2 -ml-1 rounded-[var(--radius-md)] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold shrink-0 whitespace-nowrap"
+                style={{ color: 'var(--color-text-dim)' }}
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>12 chế độ</span>
+              </Link>
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <div
                   className={`w-10 h-10 sm:w-11 sm:h-11 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0 ${
@@ -419,11 +427,11 @@ export const PortfolioScreen: React.FC = () => {
                     height={36}
                     loading="eager"
                     decoding="async"
-                    className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
+                    className="w-9 h-9 object-contain"
                   />
                 </div>
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold shrink-0"
                   style={{
                     backgroundColor:
                       'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
@@ -436,25 +444,17 @@ export const PortfolioScreen: React.FC = () => {
                     src={resolveAssetUrl('assets/icons/fluent/ui/check.webp')}
                     alt=""
                     aria-hidden="true"
-                    width={32}
-                    height={32}
+                    width={16}
+                    height={16}
                     loading="eager"
                     decoding="async"
-                    className="w-8 h-8 object-contain shrink-0"
+                    className="w-4 h-4 object-contain shrink-0"
                   />
                   <span className="truncate">
                     {gradedEssays.length > 0 ? `${gradedEssays.length} đã chấm` : 'Kho bài viết'}
                   </span>
                 </span>
               </div>
-              <Link
-                href="/hub"
-                className="design-btn min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold shrink-0 whitespace-nowrap"
-                style={{ color: 'var(--color-text-dim)' }}
-              >
-                <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>12 chế độ</span>
-              </Link>
             </div>
 
             <div className="space-y-0.5">
@@ -508,68 +508,68 @@ export const PortfolioScreen: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-            <LiveCard skill="writing" breathing={false} tilt={allowMotion} className="p-3 sm:p-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-text-dim)' }}>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+            <LiveCard skill="writing" breathing={false} tilt={allowMotion} className="p-2.5 sm:p-4">
+              <div className="space-y-0.5 sm:space-y-1">
+                <div className="flex items-center justify-between gap-1 text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
                   <span className="font-medium">Tổng bài viết</span>
                   <img
                     src={resolveAssetUrl('assets/icons/fluent/badges/first-essay.webp')}
                     alt=""
                     aria-hidden="true"
-                    width={32}
-                    height={32}
+                    width={36}
+                    height={36}
                     loading="eager"
                     decoding="async"
-                    className="w-8 h-8 object-contain shrink-0"
+                    className="w-9 h-9 object-contain shrink-0"
                   />
                 </div>
-                <div className="font-display text-2xl font-extrabold tabular-nums" style={{ color: 'var(--color-text)' }}>
+                <div className="font-display text-xl sm:text-2xl font-extrabold tabular-nums leading-tight" style={{ color: 'var(--color-text)' }}>
                   {essays.length}
                 </div>
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  {gradedEssays.length} đã chấm · {awaitingCount} chờ chấm
+                <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
+                  {gradedEssays.length} chấm · {awaitingCount} chờ
                 </div>
               </div>
             </LiveCard>
 
-            <LiveCard skill="info" breathing={false} tilt={allowMotion} className="p-3 sm:p-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <LiveCard skill="info" breathing={false} tilt={allowMotion} className="p-2.5 sm:p-4">
+              <div className="space-y-0.5 sm:space-y-1">
+                <div className="flex items-center justify-between gap-1 text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
                   <span className="font-medium">Band ước lượng</span>
                   <img
                     src={resolveAssetUrl('assets/icons/fluent/ui/goal.webp')}
                     alt=""
                     aria-hidden="true"
-                    width={32}
-                    height={32}
+                    width={36}
+                    height={36}
                     loading="eager"
                     decoding="async"
-                    className="w-8 h-8 object-contain shrink-0"
+                    className="w-9 h-9 object-contain shrink-0"
                   />
                 </div>
-                <div className="font-display text-2xl font-extrabold tabular-nums" style={{ color: 'var(--color-writing)' }}>
+                <div className="font-display text-xl sm:text-2xl font-extrabold tabular-nums leading-tight" style={{ color: 'var(--color-writing)' }}>
                   {latestBand !== null ? latestBand.toFixed(1) : '—'}
                 </div>
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
                   Mục tiêu: {profile?.targetBands.W.toFixed(1) ?? '7.5'}
                 </div>
               </div>
             </LiveCard>
 
-            <LiveCard skill="reading" breathing={false} tilt={allowMotion} className="p-3 sm:p-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <LiveCard skill="reading" breathing={false} tilt={allowMotion} className="p-2.5 sm:p-4">
+              <div className="space-y-0.5 sm:space-y-1">
+                <div className="flex items-center justify-between gap-1 text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
                   <span className="font-medium">4 tiêu chí TB</span>
                   <img
                     src={resolveAssetUrl('assets/icons/fluent/ui/chart.webp')}
                     alt=""
                     aria-hidden="true"
-                    width={32}
-                    height={32}
+                    width={36}
+                    height={36}
                     loading="eager"
                     decoding="async"
-                    className="w-8 h-8 object-contain shrink-0"
+                    className="w-9 h-9 object-contain shrink-0"
                   />
                 </div>
                 {avgCriteria ? (
@@ -593,10 +593,10 @@ export const PortfolioScreen: React.FC = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="font-display text-2xl font-extrabold" style={{ color: 'var(--color-text-faint)' }}>
+                    <div className="font-display text-xl sm:text-2xl font-extrabold leading-tight" style={{ color: 'var(--color-text-faint)' }}>
                       —
                     </div>
-                    <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                    <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
                       Chấm 1 bài để xem
                     </div>
                   </>
@@ -604,25 +604,25 @@ export const PortfolioScreen: React.FC = () => {
               </div>
             </LiveCard>
 
-            <LiveCard skill="vocab" breathing={false} tilt={allowMotion} className="p-3 sm:p-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <LiveCard skill="vocab" breathing={false} tilt={allowMotion} className="p-2.5 sm:p-4">
+              <div className="space-y-0.5 sm:space-y-1">
+                <div className="flex items-center justify-between gap-1 text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
                   <span className="font-medium">Thẻ từ & lỗi rút</span>
                   <img
                     src={resolveAssetUrl('assets/icons/fluent/ui/bookmark.webp')}
                     alt=""
                     aria-hidden="true"
-                    width={32}
-                    height={32}
+                    width={36}
+                    height={36}
                     loading="eager"
                     decoding="async"
-                    className="w-8 h-8 object-contain shrink-0"
+                    className="w-9 h-9 object-contain shrink-0"
                   />
                 </div>
-                <div className="font-display text-2xl font-extrabold tabular-nums" style={{ color: 'var(--color-vocab)' }}>
+                <div className="font-display text-xl sm:text-2xl font-extrabold tabular-nums leading-tight" style={{ color: 'var(--color-vocab)' }}>
                   {writingCards.length}
                 </div>
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
                   {extractedErrorCount} lỗi · {extractedCollocationCount} cụm từ
                 </div>
               </div>
@@ -658,36 +658,49 @@ export const PortfolioScreen: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-end gap-2.5 h-40 pt-2 px-1">
+              <div className="flex items-end gap-2.5 pt-2 px-1">
                 {progressionPoints.map((pt) => {
-                  const pct = Math.max(14, Math.min(100, ((pt.adjustedBand - 3) / 6) * 100));
+                  const hasOfficial = pt.officialBand !== undefined;
+                  const barBand = hasOfficial ? pt.officialBand! : pt.adjustedBand;
+                  const pct = Math.max(14, Math.min(100, ((barBand - 3) / 6) * 100));
+                  const showEstCaption = hasOfficial && pt.officialBand !== pt.adjustedBand;
                   return (
                     <div
                       key={pt.id}
-                      className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-0"
+                      className="flex-1 flex flex-col items-center justify-end gap-1 min-w-0"
                     >
-                      <span
-                        className="font-mono text-xs font-bold tabular-nums shrink-0"
-                        style={{ color: 'var(--color-writing)' }}
-                      >
-                        {pt.adjustedBand.toFixed(1)}
-                      </span>
-                      <div className="w-full flex-1 min-h-[88px] flex items-end justify-center">
+                      <div className="min-h-[32px] flex flex-col items-center justify-end shrink-0 leading-tight">
+                        <span
+                          data-testid={`portfolio-band-val-${pt.id}`}
+                          className="font-mono text-xs font-bold tabular-nums"
+                          style={{
+                            color: hasOfficial ? 'var(--color-correct)' : 'var(--color-writing)',
+                          }}
+                        >
+                          {barBand.toFixed(1)}
+                        </span>
+                        {showEstCaption && (
+                          <span
+                            className="font-mono text-xs tabular-nums whitespace-nowrap"
+                            style={{ color: 'var(--color-text-dim)' }}
+                          >
+                            ước {pt.adjustedBand.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="w-full h-[104px] flex items-end justify-center">
                         <div
                           data-testid={`portfolio-band-bar-${pt.id}`}
                           className="w-full max-w-[40px] rounded-t-[var(--radius-sm)] transition-all"
                           style={{
                             height: `${pct}%`,
                             minHeight: '10px',
-                            backgroundColor:
-                              pt.officialBand !== undefined
-                                ? 'var(--color-correct)'
-                                : 'var(--color-writing)',
+                            backgroundColor: hasOfficial
+                              ? 'var(--color-correct)'
+                              : 'var(--color-writing)',
                           }}
                           title={`${pt.label}: Band ước lượng ${pt.claudeBand.toFixed(1)}${
-                            pt.officialBand !== undefined
-                              ? ` · Điểm thật ${pt.officialBand.toFixed(1)}`
-                              : ''
+                            hasOfficial ? ` · Điểm thật ${pt.officialBand!.toFixed(1)}` : ''
                           }`}
                         />
                       </div>

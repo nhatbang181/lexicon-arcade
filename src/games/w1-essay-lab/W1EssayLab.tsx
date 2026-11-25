@@ -24,6 +24,7 @@ import {
   Sparkles,
   Star,
   Trophy,
+  X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type {
@@ -63,7 +64,6 @@ import {
   Sheet,
   Skeleton,
   Timer,
-  Toast,
 } from '../../design/components';
 import { clearFxCanvas, emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { dur, spring } from '../../design/motion';
@@ -206,6 +206,7 @@ const WritingStarsStrip: React.FC<{
 
         <div
           className="inline-flex items-center gap-1.5"
+          role="img"
           aria-label={`Đạt ${summary.starsEarned} trên 3 ngôi sao`}
           data-testid="w1-stars-count"
         >
@@ -429,6 +430,41 @@ const Band8ModelViewer: React.FC<{
   }
 
   return null;
+};
+
+// ---------------------------------------------------------------------------
+// Inline Status Banner (normal document flow — never overlaps buttons/panels)
+// ---------------------------------------------------------------------------
+
+const InlineStatusBanner: React.FC<{
+  message: string | null;
+  onDismiss: () => void;
+}> = ({ message, onDismiss }) => {
+  if (!message) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="w1-status-banner"
+      className="rounded-[var(--radius-sm)] border px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-medium"
+      style={{
+        backgroundColor: 'color-mix(in srgb, var(--color-info) 12%, var(--color-surface))',
+        borderColor: 'var(--color-info)',
+        color: 'var(--color-text)',
+      }}
+    >
+      <span className="leading-snug">{message}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Đóng thông báo"
+        className="min-h-[44px] min-w-[44px] -my-1.5 -mr-2 inline-flex items-center justify-center rounded-[var(--radius-sm)] cursor-pointer shrink-0"
+        style={{ color: 'var(--color-text-dim)' }}
+      >
+        <X className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
 };
 
 // ---------------------------------------------------------------------------
@@ -729,21 +765,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
     if (lifecycle.stage !== 'write' && lifecycle.stage !== 'revise') return;
     const promptId = taskType === 'task1' ? activeTask1?.id : activeTask2?.id;
     if (!promptId || !essayText.trim()) return;
-    await essayRepo.saveDraft({
-      taskType,
-      promptId,
-      task1File: activeTask1FileRef.current,
-      mode: essayMode,
-      text: essayText,
-      planNotes,
-      elapsedSec: elapsedSecRef.current,
-      revisionNumber: lifecycle.revisionNumber,
-      v1EssayId,
-    });
-    const now = new Date();
-    setLastSavedTime(
-      `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
-    );
     try {
       const res = await attemptRepo.saveProgress({
         attemptId: progressAttemptIdRef.current ?? undefined,
@@ -762,6 +783,22 @@ export const W1EssayLab: React.FC<GameProps> = ({
     } catch {
       // Bỏ qua nếu môi trường giới hạn bộ nhớ
     }
+    await essayRepo.saveDraft({
+      taskType,
+      promptId,
+      task1File: activeTask1FileRef.current,
+      mode: essayMode,
+      text: essayText,
+      planNotes,
+      elapsedSec: elapsedSecRef.current,
+      revisionNumber: lifecycle.revisionNumber,
+      v1EssayId,
+      progressAttemptId: progressAttemptIdRef.current,
+    });
+    const now = new Date();
+    setLastSavedTime(
+      `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
+    );
   }, [
     lifecycle.stage,
     lifecycle.revisionNumber,
@@ -1014,6 +1051,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       setEssayMode(pendingDraft.mode);
       setEssayText(pendingDraft.text);
       setPlanNotes(pendingDraft.planNotes);
+      setShowPlan(Boolean(pendingDraft.planNotes.trim()));
       setElapsedSec(pendingDraft.elapsedSec);
       setTimerPaused(false);
       setPastedFlag(false);
@@ -1023,7 +1061,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       setShowRecap(false);
       setAttemptId(`att-${pendingDraft.promptId.replace(':', '-')}-${Date.now().toString(36)}`);
       sessionStartRef.current = Date.now();
-      progressAttemptIdRef.current = null;
+      progressAttemptIdRef.current = pendingDraft.progressAttemptId ?? null;
       savedAttemptIdRef.current = null;
       savedAttemptBaseRef.current = null;
       syncedAttemptXpRef.current = 0;
@@ -1419,7 +1457,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
         setBonusXpParts((prev) => [...prev, ...newParts]);
       }
 
-      // W1-10: Tăng band động + confetti gọn mép trên (y ≈ 0.12, ≤ 1.2 s) + levelUp + pop khi overallDelta >= +0.5
+      // W1-10: Tăng band động + confetti gọn 2 mép góc trên (tránh vùng chữ card delta, ≤ 1.0 s) + levelUp + pop khi overallDelta >= +0.5
       if (essayMode !== 'exam') {
         if (bandCardRef.current && typeof bandCardRef.current.scrollIntoView === 'function') {
           bandCardRef.current.scrollIntoView({
@@ -1427,24 +1465,42 @@ export const W1EssayLab: React.FC<GameProps> = ({
             block: 'start',
           });
         }
-        const fxX = Math.round(window.innerWidth / 2);
-        const fxY = Math.max(68, Math.min(110, Math.round(window.innerHeight * 0.12)));
+        const leftFxX = 24;
+        const rightFxX = Math.max(64, window.innerWidth - 24);
+        const topFxY = 36;
+        const popX = Math.max(24, window.innerWidth - 132);
 
         if (effectiveDelta >= 0.5) {
           playSfx('levelUp', { examMode: false });
           haptic('celebrate', { examMode: false });
-          emit('confetti', { x: fxX, y: fxY, count: 36, examMode: false });
+          emit('confetti', { x: leftFxX, y: topFxY, count: 18, examMode: false });
+          emit('confetti', { x: rightFxX, y: topFxY, count: 18, examMode: false });
           if (fx.allowE3 && fx.maxConfetti > 0) {
+            const perSide = Math.max(12, Math.floor(Math.min(80, fx.maxConfetti) / 2));
             void import('canvas-confetti')
               .then((mod) => {
                 const fn = mod.default ?? mod;
                 if (typeof fn === 'function') {
                   void fn({
-                    particleCount: Math.min(80, fx.maxConfetti),
-                    spread: 72,
-                    startVelocity: 26,
-                    ticks: 70,
-                    origin: { x: 0.5, y: 0.12 },
+                    particleCount: perSide,
+                    angle: 55,
+                    spread: 34,
+                    startVelocity: 16,
+                    gravity: 1.4,
+                    scalar: 0.78,
+                    ticks: 42,
+                    origin: { x: 0.04, y: 0.07 },
+                    disableForReducedMotion: true,
+                  });
+                  void fn({
+                    particleCount: perSide,
+                    angle: 125,
+                    spread: 34,
+                    startVelocity: 16,
+                    gravity: 1.4,
+                    scalar: 0.78,
+                    ticks: 42,
+                    origin: { x: 0.96, y: 0.07 },
                     disableForReducedMotion: true,
                   });
                 }
@@ -1463,22 +1519,22 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   if (typeof fn?.reset === 'function') fn.reset();
                 })
                 .catch(() => {});
-            }, 1200);
+            }, 850);
           }
           numberPop(`+${effectiveDelta.toFixed(1)} Band!`, {
-            x: fxX - 36,
-            y: fxY + 12,
+            x: popX,
+            y: 34,
             colorVar: 'var(--color-correct)',
             examMode: false,
           });
         } else {
           playSfx('correct', { examMode: false });
           haptic('correct', { examMode: false });
-          emit('spark', { x: fxX, y: fxY, count: 14, examMode: false });
+          emit('spark', { x: rightFxX - 24, y: topFxY, count: 14, examMode: false });
           if (bonusXp > 0) {
             numberPop(`+${bonusXp} XP`, {
-              x: fxX - 24,
-              y: fxY + 12,
+              x: popX,
+              y: topFxY,
               colorVar: 'var(--color-writing)',
               examMode: false,
             });
@@ -1701,10 +1757,13 @@ export const W1EssayLab: React.FC<GameProps> = ({
               decoding="async"
               className="w-8 h-8 object-contain shrink-0"
             />
-            <span>Kho bài</span>
-            <span className="hidden sm:inline">viết</span>
+            <span>
+              Kho bài<span className="hidden sm:inline"> viết</span>
+            </span>
           </Link>
         </div>
+
+        <InlineStatusBanner message={toastMsg} onDismiss={() => setToastMsg(null)} />
 
         {/* Bản nháp đang dở (W1-01) — dùng variant="secondary" để giữ đúng 1 nút primary trên Hero (D6) */}
         {pendingDraft && (
@@ -2412,12 +2471,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
             ))}
           </div>
         </Sheet>
-
-        {toastMsg && (
-          <div className="fixed bottom-4 right-4 max-w-xs" style={{ zIndex: 'var(--z-toast)' }}>
-            <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
-          </div>
-        )}
       </div>
     );
   }
@@ -2450,7 +2503,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
     const isTask1Map = taskType === 'task1' && activeTask1?.kind === 'map';
     return (
       <div
-        className={`${isTask1Map ? 'max-w-7xl' : 'max-w-6xl'} mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-3.5`}
+        className={`${isTask1Map ? 'max-w-7xl' : 'max-w-6xl'} mx-auto px-3 sm:px-6 py-2 sm:py-5 space-y-2 sm:space-y-3.5`}
         data-theme={isExam ? 'exam' : undefined}
         data-mode={isExam ? 'exam' : undefined}
         data-testid="w1-writing-workspace"
@@ -2460,27 +2513,29 @@ export const W1EssayLab: React.FC<GameProps> = ({
             : undefined
         }
       >
-        {/* Thanh công cụ viết bài (trung tính tuyệt đối ở Exam, gọn gàng ở Training) */}
+        {/* Thanh công cụ viết bài gọn 1 hàng trên iPhone 375×667 (trung tính tuyệt đối ở Exam) */}
         <div
-          className="rounded-[var(--radius-md)] border px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+          className="rounded-[var(--radius-md)] border px-2 sm:px-4 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2.5"
           style={{
             backgroundColor: isExam ? 'var(--color-surface-2)' : 'var(--color-surface)',
             borderColor: 'var(--color-border)',
           }}
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <Button
               variant="ghost"
               size="sm"
               leftIcon={<ArrowLeft className="w-4 h-4" />}
               onClick={handleRequestBackToSelect}
               data-testid="w1-back-select-btn"
+              className="px-2 sm:px-3 whitespace-nowrap"
             >
-              Chọn đề khác
+              <span className="sm:hidden">Đổi đề</span>
+              <span className="hidden sm:inline">Chọn đề khác</span>
             </Button>
             {isExam ? (
               <span
-                className="px-2 py-0.5 text-xs font-bold uppercase tracking-wider rounded border"
+                className="px-2 py-0.5 text-xs font-bold uppercase tracking-wider rounded border whitespace-nowrap"
                 style={{
                   fontFamily: 'var(--font-mono)',
                   backgroundColor: 'var(--color-surface)',
@@ -2488,17 +2543,17 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   color: 'var(--color-text)',
                 }}
               >
-                CHẾ ĐỘ THI · {taskType === 'task1' ? 'TASK 1' : 'TASK 2'}
+                THI · {taskType === 'task1' ? 'T1' : 'T2'}
               </span>
             ) : (
-              <>
+              <div className="hidden sm:flex items-center gap-1.5">
                 <Pill tone="writing" size="sm">
                   {taskType === 'task1' ? 'Biểu đồ · Task 1' : 'Bài luận · Task 2'}
                 </Pill>
                 <Pill tone="info" size="sm">
                   Luyện tập
                 </Pill>
-              </>
+              </div>
             )}
             {isRevising && (
               <Pill tone="vocab" size="sm">
@@ -2507,7 +2562,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {isExam ? (
               <Timer
                 remainingSec={Math.max(0, timerEval.remainingSec)}
@@ -2516,14 +2571,15 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 size="md"
               />
             ) : (
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" style={{ color: timerColor }} />
+              <div className="flex items-center gap-1 sm:gap-2">
+                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" style={{ color: timerColor }} />
                 <span
-                  className="font-mono text-sm font-bold tabular-nums"
+                  className="font-mono text-xs sm:text-sm font-bold tabular-nums whitespace-nowrap"
                   style={{ color: timerColor }}
                   title={timerEval.messageVi ?? undefined}
                 >
-                  {formatClock(elapsedSec)} / {formatClock(timerEval.recommendedSec)}
+                  {formatClock(elapsedSec)}
+                  <span className="hidden sm:inline"> / {formatClock(timerEval.recommendedSec)}</span>
                 </span>
                 <button
                   type="button"
@@ -2542,7 +2598,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             )}
 
             <div
-              className="px-3 py-1.5 rounded-[var(--radius-sm)] border font-mono text-sm font-bold tabular-nums"
+              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border font-mono text-xs sm:text-sm font-bold tabular-nums whitespace-nowrap"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: wordEval.meetsMinimum ? 'var(--color-correct)' : 'var(--color-border)',
@@ -2550,42 +2606,59 @@ export const W1EssayLab: React.FC<GameProps> = ({
               }}
               data-testid="w1-word-counter"
             >
-              {wordEval.wordCount} / {minWords} từ
+              {wordEval.wordCount}/{minWords} từ
             </div>
           </div>
         </div>
 
-        {/* Thanh 3 mục tiêu nhỏ tĩnh ngoài vùng gõ (01 §6.3, ẩn ở Exam) */}
+        <InlineStatusBanner message={toastMsg} onDismiss={() => setToastMsg(null)} />
+
+        {/* Thanh 3 mục tiêu nhỏ tĩnh 1 hàng gọn ngoài vùng gõ (01 §6.3, ẩn ở Exam) */}
         {!isExam && (
           <div
             data-testid="w1-mini-goals-bar"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+            role="group"
+            className="grid grid-cols-3 gap-1 sm:gap-2"
             aria-label="3 mục tiêu nhỏ trong bài viết"
           >
-            {miniGoals.goals.map((g) => (
-              <div
-                key={g.id}
-                data-testid={`w1-live-goal-${g.id}`}
-                className="rounded-[var(--radius-sm)] border px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                style={{
-                  backgroundColor: g.achieved
-                    ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
-                    : 'var(--color-surface)',
-                  borderColor: g.achieved ? 'var(--color-correct)' : 'var(--color-border)',
-                }}
-              >
-                <span className="font-semibold truncate" style={{ color: 'var(--color-text)' }}>
-                  {g.achieved ? '★ ' : '☆ '}
-                  {g.labelVi}
-                </span>
-                <span
-                  className="font-mono font-bold shrink-0"
-                  style={{ color: g.achieved ? 'var(--color-correct)' : 'var(--color-text-dim)' }}
+            {miniGoals.goals.map((g) => {
+              const mobileText =
+                g.id === 'no_cliche'
+                  ? g.achieved
+                    ? '0 sáo'
+                    : g.progressText === 'Chờ gõ'
+                      ? '0 sáo'
+                      : g.progressText
+                  : g.progressText;
+              return (
+                <div
+                  key={g.id}
+                  data-testid={`w1-live-goal-${g.id}`}
+                  className="rounded-[var(--radius-sm)] border px-2 sm:px-3 py-1 sm:py-2 flex items-center justify-center sm:justify-between gap-1 sm:gap-2 text-xs min-w-0"
+                  style={{
+                    backgroundColor: g.achieved
+                      ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
+                      : 'var(--color-surface)',
+                    borderColor: g.achieved ? 'var(--color-correct)' : 'var(--color-border)',
+                  }}
                 >
-                  {g.progressText}
-                </span>
-              </div>
-            ))}
+                  <span className="sm:hidden font-mono font-bold truncate" style={{ color: g.achieved ? 'var(--color-correct)' : 'var(--color-text)' }}>
+                    {g.achieved ? '✓ ' : '○ '}
+                    {mobileText}
+                  </span>
+                  <span className="hidden sm:inline font-semibold truncate" style={{ color: 'var(--color-text)' }}>
+                    {g.achieved ? '★ ' : '☆ '}
+                    {g.labelVi}
+                  </span>
+                  <span
+                    className="hidden sm:inline font-mono font-bold shrink-0"
+                    style={{ color: g.achieved ? 'var(--color-correct)' : 'var(--color-text-dim)' }}
+                  >
+                    {g.progressText}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -2660,17 +2733,22 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     : 'lg:col-span-8 space-y-4'
             }
           >
-            <Card padding="md" className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <Card padding="sm" className="sm:p-4 space-y-1.5 sm:space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--color-writing)' }}>
                   Đề bài · {formatPromptCodeVi(taskType, currentPromptId)}
                 </span>
-                <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
-                  Viết tối thiểu {minWords} từ
+                <span
+                  className="text-xs font-mono"
+                  style={{ color: lastSavedTime ? 'var(--color-correct)' : 'var(--color-text-dim)' }}
+                >
+                  {lastSavedTime
+                    ? `Đã lưu nháp lúc ${lastSavedTime}`
+                    : `Viết tối thiểu ${minWords} từ`}
                 </span>
               </div>
               <p
-                className="text-[17px] sm:text-[18px] leading-relaxed font-medium"
+                className="text-[17px] sm:text-[18px] leading-snug sm:leading-relaxed font-medium"
                 style={{ color: 'var(--color-text)' }}
               >
                 {currentPromptText}
@@ -2946,54 +3024,82 @@ export const W1EssayLab: React.FC<GameProps> = ({
           )}
         </div>
 
-        {/* Thanh hành động bám đáy toàn màn viết bài (SR-42: luôn thấy nút nộp trên iPhone 375×667) */}
+        {/* Thanh hành động bám đáy 1 hàng gọn ≤ 56px trên iPhone 375×667 (SR-42) */}
         <div
-          className="sticky bottom-0 z-10 rounded-[var(--radius-md)] border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm"
+          data-testid="w1-sticky-action-bar"
+          className="sticky bottom-0 z-10 rounded-[var(--radius-md)] border px-2 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-2 shadow-sm"
           style={{
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
-            paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))',
+            paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))',
           }}
         >
-          <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
-            {lastSavedTime
-              ? `Đã lưu nháp lúc ${lastSavedTime}`
-              : !wordEval.canGrade
-                ? `Cần tối thiểu ${wordEval.minGradingWords} từ để nộp`
+          <span className="hidden sm:inline text-xs font-mono truncate" style={{ color: 'var(--color-text-dim)' }}>
+            {!wordEval.canGrade
+              ? `Cần tối thiểu ${wordEval.minGradingWords} từ để nộp`
+              : lastSavedTime
+                ? 'Đã sao lưu tự động'
                 : 'Tự động lưu nháp khi gõ'}
           </span>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isExam && taskType === 'task2' && (
-              <Button variant="ghost" size="sm" onClick={() => setShowPlan((v) => !v)}>
-                {showPlan ? 'Ẩn dàn ý' : 'Khung dàn ý'}
-              </Button>
-            )}
-            {!isExam && (
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<Lightbulb className="w-4 h-4" />}
-                onClick={() => setShowHelperBank((v) => !v)}
-              >
-                {taskType === 'task1'
-                  ? showHelperBank
-                    ? 'Ẩn điểm chính'
-                    : 'Điểm chính cần nêu'
-                  : showHelperBank
-                    ? 'Ẩn ngân hàng ý'
-                    : 'Ngân hàng ý'}
-              </Button>
-            )}
+          <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto flex-nowrap">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              {!isExam && taskType === 'task2' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowPlan((v) => !v)}
+                  className="px-2 sm:px-3 whitespace-nowrap"
+                >
+                  <span className="sm:hidden">{showPlan ? 'Ẩn dàn ý' : 'Dàn ý'}</span>
+                  <span className="hidden sm:inline">{showPlan ? 'Ẩn dàn ý' : 'Khung dàn ý'}</span>
+                </Button>
+              )}
+              {!isExam && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Lightbulb className="w-4 h-4 hidden sm:inline" />}
+                  onClick={() => setShowHelperBank((v) => !v)}
+                  className="px-2 sm:px-3 whitespace-nowrap"
+                >
+                  <span className="sm:hidden">
+                    {taskType === 'task1'
+                      ? showHelperBank
+                        ? 'Ẩn gợi ý'
+                        : 'Điểm chính'
+                      : showHelperBank
+                        ? 'Ẩn ý'
+                        : 'Ý tưởng'}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {taskType === 'task1'
+                      ? showHelperBank
+                        ? 'Ẩn điểm chính'
+                        : 'Điểm chính cần nêu'
+                      : showHelperBank
+                        ? 'Ẩn ngân hàng ý'
+                        : 'Ngân hàng ý'}
+                  </span>
+                </Button>
+              )}
+            </div>
             <Button
               variant="primary"
               skill={isExam ? 'exam' : 'writing'}
+              size="sm"
               disabled={!wordEval.canGrade}
               onClick={() => void handleSubmitEssay()}
               data-testid="w1-submit-essay-btn"
+              className="px-3 sm:px-4 whitespace-nowrap shrink-0"
             >
               {isRevising
-                ? `Nộp bản sửa v${lifecycle.revisionNumber + 1}`
-                : 'Nộp bài & Chấm'}
+                ? `Nộp v${lifecycle.revisionNumber + 1}`
+                : (
+                  <>
+                    <span className="sm:hidden">Nộp bài</span>
+                    <span className="hidden sm:inline">Nộp bài & Chấm</span>
+                  </>
+                )}
             </Button>
           </div>
         </div>
@@ -3039,12 +3145,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
             </div>
           </div>
         </Modal>
-
-        {toastMsg && (
-          <div className="fixed bottom-28 right-4 max-w-xs" style={{ zIndex: 'var(--z-toast)' }}>
-            <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
-          </div>
-        )}
       </div>
     );
   }
@@ -3067,7 +3167,10 @@ export const W1EssayLab: React.FC<GameProps> = ({
       : latestOverallBand !== null
         ? `${wordEval.wordCount} từ, Band ước lượng ${latestOverallBand.toFixed(1)} · ${miniGoals.starsEarned}/3 sao!`
         : `${wordEval.wordCount} từ hoàn thành, đạt ${miniGoals.starsEarned}/3 sao viết!`;
-    const accuracyPct = Math.round((miniGoals.starsEarned / 3) * 100);
+    const formattedBonusLabel =
+      bonusXpParts.length > 0
+        ? bonusXpParts.map((part) => part.replace(/^\+\s*/, '')).join(' + ')
+        : undefined;
 
     return (
       <div
@@ -3077,10 +3180,10 @@ export const W1EssayLab: React.FC<GameProps> = ({
         <RecapScreen
           scoreLabel={scoreLabel}
           xpEarned={isExam ? 0 : sessionXpEarned}
+          correctCount={1}
           baseXp={isExam ? 0 : submitXpEarned}
-          bonusLabel={bonusXpParts.length > 0 ? bonusXpParts.join(' · ') : undefined}
+          bonusLabel={formattedBonusLabel}
           winStatement={winStatement}
-          accuracyPercent={accuracyPct}
           durationSec={submittedElapsedSec}
           mascotSay={mascotSay}
           examMode={isExam}
@@ -3208,11 +3311,13 @@ export const W1EssayLab: React.FC<GameProps> = ({
         </div>
       </div>
 
+      <InlineStatusBanner message={toastMsg} onDismiss={() => setToastMsg(null)} />
+
       {/* 3 ngôi sao mục tiêu nhỏ (01 §6.3, tắt ở Exam) */}
       <WritingStarsStrip summary={miniGoals} examMode={isExam} />
 
       {/* W1-10: Khung tăng Band động (Bản 1 vs mốc nền, hoặc Bản 1 vs Bản sửa) */}
-      <div ref={bandCardRef}>
+      <div ref={bandCardRef} className="scroll-mt-16">
         {revisionComparison ? (
           <div
             className="rounded-[var(--radius-lg)] border p-5 space-y-3"
@@ -3399,7 +3504,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   <div className="space-y-0.5">
                     <div style={{ color: 'var(--color-text)' }}>{item.labelVi}</div>
                     {item.detailEn && (
-                      <div className="font-mono text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                      <div className="font-mono text-xs" style={{ color: 'var(--color-text)' }}>
                         {item.detailEn}
                       </div>
                     )}
@@ -3441,7 +3546,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     {item.labelVi}
                   </div>
                   {item.detailEn && (
-                    <div className="font-mono text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                    <div className="font-mono text-xs" style={{ color: 'var(--color-text)' }}>
                       {item.detailEn}
                     </div>
                   )}
@@ -3505,12 +3610,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
           Lưu & thoát về danh sách
         </Button>
       </div>
-
-      {toastMsg && (
-        <div className="fixed bottom-4 right-4 max-w-xs" style={{ zIndex: 'var(--z-toast)' }}>
-          <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
-        </div>
-      )}
     </div>
   );
 };

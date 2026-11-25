@@ -176,10 +176,19 @@ function buildSampleClaudeSprintResponse(
 // Staggered 3-Star Reveal (120ms stagger, respects useFxTier)
 // ---------------------------------------------------------------------------
 
+function capitalizeSentenceStart(text: string): string {
+  if (!text) return text;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const StarReveal: React.FC<{ stars: number; label?: string }> = ({ stars, label }) => {
   const fx = useFxTier();
   return (
-    <div className="inline-flex items-center gap-1.5" aria-label={`${stars} trên 3 sao`}>
+    <div
+      className="inline-flex items-center gap-1.5"
+      role="img"
+      aria-label={`${stars} trên 3 sao`}
+    >
       {[1, 2, 3].map((idx) => {
         const filled = idx <= stars;
         return (
@@ -785,9 +794,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         completionBonusXp: includeCompletionBonus ? sessionCompletionBonusRef.current : 0,
       });
       const endedAt = Date.now();
+      const turnKind: 'recognition' | 'production' =
+        sprintType === 'cliche' || sprintType === 'upgrade' ? 'recognition' : 'production';
       return {
         gameId: 'w2' as const,
         mode: 'sprint' as const,
+        turnKind,
         startedAt: sessionStartedAt || endedAt - 60_000,
         endedAt,
         score: summary.totalStars,
@@ -801,7 +813,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         })),
       };
     },
-    [sessionStartedAt],
+    [sessionStartedAt, sprintType],
   );
 
   // Save in-progress attempt after each round / on Esc exit / pagehide (skip in retry G4)
@@ -1548,11 +1560,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     const correctRoundsCount = completedRounds.filter((r) => r.stars >= 2).length;
     const totalDurationSec = completedRounds.reduce((acc, r) => acc + r.durationSec, 0);
     const bonusParts: string[] = [];
+    if (!isRetryMode && recapSummary.comboBonusXp > 0) {
+      bonusParts.push(`${recapSummary.comboBonusXp} thưởng chuỗi`);
+    }
     if (!isRetryMode && recapSummary.completionBonusXp > 0) {
-      bonusParts.push(`+${recapSummary.completionBonusXp} hoàn thành`);
+      bonusParts.push(`${recapSummary.completionBonusXp} hoàn thành`);
     }
     if (!isRetryMode && claudeGraded) {
-      bonusParts.push(`+${CLAUDE_SPRINT_BONUS_XP} chấm gộp`);
+      bonusParts.push(`${CLAUDE_SPRINT_BONUS_XP} chấm gộp`);
     }
     const mascotSay = isRetryMode
       ? `Ôn lại xong ${completedRounds.length} câu — nhớ chắc lỗi cũ nhé!`
@@ -1567,13 +1582,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           scoreLabel={`${recapSummary.totalStars}/${recapSummary.maxStars} ★`}
           xpEarned={isRetryMode ? 0 : recapSummary.totalXp}
           correctCount={correctRoundsCount}
-          baseXp={isRetryMode ? 0 : recapSummary.baseXp}
-          comboMultiplier={
-            !isRetryMode && streakState.bestStreak >= 2
-              ? getComboMultiplier(streakState.bestStreak)
-              : undefined
-          }
-          bonusLabel={bonusParts.length > 0 ? bonusParts.join(' · ') : undefined}
+          baseXp={isRetryMode ? 0 : recapSummary.rawBaseXp}
+          bonusLabel={bonusParts.length > 0 ? bonusParts.join(' + ') : undefined}
           winStatement={winSentence}
           accuracyPercent={recapSummary.accuracyPercent}
           durationSec={totalDurationSec}
@@ -1928,9 +1938,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     >
                       {activeTask1.prompt}
                     </p>
-                    <div className="max-h-[220px] sm:max-h-none overflow-y-auto">
-                      <ChartRenderer visual={activeTask1} kind={activeTask1.kind} compact />
-                    </div>
+                    <ChartRenderer visual={activeTask1} kind={activeTask1.kind} compact />
 
                     <div className="space-y-2 pt-1">
                       <label
@@ -2197,7 +2205,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
             {/* ================= 2. LẬP DÀN Ý NHANH (IDEA SPRINT) ================= */}
             {sprintType === 'idea' && currentIdeaPrompt && (
               <div
-                className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-3"
+                className="rounded-[var(--radius-lg)] border p-3 sm:p-5 space-y-2 sm:space-y-3"
                 style={{
                   backgroundColor: 'var(--color-surface)',
                   borderColor:
@@ -2208,7 +2216,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         : 'var(--color-border)',
                 }}
               >
-                <div className="space-y-1.5">
+                <div className="space-y-1 sm:space-y-1.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Pill tone="writing" size="sm">
                       {ESSAY_TYPE_LABELS_VI[currentIdeaPrompt.essayType]}
@@ -2218,15 +2226,15 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     </Pill>
                   </div>
                   <p
-                    className="text-sm sm:text-base font-semibold leading-snug"
+                    className="text-xs sm:text-base font-semibold leading-snug"
                     style={{ color: 'var(--color-text)' }}
                   >
                     {currentIdeaPrompt.prompt}
                   </p>
                 </div>
 
-                {/* Khung 4 ô lập ý gọn cho màn hình iPhone */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* Khung 4 ô lập ý gọn 1 màn hình trên iPhone 375×667 (SR-42) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2.5">
                   {[
                     {
                       key: 'stance' as const,
@@ -2253,10 +2261,10 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                       testId: 'w2-idea-example',
                     },
                   ].map((field) => (
-                    <div key={field.key} className="space-y-1">
+                    <div key={field.key} className="space-y-0.5 sm:space-y-1">
                       <label
                         htmlFor={field.testId}
-                        className="text-xs font-bold block"
+                        className="text-xs font-bold block leading-tight"
                         style={{ color: 'var(--color-text-dim)' }}
                       >
                         {field.label}
@@ -2269,9 +2277,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         onChange={(e) =>
                           setIdeaOutline((prev) => ({ ...prev, [field.key]: e.target.value }))
                         }
-                        rows={2}
+                        rows={1}
                         placeholder={field.placeholder}
-                        className="w-full rounded-[var(--radius-sm)] border p-2 text-base sm:text-sm resize-y"
+                        className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 sm:p-2 sm:min-h-[54px] text-base sm:text-sm leading-snug resize-y"
                         style={{
                           backgroundColor: 'var(--color-surface-2)',
                           borderColor: 'var(--color-border)',
@@ -2630,7 +2638,16 @@ export const W2WritingSprints: React.FC<GameProps> = ({
             )}
 
             {/* ================= 4. SỬA CỤM SÁO RỖNG (CLICHÉ SURGERY) ================= */}
-            {sprintType === 'cliche' && currentClicheDrill && (
+            {sprintType === 'cliche' && currentClicheDrill && (() => {
+              const isSentenceStart =
+                currentClicheDrill.sentenceBefore.trim().length === 0 ||
+                currentClicheDrill.sentenceBefore.trimEnd().endsWith('"');
+              const displayPhrase = isSentenceStart
+                ? capitalizeSentenceStart(currentClicheDrill.entry.phrase)
+                : currentClicheDrill.entry.phrase;
+              const followedByPunctuation = /^[,.;:!?]/.test(currentClicheDrill.sentenceAfter);
+
+              return (
               <div
                 className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-3"
                 style={{
@@ -2655,13 +2672,13 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                   >
                     {currentClicheDrill.sentenceBefore}
                     <mark
-                      className="px-1 py-0.5 rounded font-semibold"
+                      className={`${followedByPunctuation ? 'pl-1 pr-0' : 'px-1'} py-0.5 rounded font-semibold`}
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--color-wrong) 18%, transparent)',
                         color: 'var(--color-wrong)',
                       }}
                     >
-                      {currentClicheDrill.entry.phrase}
+                      {displayPhrase}
                     </mark>
                     {currentClicheDrill.sentenceAfter}
                   </p>
@@ -2675,6 +2692,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     const isSelected = selectedChoiceIdx === idx;
                     const isCorrect = idx === currentClicheDrill.correctIndex;
                     const showResult = roundStage === 'review';
+                    const displayOpt = isSentenceStart ? capitalizeSentenceStart(opt) : opt;
                     let borderColor = 'var(--color-border)';
                     let bg = 'var(--color-surface-2)';
                     if (showResult && isCorrect) {
@@ -2713,7 +2731,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
                           {String.fromCharCode(65 + idx)}.
                         </span>
-                        {opt}
+                        {displayOpt}
                       </button>
                     );
                   })}
@@ -2779,7 +2797,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* ================= 5. NÂNG CẤP CÂU BAND 8 (HEDGING & COHESION) ================= */}
             {sprintType === 'upgrade' && currentUpgradeDrill && (

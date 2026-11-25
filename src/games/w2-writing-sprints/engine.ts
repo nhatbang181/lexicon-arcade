@@ -1282,6 +1282,8 @@ export function computeSessionSummary(
 ): {
   totalStars: number;
   maxStars: number;
+  rawBaseXp: number;
+  comboBonusXp: number;
   baseXp: number;
   completionBonusXp: number;
   totalXp: number;
@@ -1295,6 +1297,8 @@ export function computeSessionSummary(
     return {
       totalStars,
       maxStars,
+      rawBaseXp: 0,
+      comboBonusXp: 0,
       baseXp: 0,
       completionBonusXp: 0,
       totalXp: 0,
@@ -1303,8 +1307,10 @@ export function computeSessionSummary(
   }
 
   let runningStreak = 0;
+  let rawBaseXp = 0;
   let baseXp = 0;
   for (const r of rounds) {
+    rawBaseXp += computeRoundXp(r.stars, 0);
     if (typeof r.xpEarned === 'number' && Number.isFinite(r.xpEarned)) {
       baseXp += r.xpEarned;
     } else {
@@ -1313,8 +1319,18 @@ export function computeSessionSummary(
       runningStreak = nextStreak;
     }
   }
+  const comboBonusXp = Math.max(0, baseXp - rawBaseXp);
   const completionBonusXp = rounds.length > 0 ? (options?.completionBonusXp ?? 0) : 0;
   const totalXp = baseXp + completionBonusXp + (claudeGraded ? CLAUDE_SPRINT_BONUS_XP : 0);
 
-  return { totalStars, maxStars, baseXp, completionBonusXp, totalXp, accuracyPercent };
+  return {
+    totalStars,
+    maxStars,
+    rawBaseXp,
+    comboBonusXp,
+    baseXp,
+    completionBonusXp,
+    totalXp,
+    accuracyPercent,
+  };
 }

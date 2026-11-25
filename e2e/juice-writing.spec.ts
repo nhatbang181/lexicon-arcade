@@ -38,7 +38,7 @@ const CLICHE_DATA: ClicheEntry[] = JSON.parse(
 ) as ClicheEntry[];
 
 const CORRECT_CLICHE_ALTERNATIVES = new Set(
-  CLICHE_DATA.map((entry) => entry.betterAlternatives[0]?.trim()).filter(Boolean),
+  CLICHE_DATA.map((entry) => entry.betterAlternatives[0]?.trim().toLowerCase()).filter(Boolean),
 );
 
 // Bài luận ≥ 260 từ (không chứa cụm sáo rỗng) để đủ mục tiêu độ dài Task 2 (≥ 250 từ) & không bị cap điểm
@@ -165,7 +165,7 @@ async function findClicheChoiceIndices(page: Page): Promise<{ rightIdx: number; 
   let rightIdx = -1;
   let wrongIdx = -1;
   for (let i = 0; i < texts.length; i++) {
-    const cleaned = texts[i].replace(/^[ABCD]\.?\s*/i, '').trim();
+    const cleaned = texts[i].replace(/^[ABCD]\.?\s*/i, '').trim().toLowerCase();
     if (CORRECT_CLICHE_ALTERNATIVES.has(cleaned)) {
       rightIdx = i;
     } else if (wrongIdx === -1) {
