@@ -1452,8 +1452,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
   if (lifecycle.stage === 'select') {
     const lobbyMascotSay =
       completedPromptIds.size > 0
-        ? `Đã viết ${completedPromptIds.size} bài — chọn đề săn 3 sao nhé!`
-        : `${task2Prompts.length + task1Entries.length} đề chuẩn — viết sạch sáo rỗng, săn 3 sao!`;
+        ? `Đã viết ${completedPromptIds.size} bài — săn 3 sao nhé!`
+        : `${task2Prompts.length + task1Entries.length} đề chuẩn — săn đủ 3 ngôi sao!`;
 
     const lobbyHighlights = [
       {
@@ -1568,12 +1568,16 @@ export const W1EssayLab: React.FC<GameProps> = ({
             </button>
           </div>
 
-          <Button
-            variant="secondary"
-            size="md"
+          <button
+            type="button"
             onClick={() => navigate('/portfolio')}
             data-testid="w1-open-portfolio-btn"
-            className="gap-2"
+            className="min-h-[44px] px-3 rounded-[var(--radius-md)] border inline-flex flex-row items-center gap-2 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text)',
+            }}
           >
             <img
               src={resolveAssetUrl('assets/icons/fluent/ui/bookmark.webp')}
@@ -1586,7 +1590,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
               className="w-8 h-8 object-contain shrink-0"
             />
             <span>Kho bài viết</span>
-          </Button>
+          </button>
         </div>
 
         {/* Bản nháp đang dở (W1-01) — dùng variant="secondary" để giữ đúng 1 nút primary trên Hero (D6) */}
@@ -1666,7 +1670,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Pill tone="writing" size="sm">
-                      W1 · Essay Lab
+                      W1 · Phòng Luyện Viết
                     </Pill>
                     <Pill tone={isExam ? 'exam' : 'info'} size="sm">
                       {isExam ? 'Thi thử (0 XP)' : `Mức luyện: ${formatBandLabel(level)}`}

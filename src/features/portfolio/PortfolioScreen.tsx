@@ -344,13 +344,13 @@ export const PortfolioScreen: React.FC = () => {
 
   const mascotSay =
     essays.length === 0
-      ? 'Viết bài đầu tiên để mở khóa biểu đồ band nhé!'
+      ? 'Viết bài đầu, mở biểu đồ Band!'
       : latestBand !== null
-        ? `${essays.length} bài viết · Band ước lượng ${latestBand.toFixed(1)} — giữ đà!`
-        : `${essays.length} bài viết đã lưu · chấm ngay để xem band!`;
+        ? `Band ${latestBand.toFixed(1)} · ${gradedEssays.length} bài đã chấm!`
+        : `Đã lưu ${essays.length} bài — chấm ngay nhé!`;
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-3.5 sm:space-y-5 pb-10" data-testid="portfolio-screen">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-6 space-y-2.5 sm:space-y-5 pb-10" data-testid="portfolio-screen">
       <style>{`
         @keyframes portfolio-emblem-float {
           0%, 100% { transform: translateY(0px); }
@@ -369,7 +369,7 @@ export const PortfolioScreen: React.FC = () => {
 
       {/* Hero Kho bài viết — luôn render ngay (M1 ≥ 15% diện tích khung nhìn, M3 Lexi 72px, M4 sống, D6 1 primary) */}
       <div
-        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3.5 sm:p-5 min-h-[168px] sm:min-h-[195px] md:min-h-[215px] flex flex-col justify-between gap-3"
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3 sm:p-5 min-h-[150px] sm:min-h-[195px] md:min-h-[215px] flex flex-col justify-between gap-2 sm:gap-3"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
@@ -388,49 +388,52 @@ export const PortfolioScreen: React.FC = () => {
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-2 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                className={`w-11 h-11 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0 ${
-                  allowMotion ? 'portfolio-emblem-live' : ''
-                }`}
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--color-writing) 20%, var(--color-surface-2))',
-                  borderColor:
-                    'color-mix(in srgb, var(--color-writing) 52%, var(--color-border))',
-                }}
-              >
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+          <div className="space-y-1.5 sm:space-y-2 min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <div
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0 ${
+                    allowMotion ? 'portfolio-emblem-live' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-writing) 20%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-writing) 52%, var(--color-border))',
+                  }}
+                >
+                  <img
+                    src={resolveAssetUrl('assets/icons/fluent/games/w1.webp')}
+                    alt=""
+                    aria-hidden="true"
+                    width={36}
+                    height={36}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
+                  />
+                </div>
                 <img
-                  src={resolveAssetUrl('assets/icons/fluent/games/w1.webp')}
+                  src={resolveAssetUrl('assets/icons/fluent/ui/check.webp')}
                   alt=""
                   aria-hidden="true"
-                  width={36}
-                  height={36}
+                  width={32}
+                  height={32}
                   loading="eager"
                   decoding="async"
-                  className="w-9 h-9 object-contain"
+                  className="w-8 h-8 object-contain shrink-0"
                 />
+                <Pill tone="writing" size="sm" className="truncate">
+                  Kho bài viết
+                </Pill>
               </div>
-              <img
-                src={resolveAssetUrl('assets/icons/fluent/ui/check.webp')}
-                alt=""
-                aria-hidden="true"
-                width={32}
-                height={32}
-                loading="eager"
-                decoding="async"
-                className="w-8 h-8 object-contain shrink-0"
-              />
-              <Pill tone="writing" size="sm">
-                Kho bài viết IELTS
-              </Pill>
               <Button
                 variant="ghost"
                 size="sm"
                 leftIcon={<ArrowLeft className="w-4 h-4" />}
                 onClick={() => navigate('/hub')}
+                className="shrink-0 whitespace-nowrap"
               >
                 12 chế độ
               </Button>
@@ -438,18 +441,18 @@ export const PortfolioScreen: React.FC = () => {
 
             <div className="space-y-0.5">
               <h1
-                className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                className="font-display text-lg sm:text-2xl font-extrabold leading-tight"
                 style={{ color: 'var(--color-text)' }}
               >
                 Kho bài viết & Tiến bộ Band
               </h1>
               <p className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--color-text-dim)' }}>
-                Lưu trọn bài luận, theo dõi tiến bộ Band ước lượng và đối chiếu với điểm thi thật.
+                Lưu bài luận, theo dõi tiến bộ Band ước lượng và đối chiếu điểm thật.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-2 sm:gap-2.5 shrink-0">
             <Mascot
               state={essays.length > 0 ? 'vui' : 'co-vu'}
               size={72}

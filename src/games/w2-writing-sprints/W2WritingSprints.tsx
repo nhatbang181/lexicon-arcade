@@ -1202,7 +1202,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                 state="vui"
                 showBubble={true}
                 size={76}
-                say="5 bài tập ngắn — giữ chuỗi đúng để nhân đôi XP!"
+                say="Săn chuỗi ×2 XP nhé!"
               />
             </div>
 
