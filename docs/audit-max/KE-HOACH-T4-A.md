@@ -1,29 +1,52 @@
-# KẾ HOẠCH · T4-A Chặng 1 (Cổng G3: V1 Daily Run + Recap V1)
+# KẾ HOẠCH · T4-A (Chặng 1 ĐÃ XONG G3 · Chặng 2: V2 → V3 → R1 → R2)
 
 - **Nhánh / worktree:** `audit-max/T4-A` (`D:\English-wt\T4-A`), cổng riêng `vite 5261`, `PW_PORT 5271`, `preview 4201`.
-- **Phạm vi file:** `src/games/v1-daily-run/**`, `e2e/juice.spec.ts` (mở các dòng V1), `docs/audit-max/{KE-HOACH-T4-A.md,BAO-CAO-T4-A.md,anh-sau/T4-A/**,HANDOFF.md}`.
-- **Ưu tiên thiết bị:** iPhone (`390×844`, `375×667`, `430×932`) số 1; iPad (`820×1180`, `1180×820`) và laptop (`1280×800`, `1366×768`) số 2.
+- **Chặng 1 (G3 ĐẠT):** V1 Daily Run + Recap V1 — 616/616 test, 0 CHẶN/NẶNG audit-ui, 7/7 juice.spec.ts V1 xanh.
 
-## 1. Danh sách chức năng & nút hiện có của V1 + Recap V1 (bắt buộc giữ nguyên — SR-80/SR-90)
-- **Màn rỗng / lỗi / đã ôn xong:** nút `Tải lại trang`, `Về Hôm nay`, `Bắt đầu với 15 từ khởi động` (tạo 15 thẻ thật), link `Làm placement` (`#/placement`).
-- **Màn bản đồ mở đầu (`map_intro`):** `RunMap`, nhãn phục hồi (`v1-recovery-badge`), thông báo van tải thẻ mới (`v1-new-card-valve-notice`), tiêu đề `Lượt chạy hôm nay: N thẻ`, nút đổi `Chế độ bận (10 thẻ)` / `Tiêu chuẩn`, nút `Bắt đầu (Enter)` + phím `Enter`.
-- **Màn chơi (`playing` / `boss`, 13 mặt thẻ):** `data-testid="v1-node"`, `data-item-id`, `data-face`; phím `1–4`, `H` / `Alt+H` (Gợi ý), `Enter`; nút `Nghe phát âm` (kiểm MP3 thật + quota lượt nghe + hoàn lượt khi lỗi), `Tôi biết rồi (Kiểm ngay)`, `Đã xem (Enter)`, `Gợi ý (H)`, `Không nhớ`, `Nộp (Enter)`.
-- **Phản hồi tức thì:** đúng tự chuyển ≤ 1,2 s hoặc `Enter` + collocation nổi bật; sai/gần đúng có `CharDiffBox` + `FeedbackPanel` + chờ `Enter`.
-- **Checkpoint & Lưu tiến độ:** lưu `saveProgress` debounce 500 ms (0 ms ở checkpoint), flush `pagehide`/`visibilitychange`/`registerProgressSaver`, nút `Lưu & Dừng tại đây`, `Đi tiếp (Enter)`.
-- **Boss & Recap V1:** 5 thẻ khó nhất, HP 100→0 vỡ 8 mảnh, sai đẩy xuống cuối Boss; Recap có 4 thẻ số V1 (Tổng số thẻ, Đúng lượt đầu, Lên Mature/Mastered, Dự báo ngày mai) + `RecapScreen`, nút `Ôn ngay N câu sai` (≤ 5 thẻ, 0 XP, 0 FSRS), `Về Hôm nay`.
+## 1. Chức năng hiện có phải bảo toàn 100% (SR-80/SR-90)
 
-## 2. Hạng mục nâng cấp Chặng 1 (G3)
-1. **HUD mobile V1 (`U1`, `B5`, `SR-42`):** `< 768px` chỉ dùng thanh mảnh `≤ 20px` (tiến độ 8px có vệt sáng chạy qua + chip combo + chip XP + `Band ≈ X.X`), bỏ `RunMap` khỏi màn câu hỏi, đưa chú giải màu vào tooltip `?` (≥ 44px), `[data-testid="v1-node"]` có `top ≤ 80px`, đáp án 2 có `bottom ≤ 844px`, nút chính dính đáy `min-h-[52px]`; desktop `≥ 1024px` thẻ câu giữa `max-w-[720px]` + `RunMap` cột phải `280px`.
-2. **Juice mức High (`13-ANIMATION`, `03 §3`, `useFxTier`, tắt khi `exam`):**
-   - Chọn đáp án: `scale .97` 80ms + ripple + `playSfx('tap')` + `haptic('tap')`.
-   - Đúng (≥ 3 kênh): hit-stop 55ms (chỉ `full`) → pop `1→1.06→1` + ✓ vẽ nét + `playSfx('correct', { rate: computeComboRate(combo) })` + `emit('spark', 12..16)` + `numberPop` + `haptic('correct')`.
-   - Sai (≥ 3 kênh, 0 hạt, không rung cả màn hình): `screenPunch` `wrong-card` ±6px/300ms chỉ trên thẻ + viền `--color-wrong` + tối nhẹ `brightness(.85)` 150ms + sau 200ms viền nét đứt đáp án đúng + `playSfx('wrong')` + `haptic('wrong')`.
-   - Combo x3/x5/x10 (`scale 1.4→1`, HUD punch `1.06`, `streak` SFX, `ember`) & vỡ combo (rơi `+12px` mờ 300ms + 6 `smoke`, không tiếng phạt).
-   - Câu mới vào (`questionSlideVariants` + `flip` + vệt sáng thanh tiến độ), lật thẻ 3D WebKit-safe `<LiveCard>` ở `intro` (crossfade 120ms khi reduced), `FeedbackPanel` truyền `nextTipVi` + chữ hiện dần 18ms/ký tự (bấm/Space hiện hết).
-   - Interstitial chuyển chặng/Boss (1,2 s) & Checkpoint/Recap hiện `RunMap` + `<Mascot>` trong `data-mascot-ok="true"` (0 Lexi lúc đang làm câu); Recap nối `RecapScreen` chuẩn T3-A (`correctCount`, `baseXp`, `comboMultiplier`, `nextTask`, `onNextTask`, confetti chỉ khi ≥ 80%).
-3. **Kinh tế XP (`01-GAME §5`) & Vui thật (`01-GAME §6.3`):**
-   - Gợi nhớ `10 XP × combo`, sản xuất/gõ `15 XP × combo` (combo ×1 / ×1,5 ở 5 / ×2 ở 10, trần ×2), hoàn thành phiên `+20` lần đầu ngày / `+5` lần sau, retry / Đã xem / Exam = `0 XP`.
-   - **Ngã ba run** tại checkpoint: `Enter` = `Đường an toàn` (thẻ đến hạn chuẩn), `→` = `Đường gai` (5 thẻ retrievability thấp nhất, thưởng ×1,5 XP có trần).
-   - **Luật Boss V1:** ngẫu nhiên `Không gợi ý` / `Phải gõ` / `Chỉ nghe` (thiếu MP3 thật tự hạ về `Không gợi ý` theo `SR-22`); hạ Boss có hit-stop 50ms + `screenPunch` ≤ 8px + hạt vỡ khiên + `levelUp`.
-4. **Tối ưu dữ liệu `D17`:** `extras.ts` nạp `words.core.json` (521 KB) làm nguồn chính (fallback `words.json`), nạp lười `words.detail.json` khi cần chi tiết/ví dụ.
-5. **Kiểm chứng:** unit test mới + mở `e2e/juice.spec.ts` (V1 + HUD `390×844` + 30s CPU ×4), chạy `tsc`, `npm test`, Playwright (`juice/m1/a11y/motion/perf/v1-srs`), `audit-ui`, chụp ảnh các trạng thái + quay `390x844-v1-demo.webm`, `size-budget`, `hardcoded-colors`.
+### V2 Collocation Forge (`/play/v2`)
+- Lò Nung (nung): xem 3 mẫu, chọn đúng/sai, chọn nhiều cụm sai (tôi).
+- Đặt (dap): điền cloze có gợi ý, nút Gợi ý (H), Nộp (Enter), phím 1–4 nếu có.
+- Phát hiện (toi): highlight từ sai trong câu, nút Xác nhận, Sửa.
+- Tự viết (write): gõ câu ví dụ, checklist.
+- Sprint (sprint): 60 s điền nhanh, nút Kết thúc sớm, kỷ lục cá nhân.
+- Recap: xem thống kê, Ôn lại sai (≤ 5), Về Hôm nay.
+- Chọn Headword Sheet: danh sách lò với chủ đề, chọn trước phiên.
+
+### V3 Paraphrase Radar (`/play/v3`)
+- Vùng bài đọc + câu hỏi paraphrase nhiều lựa chọn (chunk từ).
+- Chọn từng từ trong câu (highlight chunk), nút Khoá đáp án.
+- Phím mũi tên + Enter điều hướng từ.
+- Recap: thống kê, Ôn lại sai, Về Hôm nay.
+
+### R1 TFNG Judge (`/play/r1`)
+- Tab bài đọc (PassageView) / tab câu hỏi; chuyển tab bằng phím.
+- Nút TRUE / FALSE / NOT GIVEN (phím 1/2/3 / T/F/N).
+- Highlight bằng chứng trên bài đọc; sau submit hiện giải thích.
+- Chọn passage (select), nút Tiếp (Enter), Ôn lại sai. Recap chuẩn.
+
+### R2 Headline Editor (`/play/r2`)
+- Kho tít + các đoạn bài; click/kéo gán tít cho đoạn.
+- Nút Nộp bài, hiện kết quả từng đoạn.
+- Chọn passage, Ôn lại sai, Recap chuẩn.
+
+## 2. Hạng mục nâng cấp Chặng 2
+
+| Game | Hạng mục | Mã |
+|---|---|---|
+| V2 | `useFxTier` juice E0→E3; đúng spark+SFX, sai lắc±6px 0 hạt; XP trần ×2 (không ×3); J9 LiveCard; HUD mobile; Recap nextTask/bonusLabel/mascotSay | J1,J9,L-7,SR-42 |
+| V3 | `useFxTier` juice E0→E3; vùng paraphrase mở 350ms+10hạt; Đặt cược Chắc/Thử phím 1/2 (tắt Exam); J9; HUD; Recap | J1,J9,03§3#11 |
+| R1 | `useFxTier` juice E0→E3 (Exam tắt B7); PassageView sạch J3,J10; highlight quét vàng 400ms+4lấp lánh; Con dấu "Chuẩn" rotate-8° + badge "Phán quyết sắc bén" ở 5 liên tiếp; J9 vùng nút; tab iPhone top≤80px ≥2 nút; Recap | B7,J3,J10,SR-42 |
+| R2 | `useFxTier` E0→E3 (Exam tắt); Tít bay layoutId transform-only; lật nhịp 120ms+tick; 0px tràn 360/375/390; Recap | SR-44,SR-43 |
+| HEX | đổi màu cứng → token trong file T4-A | SR-43 |
+| E2E | mở rộng juice.spec.ts V2-R2 | KIEM-THU §2 #9 |
+
+## 3. Lệnh kiểm (port T4-A)
+```
+npx tsc --noEmit -p .
+npm test
+$env:PW_PORT="5271"; $env:PW_PREVIEW_PORT="4201"; $env:PW_CHANNEL="chrome"; npx playwright test e2e/juice.spec.ts e2e/m1.spec.ts e2e/m2.spec.ts --project=chromium
+node scripts/qa/hardcoded-colors.mjs
+npx vite build && node scripts/qa/size-budget.mjs
+```
