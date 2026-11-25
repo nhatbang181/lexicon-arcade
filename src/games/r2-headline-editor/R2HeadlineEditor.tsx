@@ -1355,6 +1355,16 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Step indicators */}
           <div className="flex flex-wrap items-center gap-3 text-xs">
+            {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
+            {!isExam && !prefersReduced && (
+              <motion.span
+                aria-hidden
+                animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                className="inline-block w-4 h-4 rounded-full shrink-0"
+                style={{ backgroundColor: 'var(--color-reading)' }}
+              />
+            )}
             {session.config.mainIdeaStep !== 'off' && (
               <div className="inline-flex items-center gap-1.5">
                 <span
