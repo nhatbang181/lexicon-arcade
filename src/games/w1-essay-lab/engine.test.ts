@@ -20,14 +20,20 @@ import {
   detectPasteEvent,
   evaluateTimerWarning,
   evaluateWordCount,
+  evaluateWritingMiniGoals,
+  extractAcademicTargetPhrases,
   filterTask1Entries,
   filterTask2Prompts,
   formatClock,
+  formatPromptCodeVi,
+  formatTopicVi,
   getMinWords,
   getRecommendedMinutes,
+  parseCollocationIdToPhrase,
   pickSuggestedTask2,
   scanCliches,
 } from './engine';
+import { loadCollocations, loadParaphrases, loadVocabItems } from '../_shared/vocabLoaders';
 import type { ClicheEntry, Task1IndexEntry } from './writingLoader';
 
 const SAMPLE_CLICHES: ClicheEntry[] = [
@@ -276,7 +282,7 @@ describe('W1 Essay Lab pure engine', () => {
     expect(comparison.winMessageVi).toContain('LR 6.0 → 6.5');
   });
 
-  it('computes Essay Lab XP according to Training rules, 0 XP in Exam (SR-24) and retry (PP-C5)', () => {
+  it('computes Essay Lab XP according to 01-GAME §5 (50 submit, 20 grade, 0 Exam/retry/paste)', () => {
     const fullTraining = computeEssayXp({
       meetsMinimum: true,
       checklistCompleted: true,
@@ -287,13 +293,24 @@ describe('W1 Essay Lab pure engine', () => {
       pasted: false,
     });
     expect(fullTraining).toEqual({
-      submitXp: 60,
+      submitXp: 50,
       checklistXp: 10,
       gradeXp: 20,
       revisionXp: 30,
       examBonusXp: 0,
-      totalXp: 120,
+      totalXp: 110,
     });
+
+    const pastedRun = computeEssayXp({
+      meetsMinimum: true,
+      checklistCompleted: true,
+      claudeGraded: true,
+      improvedRevisionsCount: 0,
+      mode: 'training',
+      onTime: true,
+      pasted: true,
+    });
+    expect(pastedRun.totalXp).toBe(0);
 
     const examRun = computeEssayXp({
       meetsMinimum: true,
@@ -317,6 +334,87 @@ describe('W1 Essay Lab pure engine', () => {
       isRetry: true,
     });
     expect(retryRun.totalXp).toBe(0);
+  });
+
+  it('evaluates W1 3 mini-goals & 3 stars for Task 2 (250 words <= 35m) and Task 1 (150 words <= 15m)', () => {
+    expect(parseCollocationIdToPhrase('col:literacy_digital_literacy')).toBe('digital literacy');
+    const targets = extractAcademicTargetPhrases({
+      taskType: 'task2',
+      task2Prompt: SAMPLE_TASK2,
+      practicedPhrases: ['transferable skills'],
+    });
+    expect(targets).toContain('digital literacy');
+    expect(targets).toContain('transferable skills');
+
+    const filler = Array.from({ length: 245 }, () => 'policy').join(' ');
+    const strongEssay = `While I agree that digital literacy builds transferable skills, I contend that schools must preserve balance. ${filler}`;
+    const summary3 = evaluateWritingMiniGoals({
+      taskType: 'task2',
+      essayText: strongEssay,
+      elapsedSec: 30 * 60,
+      clicheMatches: scanCliches(strongEssay, SAMPLE_CLICHES),
+      targetAcademicPhrases: targets,
+    });
+    expect(summary3.starsEarned).toBe(3);
+    expect(summary3.goals.every((g) => g.achieved)).toBe(true);
+
+    const clicheOvertime = `In this day and age, digital literacy matters. ${filler}`;
+    const summary1 = evaluateWritingMiniGoals({
+      taskType: 'task2',
+      essayText: clicheOvertime,
+      elapsedSec: 36 * 60,
+      clicheMatches: scanCliches(clicheOvertime, SAMPLE_CLICHES),
+      targetAcademicPhrases: targets,
+    });
+    expect(summary1.goals[0].achieved).toBe(false); // có cliché
+    expect(summary1.goals[2].achieved).toBe(false); // quá 35 phút
+
+    const task1Text = `Overall, renewable share rose steadily and accounted for a growing proportion of power, whereas Eastbay remained lowest. ${Array.from({ length: 140 }, () => 'energy').join(' ')}`;
+    const t1Summary = evaluateWritingMiniGoals({
+      taskType: 'task1',
+      essayText: task1Text,
+      elapsedSec: 14 * 60,
+      clicheMatches: [],
+    });
+    expect(t1Summary.starsEarned).toBe(3);
+    expect(t1Summary.goals[2].labelVi).toContain('150 từ trước 15 phút');
+
+    expect(formatTopicVi('tourism')).toBe('Du lịch');
+    expect(formatTopicVi('environment')).toBe('Môi trường');
+    expect(formatPromptCodeVi('task2', 'w2:001')).toBe('Đề luận 01');
+    expect(formatPromptCodeVi('task1', 'w1:005')).toBe('Biểu đồ 05');
+  });
+
+  it('loads vocab/collocations/paraphrases cleanly via vocabLoaders (core-first + test fixture fallback)', async () => {
+    const mockCoreFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('words.core.json')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 'vocab:core_sample',
+              headword: 'mitigate',
+              pos: ['v'],
+              ipa: { uk: '/ˈmɪt.ɪ.ɡeɪt/' },
+              meaningVi: 'giảm nhẹ',
+              level: 6,
+              cefr: 'C1',
+              topics: ['environment'],
+              audio: { uk: 'audio/vocab/mitigate.uk.mp3' },
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const vocab = await loadVocabItems({ fetchImpl: mockCoreFetch, bypassCache: true });
+    expect(vocab.some((v) => v.id === 'vocab:core_sample')).toBe(true);
+    const cols = await loadCollocations({ fetchImpl: mockCoreFetch, bypassCache: true });
+    expect(cols.length).toBeGreaterThan(0);
+    const paras = await loadParaphrases({ fetchImpl: mockCoreFetch, bypassCache: true });
+    expect(paras.length).toBeGreaterThanOrEqual(12);
   });
 
   it('applies writing band caps in compareRevisionBands (G-03)', () => {

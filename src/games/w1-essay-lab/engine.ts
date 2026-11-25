@@ -37,8 +37,114 @@ export const RECOMMENDED_MINUTES: Record<WritingTaskType, number> = {
   task2: 40,
 };
 
+export const STAR_TIME_TARGET_MINUTES: Record<WritingTaskType, number> = {
+  task1: 15,
+  task2: 35,
+};
+
 export const MAX_REVISIONS_PER_ESSAY = 3;
 export const PASTE_WARNING_CHAR_THRESHOLD = 100;
+
+export const TOPIC_LABELS_VI: Record<Topic, string> = {
+  education: 'Giáo dục',
+  environment: 'Môi trường',
+  technology: 'Công nghệ',
+  health: 'Sức khỏe',
+  urban: 'Đô thị',
+  work: 'Công việc',
+  crime: 'An ninh & Pháp luật',
+  media: 'Truyền thông',
+  globalisation: 'Toàn cầu hóa',
+  culture: 'Văn hóa',
+  science: 'Khoa học',
+  transport: 'Giao thông',
+  family: 'Gia đình',
+  economy: 'Kinh tế',
+  tourism: 'Du lịch',
+  food: 'Ẩm thực & Dinh dưỡng',
+  government: 'Chính sách công',
+  arts: 'Nghệ thuật',
+  sport: 'Thể thao',
+  animals: 'Động vật',
+  history: 'Lịch sử',
+  psychology: 'Tâm lý học',
+  space: 'Vũ trụ',
+  energy: 'Năng lượng',
+  language: 'Ngôn ngữ',
+};
+
+export const ESSAY_TYPE_LABELS_VI: Record<EssayType, string> = {
+  opinion: 'Nêu quan điểm',
+  discussion: 'Thảo luận 2 mặt',
+  adv_disadv: 'Lợi ích & Bất lợi',
+  problem_solution: 'Vấn đề & Giải pháp',
+  two_part: 'Câu hỏi 2 phần',
+  positive_negative: 'Tích cực / Tiêu cực',
+};
+
+export const CHART_KIND_LABELS_VI: Record<ChartKind, string> = {
+  bar: 'Biểu đồ cột',
+  line: 'Biểu đồ đường',
+  pie: 'Biểu đồ tròn',
+  table: 'Bảng số liệu',
+  mixed: 'Biểu đồ kết hợp',
+  process: 'Quy trình',
+  map: 'Bản đồ',
+};
+
+export const CLICHE_CATEGORY_LABELS_VI: Record<string, string> = {
+  opener: 'Cụm mở bài mòn',
+  idiom: 'Thành ngữ sáo rỗng',
+  filler: 'Từ đệm rườm rà',
+  exaggeration: 'Phóng đại cực đoan',
+  memorised_frame: 'Khung câu học thuộc',
+};
+
+export const IDEA_SIDE_LABELS_VI: Record<string, string> = {
+  for: 'Ủng hộ',
+  against: 'Phản biện',
+  neutral: 'Trung lập',
+  cause: 'Nguyên nhân',
+  solution: 'Giải pháp',
+};
+
+export const KEY_FEATURE_KIND_LABELS_VI: Record<string, string> = {
+  overall_trend: 'Xu hướng chung',
+  highest: 'Mức cao nhất',
+  lowest: 'Mức thấp nhất',
+  change: 'Biến động chính',
+  comparison: 'So sánh nổi bật',
+  grouping: 'Nhóm dữ liệu',
+  stage: 'Giai đoạn chính',
+};
+
+export function formatTopicVi(topic: string): string {
+  return TOPIC_LABELS_VI[topic as Topic] ?? topic;
+}
+
+export function formatPromptCodeVi(taskType: WritingTaskType, promptId: string): string {
+  const numMatch = promptId.match(/(\d+)$/);
+  const num = numMatch ? String(Number(numMatch[1])).padStart(2, '0') : '';
+  if (taskType === 'task1') {
+    return num ? `Biểu đồ ${num}` : 'Đề Task 1';
+  }
+  return num ? `Đề luận ${num}` : 'Đề Task 2';
+}
+
+export interface WritingMiniGoal {
+  id: 'no_cliche' | 'academic_collocations' | 'word_time_target';
+  labelVi: string;
+  detailVi: string;
+  achieved: boolean;
+  progressText: string;
+}
+
+export interface WritingMiniGoalsSummary {
+  goals: [WritingMiniGoal, WritingMiniGoal, WritingMiniGoal];
+  starsEarned: number;
+  matchedAcademicPhrases: string[];
+  targetAcademicPhrases: string[];
+}
 
 export interface WordCountEvaluation {
   wordCount: number;
@@ -401,8 +507,8 @@ export function buildTask1Checklist(
     ...prompt.keyFeatures.map((kf) => ({
       id: `t1_kf_${kf.id}`,
       labelVi: kf.mustMention
-        ? `Đã nêu Key Feature bắt buộc (${kf.kind})`
-        : `Đã nêu Key Feature bổ trợ (${kf.kind})`,
+        ? `Đã nêu điểm chính bắt buộc (${KEY_FEATURE_KIND_LABELS_VI[kf.kind] ?? kf.kind})`
+        : `Đã nêu điểm bổ trợ (${KEY_FEATURE_KIND_LABELS_VI[kf.kind] ?? kf.kind})`,
       detailEn: kf.textEn,
       mustMention: kf.mustMention,
     })),
@@ -566,12 +672,217 @@ export function compareRevisionBands(
 }
 
 // ---------------------------------------------------------------------------
-// XP Computation (W1 §4.3)
+// 3 Mini-Goals & 3 Stars Evaluator (01-GAME.md §6.3)
+// ---------------------------------------------------------------------------
+
+const CURATED_TASK2_ACADEMIC_PHRASES: readonly string[] = [
+  'while i agree',
+  'i contend',
+  'in contemporary society',
+  'transferable',
+  'digital literacy',
+  'socio-economic',
+  'by contrast',
+  'furthermore',
+  'nevertheless',
+  'consequently',
+  'on the other hand',
+  'in conclusion',
+  'mitigate',
+  'substantial',
+  'notable',
+  'significant',
+  'fundamental',
+  'compulsory',
+  'elective',
+  'analytical',
+  'disparities',
+  'sustainable',
+  'long-term',
+  'curriculum',
+  'problem-solving',
+  'crowding out',
+  'foundational',
+  'civic',
+  'accountability',
+  'measurable',
+];
+
+const CURATED_TASK1_ACADEMIC_PHRASES: readonly string[] = [
+  'overall,',
+  'in general,',
+  'accounted for',
+  'by contrast',
+  'whereas',
+  'remained',
+  'experienced a',
+  'surpassed',
+  'more than doubled',
+  'rose steadily',
+  'declined',
+  'gradually',
+  'substantially',
+  'markedly',
+  'respectively',
+  'proportion of',
+  'outpaced',
+  'peaked at',
+  'fluctuated',
+  'lagged behind',
+  'well ahead',
+  'wide gap',
+  'the highest',
+  'the lowest',
+  'expanded',
+  'trailed behind',
+];
+
+/**
+ * Chuyển ID dạng `col:literacy_digital_literacy` thành cụm tiếng Anh đọc được (`digital literacy`).
+ */
+export function parseCollocationIdToPhrase(collocationId: string): string {
+  const withoutPrefix = collocationId.replace(/^col:/, '');
+  const sepIdx = withoutPrefix.indexOf('_');
+  const raw = sepIdx >= 0 ? withoutPrefix.slice(sepIdx + 1) : withoutPrefix;
+  return raw.replace(/_/g, ' ').trim();
+}
+
+export function extractAcademicTargetPhrases(params: {
+  taskType: WritingTaskType;
+  task1Prompt?: WritingTask1Prompt | null;
+  task2Prompt?: WritingTask2Prompt | null;
+  practicedPhrases?: readonly string[];
+}): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (phrase: string) => {
+    const cleaned = phrase.trim();
+    const key = cleaned.toLowerCase();
+    if (cleaned.length < 3 || seen.has(key)) return;
+    seen.add(key);
+    out.push(cleaned);
+  };
+
+  if (params.taskType === 'task2' && params.task2Prompt) {
+    for (const id of params.task2Prompt.usefulCollocationIds) {
+      push(parseCollocationIdToPhrase(id));
+    }
+  } else if (params.taskType === 'task1' && params.task1Prompt) {
+    for (const kp of params.task1Prompt.overviewKeyPhrases ?? []) {
+      push(kp);
+    }
+  }
+
+  for (const practiced of params.practicedPhrases ?? []) {
+    push(practiced);
+  }
+
+  return out;
+}
+
+/**
+ * Đánh giá 3 mục tiêu nhỏ trong bài viết W1 (01-GAME.md §6.3):
+ * 1) "0 cụm sáo rỗng" (khi đã viết ≥ 10 từ)
+ * 2) "≥ 3 cụm từ học thuật đã rèn" (ưu tiên cụm gợi ý của đề + cụm đã lưu + vốn học thuật chuẩn)
+ * 3) "Đủ 250 từ trước 35 phút" (Task 2) / "Đủ 150 từ trước 15 phút" (Task 1)
+ */
+export function evaluateWritingMiniGoals(params: {
+  taskType: WritingTaskType;
+  essayText: string;
+  elapsedSec: number;
+  clicheMatches: readonly ClicheMatch[];
+  targetAcademicPhrases?: readonly string[];
+}): WritingMiniGoalsSummary {
+  const wc = evaluateWordCount(params.taskType, params.essayText);
+  const targetMin = STAR_TIME_TARGET_MINUTES[params.taskType];
+  const targetSec = targetMin * 60;
+  const targetWords = wc.minWords;
+
+  const targetPhrases = (params.targetAcademicPhrases ?? []).filter((p) => p.trim().length >= 3);
+  const curatedPool =
+    params.taskType === 'task1' ? CURATED_TASK1_ACADEMIC_PHRASES : CURATED_TASK2_ACADEMIC_PHRASES;
+
+  const candidatePool: string[] = [];
+  const seenCand = new Set<string>();
+  for (const p of [...targetPhrases, ...curatedPool]) {
+    const norm = p.trim().toLowerCase();
+    if (!norm || seenCand.has(norm)) continue;
+    seenCand.add(norm);
+    candidatePool.push(p.trim());
+  }
+
+  const matchedAcademicPhrases: string[] = [];
+  if (params.essayText.trim().length > 0) {
+    for (const phrase of candidatePool) {
+      const regex = buildPhraseRegex(phrase.replace(/,+$/, ''));
+      if (regex.test(params.essayText)) {
+        matchedAcademicPhrases.push(phrase);
+      }
+    }
+  }
+
+  const goalNoCliche: WritingMiniGoal = {
+    id: 'no_cliche',
+    labelVi: '0 cụm sáo rỗng',
+    detailVi:
+      wc.wordCount < 10
+        ? 'Viết ít nhất 10 từ để bắt đầu kiểm tra.'
+        : params.clicheMatches.length === 0
+          ? 'Bài viết sạch hoàn toàn cụm sáo rỗng.'
+          : `Đang có ${params.clicheMatches.length} cụm sáo rỗng cần thay.`,
+    achieved: wc.wordCount >= 10 && params.clicheMatches.length === 0,
+    progressText:
+      wc.wordCount < 10
+        ? 'Chờ gõ'
+        : params.clicheMatches.length === 0
+          ? '0 cụm'
+          : `${params.clicheMatches.length} cụm`,
+  };
+
+  const goalAcademic: WritingMiniGoal = {
+    id: 'academic_collocations',
+    labelVi: '≥ 3 cụm từ học thuật đã rèn',
+    detailVi:
+      matchedAcademicPhrases.length > 0
+        ? `Đã dùng: ${matchedAcademicPhrases.slice(0, 4).join(', ')}`
+        : 'Gợi ý: lồng cụm học thuật của đề vào mở bài và thân bài.',
+    achieved: matchedAcademicPhrases.length >= 3,
+    progressText: `${Math.min(matchedAcademicPhrases.length, 3)}/3 cụm`,
+  };
+
+  const goalWordTime: WritingMiniGoal = {
+    id: 'word_time_target',
+    labelVi: `Đủ ${targetWords} từ trước ${targetMin} phút`,
+    detailVi:
+      params.elapsedSec <= targetSec
+        ? `Hiện tại ${wc.wordCount}/${targetWords} từ · còn ${formatClock(targetSec - params.elapsedSec)} trước mốc sao.`
+        : `Đã qua mốc ${targetMin} phút (${formatClock(params.elapsedSec)}).`,
+    achieved: wc.wordCount >= targetWords && params.elapsedSec <= targetSec,
+    progressText: `${wc.wordCount}/${targetWords} từ`,
+  };
+
+  const goals: [WritingMiniGoal, WritingMiniGoal, WritingMiniGoal] = [
+    goalNoCliche,
+    goalAcademic,
+    goalWordTime,
+  ];
+  const starsEarned = goals.filter((g) => g.achieved).length;
+
+  return {
+    goals,
+    starsEarned,
+    matchedAcademicPhrases,
+    targetAcademicPhrases: targetPhrases,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// XP Computation (01-GAME.md §5 & SR-24 & PP-C5)
 // ---------------------------------------------------------------------------
 
 export function computeEssayXp(input: EssayXpInput): EssayXpBreakdown {
-  // SR-24 (Exam mode: 0 XP) & PP-C5 (retry: 0 XP)
-  if (input.mode === 'exam' || input.isRetry) {
+  // SR-24 (Exam mode: 0 XP), PP-C5 (retry: 0 XP), bài dán (>100 ký tự): 0 XP
+  if (input.mode === 'exam' || input.isRetry || input.pasted) {
     return {
       submitXp: 0,
       checklistXp: 0,
@@ -582,8 +893,16 @@ export function computeEssayXp(input: EssayXpInput): EssayXpBreakdown {
     };
   }
 
-  const submitXp = input.meetsMinimum ? 60 : 25;
+  // 01-GAME.md §5: nộp bài đủ từ & đủ thời gian không paste = +50 XP
+  const submitXp = input.meetsMinimum
+    ? input.onTime
+      ? 50
+      : 25
+    : input.onTime
+      ? 20
+      : 10;
   const checklistXp = input.checklistCompleted ? 10 : 0;
+  // Chấm Claude bản 1 +20 XP (bản sửa không cộng lặp XP chấm ở W1EssayLab)
   const gradeXp = input.claudeGraded ? 20 : 0;
   const revisionXp = Math.max(0, input.improvedRevisionsCount) * 30;
   const examBonusXp = 0;
