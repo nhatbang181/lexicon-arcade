@@ -112,7 +112,7 @@ Bạn là Reviewer <X> (A hoặc B) độc lập cho task <TASK>. Builder: <mode
 THƯ MỤC: D:\English-wt\<TASK>. CHỈ ĐỌC + CHẠY KIỂM. Chỉ tạo docs/audit-max/REVIEW-<TASK>-<X>.md và out/.
 PORT: vite <VITE+40 (A) | VITE+70 (B)>, PW <PW+40 (A) | PW+70 (B)>, PW_PREVIEW_PORT=<PREVIEW+40 (A) | PREVIEW+70 (B)>. Tắt server khi xong.
 
-ĐỌC: D:\English\docs\audit-max\goi\<TASK>-reviewer.md (cả 2 reviewer dùng cùng 1 gói). Gói là SÀN, không phải TRẦN.
+ĐỌC: D:\English\docs\audit-max\goi\<TASK>-reviewer.md (cả 2 reviewer dùng cùng 1 gói); KE-HOACH-<TASK>.md và BAO-CAO-<TASK>.md trong worktree (chỉ để biết builder nói gì, không tin số). Gói là SÀN, không phải TRẦN.
 Làm theo D:\English\docs\audit-max\prompt-reviewer.txt (đường dẫn tuyệt đối ở master: bản trong worktree có thể cũ), thay <VITE>, <PW>
 bằng port ở trên. Bổ sung:
  - ẢNH: chấm mù mở mọi ảnh shuffle-* (chấm R2, R4, R5, R6). Lưu ý `anh-goc/` chỉ có 20 route tĩnh (`today`, `hub`, `play/v1`… ở `390` dark/light, `820` dark, `1280` dark/light), KHÔNG có màn Recap hay trạng thái sau tương tác → `tron-anh.mjs` chỉ trộn các route có sẵn trong `anh-goc/`; màn Recap và ảnh sau tương tác chấm trực tiếp (không chấm mù). Soi lỗi ở thư mục -loi riêng: đọc report.json trước, mở ảnh -loi.png iPhone; khung khác chỉ mở khi report.json báo lỗi ở đó.

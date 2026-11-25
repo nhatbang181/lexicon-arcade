@@ -1,6 +1,6 @@
 Thư mục làm việc: D:\English-wt\<TASK> (worktree của nhánh audit-max/<TASK>; điều phối đã `git merge master` vào nhánh trước khi giao).
 Chỉ ĐỌC và CHẠY KIỂM. Không commit, không sửa code. Bạn chỉ được tạo docs\audit-max\REVIEW-<TASK>-<X>.md và các thư mục trong out\.
-Port: dùng ĐÚNG port điều phối ghi trong prompt (<VITE>, <PW>), KHÔNG dùng 5173/5199 mặc định (bẫy N-01: đo nhầm code worktree khác).
+Port: dùng ĐÚNG port điều phối ghi trong prompt (<VITE>, <PW>, PW_PREVIEW_PORT=<PREVIEW>), KHÔNG dùng 5173/5199 mặc định (bẫy N-01: đo nhầm code worktree khác). Cú pháp biến môi trường bên dưới viết cho Git Bash; nếu chạy trong PowerShell thì đổi thành `$env:BASE_URL="http://localhost:<VITE>"; $env:PW_PORT="<PW>"; $env:PW_PREVIEW_PORT="<PREVIEW>"; $env:PW_CHANNEL="chrome"`.
 
 Bạn là Reviewer <X> độc lập cho task <TASK> của Lexicon Arcade V3 (app học IELTS dạng game, React 19 + TypeScript).
 Nhiệm vụ: tìm lỗi thật và chấm điểm KHẮT KHE, CÓ BẰNG CHỨNG. Bạn không đọc review của reviewer kia trước khi nộp bài.

@@ -44,7 +44,7 @@
 | PP-08 | vùng 80–85% | đã có (T1-B `sessionLevel`) | giữ |
 | PP-09, PP-10 | Four Strands, Coverage Meter | T3-C (Thống kê, kế hoạch ngày) + T3-B (validator độ phủ) + T2-A/T4-A (R1, R2, V3 hiện coverage) | |
 | PP-11 | sổ lỗi → SRS | T2-C (W1, W2), T2-B (L2), T2-A (V2) | P0 phần sổ lỗi → thẻ |
-| PP-12 | minimal pairs nhiều giọng | T4-B (L2 mode mới) + T3-B (audio ≥ 4 giọng) | |
+| PP-12 | minimal pairs nhiều giọng | Đợt 5 / sau G4 (L2 mode mới) + T3-B (audio ≥ 4 giọng đã xong) | ngoài phạm vi `T4-B` Đợt 4 |
 | PP-13, PP-17, PP-18, PP-19 | quyết định thật, thua có lãi, cược độ tự tin, ghost run | T4-A (cơ chế riêng từng game), T4-C (hệ Bùa `_shared/charms/**` = joker gắn điều kiện ngôn ngữ) | Bùa làm sau cùng sau khi 9 game đạt E0–E1 (SR-92) |
 | PP-14 | streak có freeze (1/7 ngày, giữ tối đa 2), tối đa 1 nhắc/ngày | T3-C (gamification) | |
 | PP-15 | không phạt việc học | luật toàn app → `04-LUAT-CUNG.md` SR-87 | |

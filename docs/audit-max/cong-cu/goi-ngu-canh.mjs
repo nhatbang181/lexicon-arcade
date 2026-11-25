@@ -411,11 +411,19 @@ export function buildPack({ root, task, vai, themMa = [] }) {
   const planCodes = new Set();
   for (const entry of cfg.plan_files || []) {
     const rel = typeof entry === 'string' ? entry : entry.file;
-    if (typeof entry !== 'string' && entry.vai && !entry.vai.includes(vai)) continue;
+    const isRestrictedForRole = typeof entry !== 'string' && entry.vai && !entry.vai.includes(vai);
     const full = `docs/audit-max/${rel}`;
     if (!fs.existsSync(path.join(root, full))) { errors.push(`Không tìm thấy plan_files ${full}`); continue; }
-    const items = handoffItems(readRel(root, full), planKeys);
+    let items = handoffItems(readRel(root, full), planKeys);
     if (!items) continue;
+    // Với reviewer khi đọc DECISIONS.md: chỉ lấy các dòng cấp quyền file (SR-01) không chứa điểm review cũ.
+    if (isRestrictedForRole) {
+      if (!rel.endsWith('DECISIONS.md')) continue;
+      items = items
+        .split('\n')
+        .filter((l) => /^#{1,6}\s/.test(l) || (/phân quyền file|Mở rộng quyền file|sở hữu thêm|sở hữu `e2e/i.test(l) && !/\b\d\.\d{2}\b|ĐẠT|chấm mù/i.test(l)))
+        .join('\n');
+    }
     const fresh = items.split('\n').filter((l) => /^#{1,6}\s/.test(l) || !packSoFar().includes(l)).join('\n');
     if (!fresh.replace(/^#{1,6}\s.*$/gm, '').trim()) continue;
     planOut.push(`<!-- nguồn: ${full} (dòng nhắc ${planKeys.join(' / ')}) -->\n${fresh}`);

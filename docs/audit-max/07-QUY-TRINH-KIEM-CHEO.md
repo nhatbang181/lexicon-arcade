@@ -60,6 +60,7 @@ Model chỉ đọc chữ (không xem được ảnh) **không** được làm re
 | # | Màn/route | Khung + theme | Vị trí (x,y,w,h trên ảnh) | Mã luật | Mức | Mô tả | Cách sửa đề xuất |
 ## 3. Rubric (KIEM-THU §3) – mỗi điểm có 1 câu lý do dẫn TÊN ẢNH, dùng mốc 4/7/10
 | Tiêu chí | Điểm | Lý do (ảnh) |
+(ở Đợt 2 & Đợt 4: thêm bảng Rubric con 6 cột từng game theo KIEM-THU §3.3: Cơ chế ≥ 8, Độ vui ≥ 8, Sư phạm ≥ 9, Độ khó ≥ 8, Thưởng ≥ 8, Juice ≥ 9)
 ## 4. Chức năng
 (bấm thử từng mục trong KE-HOACH: còn / hỏng / mất)
 ## 5. So với tham chiếu
