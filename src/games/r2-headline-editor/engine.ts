@@ -163,11 +163,11 @@ export interface CreateHeadlineSessionOptions {
 }
 
 export const HEADING_DISTRACTOR_LABELS_VI: Record<HeadingDistractorType, string> = {
-  detail_only: 'detail_only (chỉ là chi tiết nhỏ)',
-  too_broad: 'too_broad (quá rộng so với đoạn)',
-  keyword_match: 'keyword_match (bẫy trùng từ khoá)',
-  adjacent_paragraph: 'adjacent_paragraph (ý chính của đoạn khác)',
-  opposite_stance: 'opposite_stance (ngược quan điểm đoạn)',
+  detail_only: 'Chỉ là chi tiết nhỏ',
+  too_broad: 'Quá rộng so với đoạn',
+  keyword_match: 'Bẫy trùng từ khoá',
+  adjacent_paragraph: 'Ý chính của đoạn khác',
+  opposite_stance: 'Ngược quan điểm đoạn',
 };
 
 const ABBREVIATION_ENDINGS = /(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|U\.S|U\.K|Fig|No)\.$/i;
@@ -474,9 +474,10 @@ export function scoreParagraphHeadline(params: {
     chosenHeadingKey,
     allTasks,
   );
+  const distractorLabel = HEADING_DISTRACTOR_LABELS_VI[distractorType];
   const feedbackVi = mainIdeaCorrect
-    ? `Bạn hiểu đúng ý chính, nhưng tít bạn chọn là ${distractorType}. ${whyVi}`
-    : `Bạn chọn ${chosenHeadingKey}: ${distractorType}. ${whyVi}`;
+    ? `Bạn hiểu đúng ý chính, nhưng tít bạn chọn là ${distractorLabel}. ${whyVi}`
+    : `Bạn chọn ${chosenHeadingKey} (${distractorLabel}). ${whyVi}`;
 
   return {
     qid: task.qid,
@@ -1189,7 +1190,7 @@ export function buildR2WinStatement(state: HeadlineSessionState): string {
     return `${correctCount}/${total} tít đúng, thời gian trung bình ${avgSec} giây/đoạn (mục tiêu ${state.config.targetSecPerParagraph} giây)!`;
   }
   if (keywordMatchTraps === 0 && total > 0) {
-    return `${correctCount}/${total} tít đúng · Bạn không sập bẫy keyword_match nào (0/${total})!`;
+    return `${correctCount}/${total} tít đúng · Bạn tránh sạch mọi bẫy trùng từ khoá (0/${total})!`;
   }
   const mainIdeaHits = results.filter((r) => r.mainIdeaCorrect).length;
   if (mainIdeaHits > correctCount) {

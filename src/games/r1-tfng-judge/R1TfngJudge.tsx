@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -19,14 +19,15 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import type {
   ReadingPassage,
   ReadingQuestionGroup,
   ReadingTrap,
   Span,
 } from '../../core/content/schemas';
-import { playSfx } from '../../core/audio/sfx';
+import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
+import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import {
@@ -36,6 +37,7 @@ import {
   ChoiceButton,
   EmptyState,
   KeyHint,
+  LiveCard,
   Pill,
   QuestionNav,
   RecapScreen,
@@ -46,7 +48,7 @@ import {
   type RecapMistakeItem,
   type TextSpan,
 } from '../../design/components';
-import { feedbackSlideVariants, reducedRouteVariants } from '../../design/motion';
+import { feedbackSlideVariants, reducedRouteVariants, wrongShakeVariants } from '../../design/motion';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import { ExamFrame } from '../_shared/ExamFrame';
@@ -54,6 +56,7 @@ import { PassageView, type PassageMobileTab } from '../_shared/PassageView';
 import type { GameProps } from '../registry';
 import { createProgressSaver } from './progressSaver';
 import {
+  READING_QTYPE_LABELS_VI,
   READING_TRAP_LABELS_VI,
   buildJudgeWinStatement,
   buildR1JudgeProgressSnapshot,
@@ -62,6 +65,7 @@ import {
   createJudgeRetrySession,
   createJudgeSession,
   createParaphraseSrsCard,
+  createPassageRetrySession,
   createPassageSession,
   getCurrentJudgeItem,
   getFalseVsNgStats,
@@ -449,17 +453,24 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
 // Main R1 · TFNG Judge Component
 // ---------------------------------------------------------------------------
 
-export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
-  const prefersReduced = useReducedMotion();
+export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
+  const [activeMode, setActiveMode] = useState<R1ActiveMode>(
+    mode === 'exam' ? 'passage_exam' : 'judge',
+  );
+  const isExam = mode === 'exam' || mode === 'passage_exam' || activeMode === 'passage_exam';
+  const fx = useFxTier({ examMode: isExam });
+  const prefersReduced = fx.tier === 'reduced' || fx.tier === 'exam' || isExam;
+
+  useEffect(() => {
+    sfxEngine.setExamMode(isExam);
+    return () => sfxEngine.setExamMode(false);
+  }, [isExam]);
 
   const [catalog, setCatalog] = useState<PassageCatalogItem[]>([]);
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');
   const [passage, setPassage] = useState<ReadingPassage | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [activeMode, setActiveMode] = useState<R1ActiveMode>(
-    mode === 'exam' ? 'passage_exam' : 'judge',
-  );
   const [mobileTab, setMobileTab] = useState<PassageMobileTab>('passage');
   const [clickSelectsSentence, setClickSelectsSentence] = useState(false);
   const [passageSheetOpen, setPassageSheetOpen] = useState(false);
@@ -472,6 +483,13 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
   const [gavelHitVerdict, setGavelHitVerdict] = useState<JudgeVerdict | null>(null);
   const [addedParaphraseIds, setAddedParaphraseIds] = useState<Record<string, boolean>>({});
   const [rolling30DayMatrix, setRolling30DayMatrix] = useState<ConfusionMatrix3x3 | null>(null);
+  // Con dấu "Chuẩn": theo dõi chuỗi đúng liên tiếp (bao gồm cả NOT GIVEN đạt perfect — 01-GAME §6.3)
+  const [consecutiveChuanCount, setConsecutiveChuanCount] = useState(0);
+  const [showPhanQuyetBadge, setShowPhanQuyetBadge] = useState(false);
+  const [wrongDim, setWrongDim] = useState(false);
+  const [luckyFlash, setLuckyFlash] = useState(false);
+  const statementCardRef = useRef<HTMLDivElement | null>(null);
+  const statementControls = useAnimationControls();
   const judgeSavedRef = useRef(false);
   const judgeSaverRef = useRef(
     createProgressSaver({
@@ -659,6 +677,18 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     setQuestionElapsedSec(0);
   }, [switchMode]);
 
+  const startPassageRetry = useCallback(() => {
+    if (!passageState) return;
+    const retry = createPassageRetrySession(passageState, Date.now());
+    if (!retry) {
+      switchMode('passage_training');
+      return;
+    }
+    setPassageState(retry);
+    setReviewFocusQid(null);
+    passageSavedRef.current = false;
+  }, [passageState, switchMode]);
+
   // Elapsed question stopwatch for Judge mode
   useEffect(() => {
     if (activeMode !== 'judge' || !judgeState || judgeState.finished || judgeState.lastResult) {
@@ -697,11 +727,11 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       } catch {
         setRolling30DayMatrix(judgeState.confusionMatrix);
       }
-      playSfx('sessionDone');
+      playSfx('sessionDone', { examMode: isExam });
     })();
-  }, [activeMode, judgeState, persistJudgeSnapshot]);
+  }, [activeMode, judgeState, persistJudgeSnapshot, isExam]);
 
-  // Persist Passage session when submitted
+  // Persist Passage session when submitted (B7: Exam 0 XP & 0 retryCards; G1: upsertWithCard 0 thẻ mồ côi; G4: Retry bỏ qua lưu)
   useEffect(() => {
     if (
       activeMode === 'judge' ||
@@ -714,9 +744,20 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     passageSavedRef.current = true;
     const summary = passageState.summary;
     const nowMs = passageState.submittedAt ?? Date.now();
+    const isPassageExam = passageState.mode === 'exam';
+
+    if (passageState.isRetry) {
+      playSfx('sessionDone', { examMode: isExam });
+      return;
+    }
 
     void (async () => {
       try {
+        if (!isPassageExam && summary.producedItems.length > 0) {
+          for (const item of summary.producedItems) {
+            await userItemRepo.upsertWithCard(item, 'tfng_retry', { cardSource: 'user' });
+          }
+        }
         await attemptRepo.saveSession({
           attempt: {
             gameId: 'r1',
@@ -725,14 +766,14 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             endedAt: nowMs,
             score: summary.score,
             total: summary.total,
-            xp: summary.xp,
+            xp: isPassageExam ? 0 : summary.xp,
             items: summary.grades.map((g) => ({
               itemId: g.qid,
               correct: g.scoreResult.correct,
               trapType: g.trapType,
             })),
           },
-          updatedCards: summary.retryCards,
+          updatedCards: isPassageExam ? [] : summary.retryCards,
           bandEvidence: [
             {
               skill: 'R',
@@ -748,24 +789,24 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       } catch {
         // Ignore storage errors in constrained environments
       }
-      if (passageState.mode === 'training') {
-        playSfx('sessionDone');
+      if (!isPassageExam) {
+        playSfx('sessionDone', { examMode: isExam });
       }
     })();
-  }, [activeMode, passageState]);
+  }, [activeMode, passageState, isExam]);
 
   // Judge mode handlers
   const handleSelectEvidence = useCallback(
     (span: Span) => {
       if (activeMode === 'judge') {
         setJudgeState((prev) => (prev ? selectJudgeEvidence(prev, span) : prev));
-        playSfx('highlight');
+        playSfx('highlight', { examMode: isExam });
       } else if (activeMode === 'passage_training' && passageState) {
         setPassageState((prev) => (prev ? setPassageEvidence(prev, prev.currentQid, span) : prev));
-        playSfx('highlight');
+        playSfx('highlight', { examMode: isExam });
       }
     },
-    [activeMode, passageState],
+    [activeMode, passageState, isExam],
   );
 
   const handleJudgeVerdict = useCallback(
@@ -773,7 +814,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       if (!judgeState || !canSubmitJudgeVerdict(judgeState, verdict)) return;
       // Gavel drop animation + low-pitched tap SFX (R1 §10: rate 0.85)
       setGavelHitVerdict(verdict);
-      playSfx('tap', { rate: 0.85 });
+      playSfx('tap', { rate: 0.85, examMode: isExam });
       window.setTimeout(() => setGavelHitVerdict(null), 160);
 
       const next = submitJudgeVerdict(judgeState, verdict, questionElapsedSec * 1000);
@@ -782,23 +823,73 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       void persistJudgeSnapshot(next, false);
 
       if (next.lastResult) {
-        if (next.lastResult.outcome === 'perfect') {
-          playSfx('correct');
+        const isPerfect = next.lastResult.outcome === 'perfect';
+        const anchorRect = statementCardRef.current?.getBoundingClientRect();
+        const cx = anchorRect ? anchorRect.left + anchorRect.width / 2 : window.innerWidth / 2;
+        const cy = anchorRect ? Math.max(80, anchorRect.top + 48) : 160;
+
+        if (isPerfect) {
+          const newCount = consecutiveChuanCount + 1;
+          const rate = computeComboRate(newCount);
+          playSfx('correct', { rate, examMode: isExam });
+          haptic('correct', { examMode: isExam });
+          // Highlight bằng chứng: highlight SFX + 4 tia sáng (03§3 #10; dùng statementCardRef đã mount sẵn nên không bao giờ null)
+          if (!isExam) {
+            window.setTimeout(() => {
+              playSfx('highlight', { examMode: isExam });
+            }, 80);
+            if (fx.allowParticles) {
+              emit('spark', { x: cx, y: cy, count: Math.min(fx.maxParticles, 4), examMode: isExam });
+            }
+            // Con dấu "CHUẨN" + chuỗi 5 Chuẩn liên tiếp (tính cả NOT GIVEN đạt perfect — 01-GAME §6.3)
+            setConsecutiveChuanCount(newCount);
+            if (newCount >= 5) {
+              setShowPhanQuyetBadge(true);
+              haptic('celebrate', { examMode: isExam });
+              setConsecutiveChuanCount(0);
+            }
+            const xp = next.lastResult.xpEarned ?? 0;
+            if (xp > 0 && fx.allowE1Slide) {
+              window.setTimeout(() => {
+                numberPop(`+${xp} XP`, { x: cx, y: cy - 12, colorVar: '--color-correct', examMode: isExam });
+              }, 80);
+            }
+          }
         } else if (next.lastResult.outcome === 'lucky') {
-          playSfx('reveal');
+          playSfx('reveal', { examMode: isExam });
+          if (!isExam) {
+            setConsecutiveChuanCount(0);
+            haptic('tap', { examMode: false });
+            setLuckyFlash(true);
+            window.setTimeout(() => setLuckyFlash(false), 450);
+            const xp = next.lastResult.xpEarned ?? 0;
+            if (xp > 0 && fx.allowE1Slide) {
+              numberPop(`+${xp} XP`, { x: cx, y: cy - 12, colorVar: '--color-partial', examMode: false });
+            }
+          }
         } else {
-          playSfx('wrong');
+          playSfx('wrong', { examMode: isExam });
+          haptic('wrong', { examMode: isExam });
+          // Lắc thẻ ±6px × 3 / 300ms + tối nhẹ brightness(.85) 150ms, 0 hạt, không rung body (L-7)
+          if (!isExam && fx.allowShake) {
+            void statementControls.start('wrong');
+            setWrongDim(true);
+            window.setTimeout(() => setWrongDim(false), 150);
+          }
+          if (!isExam) setConsecutiveChuanCount(0);
         }
       }
     },
-    [judgeState, questionElapsedSec, persistJudgeSnapshot],
+    [judgeState, questionElapsedSec, persistJudgeSnapshot, isExam, fx.allowParticles, fx.allowE1Slide, fx.allowShake, fx.maxParticles, consecutiveChuanCount, statementControls],
   );
 
   const handleJudgeNext = useCallback(() => {
+    setShowPhanQuyetBadge(false);
+    setLuckyFlash(false);
     setJudgeState((prev) => (prev ? nextJudgeQuestion(prev) : prev));
     setQuestionElapsedSec(0);
-    playSfx('flip');
-  }, []);
+    playSfx('flip', { examMode: isExam });
+  }, [isExam]);
 
   const handleAddParaphraseSrs = useCallback(async (suggestion: ParaphraseSuggestion) => {
     const card = createParaphraseSrsCard(suggestion);
@@ -808,8 +899,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       // Ignore storage error
     }
     setAddedParaphraseIds((prev) => ({ ...prev, [suggestion.id]: true }));
-    playSfx('tap');
-  }, []);
+    playSfx('tap', { examMode: isExam });
+  }, [isExam]);
 
   // Keyboard shortcuts for Judge mode: T/F/N (TFNG), Y/N/G (YNNG), Enter (Next)
   useEffect(() => {
@@ -925,10 +1016,11 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         ? passageState.summary?.grades.find((g) => g.qid === reviewFocusQid)
         : undefined;
 
+    const passageNum = passage.level.replace(/^P/i, '');
     return (
       <ExamFrame
-        title={`IELTS Academic Reading · ${passage.level} — ${passage.title}`}
-        subtitle={`1 passage · ${passageState.questions.length} câu hỏi · Tự nộp khi hết 20 phút`}
+        title={`IELTS Academic Reading · Bài ${passageNum} — ${passage.title}`}
+        subtitle={`1 bài đọc · ${passageState.questions.length} câu hỏi · Tự nộp khi hết 20 phút`}
         durationSec={passageState.durationSec}
         submitted={passageState.submitted}
         navItems={passageNavItems}
@@ -956,7 +1048,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
           onRemoveExamHighlight={handleRemoveExamHighlight}
           activeMobileTab={mobileTab}
           onMobileTabChange={setMobileTab}
-          passageHeading={`${passage.level} · ${passage.wordCount} từ · Chuột phải để bôi sáng`}
+          passageHeading={`Bài ${passageNum} · ${passage.wordCount} từ · Bôi chọn để đánh dấu`}
           questionTabLabel="Câu hỏi"
           questionTabBadge={`${passageState.questions.findIndex((q) => q.qid === passageState.currentQid) + 1}/${passageState.questions.length}`}
         >
@@ -968,7 +1060,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     <div className="text-xs font-semibold uppercase" style={{ color: 'var(--color-text-dim)' }}>
                       {passageState.summary.submitReason === 'timeout'
                         ? 'Hết giờ · Bài đã được tự nộp'
-                        : 'Kết quả Passage Exam'}
+                        : 'Kết quả bài thi thử'}
                     </div>
                     <div
                       className="text-3xl font-extrabold tabular-nums mt-1"
@@ -983,7 +1075,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     size="sm"
                     onClick={() => switchMode('judge')}
                   >
-                    Về Judge Mode
+                    Về chế độ Phán quyết
                   </Button>
                 </div>
                 <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
@@ -1011,7 +1103,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-bold">
                       <span>
-                        Câu {g.number} ({g.groupType})
+                        Câu {g.number} ({READING_QTYPE_LABELS_VI[g.groupType] ?? g.groupType})
                       </span>
                       <span
                         style={{
@@ -1051,7 +1143,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     className="text-xs font-medium"
                     style={{ color: 'var(--color-text-dim)' }}
                   >
-                    {activeQuestion.group.type}
+                    {READING_QTYPE_LABELS_VI[activeQuestion.group.type] ?? activeQuestion.group.type}
                   </span>
                 </div>
                 <p className="text-xs italic" style={{ color: 'var(--color-text-dim)' }}>
@@ -1123,20 +1215,24 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     );
   }
 
+  const passageNum = passage.level.replace(/^P/i, '');
+
   // -------------------------------------------------------------------------
   // Top Mode & Passage Control Bar (shared by Judge & Passage Training)
+  // Mobile gọn 2 tầng: Tầng 1 chế độ (Phán quyết | Bài luyện | Thi 20p); Tầng 2 HUD + Đổi bài cùng hàng
   // -------------------------------------------------------------------------
   const topControlBar = (
     <div
-      className="px-4 sm:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-3"
+      className="px-3 sm:px-6 py-1.5 sm:py-2.5 border-b flex flex-wrap items-center justify-between gap-1.5 sm:gap-2"
       style={{
-        backgroundColor: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
+        background:
+          'linear-gradient(135deg, color-mix(in srgb, var(--color-reading) 10%, var(--color-surface)), var(--color-surface))',
+        borderColor: 'color-mix(in srgb, var(--color-reading) 30%, var(--color-border))',
       }}
     >
-      <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 w-full sm:w-auto">
         <div
-          className="inline-flex flex-wrap items-center p-1 rounded-[var(--radius-md)] border gap-1 max-w-full"
+          className="grid grid-cols-3 sm:inline-flex items-center p-0.5 sm:p-1 rounded-[var(--radius-md)] border gap-1 w-full sm:w-auto"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -1148,9 +1244,10 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             type="button"
             role="tab"
             aria-selected={activeMode === 'judge'}
+            aria-label="Judge Mode · Phán quyết"
             onClick={() => switchMode('judge')}
             data-testid="r1-mode-judge"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-3 py-1 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
             style={{
               backgroundColor:
                 activeMode === 'judge' ? 'var(--color-reading)' : 'transparent',
@@ -1158,16 +1255,17 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 activeMode === 'judge' ? 'var(--color-bg)' : 'var(--color-text-dim)',
             }}
           >
-            <Gavel className="w-3.5 h-3.5" />
-            <span>Judge Mode</span>
+            <Gavel className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span>Phán quyết</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={activeMode === 'passage_training'}
+            aria-label="Passage Mode · Bài luyện"
             onClick={() => switchMode('passage_training')}
             data-testid="r1-mode-passage-training"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-3 py-1 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
             style={{
               backgroundColor:
                 activeMode === 'passage_training' ? 'var(--color-reading)' : 'transparent',
@@ -1175,32 +1273,33 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 activeMode === 'passage_training' ? 'var(--color-bg)' : 'var(--color-text-dim)',
             }}
           >
-            <BookOpenText className="w-3.5 h-3.5" />
-            <span>Passage (Luyện)</span>
+            <BookOpenText className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span>Bài luyện</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={false}
+            aria-label="Passage Exam (20p) · Thi 20p"
             onClick={() => switchMode('passage_exam')}
             data-testid="r1-mode-passage-exam"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-3 py-1 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
             style={{
               backgroundColor: 'transparent',
               color: 'var(--color-text-dim)',
             }}
           >
-            <FileCheck2 className="w-3.5 h-3.5" />
-            <span>Passage Exam (20p)</span>
+            <FileCheck2 className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span>Thi 20p</span>
           </button>
         </div>
 
-        {/* Passage picker button + Sheet (thay <select> gốc để đạt D3 44px & D10) */}
+        {/* Passage picker trên desktop (mobile dùng nút gọn cùng hàng HUD để giảm chiều cao đầu trang) */}
         <button
           type="button"
           onClick={() => setPassageSheetOpen(true)}
           data-testid="r1-passage-select"
-          className="w-full sm:w-auto min-w-0 max-w-full sm:max-w-[340px] inline-flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
+          className="hidden sm:inline-flex flex-none min-w-0 max-w-[300px] items-center justify-between gap-2 min-h-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -1209,7 +1308,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         >
           <span className="sr-only">Chọn bài đọc: </span>
           <span className="truncate min-w-0">
-            [{passage.level}] {passage.title}
+            [Bài {passageNum}] {passage.title}
           </span>
           <span className="shrink-0" style={{ color: 'var(--color-text-dim)' }}>
             Đổi bài
@@ -1243,7 +1342,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                   }}
                 >
                   <div className="text-sm font-semibold">
-                    [{c.level}] {c.title}
+                    [Bài {c.level.replace(/^P/i, '')}] {c.title}
                   </div>
                   <div className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                     {c.questionCount} câu · {c.wordCount} từ
@@ -1255,45 +1354,133 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         </Sheet>
       </div>
 
-      {/* Live Judge HUD */}
+      {/* Live Judge HUD (+ nút Đổi bài gọn cùng hàng trên mobile) */}
       {activeMode === 'judge' && judgeState && !judgeState.finished && (
-        <div className="flex flex-wrap items-center gap-2.5 text-xs" style={{ fontFamily: 'var(--font-mono)' }}>
-          <Pill tone="reading">
-            {judgeState.currentIndex + 1}/{judgeState.items.length}
-          </Pill>
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-sm)] border tabular-nums font-semibold"
+        <div className="flex items-center justify-between sm:justify-start gap-2 text-xs w-full sm:w-auto" style={{ fontFamily: 'var(--font-mono)' }}>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+            <style>{'@keyframes r1-judge-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'}</style>
+            {/* Huy hiệu Fluent 3D R1 — tín hiệu sống ngoài vùng chữ (J9, tắt Exam per B7) */}
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/r1.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 object-contain"
+              style={{
+                animation: !isExam && !prefersReduced ? 'r1-judge-float 2.6s ease-in-out infinite' : 'none',
+              }}
+            />
+            <Pill tone="reading">
+              {judgeState.currentIndex + 1}/{judgeState.items.length}
+            </Pill>
+            <span
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border tabular-nums font-semibold"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor:
+                  judgeState.difficulty.warnOverSec &&
+                  questionElapsedSec > judgeState.difficulty.warnOverSec
+                    ? 'var(--color-wrong)'
+                    : 'var(--color-border)',
+                color:
+                  judgeState.difficulty.warnOverSec &&
+                  questionElapsedSec > judgeState.difficulty.warnOverSec
+                    ? 'var(--color-wrong)'
+                    : judgeState.difficulty.targetSecPerQuestion &&
+                        questionElapsedSec > judgeState.difficulty.targetSecPerQuestion
+                      ? 'var(--color-partial)'
+                      : 'var(--color-text)',
+              }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-7 h-7 sm:w-8 sm:h-8 -my-1.5 shrink-0 object-contain"
+              />
+              <span>{formatSeconds(questionElapsedSec)}</span>
+            </span>
+            <span
+              className="inline-flex items-center gap-1 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)]"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                color: 'var(--color-correct)',
+              }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-7 h-7 sm:w-8 sm:h-8 -my-1.5 shrink-0 object-contain"
+              />
+              +{judgeState.totalXp} XP
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPassageSheetOpen(true)}
+            className="sm:hidden inline-flex items-center justify-center min-h-[44px] px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
             style={{
+              fontFamily: 'var(--font-sans)',
               backgroundColor: 'var(--color-surface-2)',
-              borderColor:
-                judgeState.difficulty.warnOverSec &&
-                questionElapsedSec > judgeState.difficulty.warnOverSec
-                  ? 'var(--color-wrong)'
-                  : 'var(--color-border)',
-              color:
-                judgeState.difficulty.warnOverSec &&
-                questionElapsedSec > judgeState.difficulty.warnOverSec
-                  ? 'var(--color-wrong)'
-                  : judgeState.difficulty.targetSecPerQuestion &&
-                      questionElapsedSec > judgeState.difficulty.targetSecPerQuestion
-                    ? 'var(--color-partial)'
-                    : 'var(--color-text)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text)',
             }}
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>{formatSeconds(questionElapsedSec)}</span>
-          </span>
-          <span
-            className="font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)]"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
-              color: 'var(--color-correct)',
-            }}
-          >
-            +{judgeState.totalXp} XP
-          </span>
+            Đổi bài
+          </button>
         </div>
       )}
+      {activeMode === 'passage_training' && (
+        <div className="sm:hidden flex items-center justify-between gap-2 w-full">
+          <span className="text-xs font-medium truncate" style={{ color: 'var(--color-text-dim)' }}>
+            Bài {passageNum}: {passage.title}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPassageSheetOpen(true)}
+            className="inline-flex items-center justify-center min-h-[44px] px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text)',
+            }}
+          >
+            Đổi bài
+          </button>
+        </div>
+      )}
+        {/* R1 Scales SVG — Can Can Cong Ly & Bua Tham Phan (R4 minh hoa) */}
+        <svg
+          aria-hidden="true"
+          className="hidden sm:block shrink-0 ml-auto"
+          width="120" height="60"
+          viewBox="0 0 120 60"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ opacity: isExam ? 0.4 : 1 }}
+        >
+          <line x1="60" y1="10" x2="60" y2="52" stroke="var(--color-text-dim)" strokeWidth="2" />
+          <line x1="20" y1="22" x2="100" y2="22" stroke="var(--color-text)" strokeWidth="2" strokeLinecap="round" />
+          <line x1="28" y1="22" x2="28" y2="38" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <line x1="36" y1="22" x2="36" y2="34" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <ellipse cx="32" cy="40" rx="12" ry="4" fill="color-mix(in srgb, var(--color-reading) 30%, transparent)" stroke="var(--color-reading)" strokeWidth="1.5" />
+          <line x1="84" y1="22" x2="84" y2="30" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <line x1="92" y1="22" x2="92" y2="34" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <ellipse cx="88" cy="36" rx="12" ry="4" fill="color-mix(in srgb, var(--color-wrong) 20%, transparent)" stroke="var(--color-wrong)" strokeWidth="1.5" />
+          <ellipse cx="60" cy="54" rx="14" ry="4" fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth="1" />
+          <rect x="96" y="6" width="4" height="10" rx="1" fill="var(--color-text)" />
+          <rect x="94" y="4" width="8" height="5" rx="1" fill="var(--color-text)" />
+          <line x1="98" y1="16" x2="98" y2="22" stroke="var(--color-text-dim)" strokeWidth="2" />
+        </svg>
     </div>
   );
 
@@ -1328,21 +1515,49 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         {topControlBar}
         <div className="flex-1 p-4 sm:p-5 max-w-[1440px] w-full mx-auto space-y-4">
           {!passageState.submitted && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer" style={{ color: 'var(--color-text-dim)' }}>
-                <input
-                  type="checkbox"
-                  checked={passageRequireEvidence}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {passageState.isRetry && <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>}
+                {/* D10: nút switch tuỳ biến theo token, vùng chạm ≥ 44px thay cho <input type="checkbox"> gốc */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={passageRequireEvidence}
+                  data-testid="r1-require-evidence-toggle"
+                  onClick={() => {
+                    const checked = !passageRequireEvidence;
                     setPassageRequireEvidence(checked);
                     setPassageState((prev) =>
                       prev ? { ...prev, requireEvidence: checked } : prev,
                     );
                   }}
-                />
-                <span>Yêu cầu trình vật chứng cho mọi câu (Training)</span>
-              </label>
+                  className="inline-flex items-center gap-2.5 min-h-[44px] px-3 py-1.5 rounded-[var(--radius-md)] border text-xs font-medium cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: passageRequireEvidence
+                      ? 'color-mix(in srgb, var(--color-reading) 12%, var(--color-surface-2))'
+                      : 'var(--color-surface-2)',
+                    borderColor: passageRequireEvidence ? 'var(--color-reading)' : 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="relative inline-flex items-center w-9 h-5 rounded-full transition-colors shrink-0"
+                    style={{
+                      backgroundColor: passageRequireEvidence ? 'var(--color-reading)' : 'var(--color-border)',
+                    }}
+                  >
+                    <span
+                      className="inline-block w-3.5 h-3.5 rounded-full transition-transform"
+                      style={{
+                        backgroundColor: 'var(--color-surface)',
+                        transform: passageRequireEvidence ? 'translateX(18px)' : 'translateX(3px)',
+                      }}
+                    />
+                  </span>
+                  <span>Bắt buộc bôi vật chứng cho mọi câu</span>
+                </button>
+              </div>
               <Button
                 variant="primary"
                 skill="reading"
@@ -1370,7 +1585,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             onToggleClickSelectsSentence={setClickSelectsSentence}
             activeMobileTab={mobileTab}
             onMobileTabChange={setMobileTab}
-            passageHeading={`PASSAGE TRAINING · ${passage.level} (${passage.wordCount} từ)`}
+            passageHeading={`Luyện cả bài · Bài ${passageNum} (${passage.wordCount} từ)`}
           >
             {passageState.submitted && passageState.summary ? (
               <div className="space-y-4">
@@ -1384,6 +1599,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                       ((passageState.submittedAt ?? Date.now()) - passageState.startedAt) / 1000,
                     ),
                   )}
+                  correctCount={passageState.summary.score}
+                  mascotSay={`Hoàn thành ${passageState.summary.score}/${passageState.summary.total} câu (Band ≈ ${passageState.summary.estimatedBand.toFixed(1)}).`}
                   winStatement={`Band Reading ước lượng phiên này: ${passageState.summary.estimatedBand.toFixed(1)} (${Math.round(passageState.summary.accuracy * 100)}% chính xác).`}
                   mistakes={passageState.summary.grades
                     .filter((g) => !g.scoreResult.correct)
@@ -1394,7 +1611,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                       correctAnswer: g.expectedAnswer,
                       note: g.explanationVi,
                     }))}
-                  onRetryMistakes={() => switchMode('passage_training')}
+                  onRetryMistakes={startPassageRetry}
                   onGoToday={() => onExit(passageState.summary)}
                 />
 
@@ -1408,7 +1625,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                         key={g.qid}
                         type="button"
                         onClick={() => setReviewFocusQid(g.qid)}
-                        className="px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer"
                         style={{
                           fontFamily: 'var(--font-mono)',
                           borderColor: g.scoreResult.correct
@@ -1437,7 +1654,9 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     <Pill tone="reading">
                       Câu {activeQuestion.number}/{passageState.questions.length}
                     </Pill>
-                    <Pill tone="neutral">{activeQuestion.group.type}</Pill>
+                    <Pill tone="neutral">
+                      {READING_QTYPE_LABELS_VI[activeQuestion.group.type] ?? activeQuestion.group.type}
+                    </Pill>
                   </div>
                   <p className="text-xs italic" style={{ color: 'var(--color-text-dim)' }}>
                     {activeQuestion.group.instructions}
@@ -1535,19 +1754,34 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         <div className="max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5" data-testid="r1-judge-recap">
           <RecapScreen
             scoreLabel={`${perfectCount}/${total} chuẩn`}
-            xpEarned={judgeState.totalXp}
+            xpEarned={isExam ? 0 : judgeState.totalXp}
             winStatement={buildJudgeWinStatement(judgeState)}
             accuracyPercent={accuracyPercent}
             durationSec={durationSec}
+            correctCount={correctCount}
+            examMode={isExam}
+            bonusLabel={!isExam && perfectCount === total ? '🔏 Toàn phán quyết chuẩn!' : undefined}
+            mascotSay={
+              accuracyPercent === 100
+                ? `Phán quyết sắc bén! Chuẩn ${perfectCount}/${total} câu (${accuracyPercent}%).`
+                : accuracyPercent >= 80
+                  ? `Phán quyết chắc tay! Đạt ${perfectCount}/${total} chuẩn (${correctCount}/${total} đúng).`
+                  : accuracyPercent >= 60
+                    ? `Đúng ${correctCount}/${total} câu (${perfectCount} chuẩn) — soi kỹ vật chứng thêm chút nhé.`
+                    : `Mới đúng ${correctCount}/${total} câu — luyện lại để tránh bẫy TFNG nhé.`
+            }
             mistakes={mistakes}
             onRetryMistakes={startJudgeRetry}
+            nextTask={nextTask}
+            onNextTask={onNextTask}
+            autoCelebrate={!isExam && accuracyPercent >= 80}
             onGoToday={() =>
               onExit({
                 gameId: 'r1',
                 mode: 'training',
                 score: correctCount,
                 total,
-                xp: judgeState.totalXp,
+                xp: isExam ? 0 : judgeState.totalXp,
               })
             }
           />
@@ -1573,7 +1807,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
               <div className="flex flex-wrap gap-2">
                 {trapEntries.map(([trap, stat]) => (
                   <Pill key={trap} tone={stat.wrong > 0 ? 'wrong' : 'correct'}>
-                    {trap}: đúng {stat.total - stat.wrong}/{stat.total}
+                    {READING_TRAP_LABELS_VI[trap] ?? trap}: đúng {stat.total - stat.wrong}/{stat.total}
                   </Pill>
                 ))}
               </div>
@@ -1610,7 +1844,53 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     <div className="min-h-[calc(100vh-56px)] flex flex-col">
       {topControlBar}
 
-      <div className="flex-1 p-4 sm:p-5 max-w-[1440px] w-full mx-auto">
+      {/* Dải tóm tắt Lời khai ngay đầu màn mobile (<900px) khi đang xem Bài đọc → nhìn vào thấy ngay cấu trúc Phiên Toà */}
+      {mobileTab === 'passage' && (
+        <div className="min-[900px]:hidden px-3 pt-2">
+          <div
+            className="px-3 py-2 rounded-[var(--radius-md)] border flex items-center justify-between gap-2.5"
+            style={{
+              background:
+                'linear-gradient(135deg, color-mix(in srgb, var(--color-reading) 12%, var(--color-surface)), var(--color-surface))',
+              borderColor: 'color-mix(in srgb, var(--color-reading) 45%, var(--color-border))',
+            }}
+            data-testid="r1-mobile-docket-strip"
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/shield.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={28}
+              height={28}
+              className="w-7 h-7 shrink-0 object-contain"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-reading)' }}>
+                Lời khai #{currentItem.question.number} · {currentItem.groupType === 'tfng' ? 'T / F / NG' : 'Y / N / NG'}
+              </div>
+              <p className="text-xs font-medium leading-snug line-clamp-2 mt-0.5" style={{ color: 'var(--color-text)' }}>
+                “{currentItem.question.prompt}”
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileTab('question')}
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer shrink-0"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-reading) 16%, var(--color-surface-2))',
+                borderColor: 'var(--color-reading)',
+                color: 'var(--color-reading)',
+              }}
+            >
+              <span>Tuyên án</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 px-3 py-2 sm:p-5 max-w-[1440px] w-full mx-auto">
         <PassageView
           passage={passage}
           highlighterMode={lastResult ? 'readonly' : 'evidence'}
@@ -1624,16 +1904,54 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
           onToggleClickSelectsSentence={setClickSelectsSentence}
           activeMobileTab={mobileTab}
           onMobileTabChange={setMobileTab}
-          passageHeading={`HỒ SƠ (Passage ${passage.level})`}
+          passageHeading={`Hồ sơ · Bài ${passageNum}`}
           questionTabLabel="Lời khai"
           questionTabBadge={`${judgeState.currentIndex + 1}/${judgeState.items.length}`}
         >
-          <div className="space-y-4">
-            {/* Statement ("LỜI KHAI") Card */}
-            <Card skillAccent="reading" padding="md" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-3 sm:space-y-4">
+            {/* Statement ("LỜI KHAI") Card — bỏ padding kép trong LiveCard để gọn trên 375×667 */}
+            <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
+            <motion.div
+              ref={statementCardRef}
+              variants={prefersReduced ? undefined : wrongShakeVariants}
+              animate={statementControls}
+              className="space-y-2.5 sm:space-y-4 rounded-[var(--radius-md)] transition-[filter,box-shadow] duration-200"
+              style={{
+                filter: wrongDim ? 'brightness(0.85)' : undefined,
+                boxShadow: luckyFlash
+                  ? '0 0 0 2px var(--color-partial), 0 0 18px color-mix(in srgb, var(--color-partial) 35%, transparent)'
+                  : undefined,
+              }}
+            >
+              {/* Huy hiệu "Phán quyết sắc bén" đặt nội tuyến trong thẻ Lời khai (không fixed đè tab, tự xoá khi đổi câu) */}
+              {!isExam && showPhanQuyetBadge && (
+                <div
+                  className="px-3 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-bold flex items-center gap-2"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--color-correct) 16%, var(--color-surface))',
+                    borderColor: 'var(--color-correct)',
+                    color: 'var(--color-correct)',
+                  }}
+                  role="status"
+                  aria-live="assertive"
+                  data-testid="r1-phan-quyet-badge"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>Phán quyết sắc bén! 5 Chuẩn liên tiếp</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                 <div className="flex items-center gap-2">
-                  <Scale className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/shield.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 shrink-0 object-contain"
+                  />
                   <span
                     className="text-xs font-bold uppercase tracking-wider"
                     style={{ color: 'var(--color-reading)' }}
@@ -1648,8 +1966,9 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 </Pill>
               </div>
 
+              {/* D4 ≥ 17px cho chữ nội dung học; line-clamp đặt trên <span> con không padding (SR-45, không kèm display:block) */}
               <blockquote
-                className="text-lg sm:text-xl font-medium leading-snug p-4 rounded-[var(--radius-md)] border"
+                className="text-[17px] sm:text-xl font-medium leading-snug p-2.5 sm:p-4 rounded-[var(--radius-md)] border"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -1657,24 +1976,28 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 }}
                 data-testid="r1-judge-statement"
               >
-                “{currentItem.question.prompt}”
+                <span className={lastResult ? 'line-clamp-2 sm:line-clamp-none' : 'block'}>
+                  “{currentItem.question.prompt}”
+                </span>
               </blockquote>
 
               {/* STEP ①: PRESENT EVIDENCE */}
-              <div className="space-y-2.5">
+              <div className={`space-y-1.5 sm:space-y-2.5 ${lastResult ? 'hidden sm:block' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
-                    ① Trình vật chứng (Bắt buộc)
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
+                      ① Trình vật chứng
+                    </span>
+                  </div>
                   {judgeState.difficulty.allowParagraphHint && !lastResult && !judgeState.hintUsedForCurrent && (
                     <button
                       type="button"
                       onClick={() => {
                         setJudgeState((prev) => (prev ? useJudgeParagraphHint(prev) : prev));
-                        playSfx('tap');
+                        playSfx('tap', { examMode: isExam });
                       }}
                       data-testid="r1-hint-para-btn"
-                      className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-medium px-3 py-2 rounded border cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] text-xs font-medium px-2.5 py-1.5 rounded border cursor-pointer"
                       style={{
                         backgroundColor: 'var(--color-surface-2)',
                         borderColor: 'var(--color-border)',
@@ -1689,7 +2012,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
 
                 {judgeState.selectedSpan ? (
                   <div
-                    className="p-3 rounded-[var(--radius-md)] border flex items-start justify-between gap-2 text-sm"
+                    className="p-2.5 sm:p-3 rounded-[var(--radius-md)] border flex items-start justify-between gap-2 text-xs sm:text-sm"
                     style={{
                       backgroundColor: 'color-mix(in srgb, var(--color-info) 14%, var(--color-surface))',
                       borderColor: 'var(--color-info)',
@@ -1701,7 +2024,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                       <div className="text-xs font-semibold" style={{ color: 'var(--color-info)' }}>
                         Vật chứng đã trình · Đoạn {judgeState.selectedSpan.paragraph}
                       </div>
-                      <p className="italic text-xs sm:text-sm line-clamp-3">
+                      <p className="italic text-xs sm:text-sm line-clamp-2 sm:line-clamp-3">
                         “{judgeState.selectedSpan.quote}”
                       </p>
                     </div>
@@ -1709,7 +2032,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                       <button
                         type="button"
                         onClick={() => setJudgeState((prev) => (prev ? selectJudgeEvidence(prev, null) : prev))}
-                        className="p-1 rounded cursor-pointer shrink-0"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded cursor-pointer shrink-0"
                         style={{ color: 'var(--color-text-dim)' }}
                         aria-label="Xoá vật chứng đã chọn"
                       >
@@ -1719,7 +2042,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                   </div>
                 ) : (
                   <div
-                    className="p-3 rounded-[var(--radius-md)] border border-dashed text-xs leading-relaxed flex items-center gap-2"
+                    className={`${judgeState.noDirectInfo ? 'flex' : 'hidden sm:flex'} p-2.5 sm:p-3 rounded-[var(--radius-md)] border border-dashed text-xs leading-relaxed items-center gap-2`}
                     style={{
                       borderColor: judgeState.noDirectInfo ? 'var(--color-partial)' : 'var(--color-border)',
                       backgroundColor: judgeState.noDirectInfo
@@ -1731,7 +2054,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     <HelpCircle className="w-4 h-4 shrink-0" />
                     <span>
                       {judgeState.noDirectInfo
-                        ? 'Đã chọn "Không tìm thấy thông tin trực tiếp" — chỉ được tuyên FALSE/NO hoặc NOT GIVEN.'
+                        ? 'Đã chọn "Không có thông tin trực tiếp" — chỉ được tuyên FALSE/NO hoặc NOT GIVEN.'
                         : 'Bôi đen câu làm bằng chứng trong hồ sơ bên trái (hoặc bật "Chọn câu" để chạm chọn cả câu).'}
                     </span>
                   </div>
@@ -1742,11 +2065,11 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     type="button"
                     onClick={() => {
                       setJudgeState((prev) => (prev ? toggleJudgeNoDirectInfo(prev) : prev));
-                      playSfx('tap');
+                      playSfx('tap', { examMode: isExam });
                     }}
                     aria-pressed={judgeState.noDirectInfo}
                     data-testid="r1-no-direct-info-btn"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     style={{
                       backgroundColor: judgeState.noDirectInfo
                         ? 'color-mix(in srgb, var(--color-partial) 18%, var(--color-surface))'
@@ -1757,26 +2080,26 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                       color: 'var(--color-text)',
                     }}
                   >
-                    <SearchX className="w-4 h-4" />
+                    <SearchX className="w-4 h-4 shrink-0" />
                     <span>Không tìm thấy thông tin trực tiếp trong bài</span>
                   </button>
                 )}
               </div>
 
               {/* STEP ②: VERDICT (Gavel animation scale 1 -> 0.92 -> 1, 0.12s) */}
-              <div className="space-y-2.5 pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
+              <div className="space-y-1.5 sm:space-y-2.5 pt-1.5 sm:pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
                     ② Tuyên án
                   </span>
                   {!evidenceReady && !lastResult && (
                     <span className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
-                      Hoàn thành bước ① để mở khoá
+                      Chọn bước ① để mở khoá
                     </span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {verdictOptions.map((opt) => {
                     const allowed = canSubmitJudgeVerdict(judgeState, opt.verdict);
                     const isGavelAnimating = gavelHitVerdict === opt.verdict && !prefersReduced;
@@ -1813,20 +2136,23 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                         transition={{ duration: 0.12 }}
                         onClick={() => handleJudgeVerdict(opt.verdict)}
                         data-testid={`r1-verdict-${opt.verdict.replace(/\s+/g, '_')}`}
-                        className="min-h-[48px] px-2.5 py-2.5 rounded-[var(--radius-md)] border text-xs sm:text-sm font-bold flex flex-col items-center justify-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        className="min-h-[44px] sm:min-h-[48px] px-1.5 sm:px-2.5 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-bold flex flex-col items-center justify-center gap-0.5 sm:gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                         style={{ backgroundColor: bg, borderColor: border, color }}
                       >
-                        <div className="inline-flex items-center gap-1.5">
-                          <Gavel className="w-3.5 h-3.5 shrink-0" />
+                        <div className="inline-flex items-center gap-1">
+                          <Gavel className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
                           <span>{opt.label}</span>
                         </div>
-                        <KeyHint keyName={opt.hotkey} />
+                        <span className="hidden sm:inline-flex">
+                          <KeyHint keyName={opt.hotkey} />
+                        </span>
                       </motion.button>
                     );
                   })}
                 </div>
               </div>
-            </Card>
+            </motion.div>
+            </LiveCard>
 
             {/* JUDGE FEEDBACK PANEL (quote bôi vàng + trapType pill + steps + explanationVi + paraphrase SRS) */}
             <AnimatePresence>
@@ -1885,17 +2211,34 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     >
                       +{lastResult.xpEarned} XP
                     </Pill>
+                    {/* Con dấu đỏ "CHUẨN" (đóng dấu scale 1.4 -> 1, rotate -8°, tính cả NOT GIVEN đạt perfect — 01-GAME §6.3) */}
+                    {!isExam && lastResult.outcome === 'perfect' && (
+                      <motion.span
+                        key={`stamp-${lastResult.qid}`}
+                        data-testid="r1-chuan-stamp"
+                        initial={prefersReduced ? { opacity: 1, rotate: -8, scale: 1 } : { opacity: 0, scale: 1.4, rotate: -14 }}
+                        animate={{ opacity: 1, scale: 1, rotate: -8 }}
+                        transition={{ duration: 0.24, ease: 'easeOut' }}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border-2 text-xs font-extrabold uppercase tracking-widest select-none"
+                        style={{
+                          borderColor: 'var(--color-wrong)',
+                          color: 'var(--color-wrong)',
+                          backgroundColor: 'color-mix(in srgb, var(--color-wrong) 10%, transparent)',
+                        }}
+                        aria-label="Con dấu Chuẩn"
+                        title="Phán quyết chuẩn!"
+                      >
+                        CHUẨN
+                      </motion.span>
+                    )}
                   </div>
 
                   {/* trapType pill */}
                   {lastResult.trapType && (
                     <div className="flex flex-wrap items-center gap-2">
                       <Pill tone="partial" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
-                        Bẫy: {lastResult.trapType}
-                      </Pill>
-                      <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                         {READING_TRAP_LABELS_VI[lastResult.trapType]}
-                      </span>
+                      </Pill>
                     </div>
                   )}
 
@@ -1957,7 +2300,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     <div className="space-y-1.5">
                       <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--color-info)' }}>
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Cụm paraphrase đáng nhớ (thêm vào SRS):</span>
+                        <span>Cụm paraphrase đáng nhớ (lưu ôn tập):</span>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {lastResult.paraphraseSuggestions.map((s) => {
@@ -1969,7 +2312,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                               disabled={added}
                               onClick={() => void handleAddParaphraseSrs(s)}
                               data-testid={`add-para-srs-${s.id}`}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs cursor-pointer disabled:opacity-75"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs cursor-pointer disabled:opacity-75"
                               style={{
                                 backgroundColor: added
                                   ? 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))'
@@ -1999,12 +2342,12 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     </div>
                   )}
 
-                  {/* Retry card notice */}
+                  {/* Retry card notice (D7: không in mã kỹ thuật tfng:p1_...) */}
                   {lastResult.retryCard && (
                     <div className="text-xs flex items-center gap-1.5" style={{ color: 'var(--color-text-dim)' }}>
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="w-3 h-3 shrink-0" />
                       <span>
-                        Đã tạo thẻ ôn lại <code style={{ fontFamily: 'var(--font-mono)' }}>{lastResult.retryCard.itemId}</code> (tự nghỉ sau 3 lần ôn đúng).
+                        Đã lưu câu này vào lịch ôn tập (tự nghỉ sau 3 lần ôn đúng).
                       </span>
                     </div>
                   )}

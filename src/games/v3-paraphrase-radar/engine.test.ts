@@ -271,8 +271,39 @@ describe('V3 · Paraphrase Radar Engine', () => {
     expect(events[0]).toMatchObject({ type: 'session_completed' });
     expect(computeAvgResponseSec(finished.responseTimesMs)).toBe(10);
     const win = formatV3WinStatement(finished);
-    expect(win).toContain('decoy keyword_echo');
+    expect(win).toContain('bẫy lặp từ khoá');
     expect(win).toContain('10.0s');
     expect(win).toContain('(lần trước 9.4s)');
+  });
+
+  it('13. Bet differentiation: "Thử" keeps half combo on wrong, "Chắc" multiplies XP ×1.5 on right and resets combo to 0 on wrong (01-GAME §6.3)', () => {
+    let state = createV3Session({
+      mode: 'training',
+      level: 3,
+      allItems: V3_FIXTURE_PARAPHRASES,
+      seed: 'bet-diff',
+    });
+
+    // Build combo to 4
+    for (let i = 0; i < 4; i++) {
+      const it = state.items[state.currentIndex];
+      state = submitV3Round(state, {
+        selectedSpan: it.relation === 'equivalent' ? it.target : null,
+        selectedNotInPassage: it.relation === 'not_equivalent',
+        elapsedMs: 5000,
+        betChoice: 'sure',
+      }).state;
+      state = nextV3Round(state).state;
+    }
+    expect(state.combo).toBe(4);
+
+    // Round 5: wrong with "Thử" ('try') -> preserves half combo (floor(4/2) = 2)
+    const afterTryWrong = submitV3Round(state, { timedOut: true, elapsedMs: 20000, betChoice: 'try' }).state;
+    expect(afterTryWrong.combo).toBe(2);
+
+    // Round 6: wrong with "Chắc" ('sure') -> resets combo to 0
+    const r6State = nextV3Round(afterTryWrong).state;
+    const afterSureWrong = submitV3Round(r6State, { timedOut: true, elapsedMs: 20000, betChoice: 'sure' }).state;
+    expect(afterSureWrong.combo).toBe(0);
   });
 });

@@ -23,10 +23,10 @@ export const V3_TARGET_PASS_IOU = 0.5;
 export const V3_TARGET_PARTIAL_IOU = 0.2;
 export const V3_DECOY_HIT_IOU = 0.35;
 
-/** Hệ số combo chung (×1 / ×2 từ 5 đúng liền / ×3 từ 10 đúng liền, V3-7). */
-export function getV3ComboMultiplier(combo: number): 1 | 2 | 3 {
-  if (combo >= 10) return 3;
-  if (combo >= 5) return 2;
+/** Hệ số combo chung (×1 / ×1,5 từ 5 đúng liền / ×2 từ 10 đúng liền, trần ×2 theo 01-GAME §5). */
+export function getV3ComboMultiplier(combo: number): 1 | 1.5 | 2 {
+  if (combo >= 10) return 2;
+  if (combo >= 5) return 1.5;
   return 1;
 }
 
@@ -436,7 +436,7 @@ export function scoreParaphraseSelection(
         iou: 1,
         speedMultiplier,
         xpEarned: Math.round(V3_BASE_XP * speedMultiplier),
-        headlineVi: `✓ Chính xác! Không có ý tương đương trong đoạn (L4 · x${speedMultiplier})`,
+        headlineVi: `✓ Chính xác! Không có ý tương đương trong đoạn (x${speedMultiplier})`,
         explanationVi: item.explanationVi,
       };
     }
@@ -465,7 +465,7 @@ export function scoreParaphraseSelection(
           matchedDecoyText: decoy.text,
           decoyWhyVi: decoy.whyVi,
           trapType: 'keyword_echo',
-          headlineVi: `✗ “${decoy.text}” là bẫy keyword_echo!`,
+          headlineVi: `✗ “${decoy.text}” là bẫy lặp từ khoá!`,
           explanationVi: `${decoy.whyVi} — ${item.explanationVi}`,
         };
       }
@@ -519,7 +519,7 @@ export function scoreParaphraseSelection(
       iou: targetIoU,
       speedMultiplier,
       xpEarned: Math.round(V3_BASE_XP * speedMultiplier),
-      headlineVi: `✓ “${item.questionPhrase}” ↔ “${item.target.text}” (L${item.level})`,
+      headlineVi: `✓ “${item.questionPhrase}” ↔ “${item.target.text}”`,
       explanationVi: item.explanationVi,
     };
   }
@@ -537,7 +537,7 @@ export function scoreParaphraseSelection(
       matchedDecoyText: decoy.text,
       decoyWhyVi: decoy.whyVi,
       trapType: 'keyword_echo',
-      headlineVi: `✗ “${decoy.text}” → bẫy keyword_echo`,
+      headlineVi: `✗ “${decoy.text}” → bẫy lặp từ khoá`,
       explanationVi: `${decoy.whyVi} Đáp án đúng: “${item.target.text}”.`,
     };
   }
@@ -553,7 +553,7 @@ export function scoreParaphraseSelection(
       speedMultiplier,
       xpEarned: halfXp,
       tooWideWarning,
-      headlineVi: `Gần đúng (IoU ${Math.round(targetIoU * 100)}%, +${halfXp} XP)`,
+      headlineVi: `Gần đúng (khớp ${Math.round(targetIoU * 100)}%, +${halfXp} XP)`,
       explanationVi: tooWideWarning
         ? `${tooWideWarning} Cụm chuẩn: “${item.target.text}”. ${item.explanationVi}`
         : `Cụm chuẩn: “${item.target.text}”. ${item.explanationVi}`,
@@ -777,7 +777,11 @@ export function clearV3Selection(state: V3EngineState): V3EngineState {
 
 export function submitV3Round(
   state: V3EngineState,
-  input: Omit<V3RoundInput, 'selectedSpan'> & { selectedSpan?: CharSpan | null },
+  input: Omit<V3RoundInput, 'selectedSpan'> & {
+    selectedSpan?: CharSpan | null;
+    betMultiplier?: number;
+    betChoice?: 'sure' | 'try' | null;
+  },
   nowMs = Date.now(),
 ): { state: V3EngineState; events: V3EngineEvent[] } {
   if (state.stage !== 'playing' || state.answered) {
@@ -801,10 +805,20 @@ export function submitV3Round(
     state.config.timeLimitSec,
   );
 
-  const nextCombo = scoreRes.correct ? state.combo + 1 : 0;
+  // Đặt cược (01-GAME §6.3):
+  // - "Chắc ×1,5" ('sure'): đúng ×1,5 XP, sai mất sạch chuỗi combo (= 0)
+  // - "Thử ×1" ('try'): đúng ×1 XP, sai giữ nửa chuỗi combo Math.floor(combo / 2)
+  const nextCombo = scoreRes.correct
+    ? state.combo + 1
+    : input.betChoice === 'try'
+      ? Math.floor(state.combo / 2)
+      : 0;
   const nextMaxCombo = Math.max(state.maxCombo, nextCombo);
   const comboMult = getV3ComboMultiplier(nextCombo);
-  const finalXpEarned = state.isRetry ? 0 : Math.round(scoreRes.xpEarned * comboMult);
+  const resolvedBetMult =
+    input.betChoice === 'sure' ? 1.5 : input.betChoice === 'try' ? 1 : (input.betMultiplier ?? 1);
+  const betMult = scoreRes.correct && resolvedBetMult > 1 ? resolvedBetMult : 1;
+  const finalXpEarned = state.isRetry ? 0 : Math.round(scoreRes.xpEarned * comboMult * betMult);
   const finalScoreRes: V3ScoreResult =
     finalXpEarned === scoreRes.xpEarned
       ? scoreRes
@@ -983,7 +997,7 @@ export function formatV3WinStatement(state: V3EngineState): string {
   const avgSec = computeAvgResponseSec(state.responseTimesMs);
   const prevPart =
     state.previousAvgSec !== null ? ` (lần trước ${state.previousAvgSec.toFixed(1)}s)` : '';
-  return `Bạn né được ${state.decoysAvoided}/${state.totalDecoyRounds} decoy keyword_echo. Thời gian trung bình ${avgSec.toFixed(1)}s${prevPart}.`;
+  return `Bạn né được ${state.decoysAvoided}/${state.totalDecoyRounds} bẫy lặp từ khoá. Thời gian trung bình ${avgSec.toFixed(1)}s${prevPart}.`;
 }
 
 /**

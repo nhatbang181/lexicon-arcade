@@ -607,7 +607,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   // Auto-advance after <= 1.2s on exact 'correct' feedback
   useEffect(() => {
     if (!runState?.feedback || runState.feedback.status !== 'correct') return;
-    const delayMs = runState.feedback.autoAdvanceMs ?? 1200;
+    const delayMs = runState.feedback.autoAdvanceMs ?? 850;
     const timer = window.setTimeout(() => {
       playSfx('flip', { examMode: isExam });
       setProgressSweepKey((k) => k + 1);

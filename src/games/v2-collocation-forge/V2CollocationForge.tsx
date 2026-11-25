@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -13,11 +13,12 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'motion/react';
-import type { CollocationItem, VocabItem } from '../../core/content/schemas';
-import { playSfx } from '../../core/audio/sfx';
+import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
+import type { CollocationItem } from '../../core/content/schemas';
+import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { essayRepo } from '../../core/storage/repos/essayRepo';
@@ -28,6 +29,7 @@ import {
   Button,
   Card,
   EmptyState,
+  LiveCard,
   Pill,
   RecapScreen,
   Sheet,
@@ -42,6 +44,7 @@ import {
   reducedRouteVariants,
   wrongShakeVariants,
 } from '../../design/motion';
+import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
 import type { GameProps } from '../registry';
 import {
   getV2Kv,
@@ -55,6 +58,7 @@ import {
   V2_NUNG_CARD_SEC,
   V2_NUNG_PREVIEW_COUNT,
   V2_SPRINT_DURATION_SEC,
+  V2_XP,
   advanceFromNung,
   buildHeadwordForges,
   buildV2ProgressSnapshot,
@@ -157,7 +161,7 @@ function getStageMeta(stage: V2Stage): {
       };
     case 'write':
       return {
-        label: 'Thử thách Tự viết (Level 7+)',
+        label: 'Thử thách Tự viết (Band ≥ 7.0)',
         shortLabel: 'Tự viết',
         borderColor: 'var(--color-vocab)',
         badgeTone: 'vocab',
@@ -179,8 +183,15 @@ function getStageMeta(stage: V2Stage): {
   }
 }
 
-const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
-  const prefersReduced = useReducedMotion();
+const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
+  const isExam = mode === 'exam';
+  const fx = useFxTier({ examMode: isExam });
+  const prefersReduced = fx.tier === 'reduced' || fx.tier === 'exam' || isExam;
+
+  useEffect(() => {
+    sfxEngine.setExamMode(isExam);
+    return () => sfxEngine.setExamMode(false);
+  }, [isExam]);
   const initialMode: 'training' | 'sprint' = mode === 'sprint' ? 'sprint' : 'training';
 
   // Loaded data & metadata
@@ -212,6 +223,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
   const [showSparks, setShowSparks] = useState(false);
   const anvilControls = useAnimationControls();
   const anvilCardRef = useRef<HTMLDivElement | null>(null);
+  const nungQuizControls = useAnimationControls();
+  const nungQuizCardRef = useRef<HTMLDivElement | null>(null);
 
   // Level 7-10 self-write state
   const [selfWriteText, setSelfWriteText] = useState('');
@@ -327,7 +340,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         ]);
         if (!active) return;
 
-        const builtForges = buildHeadwordForges(cols, vocabs as VocabItem[], cards);
+        const builtForges = buildHeadwordForges(cols, vocabs, cards);
         setAllCollocations(cols);
         setForges(builtForges);
         setExistingCards(cards);
@@ -358,26 +371,68 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     };
   }, [initialMode, startNewSession]);
 
-  // Trigger sparks helper
-  const triggerSparks = useCallback(() => {
-    if (prefersReduced) return;
+  // Trigger sparks helper — dùng canvas fx nếu được phép, fallback về CSS sparks
+  const triggerSparks = useCallback((sourceEl?: HTMLElement | null, combo = 0, xpAmount = 0) => {
+    if (!fx.allowParticles) {
+      // CSS-only visual (anvilControls spark burst)
+      setSparkKey((k) => k + 1);
+      setShowSparks(true);
+      window.setTimeout(() => { setShowSparks(false); }, 380);
+      return;
+    }
+    // Canvas particles (03 §3 dòng 3: 12–18 tia sáng) — chỉ lấy rect từ phần tử đang hiển thị
+    const pickVisibleRect = (el: HTMLElement | null | undefined): DOMRect | null => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    };
+    const rect =
+      pickVisibleRect(sourceEl) ??
+      pickVisibleRect(anvilCardRef.current) ??
+      pickVisibleRect(nungQuizCardRef.current);
+    const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const cy = rect ? rect.top + rect.height / 3 : window.innerHeight / 3;
+    const count = Math.min(fx.maxParticles, combo >= 10 ? 18 : combo >= 5 ? 14 : 12);
+    emit('spark', { x: cx, y: cy, count, examMode: isExam });
+    // numberPop +XP (03 §3 dòng 15)
+    if (fx.allowE1Slide && xpAmount > 0) {
+      numberPop(`+${xpAmount} XP`, { x: cx, y: cy - 20, colorVar: '--color-correct', examMode: isExam });
+    }
+    // CSS sparks vẫn hiện thêm
     setSparkKey((k) => k + 1);
     setShowSparks(true);
-    window.setTimeout(() => {
-      setShowSparks(false);
-    }, 380);
-  }, [prefersReduced]);
+    window.setTimeout(() => { setShowSparks(false); }, 380);
+  }, [fx.allowParticles, fx.allowE1Slide, fx.maxParticles, isExam]);
 
-  const triggerAnvilShake = useCallback(() => {
-    if (prefersReduced) return;
-    void anvilControls.start('wrong');
-  }, [prefersReduced, anvilControls]);
+  const triggerAnvilShake = useCallback((sourceEl?: HTMLElement | null) => {
+    if (!fx.allowShake) return;
+    // Lắc thẻ ±6px × 3 / 300ms, không rung màn hình (L-7)
+    const isVisible = (el: HTMLElement | null | undefined): el is HTMLElement => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    if (isVisible(anvilCardRef.current)) {
+      void anvilControls.start('wrong');
+    }
+    if (isVisible(nungQuizCardRef.current)) {
+      void nungQuizControls.start('wrong');
+    }
+    const target = isVisible(sourceEl)
+      ? sourceEl
+      : isVisible(anvilCardRef.current)
+        ? anvilCardRef.current
+        : isVisible(nungQuizCardRef.current)
+          ? nungQuizCardRef.current
+          : null;
+    if (target) {
+      screenPunch(target, { examMode: isExam });
+    }
+    haptic('wrong', { examMode: isExam });
+  }, [fx.allowShake, isExam, anvilControls, nungQuizControls]);
 
-  useBreath(
-    anvilCardRef,
-    Boolean(state && (state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi')),
-    prefersReduced,
-  );
+  // Tín hiệu sống J9 đặt trên huy hiệu v2.webp (transform-only) — không làm rung nút bấm (Đổi lò/Sprint/Nghe)
+  useBreath(anvilCardRef, false, true);
 
   // Stage 1 Nung preview: 3 thẻ × 8s (V2-1), người học có thể bấm bỏ qua bất cứ lúc nào
   useEffect(() => {
@@ -402,7 +457,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
   useEffect(() => {
     if (!state || state.stage !== 'sprint') return;
     if (sprintRemaining <= 0) {
-      playSfx('countdownEnd');
+      playSfx('countdownEnd', { examMode: isExam });
       const finished = finishSprintSession(state).state;
       setState(finished);
       return;
@@ -411,14 +466,14 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       setSprintRemaining((sec) => Math.max(0, sec - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [state?.stage, sprintRemaining]);
+  }, [state?.stage, sprintRemaining, isExam]);
 
   // SFX tick ở 10 giây cuối Sprint (C7)
   useEffect(() => {
     if (state?.stage === 'sprint' && sprintRemaining > 0 && sprintRemaining <= 10) {
-      playSfx('tick');
+      playSfx('tick', { examMode: isExam });
     }
-  }, [state?.stage, sprintRemaining]);
+  }, [state?.stage, sprintRemaining, isExam]);
 
   // Auto-focus inputs when switching questions/steps
   useEffect(() => {
@@ -441,7 +496,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
   useEffect(() => {
     if (!state || state.stage !== 'recap' || sessionSavedRef.current) return;
     sessionSavedRef.current = true;
-    playSfx('sessionDone');
+    playSfx('sessionDone', { examMode: isExam });
 
     const endedAt = state.endedAt ?? Date.now();
 
@@ -487,9 +542,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
 
   // --- Stage 1: NUNG handlers (C7: không gọi playSfx trong updater) ---
   const handleToggleNung = useCallback((idx: number) => {
-    playSfx('tap');
+    playSfx('tap', { examMode: isExam });
     setState((prev) => (prev ? toggleNungChoice(prev, idx) : prev));
-  }, []);
+  }, [isExam]);
 
   const handleSubmitNung = useCallback(() => {
     const prev = stateRef.current;
@@ -499,24 +554,32 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     setState(next);
     const evt = events[0];
     if (evt && evt.type === 'nung_scored') {
-      playSfx(evt.correct ? 'correct' : 'wrong');
+      if (evt.correct) {
+        playSfx('correct', { examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        triggerSparks(nungQuizCardRef.current, next.combo, 0);
+      } else {
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
+        triggerAnvilShake(nungQuizCardRef.current);
+      }
     }
     void persistSnapshot(next, false);
-  }, [persistSnapshot]);
+  }, [persistSnapshot, isExam, triggerSparks, triggerAnvilShake]);
 
   const handleAdvanceFromNung = useCallback(() => {
-    playSfx('flip');
+    playSfx('flip', { examMode: isExam });
     setDapInput('');
     questionStartRef.current = Date.now();
     setState((prev) => (prev ? advanceFromNung(prev).state : prev));
-  }, []);
+  }, [isExam]);
 
   // --- Stage 2: DAP handlers ---
   const handleUseDapHint = useCallback(() => {
-    playSfx('highlight');
+    playSfx('highlight', { examMode: isExam });
     setState((prev) => (prev ? useDapHint(prev) : prev));
     dapWrapRef.current?.querySelector('input')?.focus();
-  }, []);
+  }, [isExam]);
 
   const handleSubmitDap = useCallback(() => {
     if (!state || state.stage !== 'dap' || state.dapAnswered) return;
@@ -528,22 +591,26 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        playSfx(next.combo >= 3 ? 'streak' : 'correct');
-        triggerSparks();
+        const rate = computeComboRate(next.combo);
+        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        const xp = scored.xpEarned ?? 0;
+        triggerSparks(dapWrapRef.current?.querySelector('button') as HTMLElement | null, next.combo, xp);
       } else {
-        playSfx('wrong');
-        triggerAnvilShake();
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
+        triggerAnvilShake(dapWrapRef.current?.querySelector('button') as HTMLElement | null);
       }
     }
     void persistSnapshot(next, false);
-  }, [state, dapInput, triggerSparks, triggerAnvilShake, persistSnapshot]);
+  }, [state, dapInput, isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   const handleNextDap = useCallback(() => {
-    playSfx('flip');
+    playSfx('flip', { examMode: isExam });
     setDapInput('');
     questionStartRef.current = Date.now();
     setState((prev) => (prev ? nextDapQuestion(prev).state : prev));
-  }, []);
+  }, [isExam]);
 
   // --- Stage 3: TOI handlers (hỗ trợ nhiều bẫy V2-4, không gọi side-effect trong updater C7) ---
   const handleSelectToiCard = useCallback(
@@ -554,7 +621,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       if (!round || round.step !== 'spot') return;
 
       if (round.trapCount >= 2) {
-        playSfx('tap');
+        playSfx('tap', { examMode: isExam });
         const { state: next } = toggleToiCard(prev, cardIdx);
         stateRef.current = next;
         setState(next);
@@ -568,16 +635,19 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       const scored = events.find((e) => e.type === 'answer_scored');
       if (scored && scored.type === 'answer_scored') {
         if (scored.correct) {
-          playSfx('correct');
-          triggerSparks();
+          const rate = computeComboRate(next.combo);
+          playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
+          haptic('correct', { examMode: isExam });
+          triggerSparks(anvilCardRef.current, next.combo, scored.xpEarned ?? 0);
         } else {
-          playSfx('wrong');
+          playSfx('wrong', { examMode: isExam });
+          haptic('wrong', { examMode: isExam });
           triggerAnvilShake();
         }
       }
       void persistSnapshot(next, false);
     },
-    [triggerSparks, triggerAnvilShake, persistSnapshot],
+    [isExam, triggerSparks, triggerAnvilShake, persistSnapshot],
   );
 
   const handleConfirmToiSpot = useCallback(() => {
@@ -593,15 +663,18 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        playSfx('correct');
-        triggerSparks();
+        const rate = computeComboRate(next.combo);
+        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        triggerSparks(anvilCardRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        playSfx('wrong');
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
         triggerAnvilShake();
       }
     }
     void persistSnapshot(next, false);
-  }, [triggerSparks, triggerAnvilShake, persistSnapshot]);
+  }, [isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   const handleSubmitToiFix = useCallback(() => {
     if (!state || state.stage !== 'toi') return;
@@ -612,21 +685,24 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        playSfx('correct');
-        triggerSparks();
+        const rate = computeComboRate(next.combo);
+        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        triggerSparks(toiWrapRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        playSfx('wrong');
-        triggerAnvilShake();
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
+        triggerAnvilShake(toiWrapRef.current);
       }
     }
     void persistSnapshot(next, false);
-  }, [state, toiFixInput, triggerSparks, triggerAnvilShake, persistSnapshot]);
+  }, [state, toiFixInput, isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   const handleNextToi = useCallback(() => {
-    playSfx('flip');
+    playSfx('flip', { examMode: isExam });
     setToiFixInput('');
     setState((prev) => (prev ? nextToiRound(prev, Date.now()).state : prev));
-  }, []);
+  }, [isExam]);
 
   // --- Level 7-10 Self-Write handler ---
   const handleSubmitSelfWrite = useCallback(() => {
@@ -649,15 +725,18 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        playSfx(next.combo >= 3 ? 'streak' : 'correct');
-        triggerSparks();
+        const rate = computeComboRate(next.combo);
+        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        triggerSparks(sprintWrapRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        playSfx('wrong');
-        triggerAnvilShake();
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
+        triggerAnvilShake(sprintWrapRef.current);
       }
     }
     void persistSnapshot(next, false);
-  }, [state, sprintInput, triggerSparks, triggerAnvilShake, persistSnapshot]);
+  }, [state, sprintInput, isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   // Global keyboard shortcuts (1-4, H, Enter) when not typing inside text inputs
   useEffect(() => {
@@ -786,22 +865,45 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       state.mode === 'sprint'
         ? `${state.sprintCorrectCount} cụm`
         : `${state.correctCount}/${state.totalQuestions}`;
+    // bonusLabel + comboMultiplier: tránh lặp đôi chữ "Combo" (RecapScreen đã in "Thưởng chuỗi ×...")
+    const peakCombo = state.maxCombo;
+    const comboMultiplier = peakCombo >= 10 ? 2 : peakCombo >= 5 ? 1.5 : undefined;
+    const bonusLabel =
+      !state.isRetry && state.mode !== 'sprint'
+        ? `Hoàn thành lò (+${V2_XP.FORGE_COMPLETE_BONUS} XP)`
+        : !state.isRetry && state.mode === 'sprint' && state.sprintPersonalBestXp === state.xp && state.xp > 0
+          ? 'Kỷ lục Sprint mới'
+          : undefined;
+    // mascotSay: nhận xét khớp đúng số thật
+    const mascotSay =
+      accuracyPercent === 100 ? 'Lò rèn hoạt động trơn tru! Tất cả cụm đã vào khuôn.' :
+      accuracyPercent >= 80 ? `Rèn chắc tay! Đạt ${accuracyPercent}% collocation chuẩn.` :
+      accuracyPercent >= 60 ? 'Khá ổn! Vài cụm cần thêm luyện tập.' :
+      'Tiếp tục ôn — cụm khó cần thêm thời gian trên đe.';
 
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
         <RecapScreen
           scoreLabel={scoreLabel}
-          xpEarned={state.xp}
+          xpEarned={isExam ? 0 : state.xp}
+          examMode={isExam}
           winStatement={formatV2WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
+          correctCount={state.correctCount}
+          bonusLabel={isExam ? undefined : bonusLabel}
+            comboMultiplier={isExam ? undefined : comboMultiplier}
+            mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
+          nextTask={nextTask}
+          onNextTask={onNextTask}
+          autoCelebrate={!isExam && accuracyPercent >= 80}
           onGoToday={() =>
             onExit({
               gameId: 'v2',
               mode: state.mode,
-              xp: state.xp,
+              xp: isExam ? 0 : state.xp,
               score: state.correctCount,
               total: state.totalQuestions,
             })
@@ -829,200 +931,431 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       ? `${state.sprintCorrectCount} đúng`
       : 'Tự viết';
 
+  const isMobileNungQuiz = state.stage === 'nung' && nungPhase === 'quiz';
+  const forgeChipIcons = ['ui/goal.webp', 'ui/lightbulb.webp', 'ui/rocket.webp'] as const;
+
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
-      {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[var(--radius-lg)] border"
-        style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: stageMeta.borderColor,
-          boxShadow: 'var(--shadow-card)',
-        }}
-      >
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <Pill tone={stageMeta.badgeTone} icon={<Hammer className="w-3.5 h-3.5" />}>
-            {stageMeta.label}
-          </Pill>
-          {state.isRetry && (
-            <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>
-          )}
-          <span
-            className="text-xs font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border tabular-nums"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text)',
-            }}
-          >
-            {progressText}
-          </span>
-        </div>
+    <div className="max-w-3xl lg:max-w-5xl mx-auto px-3 py-1.5 sm:p-5 space-y-2 sm:space-y-4">
+      <style>{'@keyframes v2-forge-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'}</style>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {state.stage === 'sprint' && (
-            <Timer
-              remainingSec={sprintRemaining}
-              totalSec={V2_SPRINT_DURATION_SEC}
-              size="sm"
+      {/* Thanh gọn 40px cho mobile < 640px khi đang làm quiz NUNG để nút Kiểm tra nằm trọn trong fold 375×667 */}
+      {isMobileNungQuiz && (
+        <div
+          className="sm:hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-[var(--radius-md)] border"
+          style={{
+            background:
+              'linear-gradient(135deg, color-mix(in srgb, var(--color-writing) 14%, var(--color-surface)), var(--color-surface))',
+            borderColor: 'color-mix(in srgb, var(--color-writing) 45%, var(--color-border))',
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v2.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={24}
+              height={24}
+              className="w-6 h-6 shrink-0 object-contain"
+              style={{
+                animation: !isExam && !prefersReduced ? 'v2-forge-float 2.6s ease-in-out infinite' : 'none',
+              }}
             />
+            <span className="text-xs font-extrabold uppercase tracking-wide truncate" style={{ color: 'var(--color-text)' }}>
+              NUNG · {state.forge.headword}
+            </span>
+          </div>
+          {!isExam && (
+            <span
+              className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-[var(--radius-sm)] shrink-0"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                color: 'var(--color-correct)',
+              }}
+            >
+              +{state.xp} XP
+            </span>
           )}
-
-          {state.combo > 0 && (
-            <Pill tone="writing" icon={<Flame className="w-3.5 h-3.5" />}>
-              x{state.combo}
-            </Pill>
-          )}
-
-          <Pill tone="correct" icon={<Sparkles className="w-3.5 h-3.5" />}>
-            +{state.xp} XP
-          </Pill>
-
-          <Button
-            variant="secondary"
-            size="md"
-            leftIcon={<Layers className="w-4 h-4" />}
-            onClick={() => setSheetOpen(true)}
-          >
-            Đổi lò
-          </Button>
-
-          <Button
-            variant={state.mode === 'sprint' ? 'primary' : 'ghost'}
-            skill="vocab"
-            size="md"
-            leftIcon={<Zap className="w-4 h-4" />}
-            onClick={() =>
-              startNewSession(
-                state.forge,
-                state.mode === 'sprint' ? 'training' : 'sprint',
-                allCollocations,
-                existingCards,
-                sprintBestXp,
-              )
-            }
-            title="Chuyển giữa Lò rèn 3 giai đoạn và Sprint 60 giây"
-          >
-            {state.mode === 'sprint' ? 'Về Lò rèn' : 'Sprint 60s'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Center Anvil (Headword) — V2-11: animate qua controls, không remount */}
-      {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
-        <div className="relative flex flex-col items-center justify-center py-1">
-          <motion.div
-            ref={anvilCardRef}
-            variants={prefersReduced ? undefined : wrongShakeVariants}
-            animate={anvilControls}
-            className="relative px-6 py-3.5 rounded-[var(--radius-lg)] border-2 text-center"
-            style={{
-              backgroundColor: 'var(--color-surface)',
-              borderColor: stageMeta.borderColor,
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
-            {/* 6 sparks burst (0.35s, transform + opacity only) */}
-            <AnimatePresence>
-              {showSparks && (
-                <div
-                  key={sparkKey}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
-                >
-                  {SPARK_VECTORS.map((vec, idx) => (
-                    <motion.span
-                      key={idx}
-                      initial={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: vec.rotate }}
-                      animate={{
-                        opacity: 0,
-                        x: vec.x,
-                        y: vec.y,
-                        scale: 0.35,
-                        rotate: vec.rotate * 1.4,
-                      }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: dur.slow, ease: ease.out }}
-                      className="absolute w-2.5 h-1 rounded-full"
-                      style={{ backgroundColor: 'var(--color-writing)' }}
-                    />
-                  ))}
-                </div>
-              )}
-            </AnimatePresence>
-
-            <div className="flex items-center justify-center gap-3 flex-wrap">
-              <h1
-                className="text-2xl sm:text-3xl font-extrabold tracking-wide uppercase"
-                style={{ color: 'var(--color-text)' }}
-              >
-                {state.forge.headword}
-              </h1>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{
-                backgroundColor: 'var(--color-surface-2)',
-                color: 'var(--color-text-dim)',
-              }}>
-                {state.forge.pos.join(', ')}.
-              </span>
-              <span className="ipa text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                {state.forge.ipaUk}
-              </span>
-              {state.forge.audioUk && (
-                <AudioButton
-                  size="md"
-                  playing={audioPlaying}
-                  onToggle={() => handlePlayAudio(state.forge.audioUk)}
-                  label="Nghe"
-                />
-              )}
-            </div>
-            <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
-              {state.forge.meaningVi}
-            </p>
-          </motion.div>
         </div>
       )}
+
+      {/* Forge Header hợp nhất HUD + Đe từ khoá gọn (SR-42; ẩn trên mobile khi đang quiz NUNG) */}
+      <div className={isMobileNungQuiz ? 'hidden sm:block' : ''}>
+      <LiveCard skill="writing" tilt={false} breathing={false} examMode={isExam}>
+        <motion.div
+          ref={anvilCardRef}
+          variants={prefersReduced ? undefined : wrongShakeVariants}
+          animate={anvilControls}
+          className="relative space-y-2"
+        >
+          {/* 6 sparks burst (0.35s, transform + opacity only) */}
+          <AnimatePresence>
+            {showSparks && (
+              <div
+                key={sparkKey}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
+              >
+                {SPARK_VECTORS.map((vec, idx) => (
+                  <motion.span
+                    key={idx}
+                    initial={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: vec.rotate }}
+                    animate={{
+                      opacity: 0,
+                      x: vec.x,
+                      y: vec.y,
+                      scale: 0.35,
+                      rotate: vec.rotate * 1.4,
+                    }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: dur.slow, ease: ease.out }}
+                    className="absolute w-2.5 h-1 rounded-full"
+                    style={{ backgroundColor: 'var(--color-writing)' }}
+                  />
+                ))}
+              </div>
+            )}
+          </AnimatePresence>
+
+          {/* Hàng 1: Huy hiệu Lò Rèn + Bước 1-2-3 + XP + Đổi lò + Sprint */}
+          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v2.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 shrink-0 object-contain"
+                style={{
+                  animation: !isExam && !prefersReduced ? 'v2-forge-float 2.6s ease-in-out infinite' : 'none',
+                }}
+              />
+              <Pill tone={stageMeta.badgeTone} icon={<Hammer className="w-3.5 h-3.5" />}>
+                {stageMeta.label}
+              </Pill>
+              {state.isRetry && <Pill tone="neutral">Ôn sai · 0 XP</Pill>}
+              <span
+                className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border tabular-nums"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                {progressText}
+              </span>
+            </div>
+
+            {/* V2 Forge SVG — Đe Rèn & Lửa Hổ Phách (R4 minh hoạ) */}
+            <svg
+              aria-hidden="true"
+              className="hidden sm:block shrink-0"
+              width="140" height="68"
+              viewBox="0 0 140 68"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              style={{ opacity: isExam ? 0.4 : 1 }}
+            >
+              {/* Lửa hổ phách */}
+              <ellipse cx="70" cy="58" rx="24" ry="6" fill="color-mix(in srgb, var(--color-writing) 25%, transparent)" />
+              <path d="M60 58 Q63 42 70 36 Q68 48 74 44 Q76 34 82 28 Q80 46 86 42 Q84 54 80 58Z" fill="var(--color-writing)" />
+              <path d="M64 58 Q67 48 70 44 Q70 52 74 50 Q73 44 76 40 Q76 50 80 48 Q78 56 76 58Z" fill="color-mix(in srgb, var(--color-partial) 80%, var(--color-writing))" />
+              {/* Đe rèn */}
+              <rect x="40" y="56" width="60" height="10" rx="3" fill="var(--color-text-dim)" />
+              <rect x="34" y="52" width="72" height="8" rx="2" fill="var(--color-border)" />
+              <rect x="50" y="44" width="40" height="12" rx="3" fill="var(--color-text-dim)" />
+              {/* Búa */}
+              <rect x="85" y="22" width="8" height="22" rx="2" fill="var(--color-text)" style={{ transform: 'rotate(-20deg)', transformOrigin: '89px 32px' }} />
+              <rect x="82" y="16" width="14" height="10" rx="2" fill="var(--color-text)" style={{ transform: 'rotate(-20deg)', transformOrigin: '89px 21px' }} />
+              {/* 3 bậc nhiệt: Nung/Đập/Tôi */}
+              <circle cx="20" cy="52" r="5" fill="color-mix(in srgb, var(--color-wrong) 70%, transparent)" />
+              <circle cx="20" cy="38" r="5" fill="color-mix(in srgb, var(--color-writing) 70%, transparent)" />
+              <circle cx="20" cy="24" r="5" fill="color-mix(in srgb, var(--color-info) 70%, transparent)" />
+              <line x1="20" y1="47" x2="20" y2="43" stroke="var(--color-border)" strokeWidth="1.5" />
+              <line x1="20" y1="33" x2="20" y2="29" stroke="var(--color-border)" strokeWidth="1.5" />
+            </svg>            <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+              {state.stage === 'sprint' && (
+                <Timer
+                  remainingSec={sprintRemaining}
+                  totalSec={V2_SPRINT_DURATION_SEC}
+                  size="sm"
+                />
+              )}
+              {state.combo > 0 && (
+                <Pill tone="writing" icon={<Flame className="w-3.5 h-3.5" />}>
+                  x{state.combo}
+                </Pill>
+              )}
+              {!isExam && (
+                <span
+                  className="inline-flex items-center gap-1 font-bold tabular-nums px-1.5 sm:px-2 py-1 rounded-[var(--radius-sm)] text-xs shrink-0"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                    color: 'var(--color-correct)',
+                  }}
+                >
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                  />
+                  +{state.xp} XP
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setSheetOpen(true)}
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 sm:px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span>Đổi lò</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  startNewSession(
+                    state.forge,
+                    state.mode === 'sprint' ? 'training' : 'sprint',
+                    allCollocations,
+                    existingCards,
+                    sprintBestXp,
+                  )
+                }
+                title="Chuyển giữa Lò rèn 3 giai đoạn và Sprint 60 giây"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 sm:px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
+                style={{
+                  backgroundColor:
+                    state.mode === 'sprint'
+                      ? 'color-mix(in srgb, var(--color-vocab) 20%, var(--color-surface-2))'
+                      : 'var(--color-surface-2)',
+                  borderColor:
+                    state.mode === 'sprint' ? 'var(--color-vocab)' : 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/rocket.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                />
+                <span>{state.mode === 'sprint' ? 'Về Lò rèn' : 'Sprint 60s'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Hàng 2: Đe từ khoá hợp nhất (không cắt chữ meaningVi bằng truncate) */}
+          {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
+            <div
+              className="pt-1.5 sm:pt-2 border-t space-y-1"
+              style={{ borderColor: 'var(--color-border)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/goal.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 shrink-0 object-contain"
+                  />
+                  <h1
+                    className="text-base sm:text-2xl font-extrabold tracking-wide uppercase shrink-0"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    {state.forge.headword}
+                  </h1>
+                  <span
+                    className="text-xs font-semibold px-1.5 py-0.5 rounded shrink-0"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      color: 'var(--color-text-dim)',
+                    }}
+                  >
+                    {state.forge.pos.join(', ')}.
+                  </span>
+                  <span className="ipa text-xs sm:text-sm hidden sm:inline shrink-0" style={{ color: 'var(--color-text-dim)' }}>
+                    {state.forge.ipaUk}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Thanh tiến trình 3 chặng Lò Rèn */}
+                  <div className="hidden min-[380px]:flex items-center gap-1" aria-hidden="true">
+                    {(['nung', 'dap', 'toi'] as const).map((st) => {
+                      const active = state.stage === st;
+                      const passed =
+                        (st === 'nung' && (state.stage === 'dap' || state.stage === 'toi')) ||
+                        (st === 'dap' && state.stage === 'toi');
+                      return (
+                        <span
+                          key={st}
+                          className="h-2 rounded-full transition-all"
+                          style={{
+                            width: active ? '20px' : '8px',
+                            backgroundColor: active
+                              ? 'var(--color-writing)'
+                              : passed
+                                ? 'var(--color-correct)'
+                                : 'var(--color-border)',
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  {state.forge.audioUk && (
+                    <AudioButton
+                      size="md"
+                      playing={audioPlaying}
+                      onToggle={() => handlePlayAudio(state.forge.audioUk)}
+                      label="Nghe"
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                <span className="ipa sm:hidden">{state.forge.ipaUk} ·</span>
+                <span className="font-medium">{state.forge.meaningVi}</span>
+              </div>
+            </div>
+          )}
+        </motion.div>
+      </LiveCard>
+      </div>
 
       {/* ================================================================= */}
       {/* STAGE 1: NUNG (Warmup preview + choose 2 authentic sentences)     */}
       {/* ================================================================= */}
       {state.stage === 'nung' && (
-        <Card
-          padding="lg"
-          className="space-y-5"
-          style={{ borderColor: stageMeta.borderColor }}
+        <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
+        <motion.div
+          ref={nungQuizCardRef}
+          variants={prefersReduced ? undefined : wrongShakeVariants}
+          animate={nungQuizControls}
+          className="space-y-2 sm:space-y-4"
         >
           {nungPhase === 'preview' ? (
             <>
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                    1. Nung phôi: 3 collocation mẫu với “{state.forge.headword}”
-                  </h2>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
-                    Đọc nhanh ngữ cảnh tự nhiên trước khi chọn câu đúng.
-                  </p>
+              {/* Chọn nhanh 1 trong 3 lò chủ đề gợi ý trước phiên kèm icon 3D (01-GAME §6.3) */}
+              {forges.length >= 2 && (
+                <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto" role="group" aria-label="Chọn nhanh 1 trong 3 lò chủ đề">
+                  <span className="text-xs font-semibold shrink-0 hidden min-[410px]:inline" style={{ color: 'var(--color-text-dim)' }}>
+                    Lò gợi ý:
+                  </span>
+                  {forges.slice(0, 3).map((f, fIdx) => {
+                    const isCurrent = f.headwordId === state.forge.headwordId;
+                    const chipIcon = forgeChipIcons[fIdx % forgeChipIcons.length];
+                    return (
+                      <button
+                        key={f.headwordId}
+                        type="button"
+                        onClick={() => {
+                          if (isCurrent) return;
+                          playSfx('tap', { examMode: isExam });
+                          startNewSession(f, 'training', allCollocations, existingCards, sprintBestXp);
+                        }}
+                        aria-pressed={isCurrent}
+                        className="inline-flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-2 sm:px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold uppercase tracking-wide transition-colors cursor-pointer shrink-0"
+                        style={{
+                          backgroundColor: isCurrent
+                            ? 'color-mix(in srgb, var(--color-writing) 16%, var(--color-surface-2))'
+                            : 'var(--color-surface-2)',
+                          borderColor: isCurrent ? 'var(--color-writing)' : 'var(--color-border)',
+                          color: isCurrent ? 'var(--color-writing)' : 'var(--color-text)',
+                        }}
+                      >
+                        <img
+                          src={`${import.meta.env.BASE_URL}assets/icons/fluent/${chipIcon}`}
+                          alt=""
+                          aria-hidden="true"
+                          loading="eager"
+                          width={16}
+                          height={16}
+                          className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 object-contain"
+                        />
+                        <span>{f.headword}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <Pill tone="writing" icon={<TimerIcon className="w-3.5 h-3.5" />}>
+              )}
+
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/lightbulb.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 shrink-0 object-contain"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                      1. Nung phôi: 3 collocation mẫu với “{state.forge.headword}”
+                    </h2>
+                    <p className="text-xs hidden sm:block mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                      Đọc nhanh ngữ cảnh tự nhiên trước khi chọn câu đúng.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] border"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    backgroundColor: 'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
+                    borderColor: 'color-mix(in srgb, var(--color-writing) 40%, var(--color-border))',
+                    color: 'var(--color-writing)',
+                  }}
+                >
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                  />
                   Thẻ {Math.min(nungPreviewIdx + 1, V2_NUNG_PREVIEW_COUNT)}/{Math.min(V2_NUNG_PREVIEW_COUNT, state.forge.collocations.length)} · {nungPreviewSec}s
-                </Pill>
+                </span>
               </div>
 
-              <div className="space-y-3">
+              {/* Desktop lg: lưới 3 cột ngang để nút CTA nằm trọn trong màn 1280×800 */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 sm:gap-3 max-h-[132px] min-[390px]:max-h-[225px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5" tabIndex={0}>
                 {state.forge.collocations.slice(0, V2_NUNG_PREVIEW_COUNT).map((col, idx) => {
                   const activeCard = idx === nungPreviewIdx;
                   return (
                     <div
                       key={col.id}
-                      className="p-4 rounded-[var(--radius-md)] border space-y-1.5 transition-opacity"
+                      className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-1 transition-opacity flex flex-col justify-between"
                       style={{
                         backgroundColor: 'var(--color-surface-2)',
                         borderColor: activeCard ? 'var(--color-writing)' : 'var(--color-border)',
-                        opacity: activeCard ? 1 : 0.78,
+                        opacity: activeCard ? 1 : 0.88,
                       }}
                     >
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span
                           className="font-bold text-sm"
                           style={{ color: 'var(--color-writing)' }}
@@ -1033,7 +1366,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                           {col.meaningVi} · Band {col.bandTarget}
                         </span>
                       </div>
-                      <p className="reading-prose text-base" style={{ color: 'var(--color-text)' }}>
+                      <p className="reading-prose text-[17px] sm:text-base leading-snug sm:leading-relaxed" style={{ color: 'var(--color-text)' }}>
                         {col.example}
                       </p>
                     </div>
@@ -1041,10 +1374,11 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 })}
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-0.5">
                 <Button
                   variant="primary"
                   skill="writing"
+                  className="w-full sm:w-auto"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => setNungPhase('quiz')}
                 >
@@ -1053,17 +1387,18 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
               </div>
             </>
           ) : (
-            <>
+            <div className="flex flex-col gap-2.5 sm:gap-3">
               <div>
-                <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                <h2 className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
                   Chọn 2 câu dùng collocation ĐÚNG chuẩn học thuật
                 </h2>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                <p className="text-xs mt-0.5 hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
                   Có 1 câu chứa bẫy collocation dịch từ tiếng Việt. Bấm phím 1–3 để chọn.
                 </p>
               </div>
 
-              <div className="space-y-3">
+              {/* D4 ≥ 17px cho lựa chọn học; giới hạn chiều cao vùng cuộn trên mobile để nút Kiểm tra luôn có bottom ≤ 655px < 667px */}
+              <div className="space-y-2 sm:space-y-3 max-h-[calc(100dvh-255px)] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5">
                 {state.nungChoices.map((choice) => {
                   const selected = state.nungSelected.includes(choice.index);
                   let borderColor = selected ? 'var(--color-writing)' : 'var(--color-border)';
@@ -1087,15 +1422,15 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                       type="button"
                       disabled={state.nungSubmitted}
                       onClick={() => handleToggleNung(choice.index)}
-                      className="w-full text-left p-4 rounded-[var(--radius-md)] border transition-colors cursor-pointer disabled:cursor-default space-y-1.5"
+                      className="w-full text-left p-3 sm:p-4 rounded-[var(--radius-md)] border transition-colors cursor-pointer disabled:cursor-default space-y-1.5"
                       style={{ backgroundColor: bgColor, borderColor }}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-2">
                           <span className="mt-0.5 shrink-0">
                             <Key k={String(choice.index + 1)} />
                           </span>
-                          <p className="text-sm sm:text-base" style={{ color: 'var(--color-text)' }}>
+                          <p className="text-[17px] sm:text-lg leading-snug" style={{ color: 'var(--color-text)' }}>
                             {choice.sentence}
                           </p>
                         </div>
@@ -1124,6 +1459,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                             <span style={{ color: 'var(--color-correct)' }}>{choice.correctPhrase}</span>
                           </div>
                           <p style={{ color: 'var(--color-text-dim)' }}>{choice.whyVi}</p>
+                          <p className="font-medium" style={{ color: 'var(--color-info)' }}>
+                            Lần sau để ý: dùng “{choice.correctPhrase}” thay vì dịch từng chữ từ tiếng Việt.
+                          </p>
                         </div>
                       )}
                     </button>
@@ -1131,8 +1469,14 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 })}
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+              <div
+                className="flex items-center justify-between gap-3 pt-2 border-t shrink-0 sticky bottom-0"
+                style={{
+                  backgroundColor: 'var(--color-surface)',
+                  borderColor: 'var(--color-border)',
+                }}
+              >
+                <span className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
                   Đã chọn {state.nungSelected.length}/2 câu
                 </span>
                 {!state.nungSubmitted ? (
@@ -1141,6 +1485,17 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     skill="writing"
                     disabled={state.nungSelected.length !== 2}
                     onClick={handleSubmitNung}
+                    data-testid="v2-nung-submit-btn"
+                    style={
+                      state.nungSelected.length !== 2
+                        ? {
+                            backgroundColor: 'var(--color-surface-2)',
+                            color: 'var(--color-text-dim)',
+                            borderColor: 'var(--color-border)',
+                            opacity: 1,
+                          }
+                        : undefined
+                    }
                   >
                     Kiểm tra (Enter)
                   </Button>
@@ -1150,14 +1505,16 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                     skill="writing"
                     rightIcon={<ArrowRight className="w-4 h-4" />}
                     onClick={handleAdvanceFromNung}
+                    data-testid="v2-nung-next-btn"
                   >
                     Sang Giai đoạn 2: ĐẬP (Enter)
                   </Button>
                 )}
               </div>
-            </>
+            </div>
           )}
-        </Card>
+        </motion.div>
+        </LiveCard>
       )}
 
       {/* ================================================================= */}
@@ -1174,8 +1531,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             className="space-y-4"
           >
             <Card
-              padding="lg"
-              className="space-y-5"
+              padding="md"
+              className="space-y-3 sm:space-y-4"
               style={{ borderColor: stageMeta.borderColor }}
             >
               {/* Sentence with inline gap */}
@@ -1325,13 +1682,19 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                         <p className="text-sm" style={{ color: 'var(--color-text)' }}>
                           {state.dapLastResult.whyVi}
                         </p>
+                        <p className="text-xs font-medium" style={{ color: 'var(--color-info)' }}>
+                          Lần sau để ý: dùng trọn cụm “{currentDapQ.collocation.phrase}” thay vì ghép từ theo nghĩa tiếng Việt.
+                        </p>
                       </>
                     ) : state.dapLastResult.correct ? (
                       <>
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2 font-bold text-sm" style={{ color: 'var(--color-correct)' }}>
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span>{state.dapLastResult.messageVi} (+12 XP)</span>
+                            <span>
+                              {state.dapLastResult.messageVi}
+                              {!isExam && !state.isRetry ? ` (+${V2_XP.DAP_CORRECT} XP)` : ''}
+                            </span>
                           </div>
                           {state.forge.audioUk && (
                             <AudioButton
@@ -1362,6 +1725,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                           </p>
                           <p className="text-xs italic" style={{ color: 'var(--color-text-dim)' }}>
                             Ví dụ khác: {currentDapQ.alternativeExample}
+                          </p>
+                          <p className="text-xs font-medium" style={{ color: 'var(--color-info)' }}>
+                            Lần sau để ý: gắn kết từ đi kèm trong cụm “{currentDapQ.collocation.phrase}” thành một khối cố định.
                           </p>
                         </div>
                       </>
@@ -1654,12 +2020,15 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 {currentToiRound.fixCorrect ? (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Sửa chuẩn xác! (+8 XP)</span>
+                    <span>
+                      Sửa chuẩn xác!
+                      {!isExam && !state.isRetry ? ` (+${V2_XP.TOI_FIX_CORRECT} XP)` : ''}
+                    </span>
                   </>
                 ) : (
                   <>
                     <XCircle className="w-4 h-4" />
-                    <span>Chưa đúng — đã thêm thẻ lỗi vào SRS ôn lại</span>
+                    <span>Chưa đúng — đã lưu vào lịch ôn tập hằng ngày</span>
                   </>
                 )}
               </div>
@@ -1680,6 +2049,12 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 </span>
               </div>
 
+              {!currentToiRound.fixCorrect && (
+                <p className="text-xs font-medium" style={{ color: 'var(--color-info)' }}>
+                  Lần sau để ý: tránh cụm dịch sát “{currentToiRound.activeTrapCard.text}”, luôn đổi sang “{currentToiRound.activeTrapCard.correctPhrase}”.
+                </p>
+              )}
+
               <div className="flex justify-end">
                 <Button
                   variant="primary"
@@ -1689,7 +2064,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 >
                   {state.toiIndex + 1 < state.toiRounds.length
                     ? 'Lượt tiếp (Enter)'
-                    : 'Hoàn thành lò (+40 XP) (Enter)'}
+                    : !isExam && !state.isRetry
+                      ? `Hoàn thành lò (+${V2_XP.FORGE_COMPLETE_BONUS} XP) (Enter)`
+                      : 'Hoàn thành lò (Enter)'}
                 </Button>
               </div>
             </motion.div>
@@ -1698,7 +2075,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       )}
 
       {/* ================================================================= */}
-      {/* LEVEL 7-10: SELF-WRITE CHALLENGE                                  */}
+      {/* BAND 7.0+ (LEVEL 7-10): SELF-WRITE CHALLENGE                      */}
       {/* ================================================================= */}
       {state.stage === 'write' && state.selfWrite && (
         <Card
@@ -1708,7 +2085,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
         >
           <div>
             <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-              Thử thách Level {state.level}: Tự viết 1 câu dùng 2 collocation vừa rèn
+              Thử thách {formatBandLabel(state.level)}: Tự viết 1 câu dùng 2 collocation vừa rèn
             </h2>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-dim)' }}>
               Câu tự viết sẽ được lưu vào Portfolio để bạn có thể gửi chấm cùng bài W1.
@@ -1748,7 +2125,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             value={selfWriteText}
             onChange={(e) => setSelfWriteText(e.target.value)}
             placeholder="Viết 1 câu Task 2 sử dụng cả 2 collocation trên..."
-            className="w-full p-3.5 rounded-[var(--radius-md)] border text-sm leading-relaxed"
+            className="w-full p-3.5 rounded-[var(--radius-md)] border text-base leading-relaxed"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -1760,25 +2137,53 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
             <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
               Tự kiểm theo checklist
             </div>
-            <div className="flex flex-wrap gap-3 text-sm">
+            {/* D10: nút switch tuỳ biến theo token ≥ 44px thay cho <input type="checkbox"> gốc */}
+            <div className="flex flex-wrap gap-2 text-xs sm:text-sm">
               {(
                 [
                   ['correctPhrase', 'Đúng cụm collocation?'],
                   ['correctPreposition', 'Đúng giới từ đi kèm?'],
                   ['correctMeaning', 'Đúng ngữ cảnh & nghĩa?'],
                 ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={selfChecklist[key]}
-                    onChange={(e) =>
-                      setSelfChecklist((prev) => ({ ...prev, [key]: e.target.checked }))
+              ).map(([key, label]) => {
+                const checked = selfChecklist[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    onClick={() =>
+                      setSelfChecklist((prev) => ({ ...prev, [key]: !prev[key] }))
                     }
-                  />
-                  <span style={{ color: 'var(--color-text)' }}>{label}</span>
-                </label>
-              ))}
+                    className="inline-flex items-center gap-2 min-h-[44px] px-3 py-1.5 rounded-[var(--radius-md)] border cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: checked
+                        ? 'color-mix(in srgb, var(--color-vocab) 14%, var(--color-surface-2))'
+                        : 'var(--color-surface-2)',
+                      borderColor: checked ? 'var(--color-vocab)' : 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="relative inline-flex items-center w-8 h-4.5 rounded-full transition-colors shrink-0"
+                      style={{
+                        backgroundColor: checked ? 'var(--color-vocab)' : 'var(--color-border)',
+                      }}
+                    >
+                      <span
+                        className="inline-block w-3.5 h-3.5 rounded-full transition-transform"
+                        style={{
+                          backgroundColor: 'var(--color-surface)',
+                          transform: checked ? 'translateX(16px)' : 'translateX(2px)',
+                        }}
+                      />
+                    </span>
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1810,7 +2215,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                Sprint 60 giây · +10 × combo mỗi câu đúng
+                Sprint 60 giây · +10 × combo (tối đa ×2) mỗi câu đúng
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                 Kỷ lục cá nhân: {state.sprintPersonalBestXp} XP · Chỉ ôn lại thẻ đã có.
@@ -1879,6 +2284,11 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
               {state.sprintLastResult.outcome === 'l1_trap' && state.sprintLastResult.whyVi
                 ? ` — ${state.sprintLastResult.whyVi}`
                 : ''}
+              {!state.sprintLastResult.correct && (
+                <div className="mt-1 font-medium" style={{ color: 'var(--color-info)' }}>
+                  Lần sau để ý: học thuộc cả cụm collocation thay vì ghép từng từ rời.
+                </div>
+              )}
             </div>
           )}
         </Card>
@@ -1888,7 +2298,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       <Sheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title="Chọn Headword cho lò rèn"
+        title="Chọn từ khoá cho lò rèn"
         subtitle="Mỗi lò rèn có tối thiểu 6 collocation học thuật và 2 bẫy kiểu Việt."
       >
         <div className="space-y-2.5">
@@ -1899,7 +2309,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 key={forge.headwordId}
                 type="button"
                 onClick={() => {
-                  playSfx('tap');
+                  playSfx('tap', { examMode: isExam });
                   setSheetOpen(false);
                   startNewSession(forge, 'training', allCollocations, existingCards, sprintBestXp);
                 }}

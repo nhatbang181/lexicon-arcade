@@ -129,7 +129,7 @@ describe('R2 Headline Editor — Pure Engine', () => {
     expect(res.speedBonusXp).toBe(0);
     expect(res.totalXp).toBe(3);
     expect(res.distractorType).toBe('too_broad');
-    expect(res.feedbackVi).toContain('Bạn hiểu đúng ý chính, nhưng tít bạn chọn là too_broad');
+    expect(res.feedbackVi).toContain('Bạn hiểu đúng ý chính, nhưng tít bạn chọn là Quá rộng so với đoạn');
   });
 
   it('5. Branch 4: wrong heading + wrong mainIdeaSpan awards 0 XP', () => {

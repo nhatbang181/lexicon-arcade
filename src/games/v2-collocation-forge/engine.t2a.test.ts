@@ -76,11 +76,11 @@ describe('V2-1/V2-5 · Nung không lộ đáp án và vị trí bẫy xáo theo 
 });
 
 describe('V2-3 · XP sprint theo bậc combo, có trần', () => {
-  it('getComboMultiplier: ×1 / ×2 (5 đúng liền) / ×3 (10 đúng liền)', () => {
+  it('getComboMultiplier: ×1 / ×1,5 (5 đúng liền) / ×2 (10 đúng liền, trần — 01-GAME §5)', () => {
     expect(getComboMultiplier(4)).toBe(1);
-    expect(getComboMultiplier(5)).toBe(2);
-    expect(getComboMultiplier(10)).toBe(3);
-    expect(getComboMultiplier(99)).toBe(3);
+    expect(getComboMultiplier(5)).toBe(1.5);
+    expect(getComboMultiplier(10)).toBe(2);
+    expect(getComboMultiplier(99)).toBe(2);
   });
 
   it('30 câu đúng liền cho XP ≤ 900 (thay vì 4650)', () => {
@@ -97,7 +97,7 @@ describe('V2-3 · XP sprint theo bậc combo, có trần', () => {
     }
     expect(state.correctCount).toBe(30);
     expect(state.xp).toBeLessThanOrEqual(900);
-    expect(state.xp).toBe(4 * 10 + 5 * 20 + 21 * 30); // combo 1–4 ×1, 5–9 ×2, 10–30 ×3
+    expect(state.xp).toBe(4 * 10 + 5 * 15 + 21 * 20); // combo 1–4 ×1, 5–9 ×1.5, 10–30 ×2 (trần ×2 theo 01-GAME §5)
   });
 });
 
