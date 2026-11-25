@@ -37,6 +37,7 @@ import {
   ChoiceButton,
   EmptyState,
   KeyHint,
+  LiveCard,
   Pill,
   QuestionNav,
   RecapScreen,
@@ -1302,16 +1303,22 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       {/* Live Judge HUD */}
       {activeMode === 'judge' && judgeState && !judgeState.finished && (
         <div className="flex flex-wrap items-center gap-2.5 text-xs" style={{ fontFamily: 'var(--font-mono)' }}>
-          {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
-          {!isExam && !prefersReduced && (
-            <motion.span
-              aria-hidden
-              animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-              className="inline-block w-4 h-4 rounded-full shrink-0"
-              style={{ backgroundColor: 'var(--color-reading)' }}
-            />
-          )}
+          {/* Huy hiệu Fluent 3D R1 — tín hiệu sống ngoài vùng chữ (J9, tắt Exam per B7) */}
+          <motion.img
+            src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/r1.webp`}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            width={32}
+            height={32}
+            className="w-8 h-8 shrink-0 object-contain"
+            animate={
+              !isExam && !prefersReduced
+                ? { y: [0, -2, 0], scale: [1, 1.06, 1] }
+                : undefined
+            }
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
           <Pill tone="reading">
             {judgeState.currentIndex + 1}/{judgeState.items.length}
           </Pill>
@@ -1338,12 +1345,21 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             <span>{formatSeconds(questionElapsedSec)}</span>
           </span>
           <span
-            className="font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)]"
+            className="inline-flex items-center gap-1.5 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
               color: 'var(--color-correct)',
             }}
           >
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+            />
             +{judgeState.totalXp} XP
           </span>
         </div>
@@ -1711,10 +1727,19 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         >
           <div className="space-y-4">
             {/* Statement ("LỜI KHAI") Card */}
-            <Card skillAccent="reading" padding="md" className="space-y-4">
+            <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
+            <div className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Scale className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/shield.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 shrink-0 object-contain"
+                  />
                   <span
                     className="text-xs font-bold uppercase tracking-wider"
                     style={{ color: 'var(--color-reading)' }}
@@ -1745,16 +1770,6 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
-                    {!isExam && !lastResult && !prefersReduced && (
-                      <motion.span
-                        aria-hidden="true"
-                        animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
-                        transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                        className="inline-block w-4 h-4 rounded-full shrink-0"
-                        style={{ backgroundColor: 'var(--color-reading)' }}
-                      />
-                    )}
                     <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
                       ① Trình vật chứng (Bắt buộc)
                     </span>
@@ -1919,7 +1934,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                   })}
                 </div>
               </div>
-            </Card>
+            </div>
+            </LiveCard>
 
             {/* JUDGE FEEDBACK PANEL (quote bôi vàng + trapType pill + steps + explanationVi + paraphrase SRS) */}
             <AnimatePresence>

@@ -28,6 +28,7 @@ import {
   Button,
   Card,
   EmptyState,
+  LiveCard,
   Pill,
   RecapScreen,
   Sheet,
@@ -876,14 +877,29 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
       {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[var(--radius-lg)] border"
+        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-lg)] border"
         style={{
-          backgroundColor: 'var(--color-surface)',
+          background: `linear-gradient(135deg, color-mix(in srgb, ${stageMeta.borderColor} 12%, var(--color-surface)), var(--color-surface))`,
           borderColor: stageMeta.borderColor,
           boxShadow: 'var(--shadow-card)',
         }}
       >
         <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <motion.img
+            src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v2.webp`}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            width={32}
+            height={32}
+            className="w-8 h-8 shrink-0 object-contain"
+            animate={
+              !isExam && !prefersReduced
+                ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
+                : undefined
+            }
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
           <Pill tone={stageMeta.badgeTone} icon={<Hammer className="w-3.5 h-3.5" />}>
             {stageMeta.label}
           </Pill>
@@ -954,16 +970,21 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
       {/* Center Anvil (Headword) — V2-11: animate qua controls, không remount */}
       {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
-        <div className="relative flex flex-col items-center justify-center py-1">
+        <div className="relative flex flex-col items-center justify-center py-0.5">
+          <LiveCard
+            skill="vocab"
+            tilt={false}
+            breathing={false}
+            examMode={isExam}
+            className="w-full max-w-xl"
+          >
           <motion.div
             ref={anvilCardRef}
             variants={prefersReduced ? undefined : wrongShakeVariants}
             animate={anvilControls}
-            className="relative px-6 py-3.5 rounded-[var(--radius-lg)] border-2 text-center"
+            className="relative px-5 py-3 text-center"
             style={{
-              backgroundColor: 'var(--color-surface)',
-              borderColor: stageMeta.borderColor,
-              boxShadow: 'var(--shadow-card)',
+              background: `linear-gradient(135deg, color-mix(in srgb, ${stageMeta.borderColor} 10%, var(--color-surface)), var(--color-surface))`,
             }}
           >
             {/* 6 sparks burst (0.35s, transform + opacity only) */}
@@ -1024,6 +1045,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               {state.forge.meaningVi}
             </p>
           </motion.div>
+          </LiveCard>
         </div>
       )}
 
@@ -1031,21 +1053,29 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       {/* STAGE 1: NUNG (Warmup preview + choose 2 authentic sentences)     */}
       {/* ================================================================= */}
       {state.stage === 'nung' && (
-        <Card
-          padding="lg"
-          className="space-y-5"
-          style={{ borderColor: stageMeta.borderColor }}
-        >
+        <LiveCard skill="writing" tilt={false} breathing={false} examMode={isExam}>
+        <div className="p-4 sm:p-6 space-y-4">
           {nungPhase === 'preview' ? (
             <>
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                    1. Nung phôi: 3 collocation mẫu với “{state.forge.headword}”
-                  </h2>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
-                    Đọc nhanh ngữ cảnh tự nhiên trước khi chọn câu đúng.
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/lightbulb.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 shrink-0 object-contain"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                      1. Nung phôi: 3 collocation mẫu với “{state.forge.headword}”
+                    </h2>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                      Đọc nhanh ngữ cảnh tự nhiên trước khi chọn câu đúng.
+                    </p>
+                  </div>
                 </div>
                 <Pill tone="writing" icon={<TimerIcon className="w-3.5 h-3.5" />}>
                   Thẻ {Math.min(nungPreviewIdx + 1, V2_NUNG_PREVIEW_COUNT)}/{Math.min(V2_NUNG_PREVIEW_COUNT, state.forge.collocations.length)} · {nungPreviewSec}s
@@ -1200,7 +1230,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               </div>
             </>
           )}
-        </Card>
+        </div>
+        </LiveCard>
       )}
 
       {/* ================================================================= */}

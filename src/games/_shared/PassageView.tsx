@@ -232,7 +232,7 @@ export const PassageView: React.FC<PassageViewProps> = ({
           data-testid="passage-glossary-panel"
         >
           <div className="text-xs font-semibold" style={{ color: 'var(--color-reading)' }}>
-            Từ vựng hỗ trợ (Level thấp)
+            Từ vựng hỗ trợ
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {passage.glossary.map((g) => (

@@ -23,6 +23,7 @@ import {
   Button,
   Card,
   EmptyState,
+  LiveCard,
   Pill,
   RecapScreen,
   Skeleton,
@@ -718,15 +719,30 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
       {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[var(--radius-lg)] border"
+        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-lg)] border"
         style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
+          background:
+            'linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 12%, var(--color-surface)), var(--color-surface))',
+          borderColor: 'color-mix(in srgb, var(--color-vocab) 35%, var(--color-border))',
           boxShadow: 'var(--shadow-card)',
         }}
       >
         <div className="flex items-center gap-2 flex-wrap">
-          <Radar className="w-4 h-4 shrink-0" style={{ color: 'var(--color-vocab)' }} />
+          <motion.img
+            src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v3.webp`}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            width={32}
+            height={32}
+            className="w-8 h-8 shrink-0 object-contain"
+            animate={
+              !isExam && !prefersReduced
+                ? { y: [0, -2, 0], scale: [1, 1.06, 1] }
+                : undefined
+            }
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
           <span
             className="text-xs font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border tabular-nums"
             style={{
@@ -770,15 +786,27 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           exit="exit"
           className="space-y-4"
         >
-          <Card padding="lg" className="space-y-5">
+          <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
+          <div className="p-4 sm:p-6 space-y-5">
             {/* Prominent Question Phrase — V3-1: ẩn Level trước khi trả lời */}
             <div
-              className="p-4 rounded-[var(--radius-md)] border space-y-1.5"
+              className="p-4 rounded-[var(--radius-md)] border flex items-start gap-3"
               style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-vocab) 10%, var(--color-surface-2))',
-                borderColor: 'color-mix(in srgb, var(--color-vocab) 40%, var(--color-border))',
+                background:
+                  'linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 14%, var(--color-surface-2)), var(--color-surface-2))',
+                borderColor: 'color-mix(in srgb, var(--color-vocab) 45%, var(--color-border))',
               }}
             >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/compass.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 shrink-0 object-contain mt-0.5"
+              />
+              <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span
                   className="text-xs font-bold uppercase tracking-wider"
@@ -798,17 +826,18 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
               >
                 « {currentItem.questionPhrase} »
               </p>
+              </div>
             </div>
 
-            {/* Context Passage with left-margin radar sweep line (never overlaps text) */}
-            <div className="relative pl-6 sm:pl-7">
-              {/* Left-margin radar track & subtle sweep beam (opacity 0.08, 2.5s, transform only) — w-4 ≥ 16px for J9 */}
+            {/* Context Passage with sleek left-margin radar sweep line (never overlaps text) */}
+            <div className="relative pl-4 sm:pl-5">
+              {/* Left-margin radar track & subtle sweep beam (2.5s, transform only) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 top-1 bottom-1 w-4 rounded-full overflow-hidden"
+                className="pointer-events-none absolute left-0 top-1 bottom-1 w-1.5 rounded-full overflow-hidden"
                 style={{ backgroundColor: 'var(--color-surface-2)' }}
               >
-                {!prefersReduced && !state.answered && (
+                {!isExam && !prefersReduced && !state.answered && (
                   <motion.div
                     initial={{ y: '-100%' }}
                     animate={{ y: '400%' }}
@@ -820,7 +849,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                     className="w-full h-1/4 rounded-full"
                     style={{
                       backgroundColor: 'var(--color-vocab)',
-                      opacity: 0.08,
+                      opacity: 0.4,
                     }}
                   />
                 )}
@@ -1196,7 +1225,8 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 </motion.div>
               )}
             </AnimatePresence>
-          </Card>
+          </div>
+          </LiveCard>
         </motion.div>
       </AnimatePresence>
     </div>

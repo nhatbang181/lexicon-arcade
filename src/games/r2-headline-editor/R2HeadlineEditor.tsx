@@ -29,6 +29,7 @@ import {
   Card,
   EmptyState,
   Highlighter,
+  LiveCard,
   Pill,
   RecapScreen,
   Sheet,
@@ -871,7 +872,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       : 'var(--color-text-dim)',
                 }}
               >
-                Từng đoạn (Lv.{session.config.gradingMode === 'per_paragraph' ? level : 3})
+                Từng đoạn
               </button>
               <button
                 type="button"
@@ -892,7 +893,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       : 'var(--color-text-dim)',
                 }}
               >
-                Chấm cuối (Lv.8)
+                Chấm cả bài
               </button>
             </div>
           )}
@@ -978,7 +979,25 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             </span>
           </div>
 
-          <Pill tone="correct">+{session.totalXp} XP</Pill>
+          <span
+            className="inline-flex items-center gap-1.5 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
+            style={{
+              fontFamily: 'var(--font-mono)',
+              backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+              color: 'var(--color-correct)',
+            }}
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+            />
+            +{session.totalXp} XP
+          </span>
         </div>
       </div>
 
@@ -1209,23 +1228,22 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           aria-label="Kho tiêu đề"
           className="hidden min-[900px]:flex min-[900px]:col-span-5 flex-col gap-4 min-[900px]:sticky min-[900px]:top-4"
         >
-          <Card padding="md" className="space-y-3">
+          <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
+          <div className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/bookmark.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 shrink-0 object-contain"
+                />
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--color-text)' }}>
                   Kho tít ({session.headings.length})
                 </h2>
-                {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
-                {!isExam && !prefersReduced && (
-                  <motion.span
-                    aria-hidden
-                    animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
-                    transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                    className="inline-block w-4 h-4 rounded-full shrink-0"
-                    style={{ backgroundColor: 'var(--color-reading)' }}
-                  />
-                )}
               </div>
               <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                 Phím 1–9 chọn nhanh
@@ -1235,7 +1253,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             <div className="max-h-[calc(100vh-380px)] overflow-y-auto pr-1">
               {renderHeadlineBankList()}
             </div>
-          </Card>
+          </div>
+          </LiveCard>
 
           {/* Immediate Feedback Card (per_paragraph mode) */}
           <AnimatePresence mode="wait">
@@ -1355,16 +1374,22 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Step indicators */}
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
-            {!isExam && !prefersReduced && (
-              <motion.span
-                aria-hidden
-                animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                className="inline-block w-4 h-4 rounded-full shrink-0"
-                style={{ backgroundColor: 'var(--color-reading)' }}
-              />
-            )}
+            {/* Huy hiệu Fluent 3D R2 — tín hiệu sống ngoài vùng chữ (J9, tắt Exam per B7) */}
+            <motion.img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/r2.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 shrink-0 object-contain"
+              animate={
+                !isExam && !prefersReduced
+                  ? { y: [0, -2, 0], scale: [1, 1.06, 1] }
+                  : undefined
+              }
+              transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            />
             {session.config.mainIdeaStep !== 'off' && (
               <div className="inline-flex items-center gap-1.5">
                 <span
