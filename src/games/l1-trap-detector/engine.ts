@@ -35,10 +35,10 @@ export interface PredictionOption {
 
 export const PREDICTION_OPTIONS: readonly PredictionOption[] = [
   { id: 'number', labelVi: 'Số' },
-  { id: 'date', labelVi: 'Ngày / Giờ' },
+  { id: 'date', labelVi: 'Ngày/Giờ' },
   { id: 'name', labelVi: 'Tên riêng' },
   { id: 'noun', labelVi: 'Danh từ' },
-  { id: 'plural', labelVi: 'Số nhiều (-s)' },
+  { id: 'plural', labelVi: 'Số nhiều' },
   { id: 'adjective', labelVi: 'Tính từ' },
 ] as const;
 

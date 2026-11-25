@@ -134,7 +134,7 @@ export const MapView: React.FC<MapViewProps> = ({
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>
-            {title ?? 'Bản đồ khu vực (bấm chữ cái để chọn)'}
+            {title ?? 'Bản đồ khu vực'}
           </span>
           {badge && (
             <span
@@ -203,12 +203,12 @@ export const MapView: React.FC<MapViewProps> = ({
         )}
       </div>
 
-      {/* Scrollable zoom container */}
+      {/* Scrollable zoom container — min-w-[560px] ensures SVG text ≥ 12 px on 375 px screens (D4 fix) */}
       <div className="overflow-auto p-2.5" style={{ backgroundColor: 'var(--color-bg)' }}>
         <div
           style={{
             width: `${Math.round(zoom * 100)}%`,
-            minWidth: '100%',
+            minWidth: 'max(100%, 560px)',
             transition: 'width 150ms ease-out',
           }}
         >
@@ -385,7 +385,7 @@ export const MapView: React.FC<MapViewProps> = ({
                   fontWeight={700}
                   style={{ fill: 'var(--color-text)', fontFamily: 'var(--font-ui)' }}
                 >
-                  You are here
+                  Vị trí xuất phát
                 </text>
               </g>
             )}
@@ -445,6 +445,15 @@ export const MapView: React.FC<MapViewProps> = ({
                     }
                   }}
                 >
+                  {/* Invisible hit-box circle: r=32 SVG units ≥ 44 px on 560 px viewport (D3 fix) */}
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={32}
+                    fill="transparent"
+                    stroke="none"
+                    aria-hidden="true"
+                  />
                   <circle
                     cx={0}
                     cy={0}

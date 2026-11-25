@@ -41,11 +41,16 @@ export function getInitialSpeedTierIndex(level: number): number {
 }
 
 /**
- * Kinh tế XP thống nhất (01-GAME.md §5): nhân combo tăng +0.2× mỗi bậc, trần ×2.
+ * Kinh tế XP thống nhất (01-GAME.md §5): piecewise tuyến tính:
+ * combo 1→5: ×1.0 → ×1.5 (+0.125/bậc); combo 5→10: ×1.5 → ×2.0 (+0.1/bậc); trần ×2.
  */
 export function computeL2ComboMultiplier(combo: number): number {
   if (!Number.isFinite(combo) || combo <= 1) return 1;
-  return Math.min(L2_COMBO_MAX_MULTIPLIER, Number((1 + (Math.floor(combo) - 1) * 0.2).toFixed(2)));
+  const c = Math.floor(combo);
+  if (c <= 5) {
+    return Number((1 + (c - 1) * 0.125).toFixed(3));
+  }
+  return Math.min(L2_COMBO_MAX_MULTIPLIER, Number((1.5 + (c - 5) * 0.1).toFixed(3)));
 }
 
 export type DictationErrorType =
@@ -1333,12 +1338,13 @@ export function buildL2ProgressPayload(
  * - Existing `dict:*#dict_full` cards are also updated with their new rating.
  * - Words with >= 2 spelling errors create/update `vocab:<slug>#listen_spell` cards for V1.
  * - Retry sessions earn 0 XP (L2-12); missing-audio sessions emit 0 cards/reviews (SR-22).
+ * @param excludeCardIds - Set of cardIds already scheduled by saveProgress in this session (SR-22/B3 fix).
  */
 export function buildL2SessionSavePayload(
   state: L2SessionState,
   existingCards: ReadonlyMap<string, SRSCard> = new Map(),
   nowDate: Date = new Date(),
-  options: { audioMissing?: boolean } = {},
+  options: { audioMissing?: boolean; excludeCardIds?: ReadonlySet<string> } = {},
 ): SessionSavePayload {
   const nowMs = nowDate.getTime();
   const endedAt = state.endedAt ?? nowMs;
@@ -1357,6 +1363,8 @@ export function buildL2SessionSavePayload(
     if (skipSrs) continue;
 
     const cardId = makeCardId(r.itemId, 'dict_full');
+    // SR-22/B3: bỏ qua thẻ đã được scheduleCard bởi saveProgress trong cùng phiên
+    if (options.excludeCardIds?.has(cardId)) continue;
     const existing = updatedCardsMap.get(cardId) ?? existingCards.get(cardId);
     const shouldPersistDictCard =
       r.effectiveScore < L2_SRS_CREATE_THRESHOLD || existing !== undefined;

@@ -113,8 +113,11 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
             data-testid="track-play-toggle"
             className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] px-3 rounded-[var(--radius-sm)] font-semibold text-sm transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90"
             style={{
-              backgroundColor: examMode ? 'var(--color-text)' : 'var(--color-listening)',
-              color: 'var(--color-bg)',
+              backgroundColor: examMode
+                ? 'var(--color-text)'
+                : 'color-mix(in srgb, var(--color-listening) 14%, var(--color-surface-2))',
+              border: examMode ? 'none' : '2px solid var(--color-listening)',
+              color: examMode ? 'var(--color-bg)' : 'var(--color-text)',
             }}
           >
             {isPlaying ? (

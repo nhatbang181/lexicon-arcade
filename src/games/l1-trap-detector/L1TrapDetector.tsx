@@ -1378,20 +1378,23 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                               {row.suffix}
                             </span>
                           )}
+                          {/* Nút Nghe đoạn Retry: xuống hàng riêng để không đè ô nhập (REVIEW-B #1 / SR-40) */}
                           {session.isRetry && session.retryClipMap[q.qid] && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              leftIcon={<Play className="w-3.5 h-3.5" />}
-                              onClick={() => {
-                                const clip = session.retryClipMap[q.qid];
-                                handleReplaySegment(clip.start, clip.end, `Ôn câu ${q.number}`);
-                              }}
-                              data-testid={`l1-retry-play-clip-${q.number}`}
-                            >
-                              Nghe đoạn ({formatTrackTime(session.retryClipMap[q.qid].start)}–
-                              {formatTrackTime(session.retryClipMap[q.qid].end)})
-                            </Button>
+                            <div className="w-full">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={<Play className="w-3.5 h-3.5" />}
+                                onClick={() => {
+                                  const clip = session.retryClipMap[q.qid];
+                                  handleReplaySegment(clip.start, clip.end, `Ôn câu ${q.number}`);
+                                }}
+                                data-testid={`l1-retry-play-clip-${q.number}`}
+                              >
+                                Nghe đoạn ({formatTrackTime(session.retryClipMap[q.qid].start)}–
+                                {formatTrackTime(session.retryClipMap[q.qid].end)})
+                              </Button>
+                            </div>
                           )}
                         </div>
                       ) : (
@@ -1400,10 +1403,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                         </span>
                       )}
 
-                      {/* Training Preview: Prediction chips — 1 hàng cuộn ngang gọn trên mobile để Q1 & Q2 + chip đều nằm trên thanh đáy ở 375x667 (SR-42, B5) */}
+                      {/* Training Preview: Prediction chips — flex-wrap để không cắt chữ trên 375 (REVIEW-B #4) */}
                       {q && session.phase === 'preview' && session.config.allowPredictions && (
                         <div
-                          className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5"
+                          className="flex flex-wrap items-center gap-1 pb-0.5"
                           data-testid={`l1-pred-row-${q.number}`}
                         >
                           <span
@@ -1426,7 +1429,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                   )
                                 }
                                 data-testid={`l1-pred-${q.number}-${opt.id}`}
-                                className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                className="min-h-[44px] min-w-[44px] px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                                 style={{
                                   backgroundColor: selected
                                     ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
@@ -2609,12 +2612,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         }}
       >
         <div className="max-w-6xl mx-auto">
+          {/* Wrapper ensures QuestionNav buttons ≥ 44×44 px tap target (REVIEW-A #2, REVIEW-B #8) */}
+          <div className="[&_button]:min-h-[44px] [&_button]:min-w-[44px]">
           <QuestionNav
             items={navItems}
             currentQid={session.currentQid}
             onSelect={(qid) => setSession((prev) => (prev ? setCurrentQid(prev, qid) : prev))}
             onToggleFlag={(qid) => setSession((prev) => (prev ? toggleFlag(prev, qid) : prev))}
           />
+          </div>
         </div>
       </footer>
 

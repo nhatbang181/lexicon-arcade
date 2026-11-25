@@ -407,6 +407,8 @@ export const L2DictationLadder: React.FC<GameProps> = ({
   const savedOnceRef = useRef(false);
   const attemptIdRef = useRef<number | null>(null);
   const sessionNonceRef = useRef(1);
+  /** SR-22/B3: track cardIds đã được scheduleCard bởi saveProgress để finalize không chấm lặp. */
+  const scheduledCardIdsRef = useRef<Set<string>>(new Set());
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const playCardRef = useRef<HTMLDivElement | null>(null);
@@ -601,6 +603,10 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         ...payload,
       });
       attemptIdRef.current = res.attemptId;
+      // Track cardIds đã lên lịch (SR-22/B3)
+      for (const card of payload.updatedCards ?? []) {
+        scheduledCardIdsRef.current.add(card.id);
+      }
     } catch {
       // Best-effort persistence
     }
@@ -635,6 +641,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         setPromotedToLevel(null);
         savedOnceRef.current = false;
         attemptIdRef.current = null;
+        scheduledCardIdsRef.current = new Set();
       } finally {
         setLoadingLevelItems(false);
       }
@@ -662,6 +669,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         setSelectedLevel(clamped);
         savedOnceRef.current = false;
         attemptIdRef.current = null;
+        scheduledCardIdsRef.current = new Set();
         setSession(
           startL2Session(
             createL2Session(items, clamped, Date.now(), {
@@ -687,6 +695,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
     sfxEngine.unlock();
     savedOnceRef.current = false;
     attemptIdRef.current = null;
+    scheduledCardIdsRef.current = new Set();
     setPromotedToLevel(null);
     setSession((prev) => (prev ? startL2Session(prev) : prev));
     window.setTimeout(() => {
@@ -810,6 +819,23 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
         // Lên tầng tốc độ ngay trong phiên (01-GAME.md §6.3): tách vị trí & nhịp để không chồng với +XP
         if (next.justLeveledUpTier) {
+          // SR-47: phát numberPop ngay lập tức (không delay 275ms) để tránh race fxTier hạ bậc dưới tải CPU
+          const popOk = numberPop('LÊN TẦNG!', {
+            x: Math.min(window.innerWidth - 68, anchorX + 32),
+            y: anchorY + 12,
+            colorVar: 'var(--color-listening)',
+            examMode: false,
+          });
+          // Fallback: nếu numberPop bị chặn bởi fxTier=low, tự gắn DOM nổi nhẹ
+          if (!popOk) {
+            const el = document.createElement('div');
+            el.textContent = 'LÊN TẦNG!';
+            el.setAttribute('aria-live', 'polite');
+            el.style.cssText = `position:fixed;left:${Math.min(window.innerWidth-120,anchorX)}px;top:${anchorY}px;z-index:9999;font-weight:800;font-size:14px;color:var(--color-listening);pointer-events:none;animation:fadeout 1.2s ease forwards;`;
+            const layer = document.getElementById('lexicon-fx-pop-layer') ?? document.body;
+            layer.appendChild(el);
+            window.setTimeout(() => el.remove(), 1300);
+          }
           scheduleFx(hitStopMs + 220, () => {
             setHudPunchKey((k) => k + 1);
             playSfx('levelUp', { examMode: false });
@@ -817,12 +843,6 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               x: Math.min(window.innerWidth - 64, anchorX + 20),
               y: anchorY,
               count: 14,
-              examMode: false,
-            });
-            numberPop('LÊN TẦNG!', {
-              x: Math.min(window.innerWidth - 68, anchorX + 32),
-              y: anchorY + 12,
-              colorVar: 'var(--color-listening)',
               examMode: false,
             });
             haptic('streak', { examMode: false });
@@ -854,7 +874,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
       }
     }
 
-    // Lưu tiến độ từng câu (TU-02)
+    // Lưu tiến độ từng câu (TU-02); track cardIds đã scheduled để finalize không chấm lặp (SR-22/B3)
     void (async () => {
       try {
         const allCards = await cardRepo.getAll().catch(() => []);
@@ -865,6 +885,10 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           ...payload,
         });
         attemptIdRef.current = res.attemptId;
+        // Track cardIds đã lên lịch để finalize bỏ qua (tránh reps += 2)
+        for (const card of payload.updatedCards ?? []) {
+          scheduledCardIdsRef.current.add(card.id);
+        }
       } catch {
         // Non-fatal
       }
@@ -898,7 +922,11 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const allCards = await cardRepo.getAll();
         const existingMap = new Map(allCards.map((c) => [c.id, c]));
         const audioMissing = trackStateRef.current.status === 'audio_missing';
-        const payload = buildL2SessionSavePayload(session, existingMap, nowDate, { audioMissing });
+        // SR-22/B3: truyền excludeCardIds để không scheduleCard lặp các thẻ đã lên lịch bởi saveProgress
+        const payload = buildL2SessionSavePayload(session, existingMap, nowDate, {
+          audioMissing,
+          excludeCardIds: scheduledCardIdsRef.current,
+        });
 
         if (attemptIdRef.current !== null) {
           await attemptRepo.finalize(attemptIdRef.current, payload);
@@ -2022,7 +2050,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                 </div>
               )}
 
-              {/* Focus tips ("Điểm nghe khó") */}
+              {/* Focus tips ("Điểm nghe khó") — chỉ hiện 1 mục đầu khi sai để không cuộn dài trên mobile (REVIEW-A #5) */}
               {graded.focusTips.length > 0 && (
                 <div
                   className="p-3 sm:p-4 rounded-[var(--radius-md)] border space-y-2"
@@ -2041,7 +2069,8 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    {graded.focusTips.map((tip, idx) => (
+                    {/* Chỉ hiện tip đầu để không đẩy nút Tiếp xuống quá sâu trên iPhone 375/390 */}
+                    {graded.focusTips.slice(0, 1).map((tip, idx) => (
                       <div key={idx} className="text-xs leading-relaxed space-y-0.5">
                         {tip.ipaConnected && (
                           <div
@@ -2058,7 +2087,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                 </div>
               )}
 
-              {/* FeedbackPanel chuẩn T3-A với nextTipVi */}
+              {/* FeedbackPanel chuẩn T3-A — bỏ nextTipVi vì đã hiện trong l2-focus-tips */}
               <FeedbackPanel
                 open={true}
                 className="[&>div:last-child]:hidden"
@@ -2085,10 +2114,11 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                     : `Bạn chép đúng ${graded.correctWords}/${graded.totalRefWords} từ (${Math.round(graded.effectiveScore * 100)}%).`
                 }
                 nextTipVi={
-                  graded.isPerfect
+                  graded.focusTips.length > 0
                     ? undefined
-                    : graded.focusTips[0]?.tipVi ??
-                      'Nghe lại 0.75× và để ý âm cuối (-s/-ed) cùng các từ nối âm.'
+                    : graded.isPerfect
+                      ? undefined
+                      : 'Nghe lại 0.75× và để ý âm cuối (-s/-ed) cùng các từ nối âm.'
                 }
                 onNext={handleAdvance}
               />
