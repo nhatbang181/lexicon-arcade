@@ -1,6 +1,6 @@
 import { resolveAssetUrl } from '../content/loaders';
 
-export const ALLOWED_PLAYBACK_RATES = [0.75, 0.9, 1, 1.25] as const;
+export const ALLOWED_PLAYBACK_RATES = [0.75, 0.85, 0.9, 1, 1.15, 1.25] as const;
 export type PlaybackRate = (typeof ALLOWED_PLAYBACK_RATES)[number];
 
 export type TrackStatus =

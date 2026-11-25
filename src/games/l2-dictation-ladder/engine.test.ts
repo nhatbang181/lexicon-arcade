@@ -15,7 +15,11 @@ import {
   createL2Session,
   getMaxPlaysForLevel,
   gradeDictationSentence,
+  L2_BASE_CORRECT_XP,
+  L2_COMBO_MAX_MULTIPLIER,
   L2_PERFECT_BONUS_XP,
+  L2_SPEED_TIERS,
+  computeL2ComboMultiplier,
   normalizeDictationText,
   rateDictationScore,
   recordNormalPlay,
@@ -23,6 +27,7 @@ import {
   resolveFocusTips,
   selectL2SessionItems,
   setDictationInput,
+  setL2SpeedTier,
   startL2Session,
   submitCurrentSentence,
   summarizeL2Session,
@@ -541,6 +546,79 @@ describe('L2 Dictation Ladder engine', () => {
       const progress = buildL2ProgressPayload(s, new Map(), new Date(2500));
       expect(progress.attempt.gameId).toBe('l2');
       expect(progress.attempt.items).toHaveLength(1);
+    });
+  });
+
+  describe('T4-B · Thang leo tốc độ trong phiên (3 câu đúng liền lên tầng) & Kinh tế XP trần ×2', () => {
+    it('mở tầng tốc độ kế tiếp ngay trong phiên sau 3 câu đúng liền không dùng 0.75×', () => {
+      const items = L2_FIXTURES.slice(0, 7);
+      let s = startL2Session(createL2Session(items, 1, 1000), 1000);
+      // Lv 1 bắt đầu ở Tầng 1: 0.85×
+      expect(s.speedTierIndex).toBe(0);
+      expect(L2_SPEED_TIERS[s.speedTierIndex]).toBe(0.85);
+
+      // Câu 1 & 2 đúng -> streak 1, 2 (chưa lên tầng)
+      for (let i = 0; i < 2; i++) {
+        s = setDictationInput(s, items[i].text);
+        s = submitCurrentSentence(s, 2000 + i * 1000);
+        expect(s.justLeveledUpTier).toBe(false);
+        expect(s.speedTierIndex).toBe(0);
+        expect(s.speedTierStreak).toBe(i + 1);
+        s = advanceToNextSentence(s, 2500 + i * 1000);
+      }
+
+      // Câu 3 đúng liền -> tự động lên Tầng 2 (1.0×), streak reset về 0, justLeveledUpTier = true
+      s = setDictationInput(s, items[2].text);
+      s = submitCurrentSentence(s, 5000);
+      expect(s.justLeveledUpTier).toBe(true);
+      expect(s.speedTierIndex).toBe(1);
+      expect(L2_SPEED_TIERS[s.speedTierIndex]).toBe(1);
+      expect(s.speedTierStreak).toBe(0);
+      expect(s.tierUpsCount).toBe(1);
+
+      // Chuyển câu sau reset cờ justLeveledUpTier
+      s = advanceToNextSentence(s, 5500);
+      expect(s.justLeveledUpTier).toBe(false);
+
+      // Nếu người học chỉnh tốc độ thủ công thì không bị tự động đổi tầng nữa
+      s = setL2SpeedTier(s, 0);
+      expect(s.manualSpeedOverride).toBe(true);
+      for (let i = 3; i < 6; i++) {
+        s = setDictationInput(s, items[i].text);
+        s = submitCurrentSentence(s, 6000 + i * 1000);
+        expect(s.justLeveledUpTier).toBe(false);
+        expect(s.speedTierIndex).toBe(0);
+        s = advanceToNextSentence(s, 6500 + i * 1000);
+      }
+    });
+
+    it('kinh tế XP thống nhất: 15 XP × combo với trần ×2 (tối đa 30 XP/câu)', () => {
+      expect(computeL2ComboMultiplier(1)).toBe(1);
+      expect(computeL2ComboMultiplier(3)).toBe(1.4);
+      expect(computeL2ComboMultiplier(6)).toBe(L2_COMBO_MAX_MULTIPLIER);
+      expect(computeL2ComboMultiplier(12)).toBe(L2_COMBO_MAX_MULTIPLIER);
+
+      const items = L2_FIXTURES.slice(0, 8);
+      let s = startL2Session(createL2Session(items, 3, 1000), 1000);
+
+      for (let i = 0; i < 7; i++) {
+        s = setDictationInput(s, items[i].text);
+        s = submitCurrentSentence(s, 2000 + i * 1000);
+        const expectedMult = computeL2ComboMultiplier(i + 1);
+        expect(s.lastGraded?.xpEarned).toBe(Math.round(L2_BASE_CORRECT_XP * expectedMult));
+        expect(s.lastGraded!.xpEarned).toBeLessThanOrEqual(L2_BASE_CORRECT_XP * 2);
+        s = advanceToNextSentence(s, 2500 + i * 1000);
+      }
+      // Câu thứ 7 (combo 7) vẫn khoá trần ×2 = 30 XP
+      expect(s.results[6].xpEarned).toBe(30);
+      expect(s.maxCombo).toBe(7);
+      expect(s.comboBonusXp).toBeGreaterThan(0);
+
+      // Câu thứ 8 sai -> vỡ chuỗi combo 7, ghi nhận prevComboBeforeBreak = 7
+      s = setDictationInput(s, '');
+      s = submitCurrentSentence(s, 10000);
+      expect(s.combo).toBe(0);
+      expect(s.prevComboBeforeBreak).toBe(7);
     });
   });
 });

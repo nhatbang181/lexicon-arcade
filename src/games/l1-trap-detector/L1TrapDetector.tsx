@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -21,6 +22,7 @@ import {
   type TrackPlayerState,
 } from '../../core/audio/trackPlayer';
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
+import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type {
   ListeningEpisode,
@@ -53,6 +55,8 @@ import {
   ALL_LISTENING_TRAPS,
   LISTENING_TRAP_LABELS_VI,
   PREDICTION_OPTIONS,
+  buildL1BonusLabel,
+  buildL1MascotSay,
   buildL1ProgressPayload,
   buildL1SessionSavePayload,
   buildL1UserItems,
@@ -135,7 +139,13 @@ function getTrapChoiceChips(graded: GradedListeningQuestion): ListeningTrap[] {
   return Array.from(set).sort((a, b) => ALL_LISTENING_TRAPS.indexOf(a) - ALL_LISTENING_TRAPS.indexOf(b));
 }
 
-export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: initialLevel, onExit }) => {
+export const L1TrapDetector: React.FC<GameProps> = ({
+  mode: initialMode,
+  level: initialLevel,
+  onExit,
+  nextTask,
+  onNextTask,
+}) => {
   const [catalog, setCatalog] = useState<EpisodeCatalogItem[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -176,6 +186,11 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
   const [savingSession, setSavingSession] = useState(false);
   const savedOnceRef = useRef(false);
   const attemptIdRef = useRef<number | null>(null);
+  const debriefCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const examModeActive = session ? session.mode === 'exam' : selectedMode === 'exam';
+  const fx = useFxTier({ examMode: examModeActive });
 
   // TrackPlayer controller
   const playerRef = useRef<TrackPlayerController | null>(null);
@@ -193,6 +208,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
       setTrackState((prev) => ({ ...prev, currentTime, duration }));
     });
     return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
       unsubState();
       unsubTime();
       controller.destroy();
@@ -383,6 +402,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
   const handleGradeAndEnterDebrief = useCallback(() => {
     playerRef.current?.pause();
     playerRef.current?.setExamLocked(false);
+    sfxEngine.setBlocked(false);
     setShowConfirmEarlyModal(false);
 
     // L1-17: tính trạng thái chấm điểm ngoài updater của setSession để không chạy lặp side-effect
@@ -394,7 +414,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
     setDebriefFilter(firstWrong ? 'wrong' : 'all');
     setActiveDebriefQid(firstWrong?.qid ?? graded.results[0]?.qid ?? null);
     if (graded.mode === 'training') {
-      playSfx(graded.correctCount >= Math.ceil(graded.totalQuestions * 0.7) ? 'correct' : 'flip');
+      playSfx(graded.correctCount >= Math.ceil(graded.totalQuestions * 0.7) ? 'correct' : 'flip', {
+        examMode: false,
+      });
     }
   }, []);
 
@@ -861,6 +883,14 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
           winStatement={buildL1WinStatement(session)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
+          correctCount={session.correctCount}
+          baseXp={session.baseXp}
+          bonusLabel={buildL1BonusLabel(session)}
+          mascotSay={buildL1MascotSay(session)}
+          examMode={session.mode === 'exam'}
+          autoCelebrate={true}
+          nextTask={nextTask}
+          onNextTask={onNextTask}
           mistakes={mistakes}
           onRetryMistakes={
             mistakes.length > 0
@@ -1421,6 +1451,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
               <Pill tone="info" icon={<Sparkles className="w-3 h-3" />}>
                 +{session.totalXp} XP
               </Pill>
+              {session.predictionTotalCount > 0 && (
+                <Pill
+                  tone={session.predictionMatchedCount > 0 ? 'correct' : 'neutral'}
+                  data-testid="l1-prediction-badge"
+                >
+                  Dự đoán chuẩn: {session.predictionMatchedCount}/{session.predictionTotalCount}
+                  {session.predictionXp > 0 ? ` (+${session.predictionXp} XP)` : ' (+0 XP)'}
+                </Pill>
+              )}
               {session.isRetry && (
                 <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>
               )}
@@ -1538,19 +1577,28 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
               displayedResults.map((r) => {
                 const isFocused = focusedResult?.qid === r.qid;
                 const selfLabel = session.selfTrapLabels[r.qid];
+                const predRecord = session.predictionResults[r.qid];
                 const trapChips = getTrapChoiceChips(r);
 
                 return (
-                  <Card
+                  <div
                     key={r.qid}
+                    ref={(el) => {
+                      debriefCardRefs.current[r.qid] = el;
+                    }}
+                  >
+                  <Card
                     padding="md"
                     className="space-y-3 cursor-pointer"
                     style={{
-                      borderColor: isFocused
-                        ? 'var(--color-listening)'
-                        : r.correct
-                          ? 'color-mix(in srgb, var(--color-correct) 40%, var(--color-border))'
-                          : 'color-mix(in srgb, var(--color-wrong) 40%, var(--color-border))',
+                      borderColor:
+                        selfLabel && !selfLabel.matched
+                          ? 'var(--color-wrong)'
+                          : isFocused
+                            ? 'var(--color-listening)'
+                            : r.correct
+                              ? 'color-mix(in srgb, var(--color-correct) 40%, var(--color-border))'
+                              : 'color-mix(in srgb, var(--color-wrong) 40%, var(--color-border))',
                     }}
                     onClick={() => setActiveDebriefQid(r.qid)}
                     data-testid={`debrief-card-${r.number}`}
@@ -1582,6 +1630,42 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
                         Đáp án: <strong>{r.acceptedAnswers.join(' / ')}</strong>
                       </span>
                     </div>
+
+                    {predRecord && (
+                      <div
+                        className="text-xs px-2.5 py-1.5 rounded-[var(--radius-sm)] border inline-flex flex-wrap items-center gap-1.5"
+                        style={{
+                          backgroundColor: predRecord.matched
+                            ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface-2))'
+                            : 'var(--color-surface-2)',
+                          borderColor: predRecord.matched
+                            ? 'color-mix(in srgb, var(--color-correct) 45%, var(--color-border))'
+                            : 'var(--color-border)',
+                          color: predRecord.matched ? 'var(--color-correct)' : 'var(--color-text-dim)',
+                        }}
+                        data-testid={`debrief-prediction-${r.number}`}
+                      >
+                        <span>
+                          Dự đoán:{' '}
+                          <strong>
+                            {PREDICTION_OPTIONS.find((p) => p.id === predRecord.predicted)?.labelVi ??
+                              predRecord.predicted}
+                          </strong>
+                        </span>
+                        {predRecord.matched ? (
+                          <span>
+                            ✓ Khớp loại đáp án{predRecord.xpAwarded > 0 ? ` (+${predRecord.xpAwarded} XP)` : ''}
+                          </span>
+                        ) : (
+                          <span>
+                            · Đáp án thuộc:{' '}
+                            {predRecord.expectedTypes
+                              .map((t) => PREDICTION_OPTIONS.find((p) => p.id === t)?.labelVi ?? t)
+                              .join(' / ')}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Replay Evidence & Replay Trap buttons */}
                     <div className="flex flex-wrap items-center gap-2">
@@ -1660,13 +1744,48 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
                                 key={trap}
                                 type="button"
                                 disabled={Boolean(selfLabel)}
-                                onClick={() => {
+                                onClick={(e) => {
                                   const cur = sessionRef.current;
                                   if (!cur) return;
                                   const res = submitTrapLabel(cur, r.qid, trap);
                                   setSession(res.state);
-                                  if (res.events[0]?.matched) {
-                                    playSfx('correct');
+                                  const evt = res.events[0];
+                                  if (!evt) return;
+
+                                  // Luật cứng J3/J7/B7: tuyệt đối không phát SFX/hạt khi audio đang chạy hoặc ở Exam
+                                  const audioPlaying = trackStateRef.current.status === 'playing';
+                                  if (audioPlaying || examModeActive) return;
+
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
+                                  const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
+
+                                  if (evt.matched) {
+                                    playSfx('correct', { examMode: false });
+                                    if (highlightTimerRef.current !== null) {
+                                      window.clearTimeout(highlightTimerRef.current);
+                                    }
+                                    highlightTimerRef.current = window.setTimeout(() => {
+                                      highlightTimerRef.current = null;
+                                      if (trackStateRef.current.status !== 'playing') {
+                                        playSfx('highlight', { examMode: false });
+                                      }
+                                    }, 80);
+                                    emit('spark', { x, y, count: 10, examMode: false });
+                                    if ((evt.xpDelta ?? 0) > 0) {
+                                      numberPop(`+${evt.xpDelta} XP`, { x, y, examMode: false });
+                                    }
+                                    haptic('correct', { examMode: false });
+                                  } else {
+                                    // L-7: rung nhẹ chỉ trên thẻ câu sai (±6px/300ms), 0 hạt
+                                    screenPunch(debriefCardRefs.current[r.qid], {
+                                      mode: 'wrong-card',
+                                      amplitudePx: 6,
+                                      durationMs: 300,
+                                      examMode: false,
+                                    });
+                                    playSfx('wrong', { examMode: false });
+                                    haptic('wrong', { examMode: false });
                                   }
                                 }}
                                 data-testid={`debrief-trap-chip-${r.number}-${trap}`}
@@ -1683,24 +1802,32 @@ export const L1TrapDetector: React.FC<GameProps> = ({ mode: initialMode, level: 
                           })}
                         </div>
                         {selfLabel && (
-                          <p
-                            className="text-xs font-medium"
-                            style={{
-                              color: selfLabel.matched
-                                ? 'var(--color-correct)'
-                                : 'var(--color-text-dim)',
-                            }}
+                          <motion.div
+                            initial={fx.allowE1Slide ? { opacity: 0, height: 0 } : false}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            transition={{ duration: fx.allowE1Slide ? 0.35 : 0, ease: [0.2, 0.8, 0.2, 1] }}
+                            className="overflow-hidden"
                           >
-                            {selfLabel.matched
-                              ? 'Nhận diện chính xác! +5 XP siêu nhận thức.'
-                              : `Nhãn bẫy chính của câu này là: ${selfLabel.expected
-                                  .map((t) => LISTENING_TRAP_LABELS_VI[t])
-                                  .join(', ')}.`}
-                          </p>
+                            <p
+                              className="text-xs font-medium pt-1"
+                              style={{
+                                color: selfLabel.matched
+                                  ? 'var(--color-correct)'
+                                  : 'var(--color-text-dim)',
+                              }}
+                            >
+                              {selfLabel.matched
+                                ? 'Nhận diện chính xác! +5 XP siêu nhận thức.'
+                                : `Nhãn bẫy chính của câu này là: ${selfLabel.expected
+                                    .map((t) => LISTENING_TRAP_LABELS_VI[t])
+                                    .join(', ')}.`}
+                            </p>
+                          </motion.div>
                         )}
                       </div>
                     )}
                   </Card>
+                  </div>
                 );
               })
             )}

@@ -736,5 +736,37 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
       const q6 = graded.results.find((r) => r.qid === 'fp1_q06');
       expect(q6?.correct).toBe(true);
     });
+
+    it('T4-B / L1-07: chấm thật dự đoán loại đáp án (+2 XP/câu khớp ở Training, 0 XP ở Exam)', () => {
+      // Training mode: chọn 4 dự đoán (3 khớp: Bramwell->name, 48->number, towels->plural; 1 lệch: 48->date? Không, fp1_q01->number lệch)
+      let s = createL1Session(L1_FIXTURE_P1, { mode: 'training', level: 3 });
+      s = setPrediction(s, 'fp1_q01', 'name'); // Bramwell -> name ✓ (+2 XP)
+      s = setPrediction(s, 'fp1_q02', 'number'); // 48 -> number ✓ (+2 XP)
+      s = setPrediction(s, 'fp1_q04', 'date'); // 30 March -> date ✓ (+2 XP)
+      s = setPrediction(s, 'fp1_q07', 'date'); // towels -> không phải date ✗ (+0 XP)
+      s = startListeningPhase(s).state;
+      s = setAnswer(s, 'fp1_q01', 'Bramwell'); // 1 câu đúng = 10 baseXp
+      const graded = submitAndGrade(s).state;
+
+      expect(graded.predictionTotalCount).toBe(4);
+      expect(graded.predictionMatchedCount).toBe(3);
+      expect(graded.predictionXp).toBe(6);
+      expect(graded.baseXp).toBe(10);
+      expect(graded.totalXp).toBe(16);
+      expect(graded.predictionResults['fp1_q01']?.matched).toBe(true);
+      expect(graded.predictionResults['fp1_q01']?.xpAwarded).toBe(2);
+      expect(graded.predictionResults['fp1_q07']?.matched).toBe(false);
+      expect(graded.predictionResults['fp1_q07']?.xpAwarded).toBe(0);
+
+      // Exam mode: 0 XP cho dự đoán (kể cả nếu có predictions trong state)
+      const examSession = {
+        ...createL1Session(L1_FIXTURE_P1, { mode: 'exam' }),
+        predictions: { fp1_q01: 'name' as const, fp1_q02: 'number' as const },
+      };
+      const examListening = startListeningPhase(examSession).state;
+      const examGraded = submitAndGrade(examListening).state;
+      expect(examGraded.predictionXp).toBe(0);
+      expect(examGraded.predictionResults['fp1_q01']?.xpAwarded).toBe(0);
+    });
   });
 });
