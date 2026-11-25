@@ -1402,6 +1402,15 @@ export function buildL2SessionSavePayload(
     });
   };
 
+  // REVIEW-B #3: nếu initialSpellingCounts đã có từ >= 2 từ đầu phiên, phát TRƯỚC vòng lặp results để giữ reviews 100% append-only
+  if (!skipSrs) {
+    for (const [word, initialCnt] of runningSpelling.entries()) {
+      if (initialCnt >= L2_SPELLING_CARD_THRESHOLD) {
+        emitListenSpellCard(word);
+      }
+    }
+  }
+
   for (const r of state.results) {
     attemptItems.push({
       itemId: r.itemId,
@@ -1443,15 +1452,6 @@ export function buildL2SessionSavePayload(
       const nextCount = (runningSpelling.get(word) ?? 0) + 1;
       runningSpelling.set(word, nextCount);
       if (nextCount >= L2_SPELLING_CARD_THRESHOLD) {
-        emitListenSpellCard(word);
-      }
-    }
-  }
-
-  // Phòng hờ trường hợp initialSpellingCounts đã có từ >= 2 lỗi từ trước (không lặp qua results)
-  if (!skipSrs) {
-    for (const [word, count] of Object.entries(state.spellingErrorCounts)) {
-      if (count >= L2_SPELLING_CARD_THRESHOLD) {
         emitListenSpellCard(word);
       }
     }

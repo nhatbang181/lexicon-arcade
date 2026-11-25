@@ -84,6 +84,222 @@ function getShapeCenter(shape: MapSpec['shapes'][number]): { cx: number; cy: num
 }
 
 /**
+ * SR-40 / REVIEW-A #3: Tự động dịch nhẹ toạ độ nhãn `shape.label` bên trong vùng `shape`
+ * nếu tâm mặc định bị giao cắt hoặc cách các điểm `A..H` / toà nhà nhỏ hơn 34 đơn vị SVG
+ * (ví dụ "Native Arboretum" ở p2_002, "Saltmarsh Meadow" ở p2_001, "Heritage Orchard" ở p2_005).
+ */
+function resolveShapeLabelPos(
+  shape: MapSpec['shapes'][number],
+  allShapes: readonly MapSpec['shapes'][number][],
+  slots: MapSpec['slots'],
+): { cx: number; cy: number } {
+  const base = getShapeCenter(shape);
+  if (!shape.label || shape.x === undefined || shape.y === undefined || shape.w === undefined || shape.h === undefined) {
+    return base;
+  }
+  const rotated = shouldRotateVerticalLabel(shape);
+  const textW = Math.max(48, shape.label.length * 9.5 + 8);
+  const textH = 20;
+  const bw = rotated ? textH : textW;
+  const bh = rotated ? textW : textH;
+
+  // Các chướng ngại: vòng slot A..H (khoảng đệm 34 đơn vị SVG) và các toà nhà con nằm bên trong vùng park/water
+  const slotBoxes: RectBox[] = slots.map((sl) => ({
+    x1: sl.x - 34,
+    y1: sl.y - 34,
+    x2: sl.x + 34,
+    y2: sl.y + 34,
+  }));
+  const buildingBoxes: RectBox[] = allShapes
+    .filter(
+      (other) =>
+        other.id !== shape.id &&
+        other.kind === 'building' &&
+        other.x !== undefined &&
+        other.y !== undefined &&
+        other.w !== undefined &&
+        other.h !== undefined,
+    )
+    .map((b) => ({
+      x1: b.x! - 4,
+      y1: b.y! - 4,
+      x2: b.x! + b.w! + 4,
+      y2: b.y! + b.h! + 4,
+    }));
+
+  const makeBox = (cx: number, cy: number): RectBox => ({
+    x1: cx - bw / 2,
+    y1: cy - bh / 2,
+    x2: cx + bw / 2,
+    y2: cy + bh / 2,
+  });
+
+  const hitsObstacle = (cx: number, cy: number): boolean => {
+    const box = makeBox(cx, cy);
+    return (
+      slotBoxes.some((obs) => rectsOverlap(box, obs, 0)) ||
+      buildingBoxes.some((obs) => rectsOverlap(box, obs, 0))
+    );
+  };
+
+  if (!hitsObstacle(base.cx, base.cy)) return base;
+
+  // Quét các vị trí thay thế bên trong vùng shape (trên / dưới / dịch dọc / dịch ngang)
+  // Khi nhãn dài hơn chiều rộng/cao của shape (vd đường/lối đi hẹp xoay dọc), tránh đảo ngược [min, max]
+  const rawMinY = shape.y + bh / 2 + 6;
+  const rawMaxY = shape.y + shape.h - bh / 2 - 6;
+  const minY = rawMinY <= rawMaxY ? rawMinY : Math.min(shape.y + 12, base.cy - 34);
+  const maxY = rawMinY <= rawMaxY ? rawMaxY : Math.max(shape.y + shape.h - 12, base.cy + 34);
+  const rawMinX = shape.x + Math.min(bw / 2 + 6, shape.w / 2);
+  const rawMaxX = shape.x + Math.max(shape.w - bw / 2 - 6, shape.w / 2);
+  const minX = rawMinX <= rawMaxX ? rawMinX : base.cx - 34;
+  const maxX = rawMinX <= rawMaxX ? rawMaxX : base.cx + 34;
+
+  const candidates: Array<{ cx: number; cy: number }> = [
+    { cx: base.cx, cy: maxY },
+    { cx: base.cx, cy: minY },
+    { cx: base.cx, cy: base.cy - 26 },
+    { cx: base.cx, cy: base.cy + 26 },
+    { cx: base.cx, cy: base.cy + 42 },
+    { cx: base.cx, cy: base.cy - 42 },
+    { cx: base.cx, cy: base.cy + 62 },
+    { cx: base.cx, cy: base.cy - 62 },
+    { cx: minX, cy: maxY },
+    { cx: maxX, cy: maxY },
+    { cx: minX, cy: minY },
+    { cx: maxX, cy: minY },
+  ];
+
+  // Quét dọc thêm bên trong vùng cho phép nếu vẫn vướng
+  if (maxY > minY) {
+    for (let gy = minY; gy <= maxY; gy += 12) {
+      candidates.push({ cx: base.cx, cy: Math.round(gy) });
+    }
+  }
+
+  let best: { cx: number; cy: number; penalty: number } | null = null;
+  for (const cand of candidates) {
+    const cx = Math.max(minX, Math.min(maxX, cand.cx));
+    const cy = Math.max(minY, Math.min(maxY, cand.cy));
+    const box = makeBox(cx, cy);
+    let overlapArea = 0;
+    for (const obs of slotBoxes) overlapArea += rectOverlapArea(box, obs) * 4;
+    for (const obs of buildingBoxes) overlapArea += rectOverlapArea(box, obs) * 2;
+    const dist = Math.hypot(cx - base.cx, cy - base.cy);
+    const penalty = overlapArea * 100 + dist;
+    if (!best || penalty < best.penalty) {
+      best = { cx, cy, penalty };
+    }
+  }
+  return best ? { cx: best.cx, cy: best.cy } : base;
+}
+
+/**
+ * Tính điểm neo chấm đỏ "Vị trí xuất phát" ở rìa khung cổng (tránh đè lên chữ "Main Gate"/"West Gate"/"Main Entrance" và không chạm hộp nhãn).
+ */
+function resolveYouAreHereAnchor(
+  spec: MapSpec,
+  badgePos: { bx: number; by: number },
+): { ax: number; ay: number } {
+  const yx = spec.youAreHere?.x ?? 0;
+  const yy = spec.youAreHere?.y ?? 0;
+  const enclosingEntrance = spec.shapes.find(
+    (s) =>
+      s.kind === 'entrance' &&
+      s.x !== undefined &&
+      s.y !== undefined &&
+      s.w !== undefined &&
+      s.h !== undefined &&
+      yx >= s.x - 4 &&
+      yx <= s.x + s.w + 4 &&
+      yy >= s.y - 4 &&
+      yy <= s.y + s.h + 4,
+  );
+  if (
+    !enclosingEntrance ||
+    enclosingEntrance.x === undefined ||
+    enclosingEntrance.y === undefined ||
+    enclosingEntrance.w === undefined ||
+    enclosingEntrance.h === undefined
+  ) {
+    return { ax: yx, ay: yy };
+  }
+
+  const ex1 = enclosingEntrance.x;
+  const ey1 = enclosingEntrance.y;
+  const ex2 = enclosingEntrance.x + enclosingEntrance.w;
+  const ey2 = enclosingEntrance.y + enclosingEntrance.h;
+
+  // Bao gồm cả khung chữ nhãn cổng (nhãn dài như "Main Entrance" có thể tràn nhẹ ra ngoài khung hình chữ nhật cổng)
+  let bx1 = ex1;
+  let by1 = ey1;
+  let bx2 = ex2;
+  let by2 = ey2;
+  if (enclosingEntrance.label) {
+    const { cx, cy } = resolveShapeLabelPos(enclosingEntrance, spec.shapes, spec.slots);
+    const rotated = shouldRotateVerticalLabel(enclosingEntrance);
+    const textW = Math.max(48, enclosingEntrance.label.length * 10.6 + 14);
+    const textH = 22;
+    const bw = rotated ? textH : textW;
+    const bh = rotated ? textW : textH;
+    bx1 = Math.min(bx1, cx - bw / 2);
+    by1 = Math.min(by1, cy - bh / 2);
+    bx2 = Math.max(bx2, cx + bw / 2);
+    by2 = Math.max(by2, cy + bh / 2);
+  }
+
+  const labelPadBox: RectBox = { x1: bx1 - 6, y1: by1 - 6, x2: bx2 + 6, y2: by2 + 6 };
+  const badgeBox: RectBox = {
+    x1: badgePos.bx - YOU_ARE_HERE_BADGE_W / 2 - 4,
+    y1: badgePos.by - YOU_ARE_HERE_BADGE_H / 2 - 4,
+    x2: badgePos.bx + YOU_ARE_HERE_BADGE_W / 2 + 4,
+    y2: badgePos.by + YOU_ARE_HERE_BADGE_H / 2 + 4,
+  };
+
+  const dotHits = (ax: number, ay: number): boolean => {
+    const dotBox: RectBox = { x1: ax - 6, y1: ay - 6, x2: ax + 6, y2: ay + 6 };
+    return rectsOverlap(dotBox, labelPadBox, 0) || rectsOverlap(dotBox, badgeBox, 0);
+  };
+
+  const dx = badgePos.bx - yx;
+  const dy = badgePos.by - yy;
+  const len = Math.hypot(dx, dy);
+
+  const candidates: Array<{ ax: number; ay: number }> = [];
+  if (len >= 1) {
+    const tx = dx > 0 ? (bx2 - yx) / dx : dx < 0 ? (bx1 - yx) / dx : Infinity;
+    const ty = dy > 0 ? (by2 - yy) / dy : dy < 0 ? (by1 - yy) / dy : Infinity;
+    const t = Math.max(0, Math.min(tx, ty));
+    candidates.push({
+      ax: Math.round(yx + dx * t + (dx / len) * 7),
+      ay: Math.round(yy + dy * t + (dy / len) * 7),
+    });
+  }
+  // Các mép trên/dưới/trái/phải của khung cổng để chấm đỏ luôn nằm ngay cửa mà 0 đè chữ cổng
+  const rotated = shouldRotateVerticalLabel(enclosingEntrance);
+  if (rotated) {
+    candidates.push(
+      { ax: Math.round(bx2 + 8), ay: Math.round(yy) },
+      { ax: Math.round(bx1 - 8), ay: Math.round(yy) },
+      { ax: Math.round(yx), ay: Math.round(by1 - 8) },
+      { ax: Math.round(yx), ay: Math.round(by2 + 8) },
+    );
+  } else {
+    candidates.push(
+      { ax: Math.round(yx), ay: Math.round(by1 - 8) },
+      { ax: Math.round(yx), ay: Math.round(by2 + 8) },
+      { ax: Math.round(bx2 + 8), ay: Math.round(yy) },
+      { ax: Math.round(bx1 - 8), ay: Math.round(yy) },
+    );
+  }
+
+  for (const c of candidates) {
+    if (!dotHits(c.ax, c.ay)) return c;
+  }
+  return candidates[0] ?? { ax: yx, ay: yy };
+}
+
+/**
  * Tìm vị trí hộp nhãn "Vị trí xuất phát" gần `spec.youAreHere` nhất mà
  * KHÔNG giao cắt bất kỳ nhãn chữ, điểm A–H hay la bàn nào trên bản đồ (D4 / SR-85).
  */
@@ -113,7 +329,7 @@ function resolveYouAreHereBadgePos(
       }
     }
     if (shape.label) {
-      const { cx, cy } = getShapeCenter(shape);
+      const { cx, cy } = resolveShapeLabelPos(shape, spec.shapes, spec.slots);
       const textW = Math.max(48, shape.label.length * 9.8 + 10);
       const textH = 22;
       const rotated = shouldRotateVerticalLabel(shape);
@@ -147,9 +363,11 @@ function resolveYouAreHereBadgePos(
   }
 
   const candidates: Array<{ bx: number; by: number }> = [
-    // Bên phải / trái cùng hàng (lý tưởng cho Main Gate, Ticket Barn, North Gatehouse)
+    // Bên phải / trái cùng hàng (lý tưởng cho Main Gate, Ticket Barn, North Gatehouse, Main Entrance)
     { bx: yx + 138, by: yy },
     { bx: yx - 138, by: yy },
+    { bx: yx + 168, by: yy },
+    { bx: yx - 168, by: yy },
     { bx: yx + 150, by: yy },
     { bx: yx - 150, by: yy },
     { bx: yx + 115, by: yy },
@@ -292,6 +510,7 @@ export const MapView: React.FC<MapViewProps> = ({
 }) => {
   const [zoom, setZoom] = useState(1);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -325,29 +544,33 @@ export const MapView: React.FC<MapViewProps> = ({
     [spec, vb, compassX, compassY],
   );
 
-  // Tính điểm đầu mũi tên nối từ mép hộp "Vị trí xuất phát" tới gần cổng xuất phát (dừng trước tâm để không đè chữ cổng)
+  // Neo chấm đỏ ở mép cổng (không đè lên chữ "Main Gate" / "West Gate")
+  const youAreHereAnchor = useMemo(
+    () => (spec.youAreHere && badgePos ? resolveYouAreHereAnchor(spec, badgePos) : null),
+    [spec, badgePos],
+  );
+
+  // Tính đường chỉ dẫn nối từ mép hộp "Vị trí xuất phát" tới chấm đỏ ở rìa cổng
   const leaderCoords = useMemo(() => {
-    if (!spec.youAreHere || !badgePos) return null;
-    const { x: yx, y: yy } = spec.youAreHere;
+    if (!youAreHereAnchor || !badgePos) return null;
+    const { ax, ay } = youAreHereAnchor;
     const { bx, by } = badgePos;
-    const dx = yx - bx;
-    const dy = yy - by;
+    const dx = ax - bx;
+    const dy = ay - by;
     const dist = Math.hypot(dx, dy);
     if (dist < 1) return null;
     const hw = YOU_ARE_HERE_BADGE_W / 2;
     const hh = YOU_ARE_HERE_BADGE_H / 2;
-    // Điểm giao với cạnh hộp badge
     const tx = dx !== 0 ? hw / Math.abs(dx) : Infinity;
     const ty = dy !== 0 ? hh / Math.abs(dy) : Infinity;
     const tEdge = Math.min(tx, ty);
     const x1 = bx + dx * tEdge;
     const y1 = by + dy * tEdge;
-    // Dừng trước vòng định vị 12 đơn vị SVG
-    const stopRatio = Math.max(0, (dist - 12) / dist);
+    const stopRatio = Math.max(0, (dist - 7) / dist);
     const x2 = bx + dx * stopRatio;
     const y2 = by + dy * stopRatio;
     return { x1, y1, x2, y2 };
-  }, [spec.youAreHere, badgePos]);
+  }, [youAreHereAnchor, badgePos]);
 
   return (
     <div
@@ -474,7 +697,7 @@ export const MapView: React.FC<MapViewProps> = ({
             {/* Base map shapes */}
             {spec.shapes.map((shape) => {
               const st = getShapeStyle(shape.kind);
-              const { cx: centerX, cy: centerY } = getShapeCenter(shape);
+              const { cx: centerX, cy: centerY } = resolveShapeLabelPos(shape, spec.shapes, spec.slots);
               const rotated = shouldRotateVerticalLabel(shape);
 
               return (
@@ -598,8 +821,8 @@ export const MapView: React.FC<MapViewProps> = ({
               </g>
             )}
 
-            {/* "Vị trí xuất phát" — tách hộp nhãn ra vùng trống không đè bất kỳ nhãn địa danh nào + đường chỉ dẫn */}
-            {spec.youAreHere && badgePos && (
+            {/* "Vị trí xuất phát" — tách hộp nhãn & chấm neo rìa cổng để 0 đè bất kỳ nhãn địa danh/cổng nào */}
+            {spec.youAreHere && badgePos && youAreHereAnchor && (
               <g aria-label="Vị trí xuất phát" data-testid="map-you-are-here">
                 {leaderCoords && (
                   <line
@@ -613,11 +836,11 @@ export const MapView: React.FC<MapViewProps> = ({
                   />
                 )}
                 <circle
-                  cx={spec.youAreHere.x}
-                  cy={spec.youAreHere.y}
-                  r={11}
-                  fill="none"
-                  stroke="var(--color-wrong)"
+                  cx={youAreHereAnchor.ax}
+                  cy={youAreHereAnchor.ay}
+                  r={5.5}
+                  fill="var(--color-wrong)"
+                  stroke="var(--color-surface)"
                   strokeWidth={2}
                 />
                 <g transform={`translate(${badgePos.bx}, ${badgePos.by})`}>
@@ -657,6 +880,7 @@ export const MapView: React.FC<MapViewProps> = ({
               const keyUpper = slot.key.toUpperCase();
               const isSelected = selectedKey?.toUpperCase() === keyUpper;
               const isHovered = hoveredKey === keyUpper;
+              const isFocused = focusedKey === keyUpper;
               const assigned = assignedSlots[keyUpper] ?? assignedSlots[slot.key];
 
               let fill = 'var(--color-surface)';
@@ -678,15 +902,18 @@ export const MapView: React.FC<MapViewProps> = ({
                 stroke = 'var(--color-info)';
               }
 
-              const scale = isHovered || isSelected ? 1.1 : 1;
+              // REVIEW-A #3: giữ scale nhẹ 1.04 & vẽ vòng focus tròn SVG thay outline vuông ôm r=32
+              const scale = isHovered || isSelected ? 1.04 : 1;
 
               return (
                 <g
                   key={slot.key}
                   transform={`translate(${slot.x}, ${slot.y}) scale(${scale})`}
+                  className="focus:outline-none"
                   style={{
                     cursor: interactive ? 'pointer' : 'default',
                     transition: 'transform 140ms ease-out',
+                    outline: 'none',
                   }}
                   role={interactive ? 'button' : undefined}
                   tabIndex={interactive ? 0 : undefined}
@@ -696,6 +923,8 @@ export const MapView: React.FC<MapViewProps> = ({
                   data-testid={`map-slot-${keyUpper}`}
                   onMouseEnter={() => setHoveredKey(keyUpper)}
                   onMouseLeave={() => setHoveredKey((cur) => (cur === keyUpper ? null : cur))}
+                  onFocus={() => setFocusedKey(keyUpper)}
+                  onBlur={() => setFocusedKey((cur) => (cur === keyUpper ? null : cur))}
                   onClick={() => {
                     if (interactive) onSelectSlot?.(keyUpper);
                   }}
@@ -716,6 +945,18 @@ export const MapView: React.FC<MapViewProps> = ({
                     stroke="none"
                     aria-hidden="true"
                   />
+                  {isFocused && (
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={24}
+                      fill="none"
+                      stroke="var(--color-listening)"
+                      strokeWidth={2}
+                      strokeDasharray="4 2"
+                      aria-hidden="true"
+                    />
+                  )}
                   <circle
                     cx={0}
                     cy={0}

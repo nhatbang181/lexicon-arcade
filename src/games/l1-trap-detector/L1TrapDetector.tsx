@@ -25,6 +25,7 @@ import {
 } from '../../core/audio/trackPlayer';
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
 import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { appNavigate } from '../../app/hashRouter';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { resolveAssetUrl } from '../../core/content/loaders';
@@ -59,6 +60,7 @@ import {
 import type { GameProps } from '../registry';
 import {
   ALL_LISTENING_TRAPS,
+  L1_RETRY_MAX_QUESTIONS,
   LISTENING_TRAP_LABELS_VI,
   PREDICTION_OPTIONS,
   buildL1BonusLabel,
@@ -158,14 +160,19 @@ function renderHighlightedTranscriptLine(
   answerTerms: readonly string[],
   decoyTerms: readonly string[],
 ): React.ReactNode {
-  const cleanTerms = (list: readonly string[]): string[] =>
-    Array.from(
-      new Set(
-        list
-          .map((t) => t.trim())
-          .filter((t) => t.length >= 2),
-      ),
-    );
+  const cleanTerms = (list: readonly string[]): string[] => {
+    const out = new Set<string>();
+    for (const raw of list) {
+      const t = raw.trim();
+      if (t.length < 2) continue;
+      out.add(t);
+      // L1-14: hỗ trợ tô sáng tên riêng đánh vần có gạch nối trong lời thoại (vd Bramwell -> B-R-A-M-W-E-L-L)
+      if (/^[A-Za-z]{3,}$/.test(t)) {
+        out.add(t.split('').join('-'));
+      }
+    }
+    return Array.from(out);
+  };
 
   const answers = cleanTerms(answerTerms);
   const decoys = cleanTerms(decoyTerms);
@@ -740,7 +747,16 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           >
             <button
               type="button"
-              onClick={() => setSelectedMode('training')}
+              onClick={() => {
+                setSelectedMode('training');
+                if (typeof window !== 'undefined' && window.location.hash.includes('/play/l1')) {
+                  const qIdx = window.location.hash.indexOf('?');
+                  const params = new URLSearchParams(qIdx >= 0 ? window.location.hash.slice(qIdx + 1) : '');
+                  params.delete('mode');
+                  const qs = params.toString();
+                  appNavigate(qs ? `/play/l1?${qs}` : '/play/l1', { replace: true });
+                }
+              }}
               aria-pressed={selectedMode === 'training'}
               data-testid="l1-mode-training"
               className="min-h-[44px] px-2.5 sm:px-3.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
@@ -770,7 +786,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setSelectedMode('exam')}
+              onClick={() => {
+                setSelectedMode('exam');
+                if (typeof window !== 'undefined' && window.location.hash.includes('/play/l1')) {
+                  const qIdx = window.location.hash.indexOf('?');
+                  const params = new URLSearchParams(qIdx >= 0 ? window.location.hash.slice(qIdx + 1) : '');
+                  params.set('mode', 'exam');
+                  appNavigate(`/play/l1?${params.toString()}`, { replace: true });
+                }
+              }}
               aria-pressed={selectedMode === 'exam'}
               data-testid="l1-mode-exam"
               className="min-h-[44px] px-2.5 sm:px-3.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
@@ -1165,20 +1189,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                       <span>{item.accents.map((a) => a.toUpperCase()).join('/')}</span>
                     </div>
 
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      className="min-h-[44px]"
-                      loading={loadingEpisode}
-                      leftIcon={<Play className="w-3.5 h-3.5" />}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void startEpisode(item);
+                    {/* D6 (REVIEW-A #1): Không lặp nút ở 23 thẻ phụ; bấm cả thẻ để đưa lên Hero CTA duy nhất */}
+                    <span
+                      className="text-xs font-semibold"
+                      style={{
+                        color: isFeatured ? 'var(--color-listening)' : 'var(--color-text-dim)',
                       }}
-                      data-testid={isFeatured ? undefined : `l1-start-${item.id}`}
                     >
-                      {isFeatured ? 'Vào ngay' : 'Chọn bài'}
-                    </Button>
+                      {isFeatured ? 'Đang chọn · Bấm phía trên để nghe' : 'Bấm thẻ để chọn'}
+                    </span>
                   </div>
                 </Card>
               );
@@ -1201,8 +1220,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       session.totalQuestions > 0
         ? Math.round((session.correctCount / session.totalQuestions) * 100)
         : 0;
+    // G4 (REVIEW-B #2): truyền tối đa 5 câu sai để nhãn nút "Ôn ngay X câu sai" khớp 100% phiên Retry <= 5 câu
     const mistakes: RecapMistakeItem[] = session.results
       .filter((r) => !r.correct)
+      .slice(0, L1_RETRY_MAX_QUESTIONS)
       .map((r) => ({
         id: r.qid,
         prompt: `Q${r.number}. ${r.prompt.split('\n')[0]}`,
@@ -1414,7 +1435,8 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               {group.template.rows.map((row, idx) => {
                 const q = row.blankQid ? qById.get(row.blankQid) : undefined;
                 const isSignpost = q ? activeSignpostQid === q.qid : false;
-                const compactInlineLabel = Boolean(q && row.label.length <= 22);
+                // SR-40 / REVIEW-A #2: chỉ đặt nhãn cùng dòng trên < sm khi nhãn ngắn <= 12 ký tự để ô nhập đủ rộng cho từ dài (vd "all-access")
+                const compactInlineLabel = Boolean(q && row.label.length <= 12);
 
                 return (
                   <div
@@ -1475,7 +1497,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                               placeholder={
                                 session.phase === 'preview'
                                   ? 'Đọc trước...'
-                                  : `Đáp án câu ${q.number}...`
+                                  : `Câu ${q.number}...`
                               }
                               onFocus={() =>
                                 setSession((prev) => (prev ? setCurrentQid(prev, q.qid) : prev))
@@ -1881,98 +1903,115 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           </Button>
         </div>
 
-        {/* Mobile 1-row compact Debrief audio bar (có nút mở rộng TrackPlayer + Waveform khi cần) */}
-        <Card padding="none" className="md:hidden p-2 space-y-2 min-w-0 overflow-hidden" data-testid="l1-debrief-mobile-player">
-          <div className="flex items-center gap-2 min-h-[44px]">
-            <button
-              type="button"
-              onClick={() => {
-                if (trackState.status === 'playing') {
-                  playerRef.current?.pause();
-                } else {
-                  playerRef.current?.unlock();
-                  void playerRef.current?.play();
-                }
-              }}
-              aria-label={trackState.status === 'playing' ? 'Tạm dừng bài nghe' : 'Phát bài nghe'}
-              className="min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface-2))',
-                border: '2px solid var(--color-listening)',
-                color: 'var(--color-text)',
-              }}
-            >
-              {trackState.status === 'playing' ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4" />
-              )}
-            </button>
-
-            <div className="flex-1 min-w-0 space-y-1">
-              <div
-                className="h-1.5 w-full rounded-full overflow-hidden"
-                style={{ backgroundColor: 'var(--color-surface-2)' }}
+        {/* Mobile 1-row compact Debrief audio bar — ẩn khi đã mở rộng "Sóng âm" để không lặp 2 thanh player (REVIEW-A #7) */}
+        {!showMobileDebriefPlayer && (
+          <Card padding="none" className="md:hidden p-2 space-y-2 min-w-0 overflow-hidden" data-testid="l1-debrief-mobile-player">
+            <div className="flex items-center gap-2 min-h-[44px]">
+              <button
+                type="button"
+                onClick={() => {
+                  if (trackState.status === 'playing') {
+                    playerRef.current?.pause();
+                  } else {
+                    playerRef.current?.unlock();
+                    void playerRef.current?.play();
+                  }
+                }}
+                aria-label={trackState.status === 'playing' ? 'Tạm dừng bài nghe' : 'Phát bài nghe'}
+                className="min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface-2))',
+                  border: '2px solid var(--color-listening)',
+                  color: 'var(--color-text)',
+                }}
               >
+                {trackState.status === 'playing' ? (
+                  <Pause className="w-4 h-4" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+              </button>
+
+              <div className="flex-1 min-w-0 space-y-1">
                 <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `${debriefProgressPct}%`,
-                    backgroundColor: 'var(--color-listening)',
-                  }}
-                />
+                  className="h-1.5 w-full rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--color-surface-2)' }}
+                >
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${debriefProgressPct}%`,
+                      backgroundColor: 'var(--color-listening)',
+                    }}
+                  />
+                </div>
+                <div
+                  className="flex items-center justify-between text-xs tabular-nums"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                >
+                  <span>{formatTrackTime(trackState.currentTime)}</span>
+                  <span className="truncate mx-1">
+                    {trackState.activeSegment?.label ?? formatTrackTime(debriefAudioDur)}
+                  </span>
+                </div>
               </div>
-              <div
-                className="flex items-center justify-between text-xs tabular-nums"
-                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+
+              <button
+                type="button"
+                onClick={() => playerRef.current?.rewind(5)}
+                aria-label="Tua lùi 5 giây"
+                className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
               >
-                <span>{formatTrackTime(trackState.currentTime)}</span>
-                <span className="truncate mx-1">
-                  {trackState.activeSegment?.label ?? formatTrackTime(debriefAudioDur)}
-                </span>
-              </div>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>5s</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMobileDebriefPlayer(true)}
+                aria-expanded={false}
+                className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold shrink-0 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                Sóng âm
+              </button>
             </div>
+          </Card>
+        )}
 
-            <button
-              type="button"
-              onClick={() => playerRef.current?.rewind(5)}
-              aria-label="Tua lùi 5 giây"
-              className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text)',
-              }}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>5s</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowMobileDebriefPlayer((v) => !v)}
-              aria-expanded={showMobileDebriefPlayer}
-              className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold shrink-0 cursor-pointer"
-              style={{
-                backgroundColor: showMobileDebriefPlayer
-                  ? 'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface))'
-                  : 'var(--color-surface-2)',
-                borderColor: showMobileDebriefPlayer
-                  ? 'var(--color-listening)'
-                  : 'var(--color-border)',
-                color: 'var(--color-text)',
-              }}
-            >
-              Sóng âm
-            </button>
-          </div>
-        </Card>
-
-        {/* Unlocked TrackPlayer + Interactive Waveform (luôn hiện trên >= md; trên < md hiện khi bấm "Sóng âm") */}
+        {/* Unlocked TrackPlayer + Interactive Waveform (luôn hiện trên >= md; trên < md thay thế thanh gọn khi bấm "Sóng âm") */}
         <Card
           padding="md"
           className={`${showMobileDebriefPlayer ? 'block' : 'hidden md:block'} space-y-3 min-w-0 overflow-hidden`}
         >
+          {showMobileDebriefPlayer && (
+            <div className="flex md:hidden items-center justify-between gap-2 pb-1 border-b" style={{ borderColor: 'var(--color-border)' }}>
+              <span className="text-xs font-bold" style={{ color: 'var(--color-listening)' }}>
+                Trình phát &amp; Sóng âm chi tiết
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMobileDebriefPlayer(false)}
+                className="min-h-[44px] px-3 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                Thu gọn
+              </button>
+            </div>
+          )}
           <TrackPlayer
             status={trackState.status}
             currentTime={trackState.currentTime}

@@ -194,12 +194,17 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     // 1. Gắn nhãn bẫy ĐÚNG cho Q4 (changed_plan) khi audio đang dừng -> ≥ 3 kênh
     await resetSpy(page);
     await page.getByTestId('debrief-trap-chip-4-changed_plan').click();
-    await page.waitForTimeout(160);
+    await expect
+      .poll(async () => (await readTelemetry(page)).peakParticles, { timeout: 800, intervals: [40, 80, 120] })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(async () => (await readTelemetry(page)).sfx.map((s) => s.name), { timeout: 800, intervals: [40, 80, 120] })
+      .toContain('highlight');
     const tRight = await readTelemetry(page);
     const sfxNamesRight = tRight.sfx.map((s) => s.name);
     expect(sfxNamesRight).toContain('correct');
     expect(sfxNamesRight).toContain('highlight');
-    expect(tRight.activeParticles).toBeGreaterThan(0);
+    expect(tRight.peakParticles).toBeGreaterThan(0);
     expect(tRight.popTexts.some((t) => t.includes('+5 XP'))).toBe(true);
     expect(tRight.vibrates).toBeGreaterThanOrEqual(1);
     await expect(page.getByTestId('debrief-trap-result-4')).toBeVisible();
