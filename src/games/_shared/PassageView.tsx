@@ -77,7 +77,10 @@ export const PassageView: React.FC<PassageViewProps> = ({
 }) => {
   const [internalTab, setInternalTab] = useState<PassageMobileTab>('passage');
   const [internalSentenceClick, setInternalSentenceClick] = useState(false);
-  const [showGlossary, setShowGlossary] = useState(defaultShowGlossary);
+  // Mặc định đóng gọn Glossary trên mobile < 768px để tiêu đề & đoạn A hiện ngay khung đầu (SR-42)
+  const [showGlossary, setShowGlossary] = useState(
+    () => defaultShowGlossary && (typeof window === 'undefined' ? true : window.innerWidth >= 768),
+  );
   const [fontSizePx, setFontSizePx] = useState(18);
 
   const currentTab = activeMobileTab ?? internalTab;
@@ -126,11 +129,23 @@ export const PassageView: React.FC<PassageViewProps> = ({
     >
       {/* Passage toolbar */}
       <div
-        className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 shrink-0"
-        style={{ borderColor: 'var(--color-border)' }}
+        className="px-3 sm:px-4 py-2 sm:py-2.5 border-b flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0"
+        style={{
+          borderColor: 'var(--color-border)',
+          background:
+            'linear-gradient(90deg, color-mix(in srgb, var(--color-reading) 8%, var(--color-surface)), var(--color-surface))',
+        }}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <FileText className="w-4 h-4 shrink-0" style={{ color: 'var(--color-reading)' }} />
+          <img
+            src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/bookmark.webp`}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            width={32}
+            height={32}
+            className="w-8 h-8 shrink-0 object-contain"
+          />
           <span
             className="text-xs font-semibold uppercase tracking-wider truncate"
             style={{ color: 'var(--color-text-dim)' }}
@@ -146,7 +161,7 @@ export const PassageView: React.FC<PassageViewProps> = ({
               onClick={toggleSentenceClick}
               aria-pressed={isSentenceClick}
               data-testid="toggle-sentence-select"
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"
               style={{
                 backgroundColor: isSentenceClick
                   ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
@@ -156,7 +171,15 @@ export const PassageView: React.FC<PassageViewProps> = ({
               }}
               title="Chạm/click một câu bất kỳ để bôi cả câu làm vật chứng"
             >
-              <MousePointerClick className="w-3.5 h-3.5" />
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/goal.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+              />
               <span>Chọn câu</span>
             </button>
           )}
@@ -167,7 +190,7 @@ export const PassageView: React.FC<PassageViewProps> = ({
               onClick={() => setShowGlossary((v) => !v)}
               aria-pressed={showGlossary}
               data-testid="toggle-glossary"
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"
               style={{
                 backgroundColor: showGlossary
                   ? 'color-mix(in srgb, var(--color-reading) 16%, var(--color-surface))'
@@ -176,14 +199,22 @@ export const PassageView: React.FC<PassageViewProps> = ({
                 color: showGlossary ? 'var(--color-text)' : 'var(--color-text-dim)',
               }}
             >
-              <BookOpen className="w-3.5 h-3.5" />
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/lightbulb.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+              />
               <span>Glossary ({passage.glossary?.length ?? 0})</span>
             </button>
           )}
 
-          {/* Font size adjuster 16..22px — never shifts char offsets */}
+          {/* Font size adjuster 16..22px — never shifts char offsets (ẩn trên mobile < 640px để tiêu đề hiện cao, luôn có trên sm+) */}
           <div
-            className="inline-flex items-center rounded-[var(--radius-sm)] border overflow-hidden"
+            className="hidden sm:inline-flex items-center rounded-[var(--radius-sm)] border overflow-hidden"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',

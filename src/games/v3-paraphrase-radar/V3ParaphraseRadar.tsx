@@ -716,10 +716,10 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     wordPieces.length > 0 ? `v3-word-${state.currentIndex}-${safeActiveWordIdx}` : undefined;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
+    <div className="max-w-3xl mx-auto px-3 py-2 sm:p-6 space-y-2.5 sm:space-y-5">
       {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-lg)] border"
+        className="flex flex-wrap items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-[var(--radius-lg)] border"
         style={{
           background:
             'linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 12%, var(--color-surface)), var(--color-surface))',
@@ -744,7 +744,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
           />
           <span
-            className="text-xs font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border tabular-nums"
+            className="text-xs font-semibold px-2 py-1 rounded-[var(--radius-sm)] border tabular-nums"
             style={{
               fontFamily: 'var(--font-mono)',
               backgroundColor: 'var(--color-surface-2)',
@@ -757,12 +757,23 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           {state.isRetry && <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Timer
-            remainingSec={remainingSec}
-            totalSec={state.config.timeLimitSec}
-            size="sm"
-          />
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1">
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 -my-1 shrink-0 object-contain"
+            />
+            <Timer
+              remainingSec={remainingSec}
+              totalSec={state.config.timeLimitSec}
+              size="sm"
+            />
+          </span>
 
           {state.combo > 0 && (
             <Pill tone="writing" icon={<Flame className="w-3.5 h-3.5" />}>
@@ -770,9 +781,25 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             </Pill>
           )}
 
-          <Pill tone="correct" icon={<Sparkles className="w-3.5 h-3.5" />}>
+          <span
+            className="inline-flex items-center gap-1 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
+            style={{
+              fontFamily: 'var(--font-mono)',
+              backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+              color: 'var(--color-correct)',
+            }}
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+            />
             +{state.xp}
-          </Pill>
+          </span>
         </div>
       </div>
 
@@ -784,13 +811,13 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           initial="initial"
           animate="animate"
           exit="exit"
-          className="space-y-4"
+          className="space-y-3 sm:space-y-4"
         >
           <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
-          <div className="p-4 sm:p-6 space-y-5">
+          <div className="p-3 sm:p-6 space-y-2.5 sm:space-y-5">
             {/* Prominent Question Phrase — V3-1: ẩn Level trước khi trả lời */}
             <div
-              className="p-4 rounded-[var(--radius-md)] border flex items-start gap-3"
+              className="p-2.5 sm:p-4 rounded-[var(--radius-md)] border flex items-center gap-2.5 sm:gap-3"
               style={{
                 background:
                   'linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 14%, var(--color-surface-2)), var(--color-surface-2))',
@@ -804,9 +831,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 loading="eager"
                 width={32}
                 height={32}
-                className="w-8 h-8 shrink-0 object-contain mt-0.5"
+                className="w-8 h-8 shrink-0 object-contain"
               />
-              <div className="min-w-0 flex-1 space-y-1">
+              <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span
                   className="text-xs font-bold uppercase tracking-wider"
@@ -821,16 +848,29 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 )}
               </div>
               <p
-                className="text-lg sm:text-xl font-extrabold leading-snug"
+                className="text-base sm:text-xl font-extrabold leading-snug"
                 style={{ color: 'var(--color-text)' }}
               >
                 « {currentItem.questionPhrase} »
               </p>
               </div>
+              {/* Radar Rings SVG Emblem (ngoài vùng chữ đọc, J3 sạch) */}
+              <svg
+                width="36"
+                height="36"
+                viewBox="0 0 36 36"
+                aria-hidden="true"
+                className="w-9 h-9 shrink-0 hidden min-[370px]:block"
+              >
+                <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-vocab)" strokeOpacity="0.25" strokeWidth="1.5" />
+                <circle cx="18" cy="18" r="9.5" fill="none" stroke="var(--color-vocab)" strokeOpacity="0.45" strokeWidth="1.5" />
+                <circle cx="18" cy="18" r="3" fill="var(--color-vocab)" />
+                <line x1="18" y1="18" x2="29" y2="9" stroke="var(--color-vocab)" strokeWidth="1.75" strokeLinecap="round" />
+              </svg>
             </div>
 
             {/* Context Passage with sleek left-margin radar sweep line (never overlaps text) */}
-            <div className="relative pl-4 sm:pl-5">
+            <div className="relative pl-3.5 sm:pl-5">
               {/* Left-margin radar track & subtle sweep beam (2.5s, transform only) */}
               <div
                 aria-hidden="true"
@@ -855,7 +895,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 )}
               </div>
 
-              {/* Serif 18px Context Text — V3-5: 1 vùng role="listbox" điều hướng bàn phím */}
+              {/* Serif Context Text — V3-5: 1 vùng role="listbox" điều hướng bàn phím */}
               {!state.answered ? (
                 <div
                   ref={contextRef}
@@ -865,7 +905,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   aria-multiselectable="true"
                   aria-activedescendant={activeOptionId}
                   onKeyDown={handleListboxKeyDown}
-                  className="reading-prose select-none leading-relaxed rounded-[var(--radius-sm)] focus:outline-none focus-visible:ring-2"
+                  className="reading-prose select-none text-[15px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[205px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1 rounded-[var(--radius-sm)] focus:outline-none focus-visible:ring-2"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {(() => {
@@ -1053,76 +1093,98 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
 
             {/* Selected span indicator & Action Buttons */}
             {!state.answered && (
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
-                  <span style={{ color: 'var(--color-text-dim)' }}>
+              <div className="space-y-2 sm:space-y-3 pt-0.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate sm:whitespace-normal" style={{ color: 'var(--color-text-dim)' }}>
                     {state.selectedSpan ? (
                       <>
                         Đang chọn:{' '}
                         <strong style={{ color: 'var(--color-vocab)' }}>
                           “{state.selectedSpan.text}”
-                        </strong>{' '}
-                        (bấm lại để bỏ chọn)
+                        </strong>
                       </>
                     ) : (
-                      'Bấm vào 1 từ để chọn cụm, hoặc kéo bôi để chọn chính xác.'
+                      'Chạm 1 từ hoặc kéo bôi cụm tương đương.'
                     )}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  {/* Đặt cược trước khi khoá (tắt ở Exam) — 01-GAME §6.3 */}
-                  {!isExam && (
-                    <div className="flex items-center gap-2 flex-wrap w-full">
-                      <span className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
-                        Cược:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setBetChoice(betChoice === 'sure' ? null : 'sure')}
-                        className="text-xs px-2.5 py-2.5 min-h-[44px] rounded-[var(--radius-sm)] border font-medium transition-colors"
-                        style={{
-                          backgroundColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-surface-2)',
-                          borderColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-border)',
-                          color: betChoice === 'sure' ? 'var(--color-on-accent)' : 'var(--color-text)',
-                        }}
-                        aria-pressed={betChoice === 'sure'}
-                        title="Phím 1"
-                      >
-                        Chắc ×1,5 XP (1)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBetChoice(betChoice === 'try' ? null : 'try')}
-                        className="text-xs px-2.5 py-2.5 min-h-[44px] rounded-[var(--radius-sm)] border font-medium transition-colors"
-                        style={{
-                          backgroundColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-surface-2)',
-                          borderColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-border)',
-                          color: betChoice === 'try' ? 'var(--color-on-accent)' : 'var(--color-text)',
-                        }}
-                        aria-pressed={betChoice === 'try'}
-                        title="Phím 2"
-                      >
-                        Thử ×1 (2)
-                      </button>
-                    </div>
-                  )}
+                {/* Đặt cược trước khi khoá (tắt ở Exam) — 01-GAME §6.3 */}
+                {!isExam && (
+                  <div className="flex items-center gap-1.5 sm:gap-2 w-full">
+                    <span className="text-xs font-medium shrink-0" style={{ color: 'var(--color-text-dim)' }}>
+                      Cược:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBetChoice(betChoice === 'sure' ? null : 'sure')}
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 min-h-[44px] rounded-[var(--radius-sm)] border font-semibold transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-surface-2)',
+                        borderColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-border)',
+                        color: betChoice === 'sure' ? 'var(--color-on-accent)' : 'var(--color-text)',
+                      }}
+                      aria-pressed={betChoice === 'sure'}
+                      title="Phím 1"
+                    >
+                      <img
+                        src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/shield.webp`}
+                        alt=""
+                        aria-hidden="true"
+                        loading="eager"
+                        width={32}
+                        height={32}
+                        className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                      />
+                      <span>Chắc ×1,5 (1)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBetChoice(betChoice === 'try' ? null : 'try')}
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 min-h-[44px] rounded-[var(--radius-sm)] border font-semibold transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-surface-2)',
+                        borderColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-border)',
+                        color: betChoice === 'try' ? 'var(--color-on-accent)' : 'var(--color-text)',
+                      }}
+                      aria-pressed={betChoice === 'try'}
+                      title="Phím 2"
+                    >
+                      <img
+                        src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/rocket.webp`}
+                        alt=""
+                        aria-hidden="true"
+                        loading="eager"
+                        width={32}
+                        height={32}
+                        className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                      />
+                      <span>Thử ×1 (2)</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2">
                   <Button
                     variant="secondary"
-                    leftIcon={<Ban className="w-4 h-4" />}
+                    className="w-full sm:w-auto px-2.5 sm:px-4 text-xs sm:text-sm"
+                    leftIcon={<Ban className="w-4 h-4 shrink-0" />}
                     onClick={() => handleLockAnswer({ notInPassage: true })}
                   >
-                    KHÔNG CÓ TRONG ĐOẠN (N)
+                    <span className="sm:hidden">Không có (N)</span>
+                    <span className="hidden sm:inline">KHÔNG CÓ TRONG ĐOẠN (N)</span>
                   </Button>
 
                   <Button
                     variant="primary"
                     skill="vocab"
-                    leftIcon={<Crosshair className="w-4 h-4" />}
+                    className="w-full sm:w-auto px-2.5 sm:px-4 text-xs sm:text-sm"
+                    leftIcon={<Crosshair className="w-4 h-4 shrink-0" />}
                     disabled={!state.selectedSpan}
                     onClick={() => handleLockAnswer()}
                   >
-                    Khoá mục tiêu (Enter)
+                    <span className="sm:hidden">Khoá mục tiêu</span>
+                    <span className="hidden sm:inline">Khoá mục tiêu (Enter)</span>
                   </Button>
                 </div>
               </div>

@@ -1173,15 +1173,16 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   // -------------------------------------------------------------------------
   const topControlBar = (
     <div
-      className="px-4 sm:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-3"
+      className="px-3 sm:px-6 py-2 sm:py-2.5 border-b flex flex-wrap items-center justify-between gap-2"
       style={{
-        backgroundColor: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
+        background:
+          'linear-gradient(135deg, color-mix(in srgb, var(--color-reading) 10%, var(--color-surface)), var(--color-surface))',
+        borderColor: 'color-mix(in srgb, var(--color-reading) 30%, var(--color-border))',
       }}
     >
-      <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 w-full sm:w-auto">
         <div
-          className="inline-flex flex-wrap items-center p-1 rounded-[var(--radius-md)] border gap-1 max-w-full"
+          className="grid grid-cols-3 sm:inline-flex items-center p-1 rounded-[var(--radius-md)] border gap-1 w-full sm:w-auto"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -1195,7 +1196,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             aria-selected={activeMode === 'judge'}
             onClick={() => switchMode('judge')}
             data-testid="r1-mode-judge"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
             style={{
               backgroundColor:
                 activeMode === 'judge' ? 'var(--color-reading)' : 'transparent',
@@ -1203,8 +1204,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 activeMode === 'judge' ? 'var(--color-bg)' : 'var(--color-text-dim)',
             }}
           >
-            <Gavel className="w-3.5 h-3.5" />
-            <span>Judge Mode</span>
+            <Gavel className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span className="truncate">Judge Mode</span>
           </button>
           <button
             type="button"
@@ -1212,7 +1213,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             aria-selected={activeMode === 'passage_training'}
             onClick={() => switchMode('passage_training')}
             data-testid="r1-mode-passage-training"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
             style={{
               backgroundColor:
                 activeMode === 'passage_training' ? 'var(--color-reading)' : 'transparent',
@@ -1220,8 +1221,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 activeMode === 'passage_training' ? 'var(--color-bg)' : 'var(--color-text-dim)',
             }}
           >
-            <BookOpenText className="w-3.5 h-3.5" />
-            <span>Passage (Luyện)</span>
+            <BookOpenText className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span className="truncate">Passage (Luyện)</span>
           </button>
           <button
             type="button"
@@ -1229,14 +1230,14 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             aria-selected={false}
             onClick={() => switchMode('passage_exam')}
             data-testid="r1-mode-passage-exam"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors"
             style={{
               backgroundColor: 'transparent',
               color: 'var(--color-text-dim)',
             }}
           >
-            <FileCheck2 className="w-3.5 h-3.5" />
-            <span>Passage Exam (20p)</span>
+            <FileCheck2 className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span className="truncate">Exam (20p)</span>
           </button>
         </div>
 
@@ -1245,7 +1246,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           type="button"
           onClick={() => setPassageSheetOpen(true)}
           data-testid="r1-passage-select"
-          className="w-full sm:w-auto min-w-0 max-w-full sm:max-w-[340px] inline-flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
+          className="flex-1 sm:flex-none min-w-0 max-w-full sm:max-w-[300px] inline-flex items-center justify-between gap-2 min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -1323,7 +1324,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             {judgeState.currentIndex + 1}/{judgeState.items.length}
           </Pill>
           <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-sm)] border tabular-nums font-semibold"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border tabular-nums font-semibold"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor:
@@ -1341,7 +1342,15 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                     : 'var(--color-text)',
             }}
           >
-            <Clock className="w-3.5 h-3.5" />
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+            />
             <span>{formatSeconds(questionElapsedSec)}</span>
           </span>
           <span
@@ -1707,7 +1716,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         </div>
       )}
 
-      <div className="flex-1 p-4 sm:p-5 max-w-[1440px] w-full mx-auto">
+      <div className="flex-1 px-3 py-2 sm:p-5 max-w-[1440px] w-full mx-auto">
         <PassageView
           passage={passage}
           highlighterMode={lastResult ? 'readonly' : 'evidence'}

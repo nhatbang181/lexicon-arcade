@@ -882,191 +882,248 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       : 'Tự viết';
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
-      {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-lg)] border"
-        style={{
-          background: `linear-gradient(135deg, color-mix(in srgb, ${stageMeta.borderColor} 12%, var(--color-surface)), var(--color-surface))`,
-          borderColor: stageMeta.borderColor,
-          boxShadow: 'var(--shadow-card)',
-        }}
-      >
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <motion.img
-            src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v2.webp`}
-            alt=""
-            aria-hidden="true"
-            loading="eager"
-            width={32}
-            height={32}
-            className="w-8 h-8 shrink-0 object-contain"
-            animate={
-              !isExam && !prefersReduced
-                ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
-                : undefined
-            }
-            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          <Pill tone={stageMeta.badgeTone} icon={<Hammer className="w-3.5 h-3.5" />}>
-            {stageMeta.label}
-          </Pill>
-          {state.isRetry && (
-            <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>
-          )}
-          <span
-            className="text-xs font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border tabular-nums"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text)',
-            }}
-          >
-            {progressText}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {state.stage === 'sprint' && (
-            <Timer
-              remainingSec={sprintRemaining}
-              totalSec={V2_SPRINT_DURATION_SEC}
-              size="sm"
-            />
-          )}
-
-          {state.combo > 0 && (
-            <Pill tone="writing" icon={<Flame className="w-3.5 h-3.5" />}>
-              x{state.combo}
-            </Pill>
-          )}
-
-          <Pill tone="correct" icon={<Sparkles className="w-3.5 h-3.5" />}>
-            +{state.xp} XP
-          </Pill>
-
-          <Button
-            variant="secondary"
-            size="md"
-            leftIcon={<Layers className="w-4 h-4" />}
-            onClick={() => setSheetOpen(true)}
-          >
-            Đổi lò
-          </Button>
-
-          <Button
-            variant={state.mode === 'sprint' ? 'primary' : 'ghost'}
-            skill="vocab"
-            size="md"
-            leftIcon={<Zap className="w-4 h-4" />}
-            onClick={() =>
-              startNewSession(
-                state.forge,
-                state.mode === 'sprint' ? 'training' : 'sprint',
-                allCollocations,
-                existingCards,
-                sprintBestXp,
-              )
-            }
-            title="Chuyển giữa Lò rèn 3 giai đoạn và Sprint 60 giây"
-          >
-            {state.mode === 'sprint' ? 'Về Lò rèn' : 'Sprint 60s'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Center Anvil (Headword) — V2-11: animate qua controls, không remount */}
-      {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
-        <div className="relative flex flex-col items-center justify-center py-0.5">
-          <LiveCard
-            skill="vocab"
-            tilt={false}
-            breathing={false}
-            examMode={isExam}
-            className="w-full max-w-xl"
-          >
-          <motion.div
-            ref={anvilCardRef}
-            variants={prefersReduced ? undefined : wrongShakeVariants}
-            animate={anvilControls}
-            className="relative px-5 py-3 text-center"
-            style={{
-              background: `linear-gradient(135deg, color-mix(in srgb, ${stageMeta.borderColor} 10%, var(--color-surface)), var(--color-surface))`,
-            }}
-          >
-            {/* 6 sparks burst (0.35s, transform + opacity only) */}
-            <AnimatePresence>
-              {showSparks && (
-                <div
-                  key={sparkKey}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
-                >
-                  {SPARK_VECTORS.map((vec, idx) => (
-                    <motion.span
-                      key={idx}
-                      initial={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: vec.rotate }}
-                      animate={{
-                        opacity: 0,
-                        x: vec.x,
-                        y: vec.y,
-                        scale: 0.35,
-                        rotate: vec.rotate * 1.4,
-                      }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: dur.slow, ease: ease.out }}
-                      className="absolute w-2.5 h-1 rounded-full"
-                      style={{ backgroundColor: 'var(--color-writing)' }}
-                    />
-                  ))}
-                </div>
-              )}
-            </AnimatePresence>
-
-            <div className="flex items-center justify-center gap-3 flex-wrap">
-              <h1
-                className="text-2xl sm:text-3xl font-extrabold tracking-wide uppercase"
-                style={{ color: 'var(--color-text)' }}
+    <div className="max-w-3xl mx-auto px-3 py-2 sm:p-6 space-y-2.5 sm:space-y-4">
+      {/* Forge Header hợp nhất HUD + Đe từ khoá gọn (≤ 110px trên mobile, SR-42) */}
+      <LiveCard skill="writing" tilt={false} breathing={false} examMode={isExam}>
+        <motion.div
+          ref={anvilCardRef}
+          variants={prefersReduced ? undefined : wrongShakeVariants}
+          animate={anvilControls}
+          className="relative px-3 py-2 sm:px-4 sm:py-3 space-y-2"
+        >
+          {/* 6 sparks burst (0.35s, transform + opacity only) */}
+          <AnimatePresence>
+            {showSparks && (
+              <div
+                key={sparkKey}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
               >
-                {state.forge.headword}
-              </h1>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{
-                backgroundColor: 'var(--color-surface-2)',
-                color: 'var(--color-text-dim)',
-              }}>
-                {state.forge.pos.join(', ')}.
+                {SPARK_VECTORS.map((vec, idx) => (
+                  <motion.span
+                    key={idx}
+                    initial={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: vec.rotate }}
+                    animate={{
+                      opacity: 0,
+                      x: vec.x,
+                      y: vec.y,
+                      scale: 0.35,
+                      rotate: vec.rotate * 1.4,
+                    }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: dur.slow, ease: ease.out }}
+                    className="absolute w-2.5 h-1 rounded-full"
+                    style={{ backgroundColor: 'var(--color-writing)' }}
+                  />
+                ))}
+              </div>
+            )}
+          </AnimatePresence>
+
+          {/* Hàng 1: Huy hiệu Lò Rèn + Bước 1-2-3 + XP + Đổi lò + Sprint */}
+          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <motion.img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v2.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 shrink-0 object-contain"
+                animate={
+                  !isExam && !prefersReduced
+                    ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
+                    : undefined
+                }
+                transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+              />
+              <Pill tone={stageMeta.badgeTone} icon={<Hammer className="w-3.5 h-3.5" />}>
+                {stageMeta.label}
+              </Pill>
+              {state.isRetry && <Pill tone="neutral">Ôn sai · 0 XP</Pill>}
+              <span
+                className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border tabular-nums"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                {progressText}
               </span>
-              <span className="ipa text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                {state.forge.ipaUk}
-              </span>
-              {state.forge.audioUk && (
-                <AudioButton
-                  size="md"
-                  playing={audioPlaying}
-                  onToggle={() => handlePlayAudio(state.forge.audioUk)}
-                  label="Nghe"
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {state.stage === 'sprint' && (
+                <Timer
+                  remainingSec={sprintRemaining}
+                  totalSec={V2_SPRINT_DURATION_SEC}
+                  size="sm"
                 />
               )}
+              {state.combo > 0 && (
+                <Pill tone="writing" icon={<Flame className="w-3.5 h-3.5" />}>
+                  x{state.combo}
+                </Pill>
+              )}
+              <span
+                className="inline-flex items-center gap-1 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                  color: 'var(--color-correct)',
+                }}
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                />
+                +{state.xp} XP
+              </span>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(true)}
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span>Đổi lò</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  startNewSession(
+                    state.forge,
+                    state.mode === 'sprint' ? 'training' : 'sprint',
+                    allCollocations,
+                    existingCards,
+                    sprintBestXp,
+                  )
+                }
+                title="Chuyển giữa Lò rèn 3 giai đoạn và Sprint 60 giây"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor:
+                    state.mode === 'sprint'
+                      ? 'color-mix(in srgb, var(--color-vocab) 20%, var(--color-surface-2))'
+                      : 'var(--color-surface-2)',
+                  borderColor:
+                    state.mode === 'sprint' ? 'var(--color-vocab)' : 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/rocket.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                />
+                <span>{state.mode === 'sprint' ? 'Về Lò rèn' : 'Sprint 60s'}</span>
+              </button>
             </div>
-            <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
-              {state.forge.meaningVi}
-            </p>
-          </motion.div>
-          </LiveCard>
-        </div>
-      )}
+          </div>
+
+          {/* Hàng 2: Đe từ khoá hợp nhất (IMPACT /ˈɪmpækt/ · tác động [Nghe]) + thanh 3 chặng Nung→Đập→Tôi */}
+          {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
+            <div
+              className="flex items-center justify-between gap-2 pt-2 border-t flex-wrap"
+              style={{ borderColor: 'var(--color-border)' }}
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/goal.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 shrink-0 object-contain"
+                />
+                <h1
+                  className="text-lg sm:text-2xl font-extrabold tracking-wide uppercase"
+                  style={{ color: 'var(--color-text)' }}
+                >
+                  {state.forge.headword}
+                </h1>
+                <span
+                  className="text-xs font-semibold px-1.5 py-0.5 rounded"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    color: 'var(--color-text-dim)',
+                  }}
+                >
+                  {state.forge.pos.join(', ')}.
+                </span>
+                <span className="ipa text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                  {state.forge.ipaUk}
+                </span>
+                <span className="text-xs sm:text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                  · {state.forge.meaningVi}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Thanh tiến trình 3 chặng Lò Rèn */}
+                <div className="hidden min-[380px]:flex items-center gap-1" aria-hidden="true">
+                  {(['nung', 'dap', 'toi'] as const).map((st) => {
+                    const active = state.stage === st;
+                    const passed =
+                      (st === 'nung' && (state.stage === 'dap' || state.stage === 'toi')) ||
+                      (st === 'dap' && state.stage === 'toi');
+                    return (
+                      <span
+                        key={st}
+                        className="h-2 rounded-full transition-all"
+                        style={{
+                          width: active ? '20px' : '8px',
+                          backgroundColor: active
+                            ? 'var(--color-writing)'
+                            : passed
+                              ? 'var(--color-correct)'
+                              : 'var(--color-border)',
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                {state.forge.audioUk && (
+                  <AudioButton
+                    size="md"
+                    playing={audioPlaying}
+                    onToggle={() => handlePlayAudio(state.forge.audioUk)}
+                    label="Nghe"
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </motion.div>
+      </LiveCard>
 
       {/* ================================================================= */}
       {/* STAGE 1: NUNG (Warmup preview + choose 2 authentic sentences)     */}
       {/* ================================================================= */}
       {state.stage === 'nung' && (
-        <LiveCard skill="writing" tilt={false} breathing={false} examMode={isExam}>
-        <div className="p-4 sm:p-6 space-y-4">
+        <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
+        <div className="p-3 sm:p-5 space-y-2.5 sm:space-y-4">
           {nungPhase === 'preview' ? (
             <>
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/lightbulb.webp`}
                     alt=""
@@ -1077,30 +1134,47 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                     className="w-8 h-8 shrink-0 object-contain"
                   />
                   <div className="min-w-0">
-                    <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                    <h2 className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
                       1. Nung phôi: 3 collocation mẫu với “{state.forge.headword}”
                     </h2>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                    <p className="text-xs hidden sm:block mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                       Đọc nhanh ngữ cảnh tự nhiên trước khi chọn câu đúng.
                     </p>
                   </div>
                 </div>
-                <Pill tone="writing" icon={<TimerIcon className="w-3.5 h-3.5" />}>
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] border"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    backgroundColor: 'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
+                    borderColor: 'color-mix(in srgb, var(--color-writing) 40%, var(--color-border))',
+                    color: 'var(--color-writing)',
+                  }}
+                >
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                  />
                   Thẻ {Math.min(nungPreviewIdx + 1, V2_NUNG_PREVIEW_COUNT)}/{Math.min(V2_NUNG_PREVIEW_COUNT, state.forge.collocations.length)} · {nungPreviewSec}s
-                </Pill>
+                </span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2 sm:space-y-3 max-h-[185px] min-[390px]:max-h-[275px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5" tabIndex={0}>
                 {state.forge.collocations.slice(0, V2_NUNG_PREVIEW_COUNT).map((col, idx) => {
                   const activeCard = idx === nungPreviewIdx;
                   return (
                     <div
                       key={col.id}
-                      className="p-4 rounded-[var(--radius-md)] border space-y-1.5 transition-opacity"
+                      className="p-2.5 sm:p-4 rounded-[var(--radius-md)] border space-y-1 transition-opacity"
                       style={{
                         backgroundColor: 'var(--color-surface-2)',
                         borderColor: activeCard ? 'var(--color-writing)' : 'var(--color-border)',
-                        opacity: activeCard ? 1 : 0.78,
+                        opacity: activeCard ? 1 : 0.85,
                       }}
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1114,7 +1188,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                           {col.meaningVi} · Band {col.bandTarget}
                         </span>
                       </div>
-                      <p className="reading-prose text-base" style={{ color: 'var(--color-text)' }}>
+                      <p className="reading-prose text-sm sm:text-base leading-snug sm:leading-relaxed" style={{ color: 'var(--color-text)' }}>
                         {col.example}
                       </p>
                     </div>
@@ -1122,10 +1196,11 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 })}
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-0.5">
                 <Button
                   variant="primary"
                   skill="writing"
+                  className="w-full sm:w-auto"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => setNungPhase('quiz')}
                 >

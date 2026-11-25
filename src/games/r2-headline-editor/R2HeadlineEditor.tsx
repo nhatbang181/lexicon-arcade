@@ -135,6 +135,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
   const pendingSrsCardsRef = useRef<SRSCard[]>([]);
   const activeParaElRef = useRef<HTMLDivElement | null>(null);
+  const prevParaLabelRef = useRef<string | undefined>(undefined);
+  const prevPassageIdRef = useRef<string | undefined>(undefined);
   const saverRef = useRef(
     createProgressSaver({
       saveProgress: (payload) => attemptRepo.saveProgress(payload),
@@ -239,9 +241,23 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     return () => window.clearInterval(id);
   }, [session, isCurrentGraded]);
 
-  // 4. Smooth scroll active paragraph into view on paragraph change
+  // 4. Smooth scroll active paragraph into view ONLY when user switches/advances paragraph (KHÔNG tự cuộn khi mới mount — SR-42)
   useEffect(() => {
     if (!currentTask) return;
+    if (prevPassageIdRef.current !== passage?.id) {
+      prevPassageIdRef.current = passage?.id;
+      prevParaLabelRef.current = currentTask.paragraphLabel;
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      return;
+    }
+    if (prevParaLabelRef.current === undefined) {
+      prevParaLabelRef.current = currentTask.paragraphLabel;
+      return;
+    }
+    if (prevParaLabelRef.current === currentTask.paragraphLabel) return;
+    prevParaLabelRef.current = currentTask.paragraphLabel;
     const el = activeParaElRef.current;
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({
@@ -249,7 +265,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         block: 'nearest',
       });
     }
-  }, [currentTask?.paragraphLabel, prefersReduced]);
+  }, [currentTask?.paragraphLabel, passage?.id, prefersReduced]);
 
   // 5. Finalize completed session to IndexedDB (idempotent qua progressSaver + userItems head:*)
   useEffect(() => {
@@ -804,21 +820,37 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
   return (
     <div
-      className="max-w-7xl mx-auto px-3 sm:px-4 space-y-4 pb-24 min-[900px]:pb-10 overflow-x-clip"
+      className="max-w-7xl mx-auto px-3 sm:px-4 pt-2 sm:pt-3 space-y-3 sm:space-y-4 pb-28 min-[900px]:pb-10 overflow-x-clip"
       data-testid="r2-headline-editor"
     >
-      {/* Thanh trạng thái phiên (không lặp nút thoát ✕ của PlayScreen - U3; chống tràn ngang - U7) */}
+      {/* Newsroom Masthead R2 (không lặp nút thoát ✕ của PlayScreen - U3; chống tràn ngang - U7) */}
       <div
-        className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] border flex flex-wrap items-center justify-between gap-2.5 min-w-0"
+        className="px-3 sm:px-4 py-2 sm:py-3 rounded-[var(--radius-lg)] border flex flex-wrap items-center justify-between gap-2 min-w-0"
         style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
+          background:
+            'linear-gradient(135deg, color-mix(in srgb, var(--color-reading) 12%, var(--color-surface)), var(--color-surface))',
+          borderColor: 'color-mix(in srgb, var(--color-reading) 40%, var(--color-border))',
           boxShadow: 'var(--shadow-card)',
         }}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <motion.img
+            src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/r2.webp`}
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            width={32}
+            height={32}
+            className="w-8 h-8 shrink-0 object-contain"
+            animate={
+              !isExam && !prefersReduced
+                ? { y: [0, -2, 0], scale: [1, 1.06, 1] }
+                : undefined
+            }
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <Pill tone="reading" icon={<Newspaper className="w-3.5 h-3.5" />}>
                 R2 · Headline Editor
               </Pill>
@@ -961,7 +993,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
           {/* Skimming Timer */}
           <div
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-bold tabular-nums"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-bold tabular-nums"
             style={{
               fontFamily: 'var(--font-mono)',
               backgroundColor: isOverTimeTarget
@@ -973,7 +1005,15 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             data-testid="r2-skimming-timer"
             title={`Mục tiêu đọc lướt: ${targetSec}s/đoạn (+5 XP nếu đạt)`}
           >
-            <Clock className="w-3.5 h-3.5" />
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+            />
             <span>
               {formatSeconds(paraElapsedSec)} / {formatSeconds(targetSec)}
             </span>
@@ -1015,11 +1055,23 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         >
           {/* Manuscript Toolbar */}
           <div
-            className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
-            style={{ borderColor: 'var(--color-border)' }}
+            className="px-3 sm:px-4 py-2 sm:py-2.5 border-b flex flex-wrap items-center justify-between gap-2"
+            style={{
+              borderColor: 'var(--color-border)',
+              background:
+                'linear-gradient(90deg, color-mix(in srgb, var(--color-reading) 8%, var(--color-surface)), var(--color-surface))',
+            }}
           >
             <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/goal.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 shrink-0 object-contain"
+              />
               <span
                 className="text-xs font-bold uppercase tracking-wider"
                 style={{ color: 'var(--color-text-dim)' }}
@@ -1034,7 +1086,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 onClick={() => setClickSelectsSentence((v) => !v)}
                 aria-pressed={clickSelectsSentence}
                 data-testid="r2-toggle-sentence-select"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
                 style={{
                   backgroundColor: clickSelectsSentence
                     ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
@@ -1043,7 +1095,15 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                   color: clickSelectsSentence ? 'var(--color-text)' : 'var(--color-text-dim)',
                 }}
               >
-                <MousePointerClick className="w-3.5 h-3.5" />
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/lightbulb.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                />
                 <span>Chạm câu để bôi ý chính</span>
               </button>
             )}
@@ -1380,9 +1440,9 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Step indicators */}
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            {/* Huy hiệu Fluent 3D R2 — tín hiệu sống ngoài vùng chữ (J9, tắt Exam per B7) */}
+            {/* Biểu tượng Editor Desk R2 — tín hiệu sống ngoài vùng chữ (J9, tắt Exam per B7) */}
             <motion.img
-              src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/r2.webp`}
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/check.webp`}
               alt=""
               aria-hidden="true"
               loading="eager"
@@ -1391,7 +1451,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               className="w-8 h-8 shrink-0 object-contain"
               animate={
                 !isExam && !prefersReduced
-                  ? { y: [0, -2, 0], scale: [1, 1.06, 1] }
+                  ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
                   : undefined
               }
               transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
