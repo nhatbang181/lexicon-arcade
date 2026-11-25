@@ -19,38 +19,47 @@
 | `e2e/a11y.spec.ts` & `e2e/motion.spec.ts` | Xanh | **12/12 a11y xanh · 5/5 motion xanh** | 0 nợ axe mới, 0 animation lặp / transform ở reduced-motion |
 | `e2e/perf.spec.ts` (V1 INP CPU ×4 Fast 4G) | — | **V1 INP PASS · Hub INP PASS** | Đã tách layout-read, SFX và ripple sang sau frame paint đầu |
 
-## 2. Chức năng đã bảo toàn & nâng cấp (`SR-90`)
-- **Bảo toàn 100% chức năng V1 cũ:** van tải thẻ mới 15/ngày (PP-C4), vòng phục hồi ≤ 50 thẻ, kiểm MP3 thật `listen_spell` + hoàn lượt khi lỗi phát, `saveProgress` + `registerProgressSaver` + `pagehide`, đủ 13 mặt thẻ, phím `1..4` / `H` / `Enter`, `data-testid="v1-node"`, `data-item-id`, văn bản `Lượt chạy hôm nay: N thẻ`, nút `Bắt đầu`, màn rỗng + `15 từ khởi động`.
-- **HUD Mobile & Desktop (`U1`, `B5`, `03 §4`):**
-  - `< 768 px`: thanh HUD mảnh `20 px` gồm thanh tiến độ `8 px` có vệt sáng chạy qua (`transform`), bộ đếm thẻ, chip `Band ≈ X.X`, combo, XP; ẩn `RunMap` trên màn câu hỏi; nút hành động chính dính đáy `min-h-[52px]`.
-  - `≥ 1024 px`: thẻ câu hỏi căn giữa `max-w-[720px]` + `RunMap` thu gọn cột phải `280 px`; chú giải 5 màu chuyển vào nút tooltip `?` (`min-w-[44px] min-h-[44px]`).
-- **Juice V1 mức High (`13-ANIMATION`, `03 §3`, `useFxTier`, tắt khi `exam`):**
-  - Tap: `scale .97` 80 ms + ripple WAAPI + `playSfx('tap')` + `haptic('tap')`.
-  - Đúng: hit-stop 55 ms (bậc `full`) → pop thẻ + SVG ✓ vẽ nét `pathLength` + `playSfx('correct', { rate: computeComboRate(combo) })` + `emit('spark', 14)` + `numberPop` bay về chip XP + `haptic('correct')` + tự chuyển câu `900 ms`.
-  - Sai: `screenPunch` `wrong-card` ±6 px/300 ms chỉ trên thẻ + viền `--color-wrong` + tối nhẹ `brightness(.85)` 150 ms + sau 200 ms viền nét đứt quanh đáp án đúng + `playSfx('wrong')` + `haptic('wrong')` + **0 hạt, không rung `body`**.
-  - Combo x3/x5/x10 (`scale 1.4→1`, HUD punch `1.06`, `streak` SFX, hạt `ember`) và vỡ combo (rơi `+12 px` mờ 300 ms + 6 hạt `smoke`, không phát tiếng phạt).
-  - Lật thẻ 3D WebKit-safe ở `intro` dùng `<LiveCard>` 2 mặt tách biệt (`preserve-3d` không có `overflow`/`opacity`/`filter`, crossfade 120 ms khi reduced-motion).
-  - `FeedbackPanel` chuẩn T3-A truyền `nextTipVi` (PP-03) + chữ hiện dần 18 ms/ký tự trong component tách riêng `V1FeedbackSection` (bấm/Space hiện hết).
-  - Interstitial 1,2 s & Checkpoint & Recap hiện `RunMap` + `<Mascot>` trong `data-mascot-ok="true"` (**0 Lexi** trên màn đang làm câu); Recap nối `RecapScreen` chuẩn T3-A (`correctCount`, `baseXp`, `comboMultiplier`, `nextTask`, `onNextTask`, confetti chỉ khi ≥ 80%).
-- **Kinh tế XP (`01-GAME §5`) & Vui thật (`01-GAME §6.3`):**
-  - Gợi nhớ `10 XP × combo`, sản xuất/gõ `15 XP × combo` (combo ×1 / ×1,5 ở 5 / ×2 ở 10, trần ×2), hoàn thành phiên `+20` lần đầu ngày / `+5` lần sau, retry / Đã xem / Exam = `0 XP`.
-  - **Ngã ba run** tại checkpoint: `Enter` = `Đường an toàn` (thẻ đến hạn chuẩn), `→` = `Đường gai` (5 thẻ retrievability thấp nhất thưởng `×1,5 XP`, có trần).
-  - **Luật Boss V1:** ngẫu nhiên `Không gợi ý` / `Phải gõ` / `Chỉ nghe` (thiếu MP3 thật tự hạ về `Không gợi ý` theo `SR-22`); hạ Boss có hit-stop 50 ms + `screenPunch` ≤ 8 px/300 ms + hạt vỡ khiên + `levelUp`.
+## 2. Chức năng đã bảo toàn & nâng cấp Chặng 1 (`SR-90`)
+- **Bảo toàn 100% V1:** van tải thẻ mới 15/ngày (PP-C4), vòng phục hồi ≤ 50 thẻ, kiểm MP3 thật `listen_spell`, `saveProgress`/`pagehide`, đủ 13 mặt thẻ, phím `1..4`/`H`/`Enter`, `data-testid="v1-node"`, `Lượt chạy hôm nay: N thẻ`, `Bắt đầu`, `15 từ khởi động`.
+- **HUD & Juice High (`U1`, `B5`, `useFxTier`, tắt khi Exam):** mobile HUD `20 px`, thẻ câu `top = 78 px`, desktop `max-w-[720px]` + `RunMap` `280 px`; đúng có hit-stop 55 ms + pop + SVG ✓ + SFX theo combo + 14 hạt + `+XP` bay + tự chuyển 900 ms; sai lắc thẻ ±6 px/300 ms, 0 hạt, không rung `body`; lật 3D WebKit-safe `<LiveCard>`; `FeedbackPanel` + `RecapScreen` chuẩn T3-A (0 Lexi trên màn câu hỏi).
+- **Kinh tế XP (`01 §5`) & Vui thật (`01 §6.3`):** gợi nhớ `10 XP × combo`, gõ `15 XP × combo` (trần `×2`), hoàn thành `+20/+5`, retry/Exam `0 XP`; **Ngã ba run** tại checkpoint (`Đường an toàn` / `Đường gai` ×1,5 XP); **Luật Boss V1** (`Không gợi ý` / `Phải gõ` / `Chỉ nghe`, thiếu MP3 hạ về `Không gợi ý`).
 
-## 3. Ảnh & Video bằng chứng (`docs/audit-max/anh-sau/T4-A/`)
-- 14 ảnh `audit-ui` (`390x844`, `375x667`, `430x932`, `820x1180`, `1180x820`, `1280x800`, `1366x768` × `dark`/`light`) + `report.json` + `BAO-CAO.md`.
-- Ảnh tương tác đã mở kiểm trực tiếp: `390x844-dark-play_v1-playing.png`, `390x844-light-play_v1-playing.png`, `375x667-dark-play_v1-playing.png`, `1280x800-dark-play_v1-playing.png`, `390x844-dark-play_v1-intro-front.png`, `390x844-dark-play_v1-intro-flipped.png`, `390x844-dark-play_v1-wrong-feedback.png`, `390x844-dark-play_v1-fork-checkpoint.png`, `390x844-dark-play_v1-boss.png`, `390x844-dark-play_v1-recap.png`, `1280x800-dark-play_v1-recap.png`.
-- Video demo: `docs/audit-max/anh-sau/T4-A/390x844-v1-demo.webm` (`843,4 KB`).
+## 3. Ảnh & Video bằng chứng Chặng 1 (`docs/audit-max/anh-sau/T4-A/`)
+- 14 ảnh `audit-ui` V1 + 11 ảnh tương tác (`playing`, `intro-front/flipped`, `wrong-feedback`, `fork-checkpoint`, `boss`, `recap`) + video `390x844-v1-demo.webm` (`843,4 KB`).
 
-## 4. Ghi chú môi trường worktree (đã ghi `HANDOFF.md`)
-- Điều phối đã gộp `server.fs.allow` vào duy nhất 1 key `server` trong `vite.config.ts` (`master` `80ea77f`, đã merge vào `audit-max/T4-A`): lỗi `403 Forbidden` cho `@fontsource/*.woff2` trên dev server đã về `0` ở cả `audit-ui.mjs` lẫn `e2e/v1-srs.spec.ts`.
+## 4. Fixer Vòng 1 G3 (đã ĐẠT Cổng G3 trên `master`)
+- Sảnh Khởi Chạy V1 (`v1.webp` + `<Mascot state="chao">` trong `data-mascot-ok`, 0 `J9`/0 `D7`); Recap `bonusLabel`/`mascotSay` khớp tổng XP; `PlaceholderMaskDisplay` chống rơi `_`; câu thoại Checkpoint theo `maxCombo`; sửa 4 điểm nhẹ từ `REVIEW-G3-B`. `audit-ui` 14/14: `0/0/0`.
 
-## 5. Fixer Vòng 1 G3 (theo phản hồi `REVIEW-G3-A` & `REVIEW-G3-B`)
+---
 
-| Hạng mục sửa | Chi tiết thay đổi | Kiểm chứng đo thật |
-|---|---|---|
-| 1. Sảnh Khởi Chạy V1 (`/play/v1` khi DB rỗng) | Thay `EmptyState` mặc định bằng thẻ Sảnh Khởi Chạy trong `data-mascot-ok="true"`: huy hiệu `assets/icons/fluent/games/v1.webp` (`loading="eager"`) có CSS `@keyframes v1-lobby-float` (tắt ở `reduced-motion`/`exam`), `<Mascot state="chao">` kèm câu chào đầy đủ ngay khung đầu, 3 thẻ tính năng dùng icon Fluent 3D (`rocket`/`xp`/`brain.webp`, không chứa từ nội bộ `FSRS`), giữ nguyên tiêu đề `"Chưa có thẻ nào để ôn"` và 2 nút `"Bắt đầu với 15 từ khởi động"` / `"Làm placement"`. Màn đang tải dùng cùng huy hiệu `v1.webp` để tránh `anims = 0` khi tải nguội. | `audit-ui.mjs` `/play/v1` 14/14 lượt (7 khung × 2 theme) trên dev server `5261`: **`0 CHẶN · 0 NẶNG · 0 NHẸ`** (`0 J9`, `0 D7`, `0 JS:403`). Trên `375×667` toàn bộ thẻ sảnh + 2 nút nằm gọn trong khung đầu (`overflowX = 0`). |
-| 2. Recap V1 `bonusLabel` & `mascotSay` | Thêm `bossBonusXp` và `comboBonusXp` vào `V1RecapSummary`, tính `effectiveComboMultiplier` từ XP lượt thật (`baseXp × effectiveComboMultiplier + comboBonusXp + bossBonusXp + sessionCompletionXp === totalXp`), truyền `bonusLabel` (`50 XP Boss · 20 XP phiên`) và `mascotSay` theo số liệu thật vào `<RecapScreen>`. | Ảnh `390x844-dark-play_v1-recap.png` & `1280x800-dark-play_v1-recap.png`: hiện `Từ mới vững`, phép tính `Đúng 2 câu (20 XP) + 50 XP Boss · 20 XP phiên = +90 XP`, câu thoại Lexi đúng theo số liệu phiên. |
-| 3. Chống rơi lẻ dấu `_` trên khung gõ từ dài | Thêm `PlaceholderMaskDisplay` trong `V1JuiceBits.tsx` tách theo ` · `, giữ từng từ `whitespace-nowrap` với tracking gọn trên mobile; áp dụng cho đủ 6 mặt gõ (`recall_meaning`, `recall_cloze`, `listen_spell`, `ltrap_replay`, `err_user`, `err_fix`). | Ảnh `390x844-dark-play_v1-boss.png`: từ 10 chữ cái hiển thị `Khung từ: _ _ _ _ _ _ _ _ _ _   10 chữ cái` gọn trên 1 dòng. |
-| 4. Câu thoại Lexi ở Checkpoint | Dùng `getCheckpointMascotLine(maxCombo)`: chỉ báo `"Nửa đường rồi — combo dài nhất N!"` khi `maxCombo >= 2`; khi `< 2` hiện `"Xong Chặng 1 rồi — chọn nhánh tiếp theo nhé!"`. | Ảnh `390x844-dark-play_v1-fork-checkpoint.png` chụp đủ câu thoại sau khi chạy xong hiệu ứng chữ. |
-| 5. 4 điểm nhẹ từ `REVIEW-G3-B` | (a) `V1DailyRun.tsx` đếm động `${prompt.collocations.length}` ở mặt trước `intro` + tăng chiều cao mặt sau `<LiveCard>` để không cắt collocation 2; (b) `engine.ts` bỏ padding giả `headword (pos)` trong `resolveCollocationPhrases`; (c) `V1JuiceBits.tsx` không lặp `vnTrap` trong `fullExplanation` khi `nextTipVi` đã chứa `vnTrap`; (d) `chooseCheckpointFork(..., 'thorny')` đặt `totalStages: state.currentStage + 1` và `computeV1TurnXp` tách thưởng Đường gai `+50%` XP gốc độc lập với trần combo `×2`. | `npx tsc --noEmit -p .`: 0 lỗi · `npm test`: **57/57 file · 616/616 test** (26 test trong `engine.test.ts`) · Playwright (`juice` + `a11y` + `motion` + `v1-srs`): **29/29 chạy xanh** (3 `fixme` ngoài V1) · `size-budget.mjs`: **JS #/ 214,88 KB gzip · CSS 70,92 KB · V1 39,98 KB gzip · Precache 1 354,74 KiB · 0 vượt · 0 rò**. |
+## 6. Chặng 2 (V2 Collocation Forge · V3 Paraphrase Radar · R1 TFNG Judge · R2 Headline Editor)
+
+- **Phạm vi file sửa:** `src/games/v2-collocation-forge/**`, `src/games/v3-paraphrase-radar/**`, `src/games/r1-tfng-judge/**`, `src/games/r2-headline-editor/**`, `src/games/_shared/PassageView.tsx`, `e2e/juice.spec.ts`, `docs/audit-max/{KE-HOACH,BAO-CAO}-T4-A.md`, `docs/audit-max/HANDOFF.md`, `docs/audit-max/anh-sau/T4-A/**`.
+- **Nâng cấp đã thực hiện (bảo toàn 100% chức năng cũ theo `SR-80`/`SR-90`):**
+  - **V2 (`v2-collocation-forge`):** `useFxTier`, ≥ 3 kênh juice ở NUNG/ĐẬP/TÔI/Sprint (đúng: pop + hạt + SFX theo combo + `+XP` bay + haptic; sai: lắc đe ±6 px, 0 hạt, không rung `body` `L-7`), trần combo `×2` (`01` §5), `<LiveCard>` + icon Fluent 3D (`v2.webp`, `lightbulb.webp`), `RecapScreen` chuẩn T3-A (`bonusLabel`, `mascotSay`, `nextTask`).
+  - **V3 (`v3-paraphrase-radar`):** `useFxTier`, mở vùng paraphrase 350 ms + `correct` + `highlight` + 10 hạt (`03` §3 #11), cơ chế **Đặt cược** `"Chắc ×1,5 XP (1)"` / `"Thử ×1 (2)"` (`min-h-[44px]` đạt `D3`, phím `1`/`2`, tắt ở Exam, `01` §6.3), `<LiveCard>` + icon Fluent 3D (`v3.webp`, `compass.webp`), dải radar mảnh `w-1.5` lề trái ngoài chữ, `RecapScreen` chuẩn.
+  - **R1 (`r1-tfng-judge`):** `useFxTier` (tắt ở Exam `B7`, `PassageView` sạch tuyệt đối 0 chuyển động trên chữ `J3`, 0 Lexi `J10`, bỏ chữ `"Level thấp"` trong `PassageView.tsx`), highlight bằng chứng + 4 tia sáng (`03` §3 #10), **Con dấu `"Chuẩn"`** (`🔏`, xoay `-8°`, đạt 5 `"Chuẩn"` liên tiếp hiện huy hiệu `"Phán quyết sắc bén"`), `<LiveCard>` + icon Fluent 3D (`r1.webp`, `xp.webp`, `shield.webp`), `RecapScreen` chuẩn.
+  - **R2 (`r2-headline-editor`):** `useFxTier` (Exam tắt `B7`, vùng đọc sạch `J3`), **Tít bay** `layoutId` từ kho sang đoạn (`SR-44`), **lật kết quả từng đoạn cách nhau 120 ms** khi nộp cả bài (`01` §6.3), bỏ `"Lv.1"`/`"Lv.8"` (`D7`), `<LiveCard>` + icon Fluent 3D (`r2.webp`, `bookmark.webp`, `xp.webp`), `RecapScreen` chuẩn.
+  - **HEX → token (`SR-43` / `D1`):** đổi toàn bộ `#fff` cứng trong phạm vi `T4-A` (V3, R1) sang `var(--color-on-accent)`.
+
+### Số đo cổng kiểm chứng Chặng 2
+
+| Cổng | Kết quả đo thật |
+|---|---|
+| `npx tsc --noEmit -p .` | **0 lỗi** |
+| `npm test` (Vitest) | **57/57 file · 616/616 test PASS** |
+| `npm run validate:data` | **PASS (dev)** — 153/153 asset có nguồn, SFX 54,24 KB / 250 KB |
+| `node scripts/qa/hardcoded-colors.mjs` | **0 chỗ trong phạm vi `T4-A`** (7 chỗ còn lại thuộc `W1EssayLab.tsx` & `PortfolioScreen.tsx` của `T4-C`) |
+| `audit-ui.mjs` (`play/v1..play/r2`, 7 khung × 2 theme = 70 lượt) | **`0 CHẶN · 0 NẶNG · 0 NHẸ`** (0 `J9`, 0 `D3`, 0 `D5`, 0 `D7`) |
+| E2E (`PW_PORT=5271 PW_PREVIEW_PORT=4201 PW_CHANNEL=chrome`) | `m1.spec.ts`: **2/2 PASS** · `m2.spec.ts`: **2/2 PASS** · `juice.spec.ts`: **17/17 chạy PASS** (7 V1 + 10 V2–R2, 0 `skip` mới; giữ nguyên 3 `fixme` ngoài phạm vi) |
+| `npx vite build && node scripts/qa/size-budget.mjs` | **JS #/ 214,87 KB gzip** (≤ 250) · **CSS 71,02 KB** (≤ 130) · **V1 39,11 / V2 20,11 / V3 11,94 / R1 19,86 / R2 14,67 KB gzip** (≤ 120) · **Precache 1 357 KiB** (≤ 1 500) · **0 vượt · 0 rò** |
+
+### Quyết định kỹ thuật
+- Trần combo V2 đưa về `×2` (`1 / 1,5 / 2`) theo `01-GAME §5` và cập nhật lại kỳ vọng trong `src/games/v2-collocation-forge/engine.t2a.test.ts`.
+- Tín hiệu sống `J9` cho V2, V3, R1, R2 gắn trên huy hiệu Fluent 3D (`32×32 px`, transform-only, tắt khi Exam/`prefers-reduced-motion`) đặt ngoài vùng chữ đọc (`J3`).
+- 3 dòng `test.fixme` cuối `e2e/juice.spec.ts` (`lên cấp`, `nhận huy hiệu`, `xong việc trong ngày`) thuộc màn Hôm nay / Thống kê ngoài quyền `T4-A`, ghi sang `HANDOFF.md` cho `T4-C`.
+
+### Ảnh & Video bằng chứng Chặng 2 (`docs/audit-max/anh-sau/T4-A/`)
+- 70 ảnh `audit-ui` (`play/v1..play/r2` × 7 khung × 2 theme) + `report.json` + `BAO-CAO.md`.
+- Ảnh sau tương tác: `390x844-dark-play_v2-feedback.png`, `390x844-dark-play_v3-bet-chac.png`, `390x844-dark-play_v3-feedback.png`, `390x844-dark-play_r1-loikhai.png`, `390x844-dark-play_r1-feedback.png`, `1280x800-dark-play_r2-titbay.png`, `390x844-dark-play_r2-newspaper.png`.
+- Video demo 3–5 s: `docs/audit-max/anh-sau/T4-A/390x844-t4a-v2r2-demo.webm`.
