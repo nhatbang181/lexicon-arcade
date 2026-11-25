@@ -1318,13 +1318,16 @@ export function buildL2UserItems(
 
 /**
  * Dựng payload lưu giữa phiên cho `attemptRepo.saveProgress` (TU-02 / F1).
+ * `existingCards` PHẢI là bản snapshot bất biến lúc bắt đầu phiên để mọi lệnh
+ * `saveProgress` nối tiếp đều idempotent (`reps = prev + 1`, `reviews` append-only).
  */
 export function buildL2ProgressPayload(
   state: L2SessionState,
   existingCards: ReadonlyMap<string, SRSCard> = new Map(),
   nowDate: Date = new Date(),
+  options: { audioMissing?: boolean } = {},
 ): ProgressPayload {
-  const full = buildL2SessionSavePayload(state, existingCards, nowDate);
+  const full = buildL2SessionSavePayload(state, existingCards, nowDate, options);
   return {
     attempt: full.attempt,
     updatedCards: full.updatedCards,
@@ -1337,14 +1340,15 @@ export function buildL2ProgressPayload(
  * - Sentences < 70% create/update `dict:*#dict_full` cards (rating: >=95% Good, 80-95% Hard, <80% Again).
  * - Existing `dict:*#dict_full` cards are also updated with their new rating.
  * - Words with >= 2 spelling errors create/update `vocab:<slug>#listen_spell` cards for V1.
- * - Retry sessions earn 0 XP (L2-12); missing-audio sessions emit 0 cards/reviews (SR-22).
- * @param excludeCardIds - Set of cardIds already scheduled by saveProgress in this session (SR-22/B3 fix).
+ * - `reviews` is strictly append-only across sequential `saveProgress` calls (compatible with
+ *   `attemptRepo.writeProgress` slicing `reviews.slice(alreadySaved)`).
+ * - Retry sessions earn 0 XP & 0 SRS (G4 / L2-12); missing-audio sessions emit 0 cards/reviews (SR-22).
  */
 export function buildL2SessionSavePayload(
   state: L2SessionState,
   existingCards: ReadonlyMap<string, SRSCard> = new Map(),
   nowDate: Date = new Date(),
-  options: { audioMissing?: boolean; excludeCardIds?: ReadonlySet<string> } = {},
+  options: { audioMissing?: boolean } = {},
 ): SessionSavePayload {
   const nowMs = nowDate.getTime();
   const endedAt = state.endedAt ?? nowMs;
@@ -1352,6 +1356,51 @@ export function buildL2SessionSavePayload(
   const reviews: Array<Omit<ReviewRecord, 'id'>> = [];
   const attemptItems: AttemptItem[] = [];
   const skipSrs = options.audioMissing === true || state.isRetry === true;
+
+  // Khôi phục số đếm lỗi chính tả đầu phiên (trước câu 1) để phát `vocab:<slug>#listen_spell`
+  // theo đúng thứ tự thời gian từng câu (giữ `reviews` 100% append-only qua các lượt saveProgress).
+  const runningSpelling = new Map<string, number>();
+  const emittedListenSpell = new Set<string>();
+  if (!skipSrs) {
+    const sessionWordDelta = new Map<string, number>();
+    for (const r of state.results) {
+      for (const w of r.spellingWrongWords) {
+        sessionWordDelta.set(w, (sessionWordDelta.get(w) ?? 0) + 1);
+      }
+    }
+    for (const [w, totalCnt] of Object.entries(state.spellingErrorCounts)) {
+      const initialCnt = Math.max(0, totalCnt - (sessionWordDelta.get(w) ?? 0));
+      if (initialCnt > 0) runningSpelling.set(w, initialCnt);
+    }
+  }
+
+  const emitListenSpellCard = (word: string) => {
+    const slug = slugifyWord(word);
+    if (!slug || emittedListenSpell.has(slug)) return;
+    emittedListenSpell.add(slug);
+    const vocabItemId = `vocab:${slug}`;
+    const cardId = makeCardId(vocabItemId, 'listen_spell');
+    const existing = updatedCardsMap.get(cardId) ?? existingCards.get(cardId);
+    const baseCard =
+      existing ??
+      createNewCard(vocabItemId, 'listen_spell', {
+        now: nowDate,
+        unlocked: true,
+        source: 'dictation',
+      });
+    const scheduled = scheduleCard(baseCard, Rating.Again, nowDate);
+    updatedCardsMap.set(cardId, scheduled.card);
+    reviews.push({
+      cardId,
+      rating: Rating.Again,
+      correct: false,
+      hintUsed: false,
+      durationMs: 0,
+      ts: endedAt,
+      gameId: 'l2',
+      prevState: scheduled.prevState,
+    });
+  };
 
   for (const r of state.results) {
     attemptItems.push({
@@ -1363,8 +1412,6 @@ export function buildL2SessionSavePayload(
     if (skipSrs) continue;
 
     const cardId = makeCardId(r.itemId, 'dict_full');
-    // SR-22/B3: bỏ qua thẻ đã được scheduleCard bởi saveProgress trong cùng phiên
-    if (options.excludeCardIds?.has(cardId)) continue;
     const existing = updatedCardsMap.get(cardId) ?? existingCards.get(cardId);
     const shouldPersistDictCard =
       r.effectiveScore < L2_SRS_CREATE_THRESHOLD || existing !== undefined;
@@ -1390,36 +1437,23 @@ export function buildL2SessionSavePayload(
         prevState: scheduled.prevState,
       });
     }
+
+    // Phát thẻ `vocab:<slug>#listen_spell` ngay tại câu làm từ chạm ngưỡng >= 2 lỗi
+    for (const word of r.spellingWrongWords) {
+      const nextCount = (runningSpelling.get(word) ?? 0) + 1;
+      runningSpelling.set(word, nextCount);
+      if (nextCount >= L2_SPELLING_CARD_THRESHOLD) {
+        emitListenSpellCard(word);
+      }
+    }
   }
 
-  // Words with >= 2 spelling errors -> create/update vocab:<slug>#listen_spell for V1
+  // Phòng hờ trường hợp initialSpellingCounts đã có từ >= 2 lỗi từ trước (không lặp qua results)
   if (!skipSrs) {
     for (const [word, count] of Object.entries(state.spellingErrorCounts)) {
-      if (count < L2_SPELLING_CARD_THRESHOLD) continue;
-      const slug = slugifyWord(word);
-      if (!slug) continue;
-      const vocabItemId = `vocab:${slug}`;
-      const cardId = makeCardId(vocabItemId, 'listen_spell');
-      const existing = updatedCardsMap.get(cardId) ?? existingCards.get(cardId);
-      const baseCard =
-        existing ??
-        createNewCard(vocabItemId, 'listen_spell', {
-          now: nowDate,
-          unlocked: true,
-          source: 'dictation',
-        });
-      const scheduled = scheduleCard(baseCard, Rating.Again, nowDate);
-      updatedCardsMap.set(cardId, scheduled.card);
-      reviews.push({
-        cardId,
-        rating: Rating.Again,
-        correct: false,
-        hintUsed: false,
-        durationMs: 0,
-        ts: endedAt,
-        gameId: 'l2',
-        prevState: scheduled.prevState,
-      });
+      if (count >= L2_SPELLING_CARD_THRESHOLD) {
+        emitListenSpellCard(word);
+      }
     }
   }
 

@@ -145,6 +145,81 @@ function getTrapChoiceChips(graded: GradedListeningQuestion): ListeningTrap[] {
   return Array.from(set).sort((a, b) => ALL_LISTENING_TRAPS.indexOf(a) - ALL_LISTENING_TRAPS.indexOf(b));
 }
 
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * L1-14 / REVIEW-A #7: Tô sáng trực tiếp (<mark>) từ khoá đáp án (xanh) và bẫy/decoy (đỏ gạch nhẹ)
+ * ngay trong dòng lời thoại bài nghe thay vì chỉ tô nền cả câu.
+ */
+function renderHighlightedTranscriptLine(
+  text: string,
+  answerTerms: readonly string[],
+  decoyTerms: readonly string[],
+): React.ReactNode {
+  const cleanTerms = (list: readonly string[]): string[] =>
+    Array.from(
+      new Set(
+        list
+          .map((t) => t.trim())
+          .filter((t) => t.length >= 2),
+      ),
+    );
+
+  const answers = cleanTerms(answerTerms);
+  const decoys = cleanTerms(decoyTerms);
+  if (answers.length === 0 && decoys.length === 0) return text;
+
+  const entries: Array<{ term: string; kind: 'answer' | 'decoy' }> = [
+    ...answers.map((term) => ({ term, kind: 'answer' as const })),
+    ...decoys.map((term) => ({ term, kind: 'decoy' as const })),
+  ].sort((a, b) => b.term.length - a.term.length);
+
+  const pattern = entries.map((e) => escapeRegex(e.term)).join('|');
+  if (!pattern) return text;
+
+  const regex = new RegExp(`(${pattern})`, 'gi');
+  const parts = text.split(regex);
+  if (parts.length <= 1) return text;
+
+  const answerLower = new Set(answers.map((a) => a.toLowerCase()));
+  const decoyLower = new Set(decoys.map((d) => d.toLowerCase()));
+
+  return parts.map((part, idx) => {
+    const low = part.toLowerCase();
+    if (answerLower.has(low)) {
+      return (
+        <mark
+          key={`ans-${idx}`}
+          className="px-1 rounded font-semibold"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-correct) 28%, transparent)',
+            color: 'var(--color-text)',
+          }}
+        >
+          {part}
+        </mark>
+      );
+    }
+    if (decoyLower.has(low)) {
+      return (
+        <mark
+          key={`dec-${idx}`}
+          className="px-1 rounded font-semibold line-through"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-wrong) 24%, transparent)',
+            color: 'var(--color-text)',
+          }}
+        >
+          {part}
+        </mark>
+      );
+    }
+    return <React.Fragment key={`txt-${idx}`}>{part}</React.Fragment>;
+  });
+}
+
 export const L1TrapDetector: React.FC<GameProps> = ({
   mode: initialMode,
   level: initialLevel,
@@ -190,6 +265,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   const [tabHiddenWarning, setTabHiddenWarning] = useState(false);
   const [debriefFilter, setDebriefFilter] = useState<'all' | 'wrong'>('wrong');
   const [activeDebriefQid, setActiveDebriefQid] = useState<string | null>(null);
+  const [showMobileDebriefPlayer, setShowMobileDebriefPlayer] = useState(false);
   const [savingSession, setSavingSession] = useState(false);
   const savedOnceRef = useRef(false);
   const attemptIdRef = useRef<number | null>(null);
@@ -619,7 +695,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
 
     return (
       <div
-        className="max-w-5xl mx-auto px-3 sm:px-4 py-3 sm:py-5 space-y-4 sm:space-y-5"
+        className="max-w-5xl mx-auto px-3 sm:px-4 py-2 sm:py-5 space-y-2.5 sm:space-y-5"
         data-testid="l1-episode-picker"
         data-mascot-ok="true"
       >
@@ -639,17 +715,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           }
         `}</style>
 
-        {/* Top bar: Quay lại + Chuyển chế độ Luyện tập / Thi thử */}
+        {/* Top bar: ẩn Quay lại trùng trên < sm vì AppShell đã có nút ✕ (REVIEW-A #6) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            size="md"
-            className="min-h-[44px] whitespace-nowrap shrink-0"
-            leftIcon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => onExit()}
-          >
-            Quay lại
-          </Button>
+          <div className="hidden sm:block shrink-0">
+            <Button
+              variant="ghost"
+              size="md"
+              className="min-h-[44px] whitespace-nowrap"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
+              onClick={() => onExit()}
+            >
+              Quay lại
+            </Button>
+          </div>
 
           <div
             className="inline-flex items-center rounded-[var(--radius-md)] border p-1 gap-1"
@@ -663,12 +741,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             <button
               type="button"
               onClick={() => setSelectedMode('training')}
+              aria-pressed={selectedMode === 'training'}
               data-testid="l1-mode-training"
               className="min-h-[44px] px-2.5 sm:px-3.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
               style={{
                 backgroundColor:
-                  selectedMode === 'training' ? 'var(--color-listening)' : 'transparent',
-                color: selectedMode === 'training' ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                  selectedMode === 'training'
+                    ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
+                    : 'transparent',
+                border:
+                  selectedMode === 'training'
+                    ? '2px solid var(--color-listening)'
+                    : '1px solid transparent',
+                color: selectedMode === 'training' ? 'var(--color-text)' : 'var(--color-text-dim)',
               }}
             >
               <img
@@ -686,12 +771,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             <button
               type="button"
               onClick={() => setSelectedMode('exam')}
+              aria-pressed={selectedMode === 'exam'}
               data-testid="l1-mode-exam"
               className="min-h-[44px] px-2.5 sm:px-3.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
               style={{
                 backgroundColor:
-                  selectedMode === 'exam' ? 'var(--color-text)' : 'transparent',
-                color: selectedMode === 'exam' ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                  selectedMode === 'exam'
+                    ? 'color-mix(in srgb, var(--color-text) 14%, var(--color-surface))'
+                    : 'transparent',
+                border:
+                  selectedMode === 'exam'
+                    ? '2px solid var(--color-text)'
+                    : '1px solid transparent',
+                color: selectedMode === 'exam' ? 'var(--color-text)' : 'var(--color-text-dim)',
               }}
             >
               <img
@@ -715,20 +807,20 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           breathing={false}
           tilt={allowLobbyMotion}
           examMode={examModeActive}
-          className="p-4 sm:p-6 space-y-3.5 sm:space-y-4"
+          className="p-3 sm:p-6 space-y-2.5 sm:space-y-4"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-3 min-w-0 flex-1">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+            <div className="space-y-2 sm:space-y-3 min-w-0 flex-1">
               <div className="flex items-start gap-3">
                 <div
-                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border flex items-center justify-center shrink-0 ${
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border-2 flex items-center justify-center shrink-0 ${
                     allowLobbyMotion ? 'l1-lobby-emblem' : ''
                   }`}
                   style={{
                     backgroundColor:
-                      'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface-2))',
+                      'color-mix(in srgb, var(--color-listening) 24%, var(--color-surface-2))',
                     borderColor:
-                      'color-mix(in srgb, var(--color-listening) 40%, var(--color-border))',
+                      'color-mix(in srgb, var(--color-listening) 58%, var(--color-border))',
                   }}
                 >
                   <img
@@ -740,6 +832,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                     loading="eager"
                     decoding="async"
                     className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                    style={{
+                      filter:
+                        'drop-shadow(0 2px 4px color-mix(in srgb, var(--color-text) 28%, transparent))',
+                    }}
                   />
                 </div>
 
@@ -749,7 +845,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                       L1 · Trap Detector
                     </Pill>
                     <Pill tone={selectedMode === 'exam' ? 'exam' : 'info'}>
-                      {selectedMode === 'exam' ? 'Thi thử tính Band' : bandLabel}
+                      {selectedMode === 'exam' ? 'Thi thử tính Band' : `Độ khó tập: ${bandLabel}`}
                     </Pill>
                   </div>
                   <h1
@@ -795,7 +891,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           {/* Bài nghe đang chọn + 1 nút Primary duy nhất (D6) */}
           {featuredEpisode && (
             <div
-              className="p-3 sm:p-3.5 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
               style={{
                 backgroundColor:
                   'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface-2))',
@@ -805,6 +901,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Pill tone="listening">{PART_LABELS[featuredEpisode.part]}</Pill>
+                  <Pill tone="neutral">Độ khó bài: {formatBandLabel(featuredEpisode.difficulty)}</Pill>
                   <span
                     className="text-xs tabular-nums"
                     style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
@@ -906,7 +1003,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   className="text-xs font-medium whitespace-nowrap"
                   style={{ color: 'var(--color-text-dim)' }}
                 >
-                  Độ khó:
+                  Độ khó tập:
                 </label>
                 <input
                   id="l1-level-range"
@@ -1041,7 +1138,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                             Bản đồ SVG
                           </Pill>
                         )}
-                        <Pill tone="neutral">{formatBandLabel(item.difficulty)}</Pill>
+                        <Pill tone="neutral">Độ khó bài: {formatBandLabel(item.difficulty)}</Pill>
                       </div>
                     </div>
 
@@ -1199,7 +1296,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               {group.instructions}
             </div>
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Chọn câu bên phải rồi bấm trực tiếp chữ cái trên bản đồ (hoặc chọn từ danh sách chữ cái).
+              <span className="lg:hidden">Chọn câu bên dưới</span>
+              <span className="hidden lg:inline">Chọn câu bên phải</span>{' '}
+              rồi bấm trực tiếp chữ cái trên bản đồ (hoặc chọn từ danh sách chữ cái).
             </p>
           </div>
 
@@ -1290,9 +1389,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     if (group.type === 'form_completion' && group.template) {
       const qById = new Map(group.questions.map((q) => [q.qid, q]));
       return (
-        <Card key={group.groupId} padding="sm" className="sm:p-5 space-y-2.5 sm:space-y-4">
+        <Card key={group.groupId} padding="none" className="p-2.5 sm:p-5 space-y-1.5 sm:space-y-4">
           <div className="space-y-0.5">
-            <div className="text-xs sm:text-sm font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+            <div className="text-xs sm:text-sm font-bold leading-tight sm:leading-snug" style={{ color: 'var(--color-text)' }}>
               {group.instructions}
             </div>
           </div>
@@ -1302,7 +1401,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             style={{ borderColor: 'var(--color-border)' }}
           >
             <div
-              className="px-3 py-1.5 sm:px-4 sm:py-2.5 border-b text-xs sm:text-sm font-bold tracking-wide"
+              className="px-2.5 py-1 sm:px-4 sm:py-2.5 border-b text-xs sm:text-sm font-bold tracking-wide"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -1315,6 +1414,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               {group.template.rows.map((row, idx) => {
                 const q = row.blankQid ? qById.get(row.blankQid) : undefined;
                 const isSignpost = q ? activeSignpostQid === q.qid : false;
+                const compactInlineLabel = Boolean(q && row.label.length <= 22);
 
                 return (
                   <div
@@ -1322,8 +1422,8 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                     data-testid={q ? `l1-question-row-${q.number}` : undefined}
                     className={
                       q
-                        ? 'px-2.5 py-2 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 sm:items-center'
-                        : 'px-2.5 py-1.5 sm:px-4 sm:py-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:grid sm:grid-cols-12 sm:gap-2'
+                        ? 'px-2.5 py-1.5 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-2 sm:items-center'
+                        : 'px-2.5 py-1 sm:px-4 sm:py-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:grid sm:grid-cols-12 sm:gap-2'
                     }
                     style={{
                       backgroundColor: isSignpost
@@ -1331,10 +1431,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                         : 'var(--color-surface)',
                     }}
                   >
-                    <div className="sm:col-span-4 text-xs sm:text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                    <div
+                      className={`${
+                        compactInlineLabel ? 'hidden sm:block' : ''
+                      } sm:col-span-4 text-xs sm:text-sm font-medium`}
+                      style={{ color: 'var(--color-text-dim)' }}
+                    >
                       {row.label}
                     </div>
-                    <div className="sm:col-span-8 min-w-0 space-y-1.5 sm:space-y-2">
+                    <div className="sm:col-span-8 min-w-0 space-y-1 sm:space-y-2">
                       {q ? (
                         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <span
@@ -1347,6 +1452,14 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                           >
                             {q.number}
                           </span>
+                          {compactInlineLabel && (
+                            <span
+                              className="sm:hidden text-xs font-medium shrink-0"
+                              style={{ color: 'var(--color-text-dim)' }}
+                            >
+                              {row.label}:
+                            </span>
+                          )}
                           {row.value && (
                             <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
                               {row.value}
@@ -1510,12 +1623,12 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       group.type === 'diagram_labelling';
 
     return (
-      <Card key={group.groupId} padding="sm" className="sm:p-5 space-y-2.5 sm:space-y-4">
-        <div className="text-xs sm:text-sm font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+      <Card key={group.groupId} padding="none" className="p-2.5 sm:p-5 space-y-1.5 sm:space-y-4">
+        <div className="text-xs sm:text-sm font-bold leading-tight sm:leading-snug" style={{ color: 'var(--color-text)' }}>
           {group.instructions}
         </div>
 
-        <div className="space-y-2 sm:space-y-4">
+        <div className="space-y-1.5 sm:space-y-4">
           {group.questions.map((q) => {
             const isSignpost = activeSignpostQid === q.qid;
 
@@ -1528,7 +1641,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               return (
                 <div
                   key={q.qid}
-                  className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
+                  className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-1.5 sm:space-y-2.5"
                   style={{
                     backgroundColor: isSignpost
                       ? 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface))'
@@ -1581,7 +1694,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             return (
               <div
                 key={q.qid}
-                className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-1.5 sm:space-y-2"
+                className="p-2 sm:p-3.5 rounded-[var(--radius-md)] border space-y-1 sm:space-y-2"
                 data-testid={`l1-question-row-${q.number}`}
                 style={{
                   backgroundColor: isSignpost
@@ -1590,7 +1703,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   borderColor: isSignpost ? 'var(--color-listening)' : 'var(--color-border)',
                 }}
               >
-                <div className="text-xs sm:text-sm font-medium leading-snug" style={{ color: 'var(--color-text)' }}>
+                <div className="text-xs sm:text-sm font-medium leading-tight sm:leading-snug" style={{ color: 'var(--color-text)' }}>
                   <span
                     className="mr-1.5 font-bold tabular-nums"
                     style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
@@ -1631,9 +1744,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                     </Button>
                   </div>
                 )}
+                {/* Đồng bộ flex-wrap với form_completion (REVIEW-A #4, REVIEW-B #2): 0 cắt chữ "Dan" trên 375x667 */}
                 {session.phase === 'preview' && session.config.allowPredictions && (
                   <div
-                    className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5"
+                    className="flex flex-wrap items-center gap-1 pb-0.5"
                     data-testid={`l1-pred-row-${q.number}`}
                   >
                     <span
@@ -1654,7 +1768,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                             )
                           }
                           data-testid={`l1-pred-${q.number}-${opt.id}`}
-                          className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                          className="min-h-[44px] min-w-[44px] px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           style={{
                             backgroundColor: selected
                               ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
@@ -1697,18 +1811,33 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       focusedResult?.primaryTrapClip ? [focusedResult.primaryTrapClip.lineId] : [],
     );
 
+    const focusedQuestion = focusedResult
+      ? flatQuestions.find((f) => f.question.qid === focusedResult.qid)?.question
+      : undefined;
+    const focusedDecoyTerms = (focusedQuestion?.traps ?? [])
+      .map((t) => t.decoy)
+      .filter((d): d is string => Boolean(d && d.trim().length > 0));
+    const focusedAnswerTerms = focusedResult?.acceptedAnswers ?? [];
+    const debriefAudioDur = trackState.duration || session.episode.audio.durationSec || 1;
+    const debriefProgressPct = Math.min(
+      100,
+      Math.max(0, (trackState.currentTime / debriefAudioDur) * 100),
+    );
+
     const speakerMap = new Map(session.episode.speakers.map((s) => [s.id, s]));
 
     return (
       <div
-        className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-hidden"
+        className="max-w-6xl mx-auto px-2.5 sm:px-4 py-2 sm:py-5 space-y-2.5 sm:space-y-5 overflow-x-hidden"
         data-testid="l1-debrief"
       >
-        {/* Debrief Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="listening">Debrief · Phân tích bẫy</Pill>
+        {/* Debrief Header — gọn trên <640px để thẻ câu 1 hiện ngay trong nửa trên màn hình (REVIEW-A #4) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="hidden sm:inline-flex">
+                <Pill tone="listening">Debrief · Phân tích bẫy</Pill>
+              </span>
               <Pill
                 tone={
                   session.totalQuestions > 0 && session.correctCount / session.totalQuestions >= 0.8
@@ -1734,7 +1863,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>
               )}
             </div>
-            <h1 className="text-lg sm:text-xl font-bold mt-1" style={{ color: 'var(--color-text)' }}>
+            <h1 className="text-sm sm:text-xl font-bold mt-1 truncate" style={{ color: 'var(--color-text)' }}>
               {session.episode.title}
             </h1>
           </div>
@@ -1742,15 +1871,108 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           <Button
             variant="primary"
             skill="listening"
+            size="sm"
+            className="min-h-[44px] sm:px-4 shrink-0"
             onClick={() => void handleFinishDebrief()}
             data-testid="l1-finish-debrief-btn"
           >
-            Hoàn tất &amp; xem Recap
+            <span className="sm:hidden">Xem Recap</span>
+            <span className="hidden sm:inline">Hoàn tất &amp; xem Recap</span>
           </Button>
         </div>
 
-        {/* Unlocked TrackPlayer + Interactive Waveform with green evidence & red trap regions */}
-        <Card padding="md" className="space-y-3 min-w-0 overflow-hidden">
+        {/* Mobile 1-row compact Debrief audio bar (có nút mở rộng TrackPlayer + Waveform khi cần) */}
+        <Card padding="none" className="md:hidden p-2 space-y-2 min-w-0 overflow-hidden" data-testid="l1-debrief-mobile-player">
+          <div className="flex items-center gap-2 min-h-[44px]">
+            <button
+              type="button"
+              onClick={() => {
+                if (trackState.status === 'playing') {
+                  playerRef.current?.pause();
+                } else {
+                  playerRef.current?.unlock();
+                  void playerRef.current?.play();
+                }
+              }}
+              aria-label={trackState.status === 'playing' ? 'Tạm dừng bài nghe' : 'Phát bài nghe'}
+              className="min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface-2))',
+                border: '2px solid var(--color-listening)',
+                color: 'var(--color-text)',
+              }}
+            >
+              {trackState.status === 'playing' ? (
+                <Pause className="w-4 h-4" />
+              ) : (
+                <Play className="w-4 h-4" />
+              )}
+            </button>
+
+            <div className="flex-1 min-w-0 space-y-1">
+              <div
+                className="h-1.5 w-full rounded-full overflow-hidden"
+                style={{ backgroundColor: 'var(--color-surface-2)' }}
+              >
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${debriefProgressPct}%`,
+                    backgroundColor: 'var(--color-listening)',
+                  }}
+                />
+              </div>
+              <div
+                className="flex items-center justify-between text-xs tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+              >
+                <span>{formatTrackTime(trackState.currentTime)}</span>
+                <span className="truncate mx-1">
+                  {trackState.activeSegment?.label ?? formatTrackTime(debriefAudioDur)}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => playerRef.current?.rewind(5)}
+              aria-label="Tua lùi 5 giây"
+              className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text)',
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>5s</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMobileDebriefPlayer((v) => !v)}
+              aria-expanded={showMobileDebriefPlayer}
+              className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: showMobileDebriefPlayer
+                  ? 'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface))'
+                  : 'var(--color-surface-2)',
+                borderColor: showMobileDebriefPlayer
+                  ? 'var(--color-listening)'
+                  : 'var(--color-border)',
+                color: 'var(--color-text)',
+              }}
+            >
+              Sóng âm
+            </button>
+          </div>
+        </Card>
+
+        {/* Unlocked TrackPlayer + Interactive Waveform (luôn hiện trên >= md; trên < md hiện khi bấm "Sóng âm") */}
+        <Card
+          padding="md"
+          className={`${showMobileDebriefPlayer ? 'block' : 'hidden md:block'} space-y-3 min-w-0 overflow-hidden`}
+        >
           <TrackPlayer
             status={trackState.status}
             currentTime={trackState.currentTime}
@@ -2043,7 +2265,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                     }, 80);
                                     emit('spark', { x, y, count: 10, examMode: false });
                                     if ((evt.xpDelta ?? 0) > 0) {
-                                      numberPop(`+${evt.xpDelta} XP`, { x, y, examMode: false });
+                                      const clampedPopX = Math.max(
+                                        24,
+                                        Math.min(window.innerWidth - 96, Math.round(x - 24)),
+                                      );
+                                      numberPop(`+${evt.xpDelta} XP`, {
+                                        x: clampedPopX,
+                                        y: Math.max(48, Math.round(y - 12)),
+                                        examMode: false,
+                                      });
                                     }
                                     haptic('correct', { examMode: false });
                                   } else {
@@ -2137,11 +2367,11 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             )}
           </div>
 
-          {/* Right: Highlighted Transcript Panel */}
+          {/* Right: Highlighted Transcript Panel (L1-14 / REVIEW-A #7: tiếng Việt + <mark> từ khoá đáp án/bẫy) */}
           <Card padding="md" className="lg:col-span-5 min-w-0 space-y-3 lg:sticky lg:top-4">
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                Transcript (Highlight Q{focusedResult?.number ?? 1})
+                Lời thoại bài nghe (Câu {focusedResult?.number ?? 1})
               </h2>
               <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--color-text-dim)' }}>
                 <span className="inline-flex items-center gap-1">
@@ -2175,6 +2405,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 } else if (isPlayingNow) {
                   bg = 'var(--color-surface-2)';
                 }
+
+                const lineContent =
+                  isEv || isTr
+                    ? renderHighlightedTranscriptLine(
+                        line.text,
+                        isEv ? focusedAnswerTerms : [],
+                        isTr || isEv ? focusedDecoyTerms : [],
+                      )
+                    : line.text;
 
                 return (
                   <button
@@ -2214,7 +2453,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                         color: 'var(--color-text)',
                       }}
                     >
-                      {line.text}
+                      {lineContent}
                     </p>
                   </button>
                 );
@@ -2278,8 +2517,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 aria-label={trackState.status === 'playing' ? 'Tạm dừng bài nghe' : 'Phát bài nghe'}
                 className="min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-45"
                 style={{
-                  backgroundColor: 'var(--color-listening)',
-                  color: 'var(--color-bg)',
+                  backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface-2))',
+                  border: '2px solid var(--color-listening)',
+                  color: 'var(--color-text)',
                 }}
               >
                 {trackState.status === 'playing' ? (
@@ -2466,8 +2706,8 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       </header>
 
       {/* Main Content Split — trên mobile hiện câu hỏi ngay top <= 80px (SR-42, B5) */}
-      <main className="order-1 md:order-2 flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 pt-2 pb-4 md:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-        <div className="lg:col-span-8 space-y-3 sm:space-y-4">
+      <main className="order-1 md:order-2 flex-1 max-w-6xl w-full mx-auto px-2.5 sm:px-4 pt-1.5 pb-3 md:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+        <div className="lg:col-span-8 space-y-2.5 sm:space-y-4">
           {session.episode.questionGroups.map((group, gIdx) => (
             <div
               key={group.groupId}
@@ -2480,21 +2720,35 @@ export const L1TrapDetector: React.FC<GameProps> = ({
 
         {/* Right Sidebar: Banners, Dimmed Waveform & Prediction summary (CẤM kịch bản mô phỏng trong pha nghe/Exam — L1-01, SR-23) */}
         <aside className="lg:col-span-4 space-y-3 sm:space-y-4 lg:sticky lg:top-28">
-          {session.phase === 'preview' && (
-            <div
-              className="p-3 rounded-[var(--radius-md)] border text-xs sm:text-sm"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-listening) 10%, var(--color-surface))',
-                borderColor: 'color-mix(in srgb, var(--color-listening) 35%, var(--color-border))',
-              }}
-              data-testid="l1-preview-banner"
-            >
-              <strong>Pha 1 · Đọc trước câu hỏi (30s):</strong>{' '}
-              {session.config.allowPredictions
-                ? 'Đọc lướt câu hỏi và bấm chip đoán loại đáp án (+2 XP/đúng) trước khi audio chạy.'
-                : 'Đọc nhanh toàn bộ câu hỏi. Audio sẽ tự chạy khi hết 30 giây và chỉ phát 1 lần.'}
-            </div>
-          )}
+          {session.phase === 'preview' && (() => {
+            const hasCompletionQuestions = session.episode.questionGroups.some(
+              (g) =>
+                g.type === 'form_completion' ||
+                g.type === 'note_completion' ||
+                g.type === 'table_completion' ||
+                g.type === 'summary_completion' ||
+                g.type === 'sentence_completion' ||
+                g.type === 'flowchart_completion' ||
+                g.type === 'short_answer',
+            );
+            return (
+              <div
+                className="p-3 rounded-[var(--radius-md)] border text-xs sm:text-sm"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--color-listening) 10%, var(--color-surface))',
+                  borderColor: 'color-mix(in srgb, var(--color-listening) 35%, var(--color-border))',
+                }}
+                data-testid="l1-preview-banner"
+              >
+                <strong>Pha 1 · Đọc trước câu hỏi (30s):</strong>{' '}
+                {session.config.allowPredictions && hasCompletionQuestions
+                  ? 'Đọc lướt câu hỏi và bấm chip đoán loại đáp án (+2 XP/đúng) trước khi audio chạy.'
+                  : session.config.allowPredictions
+                    ? 'Đọc lướt câu hỏi và vị trí trước khi audio chạy.'
+                    : 'Đọc nhanh toàn bộ câu hỏi. Audio sẽ tự chạy khi hết 30 giây và chỉ phát 1 lần.'}
+              </div>
+            );
+          })()}
 
           {session.phase === 'review' && (
             <div

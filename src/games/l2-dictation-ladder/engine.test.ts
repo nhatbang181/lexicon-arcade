@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createNewCard, Rating } from '../../core/srs/fsrsAdapter';
-import type { SRSCard } from '../../core/srs/fsrsAdapter';
+import { createNewCard, Rating, type SRSCard } from '../../core/srs/fsrsAdapter';
 import type { DictationItem } from '../../core/content/schemas';
 import { L2_FIXTURES } from '../../test/fixtures/l2_fixtures';
 import { loadDictationPool } from './dictationLoader';
@@ -403,7 +402,7 @@ describe('L2 Dictation Ladder engine', () => {
           {
             tokenIndex: 4,
             feature: 'academic',
-            tipVi: 'Tá»« khÃ³a há»c thuáº­t "course".',
+            tipVi: 'Từ khóa học thuật "course".',
           },
         ],
       });
@@ -420,8 +419,8 @@ describe('L2 Dictation Ladder engine', () => {
     });
   });
 
-  describe('T2-B Â· L2-01, L2-02, L2-04, L2-08, L2-12, B6 producer & saveProgress', () => {
-    it('L2-01: loadDictationPool chá»‰ giá»¯ cÃ¢u cÃ³ file MP3 tá»“n táº¡i tháº­t (bá» 404 vÃ  text/html)', async () => {
+  describe('T2-B · L2-01, L2-02, L2-04, L2-08, L2-12, B6 producer & saveProgress', () => {
+    it('L2-01: loadDictationPool chỉ giữ câu có file MP3 tồn tại thật (bỏ 404 và text/html)', async () => {
       const dataset = [
         { ...L2_FIXTURES[0], id: 'dict:0001', audio: 'audio/dictation/dict_0001.mp3' },
         { ...L2_FIXTURES[1], id: 'dict:0002', audio: 'audio/dictation/dict_0002.mp3' },
@@ -452,7 +451,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(loaded.items.map((it) => it.id)).toEqual(['dict:0001']);
     });
 
-    it('L2-02: selectL2SessionItems dÃ¹ng seed + loáº¡i cÃ¢u Ä‘Ã£ lÃ m 7 ngÃ y + Æ°u tiÃªn tháº» dict_full Ä‘áº¿n háº¡n', () => {
+    it('L2-02: selectL2SessionItems dùng seed + loại câu đã làm 7 ngày + ưu tiên thẻ dict_full đến hạn', () => {
       const bigPool: DictationItem[] = Array.from({ length: 40 }, (_, i) => ({
         ...L2_FIXTURES[0],
         id: `dict:${String(i + 1).padStart(4, '0')}`,
@@ -467,7 +466,7 @@ describe('L2 Dictation Ladder engine', () => {
       const overlap = s2.filter((x) => ids1.has(x.id)).length;
       expect(overlap).toBe(0);
 
-      // Tháº» Ä‘áº¿n háº¡n luÃ´n Ä‘Æ°á»£c Æ°u tiÃªn lÃªn Ä‘áº§u
+      // Thẻ đến hạn luôn được ưu tiên lên đầu
       const withDue = selectL2SessionItems(bigPool, 3, 10, {
         seed: '2026-11-25|3',
         dueItemIds: ['dict:0039', 'dict:0040'],
@@ -475,7 +474,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(withDue.slice(0, 2).map((x) => x.id).sort()).toEqual(['dict:0039', 'dict:0040']);
     });
 
-    it('L2-04: chuáº©n hoÃ¡ 10,000-word = ten-thousand-word vÃ  9 a.m. = 9 am Ä‘áº¡t 100%', () => {
+    it('L2-04: chuẩn hoá 10,000-word = ten-thousand-word và 9 a.m. = 9 am đạt 100%', () => {
       const itemNum = makeItem({ text: 'She submitted a ten-thousand-word dissertation.' });
       const resNum = gradeDictationSentence(itemNum, 'She submitted a 10,000-word dissertation.', {
         level: 5,
@@ -495,7 +494,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(resTime.isPerfect).toBe(true);
     });
 
-    it('L2-08: tÃ­ch luá»¹ lá»—i chÃ­nh táº£ qua 2 phiÃªn khÃ¡c nhau (initialSpellingCounts) táº¡o tháº» listen_spell', () => {
+    it('L2-08: tích luỹ lỗi chính tả qua 2 phiên khác nhau (initialSpellingCounts) tạo thẻ listen_spell', () => {
       const item = makeItem({ id: 'dict:sp_cross', text: 'The accommodation was modern.' });
       let s = startL2Session(
         createL2Session([item], 4, 1000, {
@@ -513,7 +512,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(payload.updatedCards?.some((c) => c.id === 'vocab:accommodation#listen_spell')).toBe(true);
     });
 
-    it('G4 / L2-12: createL2RetrySession cáº¯t tá»‘i Ä‘a 5 cÃ¢u sai, thÆ°á»Ÿng 0 XP vÃ  khÃ´ng táº¡o/cáº­p nháº­t tháº» FSRS', () => {
+    it('G4 / L2-12: createL2RetrySession cắt tối đa 5 câu sai, thưởng 0 XP và không tạo/cập nhật thẻ FSRS', () => {
       const items = L2_FIXTURES.slice(0, 8);
       let s = startL2Session(createL2Session(items, 1, 1000), 1000);
       for (let i = 0; i < 8; i++) {
@@ -540,7 +539,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(payload.reviews).toEqual([]);
     });
 
-    it('SR-22 & B6: audioMissing phÃ¡t ra 0 tháº»/review; buildL2UserItems táº¡o dict:* kÃ¨m audioClip vÃ  buildL2ProgressPayload hoáº¡t Ä‘á»™ng', () => {
+    it('SR-22 & B6: audioMissing phát ra 0 thẻ/review; buildL2UserItems tạo dict:* kèm audioClip và buildL2ProgressPayload hoạt động', () => {
       const item = L2_FIXTURES[0];
       let s = startL2Session(createL2Session([item], 1, 1000), 1000);
       s = setDictationInput(s, 'The library');
@@ -565,15 +564,15 @@ describe('L2 Dictation Ladder engine', () => {
     });
   });
 
-  describe('T4-B Â· Thang leo tá»‘c Ä‘á»™ trong phiÃªn (3 cÃ¢u Ä‘Ãºng liá»n lÃªn táº§ng) & Kinh táº¿ XP tráº§n Ã—2', () => {
-    it('má»Ÿ táº§ng tá»‘c Ä‘á»™ káº¿ tiáº¿p ngay trong phiÃªn sau 3 cÃ¢u Ä‘Ãºng liá»n khÃ´ng dÃ¹ng 0.75Ã—', () => {
+  describe('T4-B · Thang leo tốc độ trong phiên (3 câu đúng liền lên tầng) & Kinh tế XP trần ×2', () => {
+    it('mở tầng tốc độ kế tiếp ngay trong phiên sau 3 câu đúng liền không dùng 0.75×', () => {
       const items = L2_FIXTURES.slice(0, 7);
       let s = startL2Session(createL2Session(items, 1, 1000), 1000);
-      // Lv 1 báº¯t Ä‘áº§u á»Ÿ Táº§ng 1: 0.85Ã—
+      // Lv 1 bắt đầu ở Tầng 1: 0.85×
       expect(s.speedTierIndex).toBe(0);
       expect(L2_SPEED_TIERS[s.speedTierIndex]).toBe(0.85);
 
-      // CÃ¢u 1 & 2 Ä‘Ãºng -> streak 1, 2 (chÆ°a lÃªn táº§ng)
+      // Câu 1 & 2 đúng -> streak 1, 2 (chưa lên tầng)
       for (let i = 0; i < 2; i++) {
         s = setDictationInput(s, items[i].text);
         s = submitCurrentSentence(s, 2000 + i * 1000);
@@ -583,7 +582,7 @@ describe('L2 Dictation Ladder engine', () => {
         s = advanceToNextSentence(s, 2500 + i * 1000);
       }
 
-      // CÃ¢u 3 Ä‘Ãºng liá»n -> tá»± Ä‘á»™ng lÃªn Táº§ng 2 (1.0Ã—), streak reset vá» 0, justLeveledUpTier = true
+      // Câu 3 đúng liền -> tự động lên Tầng 2 (1.0×), streak reset về 0, justLeveledUpTier = true
       s = setDictationInput(s, items[2].text);
       s = submitCurrentSentence(s, 5000);
       expect(s.justLeveledUpTier).toBe(true);
@@ -592,11 +591,11 @@ describe('L2 Dictation Ladder engine', () => {
       expect(s.speedTierStreak).toBe(0);
       expect(s.tierUpsCount).toBe(1);
 
-      // Chuyá»ƒn cÃ¢u sau reset cá» justLeveledUpTier
+      // Chuyển câu sau reset cờ justLeveledUpTier
       s = advanceToNextSentence(s, 5500);
       expect(s.justLeveledUpTier).toBe(false);
 
-      // Náº¿u ngÆ°á»i há»c chá»‰nh tá»‘c Ä‘á»™ thá»§ cÃ´ng thÃ¬ khÃ´ng bá»‹ tá»± Ä‘á»™ng Ä‘á»•i táº§ng ná»¯a
+      // Nếu người học chỉnh tốc độ thủ công thì không bị tự động đổi tầng nữa
       s = setL2SpeedTier(s, 0);
       expect(s.manualSpeedOverride).toBe(true);
       for (let i = 3; i < 6; i++) {
@@ -608,9 +607,8 @@ describe('L2 Dictation Ladder engine', () => {
       }
     });
 
-    it('kinh táº¿ XP thá»‘ng nháº¥t: 15 XP Ã— combo vá»›i tráº§n Ã—2 (tá»‘i Ä‘a 30 XP/cÃ¢u), Ã—1.5 á»Ÿ combo 5, Ã—2.0 á»Ÿ combo 10', () => {
+    it('kinh tế XP thống nhất: 15 XP × combo với trần ×2 (tối đa 30 XP/câu), ×1.5 tại combo 5 và ×2.0 tại combo 10', () => {
       expect(computeL2ComboMultiplier(1)).toBe(1);
-      // Piecewise: combo 2 â†’ 1.125, combo 5 â†’ 1.5, combo 10 â†’ 2.0
       expect(computeL2ComboMultiplier(5)).toBeCloseTo(1.5, 2);
       expect(computeL2ComboMultiplier(10)).toBe(L2_COMBO_MAX_MULTIPLIER);
       expect(computeL2ComboMultiplier(12)).toBe(L2_COMBO_MAX_MULTIPLIER);
@@ -626,12 +624,12 @@ describe('L2 Dictation Ladder engine', () => {
         expect(s.lastGraded!.xpEarned).toBeLessThanOrEqual(L2_BASE_CORRECT_XP * 2);
         s = advanceToNextSentence(s, 2500 + i * 1000);
       }
-      // CÃ¢u thá»© 7 (combo 7): Ã—1.7 = round(15 Ã— 1.7) = 26 XP (tráº§n Ã—2 = 30 XP Ä‘áº¡t khi combo â‰¥ 10)
+      // Câu thứ 7 (combo 7): ×1.7 = round(15 × 1.7) = 26 XP
       expect(s.results[6].xpEarned).toBe(Math.round(L2_BASE_CORRECT_XP * computeL2ComboMultiplier(7)));
       expect(s.maxCombo).toBe(7);
       expect(s.comboBonusXp).toBeGreaterThan(0);
 
-      // CÃ¢u thá»© 8 sai -> vá»¡ chuá»—i combo 7, ghi nháº­n prevComboBeforeBreak = 7, 0 XP (PP-C2)
+      // Câu thứ 8 sai -> vỡ chuỗi combo 7, ghi nhận prevComboBeforeBreak = 7, 0 XP (PP-C2)
       s = setDictationInput(s, '');
       s = submitCurrentSentence(s, 10000);
       expect(s.combo).toBe(0);
@@ -639,7 +637,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(s.lastGraded?.xpEarned).toBe(0);
     });
 
-    it('SR-24/B7 & J10: Exam mode 0 XP / 0 combo / khÃ´ng tá»± lÃªn táº§ng; mascotSay â‰¤ 12 tá»«', () => {
+    it('SR-24/B7 & J10: Exam mode 0 XP / 0 combo / không tự lên tầng; mascotSay ≤ 12 từ', () => {
       const items = L2_FIXTURES.slice(0, 4);
       let s = startL2Session(createL2Session(items, 2, 1000, { examMode: true }), 1000);
       for (let i = 0; i < 4; i++) {
@@ -658,22 +656,22 @@ describe('L2 Dictation Ladder engine', () => {
       expect(payload.attempt.xp).toBe(0);
     });
 
-    it('UX-04 & J10: cÃ´ng thá»©c Recap L2 khá»›p 100% totalXp (correctBase + comboBonus + partial) vÃ  mascotSay < 50% â‰¤ 12 tá»«', () => {
+    it('UX-04 & J10: công thức Recap L2 khớp 100% totalXp (correctBase + comboBonus + partial) và mascotSay < 50% ≤ 12 từ', () => {
       const items = L2_FIXTURES.slice(0, 4);
       let s = startL2Session(createL2Session(items, 2, 1000), 1000);
-      // 2 cÃ¢u Ä‘Ãºng liÃªn tiáº¿p (15 + 18 = 33 XP: base 30 + comboBonus 3)
+      // 2 câu đúng liên tiếp (15 + 18 = 33 XP: base 30 + comboBonus 3)
       s = setDictationInput(s, items[0].text);
       s = submitCurrentSentence(s, 2000);
       s = advanceToNextSentence(s, 2200);
       s = setDictationInput(s, items[1].text);
       s = submitCurrentSentence(s, 3000);
       s = advanceToNextSentence(s, 3200);
-      // 1 cÃ¢u gáº§n Ä‘Ãºng (~80%)
+      // 1 câu gần đúng (~80%)
       const words = items[2].text.replace(/[.,!?]/g, '').split(/\s+/);
       s = setDictationInput(s, words.slice(0, Math.round(words.length * 0.8)).join(' '));
       s = submitCurrentSentence(s, 4000);
       s = advanceToNextSentence(s, 4200);
-      // 1 cÃ¢u sai
+      // 1 câu sai
       s = setDictationInput(s, '');
       s = submitCurrentSentence(s, 5000);
       s = advanceToNextSentence(s, 5200);
@@ -683,7 +681,7 @@ describe('L2 Dictation Ladder engine', () => {
         summary.totalXp,
       );
 
-      // Kiá»ƒm tra nhÃ¡nh < 50% cÃ³ mascotSay <= 12 tá»«
+      // Kiểm tra nhánh < 50% có mascotSay <= 12 từ
       let low = startL2Session(createL2Session([items[0]], 2, 1000), 1000);
       low = setDictationInput(low, '');
       low = submitCurrentSentence(low, 2000);
@@ -692,7 +690,7 @@ describe('L2 Dictation Ladder engine', () => {
       expect(lowSummary.mascotSay.trim().split(/\s+/).length).toBeLessThanOrEqual(12);
     });
 
-    it('L2-02: chá»n cÃ¢u cho báº­c tiáº¿p theo sau thÄƒng báº­c luÃ´n láº¥y cÃ¢u Ä‘Ãºng báº­c má»›i vÃ  trÃ¡nh láº·p cÃ¢u Ä‘Ã£ lÃ m', () => {
+    it('L2-02: chọn câu cho bậc tiếp theo sau thăng bậc luôn lấy câu đúng bậc mới và tránh lặp câu đã làm', () => {
       const lv1Items = Array.from({ length: 12 }, (_, i) =>
         makeItem({ id: `dict:lv1_${i}`, level: 1 }),
       );
@@ -712,24 +710,92 @@ describe('L2 Dictation Ladder engine', () => {
       const s1Set = new Set(session1.map((it) => it.id));
       expect(session2Promoted.some((it) => s1Set.has(it.id))).toBe(false);
     });
-  });
 
-  describe('SR-22/B3: FSRS excludeCardIds chong scheduleCard lap', () => {
-    it('buildL2SessionSavePayload voi excludeCardIds khong schedule lap cung the', () => {
-      const items = L2_FIXTURES.slice(0, 1);
-      let s = startL2Session(createL2Session(items, 3, 1000), 1000);
-      s = setDictationInput(s, '');
-      s = submitCurrentSentence(s, 2000);
-      const existingCards = new Map<string, SRSCard>();
-      const nowDate = new Date();
-      // Lan 1 (simulate saveProgress)
-      const payload1 = buildL2SessionSavePayload(s, existingCards, nowDate);
-      expect(payload1.updatedCards?.length ?? 0).toBeGreaterThan(0);
-      const scheduledIds = new Set(payload1.updatedCards?.map((c) => c.id) ?? []);
-      // Lan 2 (simulate finalize) voi excludeCardIds
-      const payload2 = buildL2SessionSavePayload(s, existingCards, nowDate, { excludeCardIds: scheduledIds });
-      const duplicates = payload2.updatedCards?.filter((c) => scheduledIds.has(c.id)) ?? [];
-      expect(duplicates.length).toBe(0);
+    it('SR-22/B3: saveProgress nối tiếp qua 10 câu + finalize dùng snapshot đầu phiên giữ reps = prev + 1 và reviews append-only', () => {
+      // Tạo 10 câu (câu 1 & 3 lặp từ "accommodation" để kích hoạt cả thẻ dict_full lẫn vocab:accommodation#listen_spell)
+      const items = Array.from({ length: 10 }, (_, idx) =>
+        makeItem({
+          id: `dict:seq_${idx + 1}`,
+          text:
+            idx === 0 || idx === 2
+              ? 'The accommodation was modern.'
+              : `The library branch number ${idx + 1} opens early.`,
+        }),
+      );
+
+      // Snapshot bất biến đầu phiên: câu 2 đã có thẻ FSRS cũ (reps = 4, state = 2/Review), câu 1 & 3 chưa có thẻ
+      const existingQ2: SRSCard = {
+        ...createNewCard('dict:seq_2', 'dict_full', { now: new Date(500), unlocked: true, source: 'dictation' }),
+        state: 2,
+        reps: 4,
+        stability: 10.5,
+        difficulty: 5,
+        last_review: 500,
+      };
+      const initialSnapshot = new Map<string, SRSCard>([[existingQ2.id, structuredClone(existingQ2)]]);
+
+      // Giả lập kho IndexedDB + quy tắc append-only của attemptRepo.writeProgress
+      const dbCards = new Map<string, SRSCard>([[existingQ2.id, structuredClone(existingQ2)]]);
+      const dbReviews: Array<{ cardId: string }> = [];
+      let reviewsSaved = 0;
+
+      const applyWriteProgress = (payload: ReturnType<typeof buildL2ProgressPayload>) => {
+        for (const c of payload.updatedCards ?? []) {
+          dbCards.set(c.id, c);
+        }
+        const reviews = payload.reviews ?? [];
+        const fresh = reviews.slice(Math.min(reviewsSaved, reviews.length));
+        for (const rev of fresh) dbReviews.push({ cardId: rev.cardId });
+        reviewsSaved = reviews.length;
+      };
+
+      let s = startL2Session(createL2Session(items, 1, 1000), 1000);
+      for (let i = 0; i < 10; i++) {
+        if (i === 0 || i === 2) {
+          // Câu 1 và câu 3: sai chính tả "accomodation" (Levenshtein 1 -> spelling) + sai 2 từ sau (< 70%) -> tạo cả dict_full và listen_spell
+          s = setDictationInput(s, 'The accomodation is old.');
+        } else if (i === 1) {
+          // Câu 2: đúng, nhưng đã có thẻ FSRS cũ reps=4 -> phải tăng đúng 1 lên reps=5
+          s = setDictationInput(s, items[i].text);
+        } else if (i === 5) {
+          // Câu 6: sai hoàn toàn -> thẻ dict_full mới reps=1
+          s = setDictationInput(s, '');
+        } else {
+          // Các câu còn lại đúng hoàn toàn -> không tạo thẻ mới
+          s = setDictationInput(s, items[i].text);
+        }
+        s = submitCurrentSentence(s, 2000 + i * 1000);
+        // Lưu giữa phiên bằng chính snapshot bất biến đầu phiên
+        const progPayload = buildL2ProgressPayload(s, initialSnapshot, new Date(2000 + i * 1000));
+        applyWriteProgress(progPayload);
+        s = advanceToNextSentence(s, 2500 + i * 1000);
+      }
+
+      // Chốt phiên ở Recap bằng cùng snapshot đầu phiên
+      const finalPayload = buildL2SessionSavePayload(s, initialSnapshot, new Date(20000));
+      applyWriteProgress(finalPayload);
+
+      // Câu 1 sai 1 lần trong phiên 10 câu -> reps PHẢI === 1 (không bao giờ thành 10!)
+      expect(dbCards.get('dict:seq_1#dict_full')?.reps).toBe(1);
+      // Câu 2 có sẵn reps=4 -> tăng đúng 1 thành 5 (không thành 13!)
+      expect(dbCards.get('dict:seq_2#dict_full')?.reps).toBe(5);
+      // Câu 3 & 6 sai 1 lần -> reps === 1
+      expect(dbCards.get('dict:seq_3#dict_full')?.reps).toBe(1);
+      expect(dbCards.get('dict:seq_6#dict_full')?.reps).toBe(1);
+      // Từ "accommodation" sai 2 lần (ở câu 1 và câu 3) -> 1 thẻ vocab:accommodation#listen_spell với reps === 1
+      expect(dbCards.get('vocab:accommodation#listen_spell')?.reps).toBe(1);
+
+      // Mỗi thẻ đúng 1 review duy nhất trong toàn bộ phiên và reviewsSaved khớp 100%
+      const reviewCardIds = dbReviews.map((r) => r.cardId);
+      expect(reviewCardIds).toEqual([
+        'dict:seq_1#dict_full',
+        'dict:seq_2#dict_full',
+        'dict:seq_3#dict_full',
+        'vocab:accommodation#listen_spell',
+        'dict:seq_6#dict_full',
+      ]);
+      expect(reviewsSaved).toBe(5);
+      expect(finalPayload.reviews?.length).toBe(5);
     });
   });
 });

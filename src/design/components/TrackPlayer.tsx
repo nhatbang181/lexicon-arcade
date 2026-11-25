@@ -225,8 +225,11 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
                   className="min-w-[44px] min-h-[44px] px-2 rounded-[6px] text-xs font-semibold tabular-nums cursor-pointer transition-colors"
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    backgroundColor: active ? 'var(--color-listening)' : 'transparent',
-                    color: active ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                    backgroundColor: active
+                      ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
+                      : 'transparent',
+                    border: active ? '2px solid var(--color-listening)' : '1px solid transparent',
+                    color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
                   }}
                 >
                   {r === 1 ? '1.0×' : `${r}×`}
