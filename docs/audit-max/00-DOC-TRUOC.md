@@ -29,6 +29,8 @@ Phần móng kỹ thuật **tốt hơn mức thường gặp**: TypeScript stric
 
 ## 4. Thứ tự đọc (bắt buộc đọc hết trước khi sửa)
 
+> **Agent con audit-max có GÓI NGỮ CẢNH** (prompt đưa đường dẫn `docs/audit-max/goi/<TASK>-<vai>.md`, từ 25/11/2026): đọc gói thay cho thứ tự đọc tài liệu ở đây (luật code của `AGENTS.md` §2 trở đi vẫn áp dụng). Gói đã chép nguyên văn mục đích dự án, `DECISIONS` §A–B và dòng liên quan, luật cứng, phạm vi task, việc plan gắn thêm, mã lỗi, rubric, bẫy. Chỉ mở file khác khi gói thiếu hoặc cần tra một mã cụ thể. Điều phối và phiên không có gói thì đọc theo thứ tự thường.
+
 | # | File | Nội dung |
 |---|---|---|
 | 0 | `BAN-GIAO-AGENT.md` | **Đọc đầu tiên**: toàn cảnh, vai, bước, luật cấm/phải, ngưỡng chất lượng, lệnh, bẫy đã biết, checklist xong |

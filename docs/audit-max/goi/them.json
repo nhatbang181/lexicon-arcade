@@ -1,7 +1,24 @@
 {
   "_ghi_chu": "Cấu hình cho cong-cu/goi-ngu-canh.mjs. Chỉ điều phối sửa. sections = [file (tính từ docs/audit-max/), số mục hoặc \"*\" cho cả file]. codes = mã luôn lấy thêm. bo_qua = mã không tra (kèm lý do). bo_qua_muc = \"<file>#<mục>\" được phép không tồn tại (kèm lý do).",
+  "plan_files": [
+    { "file": "../../DECISIONS.md", "vai": ["builder", "fixer"], "_ly_do": "nhật ký quyết định có điểm review cũ → reviewer không nhận (tránh neo điểm chấm mù)" },
+    "antigravity/07-PLAN-TONG.md",
+    "antigravity/09-PHUONG-PHAP-HOC.md",
+    "antigravity/02-KE-HOACH.md",
+    "antigravity/10-DATA.md",
+    "antigravity/11-ASSET.md",
+    "antigravity/12-UI-UX.md",
+    "antigravity/13-ANIMATION.md",
+    "antigravity/14-TOI-UU-WEB.md",
+    "antigravity/15-PRODUCTION-BO-SUNG.md"
+  ],
   "all": {
     "sections": [
+      ["BAN-GIAO-AGENT.md", "0"],
+      ["BAN-GIAO-AGENT.md", "10"],
+      ["../../DECISIONS.md", "A"],
+      ["../../DECISIONS.md", "B"],
+      ["antigravity/00-DOC-DAU-TIEN.md", "0"],
       ["antigravity/04-LUAT-CUNG.md", "*"],
       ["07-QUY-TRINH-KIEM-CHEO.md", "2"],
       ["antigravity/09-PHUONG-PHAP-HOC.md", "2"],

@@ -51,19 +51,21 @@ Ngoại lệ duy nhất là phần **quy trình vận hành**: cổng chạy li�
 | `14-TOI-UU-WEB.md` | Tối ưu web: ngân sách, chia chunk, ảnh, font, dữ liệu, PWA, React, đo đạc | Mọi builder + reviewer |
 | `15-PRODUCTION-BO-SUNG.md` | Việc production ngoài prompt gốc (phát hành, rollback, sao lưu, giám sát, iOS, bảo mật…) có mức ưu tiên và nơi gắn vào | Điều phối |
 | `16-GHI-CHU-BAY.md` | Ghi chú và bẫy đã gặp thật trong Đợt 1–2 | Mọi agent |
+| `17-PHAT-HIEN-CHUA-XU-LY.md` | Phát hiện từ lần chạy thử quy trình 25/11 (đã sửa / chưa sửa); **chưa kiểm chứng**, cần xác minh | Điều phối |
+| `PROMPT-AGENT-MOI.md` | Prompt mở phiên điều phối mới trong Antigravity: kiểm định tài liệu trước, rồi mới làm | Bang dán |
 
 ## 3. Thứ tự đọc
 
 **Agent điều phối** (Antigravity, phiên chính):
 1. `docs/audit-max/BAN-GIAO-AGENT.md` (toàn cảnh 15 mục)
-2. Thư mục này theo thứ tự: 00 → 01 → **07 (plan tổng) + báo cáo nghiên cứu** → 04 → 02 → 03 → 05 → 09 → 10 → 16 → 15
+2. Thư mục này theo thứ tự: 00 → 01 → **17 (phát hiện chưa xử lý)** → **07 (plan tổng) + báo cáo nghiên cứu** → 04 → 02 → 03 → 05 → 06 → 09 → 10 → 16 → 15
 3. `docs/audit-max/TASKS.md` (mục của đợt sắp chạy), `LUAT.md`, `07-QUY-TRINH-KIEM-CHEO.md`, `KIEM-THU.md`
 4. `D:\English\DECISIONS.md` (đặc biệt mục D và các dòng ngày 24/11)
 5. File 10–14 chỉ đọc lướt mục §0 "Tóm tắt 10 dòng" để biết giao cho ai
 
 **Agent con (builder, reviewer, fixer)**: đọc **1 gói ngữ cảnh** `docs/audit-max/goi/<TASK>-<vai>.md` (từ 25/11/2026), cộng `AGENTS.md` và file riêng của task (KE-HOACH, BAO-CAO, REVIEW).
 - Điều phối tạo gói bằng `node docs/audit-max/cong-cu/goi-ngu-canh.mjs <TASK> <vai>` trước khi giao (`03-CAC-BUOC.md` §4).
-- Gói chép **nguyên văn** (không tóm tắt): toàn bộ `04-LUAT-CUNG.md`, `16-GHI-CHU-BAY.md`, phạm vi task trong `TASKS.md`, bước con trong `05`, mọi mã lỗi và mục mà task trích, mục mặc định của file mảng (10–14), rubric cho reviewer, HANDOFF liên quan.
+- Gói chép **nguyên văn** (không tóm tắt): mục đích dự án và chuẩn chất lượng (`BAN-GIAO-AGENT` §0, §10, §0 của file này), việc mà plan tổng/phương pháp học gắn thêm cho task (07, 09, 02, 10–15), toàn bộ `04-LUAT-CUNG.md`, `16-GHI-CHU-BAY.md`, phạm vi task trong `TASKS.md`, bước con trong `05`, mọi mã lỗi và mục mà task trích, mục mặc định của file mảng (10–14), rubric cho reviewer, HANDOFF liên quan.
 - Mã được trích mà không có trong tài liệu gốc → script dừng, không tạo gói thiếu.
 - Lý do: danh sách đọc cũ là 16–18 file (220–275 KB). Ngữ cảnh dài làm loãng sự chú ý vào tiêu chí của task; luật lặp ở nhiều file với lời hơi khác nhau dễ gây hiểu sai.
 

@@ -67,6 +67,8 @@ cd /d/English-wt/<task> && npm ci
 - Task kế tiếp theo `02` §2.
 - File độc quyền không chồng với task nào đang chạy. Kiểm bằng tay theo `TASKS.md` và ghi kết quả kiểm vào nhật ký.
 - Worktree đã tạo, `npm ci` xong.
+- **Kiểm worktree có việc dở chưa** (`git -C D:\English-wt\<task> status -s` và `git log master..HEAD`). Có commit riêng, file sửa, hoặc `KE-HOACH-<task>.md` → không phải task mới: dùng §2 và prompt `06` §4 (nối lại), **không** dùng §1. Không chắc có agent khác đang chạy ở đó → kiểm port của task (`netstat`) và hỏi lại nhật ký `01` §6 trước khi giao.
+- Gói ngữ cảnh tạo từ master **đã commit sạch** tài liệu (`git status -- docs/audit-max DECISIONS.md AGENTS.md` rỗng). Gói ghi "file tài liệu chưa commit" ở dòng đầu → commit tài liệu trước rồi tạo lại.
 
 **Các bước:**
 1. Chọn model theo `05-DO-KHO-TASK.md`, effort theo bước (`02` §3 "Effort theo bước").

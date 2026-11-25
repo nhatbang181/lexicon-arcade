@@ -1,6 +1,7 @@
 # BÀN GIAO CHO AGENT · Lexicon Arcade V3 · đợt "audit-max"
 
 > **Đây là file đầu tiên phải đọc.** Đọc hết file này thì bạn biết: dự án là gì, đang ở đâu, phải đạt gì, làm theo bước nào, luật nào cấm gì, kiểm ra sao, báo cáo thế nào. Chi tiết nằm ở các file được dẫn; khi file này và file chi tiết mâu thuẫn, **file chi tiết thắng** (thứ tự ưu tiên ở §3).
+> **Agent con audit-max có GÓI NGỮ CẢNH** (prompt đưa đường dẫn `docs/audit-max/goi/<TASK>-<vai>.md`, từ 25/11/2026): đọc gói thay cho thứ tự đọc tài liệu ở đây (luật code của `AGENTS.md` §2 trở đi vẫn áp dụng). Gói đã chép nguyên văn mục đích dự án, `DECISIONS` §A–B và dòng liên quan, luật cứng, phạm vi task, việc plan gắn thêm, mã lỗi, rubric, bẫy. Chỉ mở file khác khi gói thiếu hoặc cần tra một mã cụ thể. Điều phối và phiên không có gói thì đọc theo thứ tự thường.
 > Viết ngày 23/11/2026 sau đợt audit chỉ-đọc (chưa sửa dòng code nào). Thư mục: `D:\English\docs\audit-max\`.
 
 ---

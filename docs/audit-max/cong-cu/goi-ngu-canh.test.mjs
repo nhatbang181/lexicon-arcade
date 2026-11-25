@@ -73,7 +73,7 @@ test('sectionRefs nhận các kiểu trích', () => {
 test('taskText: task dạng bảng (Đợt 4) lấy cả mục đợt và file "như T2-A"', () => {
   const md = [
     '# TASKS', 'đầu', '## ĐỢT 2 · x',
-    '### T2-A · V2', '- **File độc quyền:** `src/games/v2-x/**`', '- **Việc:** làm',
+    '### T2-A · V2', '- **File độc quyền:** `src/games/v2-x/**`', '- **Việc:** làm', '- **Kiểm thử:** `npx vitest run src/games/v2-x`',
     '## ĐỢT 4 · Juice',
     '| Task | File | Việc |', '|---|---|---|',
     '| T4-A | như T2-A + `src/games/v1-daily-run/**` | Bảng 03 §3 (U1) |',
@@ -87,6 +87,7 @@ test('taskText: task dạng bảng (Đợt 4) lấy cả mục đợt và file "
   assert.ok(!t.codeText.includes('L1-07'), 'không dò mã của task khác cùng đợt');
   assert.deepEqual(t.nhu, ['T2-A']);
   assert.ok(t.nhuFiles[0].includes('src/games/v2-x'));
+  assert.ok(t.nhuFiles[0].includes('npx vitest run src/games/v2-x'), 'thừa hưởng lệnh kiểm riêng của task "như"');
   assert.ok(t.preamble.includes('đầu'));
   assert.equal(taskText(md, 'T9-Z'), null);
 });

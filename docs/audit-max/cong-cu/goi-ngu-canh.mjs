@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 export const GAME_IDS = new Set(['V1', 'V2', 'V3', 'R1', 'R2', 'L1', 'L2', 'W1', 'W2', 'S1', 'S2']);
 const IGNORE_SINGLE = /^(T\d|E\d)$/; // mã task (T4), bậc hiệu ứng (E0..E3)
 const VAI = ['builder', 'reviewer', 'fixer'];
-// Gói thường 50–75 KB (≈ 1/3–1/4 danh sách ĐỌC cũ 220–275 KB). Ưu tiên không rơi luật hơn là gọn.
-const NGUONG_CANH_BAO_KB = 80;
+// Gói thường 60–100 KB (≈ 1/3 danh sách ĐỌC cũ 220–275 KB, nhưng đủ hơn: có cả việc plan gắn thêm). Ưu tiên không rơi luật hơn là gọn.
+const NGUONG_CANH_BAO_KB = 110;
 
 const PREFIX = '[A-Z]{1,3}\\d?-?[A-Z]?';
 
@@ -51,7 +51,7 @@ export function expandCodes(text) {
   // "L2-*", "K*" là wildcard; "**V1**" (chữ đậm markdown) thì không.
   const wild = new RegExp(`(?<![\\w*-])(${PREFIX})\\*(?!\\*)`, 'g');
   rest = rest.replace(wild, (m, p) => {
-    out.add(`*${p}`);
+    if (!/^T\d-?$/.test(p)) out.add(`*${p}`); // "T4-*" là nhóm task, không phải mã luật
     return ' ';
   });
 
@@ -172,7 +172,10 @@ export function taskText(tasksMd, task) {
   const nhu = [...filesText.matchAll(/như\s+(T\d-[A-Z])/g)].map((x) => x[1]);
   const nhuFiles = nhu.map((t) => {
     const r = taskText(tasksMd, t);
-    return r ? `(${t}) ${r.filesText}` : `(${t}) KHÔNG TÌM THẤY`;
+    if (!r) return `(${t}) KHÔNG TÌM THẤY`;
+    // Task "như T2-B" thừa hưởng cả lệnh kiểm riêng của T2-B (TASKS.md không ghi lại ở dòng Đợt 4).
+    const kiem = r.text.split('\n').find((l) => /\*\*Kiểm thử:\*\*/.test(l));
+    return `(${t}) ${r.filesText}${kiem ? `\n- (${t}, lệnh kiểm riêng thừa hưởng) ${kiem.replace(/^\s*-\s*/, '')}` : ''}`;
   });
   return { text, codeText, filesText, nhu, nhuFiles, preamble };
 }
@@ -315,10 +318,16 @@ export function buildPack({ root, task, vai, themMa = [] }) {
 
   const header = [];
   let commit = '?';
-  try { commit = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch {}
+  let dirty = '';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim();
+    const st = execSync('git status --porcelain -- docs/audit-max DECISIONS.md AGENTS.md', { cwd: root }).toString().trim();
+    if (st) dirty = ` + **${st.split('\n').length} file tài liệu chưa commit** (gói đọc bản trên đĩa, không phải bản commit)`;
+  } catch {}
   header.push(`# GÓI NGỮ CẢNH · ${task} · ${vai}`);
   header.push('');
-  header.push(`> Tạo bởi \`docs/audit-max/cong-cu/goi-ngu-canh.mjs\` từ commit \`${commit}\` lúc ${new Date().toISOString()}. **Đừng sửa tay**: chạy lại script.`);
+  header.push(`> Tạo bởi \`docs/audit-max/cong-cu/goi-ngu-canh.mjs\` từ commit \`${commit}\`${dirty} lúc ${new Date().toISOString()}. **Đừng sửa tay**: chạy lại script.`);
+  if (vai === 'reviewer') header.push('> Reviewer: gói **không** chứa nhật ký quyết định hay điểm của các lượt review trước (tránh neo điểm khi chấm mù). Đừng đọc `REVIEW-*.md`, `DECISIONS.md` mục D, `01-TRANG-THAI.md` của task này trước khi nộp bài.');
   header.push('> Mọi đoạn dưới đây **chép nguyên văn** từ tài liệu gốc (ghi nguồn ở đầu mỗi đoạn). Gói này thay cho danh sách "ĐỌC" dài trước đây.');
   header.push('> Thứ tự ưu tiên khi mâu thuẫn giữ nguyên: `DECISIONS.md` > `LUAT.md` > `01…08`, `TASKS.md`, `KIEM-THU.md` > `antigravity/` > tài liệu khác > code.');
   header.push('> **Thiếu luật hoặc nghi ngờ:** tra file gốc theo mã, vd `rg -n "\\| J1 \\|" docs/audit-max`. Gói không đủ không phải lý do để đoán.');
@@ -379,15 +388,50 @@ export function buildPack({ root, task, vai, themMa = [] }) {
     const defs = findCodeDefs(c, sources);
     if (!defs.length) { errors.push(`Mã ${c} được trích nhưng không có định nghĩa trong tài liệu gốc`); continue; }
     found.push(c);
-    const fresh = defs.filter((d) => !packSoFar().includes(d.text));
+    const fresh = defs.filter((d) => !packSoFar().includes(d.text) && !codeOut.some((o) => o.includes(d.text)));
     if (!fresh.length) continue;
     codeOut.push(`<!-- ${c}: ${[...new Set(fresh.map((d) => d.file))].join(', ')} -->`);
     for (const d of fresh) codeOut.push(d.text.includes('\n') ? d.text : `${d.text}  ← \`${path.basename(d.file)}\``);
   }
   if (codeOut.length) parts.push(`\n---\n## Mã luật và mã lỗi được trích (nguyên văn, kèm file nguồn)\n\n${codeOut.join('\n')}\n`);
 
-  // 6. HANDOFF
+  // 5b. Việc mà plan tổng / phương pháp học / kế hoạch gắn thêm cho task (không nằm trong TASKS.md)
   const wave = task.match(/^T(\d)/);
+  const planKeys = [task];
+  if (wave) planKeys.push(`T${wave[1]}-*`, `Đợt ${wave[1]}`, `đợt ${wave[1]}`);
+  const planOut = [];
+  const planCodes = new Set();
+  for (const entry of cfg.plan_files || []) {
+    const rel = typeof entry === 'string' ? entry : entry.file;
+    if (typeof entry !== 'string' && entry.vai && !entry.vai.includes(vai)) continue;
+    const full = `docs/audit-max/${rel}`;
+    if (!fs.existsSync(path.join(root, full))) { errors.push(`Không tìm thấy plan_files ${full}`); continue; }
+    const items = handoffItems(readRel(root, full), planKeys);
+    if (!items) continue;
+    const fresh = items.split('\n').filter((l) => /^#{1,6}\s/.test(l) || !packSoFar().includes(l)).join('\n');
+    if (!fresh.replace(/^#{1,6}\s.*$/gm, '').trim()) continue;
+    planOut.push(`<!-- nguồn: ${full} (dòng nhắc ${planKeys.join(' / ')}) -->\n${fresh}`);
+    for (const c of expandCodes(fresh)) planCodes.add(c);
+  }
+  if (planOut.length) {
+    parts.push(`\n---\n## Việc plan gắn thêm cho task (ngoài TASKS.md) – làm cùng phạm vi task, ưu tiên dữ liệu/sư phạm trước juice\n\n${planOut.join('\n\n')}\n`);
+    const warn = [];
+    const more = [];
+    for (const c of planCodes) {
+      if (boQua[c] || found.includes(c)) continue;
+      const defs = findCodeDefs(c, sources);
+      if (!defs.length) { warn.push(c); continue; }
+      found.push(c);
+      const f2 = defs.filter((d) => !packSoFar().includes(d.text));
+      if (!f2.length) continue;
+      more.push(`<!-- ${c}: ${[...new Set(f2.map((d) => d.file))].join(', ')} -->`);
+      for (const d of f2) more.push(d.text.includes('\n') ? d.text : `${d.text}  ← \`${path.basename(d.file)}\``);
+    }
+    if (more.length) parts.push(`\n### Định nghĩa mã trong phần plan gắn thêm\n\n${more.join('\n')}\n`);
+    if (warn.length) parts.push(`\n> Mã trong phần plan chưa có định nghĩa ở tài liệu audit-max (tra \`docs/audit-max/reports/\`): ${warn.join(', ')}\n`);
+  }
+
+  // 6. HANDOFF
   const keys = [task, ...t.nhu, ...pathPrefixes(t.filesText + ' ' + t.nhuFiles.join(' '))];
   if (wave) keys.push(`Đợt ${wave[1]}`, `đợt ${wave[1]}`);
   const hf = handoffItems(readRel(root, 'docs/audit-max/HANDOFF.md'), keys);

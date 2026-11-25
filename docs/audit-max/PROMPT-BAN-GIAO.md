@@ -8,6 +8,8 @@ Bốn prompt:
 
 Nếu chỉ có 1 agent: dán Prompt 2 lần lượt theo `TASKS.md`; reviewer vẫn phải là **phiên mới, khác model** (`LUAT.md` Q2).
 
+> **Từ 25/11/2026:** prompt cho builder/reviewer/fixer dùng bản mới ở `docs/audit-max/antigravity/06-PROMPT-MAU.md` (đọc gói ngữ cảnh, tạo bằng `node docs/audit-max/cong-cu/goi-ngu-canh.mjs <TASK> <vai>`). Prompt 2 và khối ĐỌC dưới đây giữ để tham khảo lịch sử; danh sách ĐỌC dài của nó **không dùng nữa**.
+
 ## Prompt 1 · Điều phối
 
 ```
