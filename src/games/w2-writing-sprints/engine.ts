@@ -42,9 +42,9 @@ export interface SprintMeta {
 export const SPRINT_CATALOG: readonly SprintMeta[] = [
   {
     type: 'overview',
-    title: 'Overview Sprint',
-    titleVi: 'Overview Task 1',
-    subtitleVi: 'Nhìn biểu đồ viết 1–2 câu overview trong 90 giây, không nhồi số liệu.',
+    title: 'Tổng Quan Biểu Đồ',
+    titleVi: 'Tổng quan Task 1 · 90 giây',
+    subtitleVi: 'Nhìn biểu đồ viết 1–2 câu khái quát xu hướng chung, không nhồi số liệu chi tiết.',
     roundsPerSession: 6,
     baseDurationSec: 90,
     hardDurationSec: 60,
@@ -52,9 +52,9 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
   },
   {
     type: 'idea',
-    title: 'Idea Sprint',
-    titleVi: 'Lập ý Task 2',
-    subtitleVi: 'Lên khung quan điểm + 2 ý chính phát triển + ví dụ cụ thể trong 3 phút.',
+    title: 'Lập Dàn Ý Nhanh',
+    titleVi: 'Lập ý Task 2 · 3 phút',
+    subtitleVi: 'Lên khung quan điểm + 2 ý chính phát triển + ví dụ cụ thể trước khi viết bài.',
     roundsPerSession: 4,
     baseDurationSec: 180,
     hardDurationSec: 150,
@@ -62,9 +62,9 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
   },
   {
     type: 'thesis',
-    title: 'Thesis Sprint',
-    titleVi: 'Câu luận điểm 60s',
-    subtitleVi: 'Viết 1–2 câu mở lập trường sắc nét, không sáo rỗng cho đề Task 2.',
+    title: 'Câu Luận Điểm 60s',
+    titleVi: 'Mở bài sắc nét Task 2',
+    subtitleVi: 'Viết 1–2 câu nêu lập trường rõ ràng, bám đề và không dùng cụm sáo rỗng.',
     roundsPerSession: 5,
     baseDurationSec: 60,
     hardDurationSec: 45,
@@ -72,9 +72,9 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
   },
   {
     type: 'cliche',
-    title: 'Cliché Surgery',
-    titleVi: 'Phẫu thuật câu sáo',
-    subtitleVi: 'Thay thế cụm thuộc lòng (in this day and age, double-edged sword…) bằng văn phong học thuật.',
+    title: 'Sửa Cụm Sáo Rỗng',
+    titleVi: 'Thay bằng văn phong học thuật',
+    subtitleVi: 'Loại bỏ cụm học thuộc mòn và chọn diễn đạt tự nhiên chuẩn Band 8.',
     roundsPerSession: 6,
     baseDurationSec: 60,
     hardDurationSec: 45,
@@ -82,9 +82,9 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
   },
   {
     type: 'upgrade',
-    title: 'Academic Upgrade',
-    titleVi: 'Hedging & Cohesion',
-    subtitleVi: 'Giảm khẳng định cực đoan (hedging) và sửa từ nối máy móc lên chuẩn Band 8.',
+    title: 'Nâng Cấp Câu Band 8',
+    titleVi: 'Diễn đạt thận trọng & Liên kết',
+    subtitleVi: 'Giảm khẳng định cực đoan và sửa từ nối máy móc thành mạch lập luận sắc nét.',
     roundsPerSession: 6,
     baseDurationSec: 60,
     hardDurationSec: 45,
@@ -93,6 +93,11 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
 ] as const;
 
 export const CLAUDE_SPRINT_BONUS_XP = 20;
+export const PRODUCTION_BASE_XP = 15;
+export const MAX_COMBO_MULTIPLIER = 2.0;
+export const SESSION_COMPLETION_BONUS_XP = 20;
+export const SESSION_REPEAT_BONUS_XP = 5;
+export const MAX_RETRY_MISTAKES = 5;
 
 export function getSprintMeta(type: SprintType): SprintMeta {
   return SPRINT_CATALOG.find((m) => m.type === type) ?? SPRINT_CATALOG[0];
@@ -128,9 +133,89 @@ export function formatSprintClock(sec: number): string {
   return `${mins}:${rem.toString().padStart(2, '0')}`;
 }
 
-export function computeRoundXp(stars: number): number {
+/**
+ * Hệ số combo tuyến tính theo 01-GAME.md §5:
+ * combo 0 -> ×1.0, combo 5 -> ×1.5, combo 10+ -> trần ×2.0.
+ */
+export function getComboMultiplier(combo: number): number {
+  if (!Number.isFinite(combo) || combo <= 0) return 1.0;
+  return Number(Math.min(MAX_COMBO_MULTIPLIER, 1.0 + Math.floor(combo) * 0.1).toFixed(1));
+}
+
+/** Cao độ âm thanh `correct` tăng dần theo chuỗi (03-ANIMATION §3 dòng 3). */
+const CORRECT_COMBO_RATES = [1.0, 1.06, 1.12, 1.19, 1.26] as const;
+
+export function getComboAudioRate(combo: number): number {
+  const idx = Math.min(CORRECT_COMBO_RATES.length - 1, Math.max(0, Math.floor(combo) - 1));
+  return CORRECT_COMBO_RATES[idx];
+}
+
+/** Cao độ âm thanh `streak` ở 3 mốc x3 / x5 / x10 (W2-09). */
+export function getStreakMilestoneRate(streak: number): number | null {
+  if (streak === 3) return 1.0;
+  if (streak === 5) return 1.12;
+  if (streak === 10) return 1.25;
+  return null;
+}
+
+/**
+ * Kinh tế XP sản xuất theo 01-GAME.md §5:
+ * - 3★: 15 XP × hệ số combo (trần ×2.0)
+ * - 2★: 10 XP × hệ số combo (trần ×2.0)
+ * - 1★: 5 XP (không nhân combo vì chưa đạt chuẩn nối chuỗi)
+ * - 0★: 0 XP (PP-C2: không thưởng câu sai)
+ */
+export function computeRoundXp(stars: number, combo = 0): number {
   const clamped = Math.max(0, Math.min(3, Math.round(stars)));
-  return clamped * 10;
+  if (clamped === 0) return 0;
+  if (clamped === 1) return 5;
+  const mult = getComboMultiplier(combo);
+  const base = clamped === 3 ? PRODUCTION_BASE_XP : 10;
+  return Math.round(base * mult);
+}
+
+/** Cắt danh sách câu sai cho phiên Ôn lại tối đa 5 câu (G4). */
+export function sliceRetryMistakes<T>(
+  mistakes: readonly T[],
+  maxCount = MAX_RETRY_MISTAKES,
+): T[] {
+  return mistakes.slice(0, Math.max(0, maxCount));
+}
+
+/** Gợi ý "Lần sau để ý:" cụ thể tiếng Việt cho từng dạng bài (B2 / PP-03). */
+export function buildNextTimeTipVi(
+  sprintType: SprintType,
+  context?: {
+    clichePhrase?: string;
+    upgradeSubKind?: 'hedging' | 'cohesion';
+    thesisChecks?: ThesisScoreResult['checks'];
+    hasSpecificNumbers?: boolean;
+  },
+): string {
+  switch (sprintType) {
+    case 'overview':
+      return context?.hasSpecificNumbers
+        ? 'Giữ số liệu cụ thể cho thân bài — câu tổng quan chỉ nêu xu hướng tăng/giảm và nhóm cao nhất/thấp nhất.'
+        : 'Mở bằng "Overall," rồi gom 2 ý: xu hướng chung và đối tượng nổi bật nhất.';
+    case 'idea':
+      return 'Điền ngắn gọn nhưng đủ 4 ô: lập trường rõ, 2 ý có lý do/hệ quả và 1 ví dụ cụ thể có bối cảnh.';
+    case 'thesis':
+      if (context?.thesisChecks && !context.thesisChecks.noCliche) {
+        return 'Thay cụm sáo rỗng bằng cụm học thuật trung tính và bám thẳng từ khoá của đề.';
+      }
+      if (context?.thesisChecks && !context.thesisChecks.clearStance) {
+        return 'Nêu rõ lập trường ngay trong câu bằng cấu trúc "While I agree that..., I contend that...".';
+      }
+      return 'Giữ câu luận điểm gọn trong 15–45 từ, nhắc lại từ khoá chính của đề và chốt quan điểm rõ ràng.';
+    case 'cliche':
+      return context?.clichePhrase
+        ? `Tránh viết "${context.clichePhrase}" trong bài thi; ưu tiên cụm trang trọng, nêu thẳng nội dung học thuật.`
+        : 'Tránh thành ngữ sáo mòn hoặc cụm văn nói; chọn cách diễn đạt trực tiếp, khách quan.';
+    case 'upgrade':
+      return context?.upgradeSubKind === 'cohesion'
+        ? 'Tránh ghép 2 liên từ cùng nghĩa (Because...so) hoặc lặp "However"; nối câu bằng mệnh đề nhượng bộ hoặc cụm tham chiếu.'
+        : 'Thay từ khẳng định tuyệt đối (always, never, 100%, proves) bằng modal thận trọng (can, tend to, is likely to).';
+  }
 }
 
 export function updateSprintStreak(
@@ -953,9 +1038,12 @@ export interface CompletedSprintRound {
   responseText: string;
   durationSec: number;
   stars: number;
+  /** XP đã nhận của lượt này (đã tính hệ số combo tại thời điểm hoàn thành). */
+  xpEarned?: number;
   checks: Record<string, boolean>;
   gradedBy: 'self' | 'auto' | 'claude';
   tipVi?: string;
+  nextTimeTipVi?: string;
   betterChunk?: { original: string; better: string } | null;
   keyFeatures?: string[];
   partsToAddress?: string[];
@@ -1077,17 +1165,43 @@ export function buildWinSentence(
 export function computeSessionSummary(
   rounds: readonly CompletedSprintRound[],
   claudeGraded: boolean,
+  options?: { isRetry?: boolean; completionBonusXp?: number },
 ): {
   totalStars: number;
   maxStars: number;
+  baseXp: number;
+  completionBonusXp: number;
   totalXp: number;
   accuracyPercent: number;
 } {
   const totalStars = rounds.reduce((acc, r) => acc + r.stars, 0);
   const maxStars = rounds.length * 3;
-  const baseXp = rounds.reduce((acc, r) => acc + computeRoundXp(r.stars), 0);
-  const totalXp = baseXp + (claudeGraded ? CLAUDE_SPRINT_BONUS_XP : 0);
   const accuracyPercent = maxStars > 0 ? Math.round((totalStars / maxStars) * 100) : 0;
 
-  return { totalStars, maxStars, totalXp, accuracyPercent };
+  if (options?.isRetry) {
+    return {
+      totalStars,
+      maxStars,
+      baseXp: 0,
+      completionBonusXp: 0,
+      totalXp: 0,
+      accuracyPercent,
+    };
+  }
+
+  let runningStreak = 0;
+  let baseXp = 0;
+  for (const r of rounds) {
+    if (typeof r.xpEarned === 'number' && Number.isFinite(r.xpEarned)) {
+      baseXp += r.xpEarned;
+    } else {
+      const nextStreak = r.stars >= 2 ? runningStreak + 1 : 0;
+      baseXp += computeRoundXp(r.stars, nextStreak);
+      runningStreak = nextStreak;
+    }
+  }
+  const completionBonusXp = rounds.length > 0 ? (options?.completionBonusXp ?? 0) : 0;
+  const totalXp = baseXp + completionBonusXp + (claudeGraded ? CLAUDE_SPRINT_BONUS_XP : 0);
+
+  return { totalStars, maxStars, baseXp, completionBonusXp, totalXp, accuracyPercent };
 }

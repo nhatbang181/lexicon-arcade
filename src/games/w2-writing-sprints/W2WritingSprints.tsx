@@ -3,34 +3,50 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Award,
   Check,
   CheckCircle2,
   Clock,
   Flame,
-  Lightbulb,
   Plus,
   RotateCcw,
-  Scissors,
-  Sparkles,
   Star,
-  Target,
-  Zap,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { WritingTask1Prompt, WritingTask2Prompt } from '../../core/content/schemas';
+import { resolveAssetUrl } from '../../core/content/loaders';
 import { isSprintResult } from '../../core/grading';
 import { playSfx } from '../../core/audio/sfx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
+import { formatDateKey } from '../../core/gamification/streak';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
-import { Button, Card, EmptyState, Pill, Skeleton, Toast } from '../../design/components';
-import { dur, ease, spring } from '../../design/motion';
+import {
+  Button,
+  Card,
+  EmptyState,
+  LiveCard,
+  Mascot,
+  Pill,
+  RecapScreen,
+  Skeleton,
+  Toast,
+  type RecapMistakeItem,
+} from '../../design/components';
+import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { dur, ease, questionSlideVariants, spring } from '../../design/motion';
 import { ChartRenderer, GradingPanel, type GradingPanelGradedPayload } from '../_shared';
 import type { GameProps } from '../registry';
 import {
+  CLICHE_CATEGORY_LABELS_VI,
+  ESSAY_TYPE_LABELS_VI,
+  formatTopicVi,
+  IDEA_SIDE_LABELS_VI,
+} from '../w1-essay-lab/engine';
+import {
   applyClaudeSprintResult,
   buildClicheDrillItems,
+  buildNextTimeTipVi,
   buildW2SprintPacketInput,
   buildWinSentence,
   CLAUDE_SPRINT_BONUS_XP,
@@ -41,8 +57,11 @@ import {
   EMPTY_OVERVIEW_CHECKLIST,
   formatIdeaOutlineText,
   formatSprintClock,
+  getComboAudioRate,
+  getComboMultiplier,
   getRoundDurationSec,
   getSprintMeta,
+  getStreakMilestoneRate,
   getTimerTone,
   IDEA_CHECKLIST_META,
   OVERVIEW_CHECKLIST_META,
@@ -55,6 +74,9 @@ import {
   selectAcademicUpgradeItems,
   selectIdeaPrompts,
   selectOverviewPrompts,
+  SESSION_COMPLETION_BONUS_XP,
+  SESSION_REPEAT_BONUS_XP,
+  sliceRetryMistakes,
   splitByKeyPhrases,
   SPRINT_CATALOG,
   updateSprintStreak,
@@ -76,11 +98,19 @@ import {
 } from './sprintLoader';
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Helpers & Distinct Fluent 3D Icon Mapping (M2 / M7: 0 duplicate icons)
 // ---------------------------------------------------------------------------
 
 type Phase = 'select' | 'playing' | 'recap';
 type RoundStage = 'input' | 'review';
+
+const SPRINT_FLUENT_ICONS: Record<SprintType, string> = {
+  overview: 'assets/icons/fluent/ui/chart.webp',
+  idea: 'assets/icons/fluent/ui/lightbulb.webp',
+  thesis: 'assets/icons/fluent/ui/goal.webp',
+  cliche: 'assets/icons/fluent/ui/shield.webp',
+  upgrade: 'assets/icons/fluent/ui/brain.webp',
+};
 
 function slugifyId(text: string): string {
   return text
@@ -117,7 +147,7 @@ function buildSampleClaudeSprintResponse(
     tipVi:
       sprintType === 'overview'
         ? 'Cấu trúc tổng quan rõ ràng; thử thêm mệnh đề đối lập với "whereas" để đẩy lên Band 8.'
-        : 'Quan điểm rõ và bám đề; bổ sung số liệu/bối cảnh cụ thể hơn cho ví dụ.',
+        : 'Quan điểm rõ và bám đề; bổ sung số liệu hoặc bối cảnh cụ thể hơn cho ví dụ.',
     betterChunk:
       idx === 0
         ? {
@@ -130,7 +160,7 @@ function buildSampleClaudeSprintResponse(
         : null,
   }));
 
-  return `**Part A – Nhận xét nhanh**\nPhiên ${sprintType === 'overview' ? 'Overview Sprint' : 'Idea Sprint'} hoàn thành tốt! Dưới đây là điểm sao chi tiết cho từng lượt.\n\n\`\`\`json\n${JSON.stringify(
+  return `**Part A – Nhận xét nhanh**\nPhiên luyện hoàn thành tốt! Dưới đây là điểm sao chi tiết cho từng lượt.\n\n\`\`\`json\n${JSON.stringify(
     {
       attemptId,
       promptVersion: 'sp-1.0',
@@ -142,20 +172,12 @@ function buildSampleClaudeSprintResponse(
   )}\n\`\`\``;
 }
 
-const SPRINT_ICONS: Record<SprintType, React.ReactNode> = {
-  overview: <Target className="w-5 h-5" />,
-  idea: <Lightbulb className="w-5 h-5" />,
-  thesis: <Zap className="w-5 h-5" />,
-  cliche: <Scissors className="w-5 h-5" />,
-  upgrade: <Sparkles className="w-5 h-5" />,
-};
-
 // ---------------------------------------------------------------------------
-// Staggered 3-Star Reveal (W2-WRITING-SPRINTS.md §10: 120ms stagger)
+// Staggered 3-Star Reveal (120ms stagger, respects useFxTier)
 // ---------------------------------------------------------------------------
 
 const StarReveal: React.FC<{ stars: number; label?: string }> = ({ stars, label }) => {
-  const reduced = useReducedMotion();
+  const fx = useFxTier();
   return (
     <div className="inline-flex items-center gap-1.5" aria-label={`${stars} trên 3 sao`}>
       {[1, 2, 3].map((idx) => {
@@ -163,11 +185,11 @@ const StarReveal: React.FC<{ stars: number; label?: string }> = ({ stars, label 
         return (
           <motion.span
             key={idx}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
-            animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            initial={fx.allowE1Slide ? { opacity: 0, scale: 0.65 } : { opacity: 0 }}
+            animate={fx.allowE1Slide ? { opacity: 1, scale: 1 } : { opacity: 1 }}
             transition={{
-              delay: reduced ? 0 : (idx - 1) * 0.12,
-              ...(reduced ? { duration: dur.instant } : spring.bouncy),
+              delay: fx.allowE1Slide ? (idx - 1) * 0.12 : 0,
+              ...(fx.allowE1Slide ? spring.bouncy : { duration: dur.instant }),
             }}
             className="inline-flex"
           >
@@ -182,7 +204,7 @@ const StarReveal: React.FC<{ stars: number; label?: string }> = ({ stars, label 
         );
       })}
       {label && (
-        <span className="text-xs font-mono ml-1" style={{ color: 'var(--color-text-dim)' }}>
+        <span className="text-xs font-mono font-bold ml-1" style={{ color: 'var(--color-text-dim)' }}>
           {label}
         </span>
       )}
@@ -194,8 +216,14 @@ const StarReveal: React.FC<{ stars: number; label?: string }> = ({ stars, label 
 // Main Component
 // ---------------------------------------------------------------------------
 
-export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
-  const reduced = useReducedMotion();
+export const W2WritingSprints: React.FC<GameProps> = ({
+  level,
+  onExit,
+  nextTask,
+  onNextTask,
+}) => {
+  const fx = useFxTier();
+  const allowLobbyMotion = fx.allowE2Living;
 
   // Content loading state
   const [loading, setLoading] = useState(true);
@@ -203,8 +231,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
   const [task1Index, setTask1Index] = useState<SprintTask1IndexEntry[]>([]);
   const [task2Prompts, setTask2Prompts] = useState<WritingTask2Prompt[]>([]);
   const [cliches, setCliches] = useState<SprintClicheEntry[]>([]);
+  const [completedTodayW2, setCompletedTodayW2] = useState(false);
 
-  // Session state
+  // Lobby selection (D6: 1 nút primary trên Hero)
+  const [selectedSprint, setSelectedSprint] = useState<SprintType>('overview');
+
+  // Active Session state
   const [phase, setPhase] = useState<Phase>('select');
   const [sprintType, setSprintType] = useState<SprintType>('overview');
   const [roundIdx, setRoundIdx] = useState(0);
@@ -212,6 +244,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
   const [remainingSec, setRemainingSec] = useState(90);
   const [totalSec, setTotalSec] = useState(90);
   const [streakState, setStreakState] = useState({ streak: 0, bestStreak: 0 });
+  const [comboBurstKey, setComboBurstKey] = useState(0);
+  const [brokenCombo, setBrokenCombo] = useState<{ count: number; key: number } | null>(null);
+  const [roundOutcomeTone, setRoundOutcomeTone] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [currentRoundXp, setCurrentRoundXp] = useState(0);
+  const [liveSessionXp, setLiveSessionXp] = useState(0);
   const [completedRounds, setCompletedRounds] = useState<CompletedSprintRound[]>([]);
   const [sessionAttemptId, setSessionAttemptId] = useState('');
   const [sessionStartedAt, setSessionStartedAt] = useState(0);
@@ -219,6 +256,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
   const [claudeMissingRefs, setClaudeMissingRefs] = useState<string[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [savedPhrases, setSavedPhrases] = useState<Set<string>>(() => new Set());
+  const [isRetryMode, setIsRetryMode] = useState(false);
 
   // Round-specific queues
   const [overviewQueue, setOverviewQueue] = useState<SprintTask1IndexEntry[]>([]);
@@ -241,13 +279,21 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
   const [selectedChoiceIdx, setSelectedChoiceIdx] = useState<number | null>(null);
   const [selfCheckConfirmed, setSelfCheckConfirmed] = useState(false);
 
+  // Refs for FX anchoring & persistence
   const savedSessionRef = useRef(false);
   const savedAttemptIdRef = useRef<number | null>(null);
   const progressAttemptIdRef = useRef<number | null>(null);
   const isRetrySessionRef = useRef(false);
+  const roundScoredRef = useRef(false);
+  const streakRef = useRef({ streak: 0, bestStreak: 0 });
   const sessionCounterRef = useRef(0);
   const recentCompletedIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
+  const fxTimersRef = useRef<number[]>([]);
+  const hudRef = useRef<HTMLDivElement | null>(null);
+  const xpBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const comboBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const questionCardRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -255,11 +301,19 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2600);
   }, []);
 
-  // Load initial content indices + recent 14-day W2 refs (W2-02)
+  const clearFxTimers = useCallback(() => {
+    for (const id of fxTimersRef.current) window.clearTimeout(id);
+    fxTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearFxTimers, [clearFxTimers]);
+
+  // Load initial content indices + recent 14-day W2 refs + today's completion status
   useEffect(() => {
     let active = true;
     setLoading(true);
     const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const todayKey = formatDateKey(new Date());
     Promise.all([
       loadSprintTask1Index(),
       loadSprintTask2Prompts(),
@@ -272,19 +326,24 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         setTask2Prompts(t2);
         setCliches(cl);
         const recentSet = new Set<string>();
+        let doneToday = false;
         for (const att of recentAttempts) {
+          if (formatDateKey(new Date(att.endedAt)) === todayKey && att.xp > 0) {
+            doneToday = true;
+          }
           if (att.startedAt >= fourteenDaysAgo) {
             for (const it of att.items) {
               recentSet.add(it.itemId);
             }
           }
         }
+        setCompletedTodayW2(doneToday);
         recentCompletedIdsRef.current = recentSet;
         setLoadError(null);
       })
       .catch((err) => {
         if (!active) return;
-        setLoadError(err instanceof Error ? err.message : 'Không thể tải dữ liệu Writing Sprints.');
+        setLoadError(err instanceof Error ? err.message : 'Không thể tải dữ liệu luyện viết tốc độ.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -326,19 +385,140 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
           window.clearInterval(id);
           return 0;
         }
-        return prev - 1;
+        const next = prev - 1;
+        if (next <= 10 && next > 0) {
+          playSfx('tick', { rate: 1.0 });
+        }
+        return next;
       });
     }, 1000);
     return () => window.clearInterval(id);
   }, [phase, roundStage, roundIdx, sprintType, task1Loading, activeTask1]);
+
+  // Scroll to top on phase / round transition so iPhone fold stays ≤ 80px (SR-42)
+  useEffect(() => {
+    if (phase === 'playing' && typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
+  }, [phase, roundIdx]);
+
+  // Helper: Anchor FX coordinates in top HUD band (J3: never cover question text)
+  const getHudAnchor = useCallback((preferCombo = false) => {
+    const target = (preferCombo ? comboBadgeRef.current : xpBadgeRef.current) ?? hudRef.current;
+    const rect = target?.getBoundingClientRect();
+    if (rect && rect.width > 0) {
+      return {
+        x: Math.max(40, Math.min(window.innerWidth - 48, rect.left + rect.width / 2)),
+        y: Math.max(58, Math.min(130, rect.top + rect.height / 2)),
+      };
+    }
+    return { x: Math.round(window.innerWidth * 0.72), y: 68 };
+  }, []);
+
+  /**
+   * Đánh giá tức thì kết quả lượt & kích hoạt đủ ≥ 3 kênh Juice (03 §3, W2-09, L-7, PP-C2):
+   * - Đạt (stars >= 2): hit-stop + pop + correct SFX (rate theo combo) + 14 spark + +XP pop + haptic;
+   *   mốc x3 / x5 / x10: combo pop + HUD punch + streak SFX + ember + haptic.
+   * - Chưa đạt (stars < 2): lắc thẻ câu ±6 px 300 ms + viền wrong + wrong SFX + 0 hạt thưởng;
+   *   nếu đang có chuỗi > 0: vỡ combo rơi mờ y:+12 + 6 smoke (0 SFX phạt thêm).
+   */
+  const triggerRoundFeedbackFx = useCallback(
+    (stars: number) => {
+      if (roundScoredRef.current) return;
+      roundScoredRef.current = true;
+
+      const prevStreak = streakRef.current.streak;
+      const nextStreakState = updateSprintStreak(streakRef.current, stars);
+      streakRef.current = nextStreakState;
+      setStreakState(nextStreakState);
+
+      const roundXp = isRetrySessionRef.current ? 0 : computeRoundXp(stars, nextStreakState.streak);
+      setCurrentRoundXp(roundXp);
+      if (roundXp > 0) {
+        setLiveSessionXp((prev) => prev + roundXp);
+      }
+
+      const scheduleFx = (delayMs: number, fn: () => void) => {
+        const id = window.setTimeout(() => {
+          fxTimersRef.current = fxTimersRef.current.filter((t) => t !== id);
+          fn();
+        }, delayMs);
+        fxTimersRef.current.push(id);
+      };
+
+      if (stars >= 2) {
+        setRoundOutcomeTone('correct');
+        setBrokenCombo(null);
+        const xpPos = getHudAnchor(false);
+        const comboRate = getComboAudioRate(nextStreakState.streak);
+        playSfx('correct', { rate: comboRate });
+        haptic('correct');
+
+        const hitStopDelay = fx.tier === 'full' ? 50 : 0;
+        scheduleFx(hitStopDelay, () => {
+          emit('spark', { x: xpPos.x, y: xpPos.y, count: 14 });
+          if (roundXp > 0) {
+            numberPop(`+${roundXp} XP`, {
+              x: Math.max(24, xpPos.x - 36),
+              y: xpPos.y,
+              colorVar: 'var(--color-correct)',
+            });
+          }
+        });
+
+        // W2-09: Mốc chuỗi x3 / x5 / x10
+        const milestoneRate = getStreakMilestoneRate(nextStreakState.streak);
+        if (milestoneRate !== null) {
+          setComboBurstKey((k) => k + 1);
+          screenPunch(hudRef.current, { mode: 'levelup', amplitudePx: 4, durationMs: 140 });
+          scheduleFx(95, () => {
+            const comboPos = getHudAnchor(true);
+            playSfx('streak', { rate: milestoneRate });
+            haptic('streak');
+            emit('ember', {
+              x: comboPos.x,
+              y: comboPos.y,
+              count: nextStreakState.streak >= 10 ? 24 : 14,
+            });
+            numberPop(`Chuỗi ×${nextStreakState.streak}!`, {
+              x: Math.max(24, comboPos.x - 42),
+              y: comboPos.y + 12,
+              colorVar: 'var(--color-writing)',
+            });
+          });
+        }
+      } else {
+        setRoundOutcomeTone('wrong');
+        // L-7: Lắc chỉ thẻ câu hỏi ±6 px × 3 trong 300 ms, tuyệt đối không rung body
+        screenPunch(questionCardRef.current, {
+          mode: 'wrong-card',
+          amplitudePx: 6,
+          durationMs: 300,
+        });
+        playSfx('wrong');
+        haptic('wrong');
+
+        // 03 §3 dòng 7: Vỡ combo (chỉ khi trước đó đang có chuỗi > 0) -> rơi mờ + 6 khói, 0 SFX phạt thêm
+        if (prevStreak > 0) {
+          setBrokenCombo({ count: prevStreak, key: Date.now() });
+          const comboPos = getHudAnchor(true);
+          emit('smoke', { x: comboPos.x, y: comboPos.y, count: 6 });
+        }
+      }
+    },
+    [fx.tier, getHudAnchor],
+  );
 
   // Auto-submit when timer hits 0
   useEffect(() => {
     if (phase === 'playing' && roundStage === 'input' && remainingSec === 0) {
       playSfx('countdownEnd');
       setRoundStage('review');
+      if (sprintType === 'cliche' || sprintType === 'upgrade') {
+        triggerRoundFeedbackFx(0);
+      }
     }
-  }, [phase, roundStage, remainingSec]);
+  }, [phase, roundStage, remainingSec, sprintType, triggerRoundFeedbackFx]);
 
   // Add clicked key phrase / betterChunk to SRS with userItem content (W2-06, PP-11)
   const handleAddPhraseToSrs = useCallback(
@@ -354,8 +534,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
             front: original?.trim() ? original.trim() : `Cụm viết học thuật: ${cleaned}`,
             back: cleaned,
             noteVi: original?.trim()
-              ? `Thay "${original.trim()}" bằng "${cleaned}" (W2 Writing Sprints)`
-              : `Cụm mẫu Band 8 từ W2 Writing Sprints`,
+              ? `Thay "${original.trim()}" bằng "${cleaned}" (W2 Luyện Viết Tốc Độ)`
+              : 'Cụm mẫu Band 8 từ W2 Luyện Viết Tốc Độ',
             source: 'w2',
           },
           'err_fix',
@@ -366,31 +546,49 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         );
         setSavedPhrases((prev) => new Set(prev).add(cleaned));
         playSfx('highlight');
-        showToast(`Đã lưu "${cleaned}" vào hàng đợi ôn tập SRS`);
+        showToast(`Đã lưu "${cleaned}" vào sổ ôn tập`);
       } catch {
-        showToast('Không thể lưu vào SRS lúc này.');
+        showToast('Không thể lưu vào sổ ôn lúc này.');
       }
     },
     [showToast],
   );
 
-  // Start a sprint session (W2-02: seeded selection + exclude recent 14d; PP-C5: retry 0 XP)
+  // Start a fresh or retry sprint session (W2-02 seeded; G4 retry max 5 mistakes, 0 XP, 0 FSRS)
   const startSprint = useCallback(
-    (type: SprintType, options?: { isRetry?: boolean }) => {
+    (
+      type: SprintType,
+      options?: {
+        isRetry?: boolean;
+        retryRefs?: readonly string[];
+      },
+    ) => {
       const meta = getSprintMeta(type);
       const duration = getRoundDurationSec(type, level);
       const now = Date.now();
       sessionCounterRef.current += 1;
       const seed = (now ^ Math.imul(sessionCounterRef.current, 2654435761)) >>> 0;
       const offset = seed % 12;
+      const isRetry = Boolean(options?.isRetry);
+      const retryRefSet =
+        options?.retryRefs && options.retryRefs.length > 0
+          ? new Set(sliceRetryMistakes(options.retryRefs))
+          : null;
 
+      clearFxTimers();
       setSprintType(type);
+      setSelectedSprint(type);
       setRoundIdx(0);
       setRoundStage('input');
       setSelfCheckConfirmed(false);
       setTotalSec(duration);
       setRemainingSec(duration);
+      streakRef.current = { streak: 0, bestStreak: 0 };
       setStreakState({ streak: 0, bestStreak: 0 });
+      setBrokenCombo(null);
+      setRoundOutcomeTone('idle');
+      setCurrentRoundXp(0);
+      setLiveSessionXp(0);
       setCompletedRounds([]);
       setSessionAttemptId(`att-w2-${type}-${now.toString(36)}`);
       setSessionStartedAt(now);
@@ -399,7 +597,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
       savedSessionRef.current = false;
       savedAttemptIdRef.current = null;
       progressAttemptIdRef.current = null;
-      isRetrySessionRef.current = Boolean(options?.isRetry);
+      isRetrySessionRef.current = isRetry;
+      setIsRetryMode(isRetry);
+      roundScoredRef.current = false;
 
       // Reset inputs
       setOverviewInput('');
@@ -411,35 +611,54 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
       setSelectedChoiceIdx(null);
 
       if (type === 'overview') {
-        setOverviewQueue(
-          selectOverviewPrompts(task1Index, level, meta.roundsPerSession, {
-            seed,
-            excludeIds: recentCompletedIdsRef.current,
-          }),
-        );
+        const picked = retryRefSet
+          ? sliceRetryMistakes(task1Index.filter((it) => retryRefSet.has(it.id)))
+          : selectOverviewPrompts(task1Index, level, meta.roundsPerSession, {
+              seed,
+              excludeIds: recentCompletedIdsRef.current,
+            });
+        setOverviewQueue(picked.length > 0 ? picked : task1Index.slice(0, meta.roundsPerSession));
       } else if (type === 'idea') {
-        setIdeaQueue(
-          selectIdeaPrompts(task2Prompts, level, meta.roundsPerSession, {
-            seed,
-            excludeIds: recentCompletedIdsRef.current,
-          }),
-        );
+        const picked = retryRefSet
+          ? sliceRetryMistakes(task2Prompts.filter((p) => retryRefSet.has(p.id)))
+          : selectIdeaPrompts(task2Prompts, level, meta.roundsPerSession, {
+              seed,
+              excludeIds: recentCompletedIdsRef.current,
+            });
+        setIdeaQueue(picked.length > 0 ? picked : task2Prompts.slice(0, meta.roundsPerSession));
       } else if (type === 'thesis') {
-        const rotated = [
-          ...task2Prompts.slice(offset % Math.max(1, task2Prompts.length)),
-          ...task2Prompts.slice(0, offset % Math.max(1, task2Prompts.length)),
-        ];
-        setThesisQueue(rotated.slice(0, meta.roundsPerSession));
+        if (retryRefSet) {
+          const picked = sliceRetryMistakes(task2Prompts.filter((p) => retryRefSet.has(p.id)));
+          setThesisQueue(picked.length > 0 ? picked : task2Prompts.slice(0, meta.roundsPerSession));
+        } else {
+          const rotated = [
+            ...task2Prompts.slice(offset % Math.max(1, task2Prompts.length)),
+            ...task2Prompts.slice(0, offset % Math.max(1, task2Prompts.length)),
+          ];
+          setThesisQueue(rotated.slice(0, meta.roundsPerSession));
+        }
       } else if (type === 'cliche') {
-        setClicheQueue(buildClicheDrillItems(cliches, meta.roundsPerSession, offset));
+        if (retryRefSet) {
+          const full = buildClicheDrillItems(cliches, cliches.length, 0);
+          const picked = sliceRetryMistakes(full.filter((d) => retryRefSet.has(d.id)));
+          setClicheQueue(picked.length > 0 ? picked : buildClicheDrillItems(cliches, 5, offset));
+        } else {
+          setClicheQueue(buildClicheDrillItems(cliches, meta.roundsPerSession, offset));
+        }
       } else {
-        setUpgradeQueue(selectAcademicUpgradeItems(meta.roundsPerSession, offset));
+        if (retryRefSet) {
+          const full = selectAcademicUpgradeItems(8, 0);
+          const picked = sliceRetryMistakes(full.filter((u) => retryRefSet.has(u.id)));
+          setUpgradeQueue(picked.length > 0 ? picked : selectAcademicUpgradeItems(5, offset));
+        } else {
+          setUpgradeQueue(selectAcademicUpgradeItems(meta.roundsPerSession, offset));
+        }
       }
 
       playSfx('tap');
       setPhase('playing');
     },
-    [cliches, level, task1Index, task2Prompts],
+    [clearFxTimers, cliches, level, task1Index, task2Prompts],
   );
 
   // Total rounds in active sprint
@@ -456,7 +675,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
       case 'upgrade':
         return upgradeQueue.length;
     }
-  }, [sprintType, overviewQueue.length, ideaQueue.length, thesisQueue.length, clicheQueue.length, upgradeQueue.length]);
+  }, [
+    sprintType,
+    overviewQueue.length,
+    ideaQueue.length,
+    thesisQueue.length,
+    clicheQueue.length,
+    upgradeQueue.length,
+  ]);
 
   // Live computed scores for current review stage
   const currentOverviewScore = useMemo(
@@ -493,18 +719,24 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     return scoreUpgradeDrill(currentUpgradeDrill, selectedChoiceIdx);
   }, [currentUpgradeDrill, selectedChoiceIdx]);
 
-  // Submit current round (for writing-based drills: overview, idea, thesis)
+  // Submit current round (writing-based drills: overview, idea, thesis)
   const handleSubmitWritten = useCallback(() => {
     if (roundStage !== 'input') return;
     setRoundStage('review');
     if (sprintType === 'thesis' && currentThesisScore) {
-      playSfx(currentThesisScore.stars >= 2 ? 'correct' : 'wrong', {
-        rate: 1 + currentThesisScore.stars * 0.06,
-      });
+      triggerRoundFeedbackFx(currentThesisScore.stars);
     } else {
       playSfx('flip');
     }
-  }, [roundStage, sprintType, currentThesisScore]);
+  }, [roundStage, sprintType, currentThesisScore, triggerRoundFeedbackFx]);
+
+  // Confirm self-check (W2-04: unlock Band 8 model + score combo & juice immediately)
+  const handleConfirmSelfCheck = useCallback(() => {
+    if (selfCheckConfirmed) return;
+    setSelfCheckConfirmed(true);
+    const stars = sprintType === 'overview' ? currentOverviewScore.stars : currentIdeaScore.stars;
+    triggerRoundFeedbackFx(stars);
+  }, [selfCheckConfirmed, sprintType, currentOverviewScore.stars, currentIdeaScore.stars, triggerRoundFeedbackFx]);
 
   // Select choice (for cliche & upgrade drills)
   const handleSelectChoice = useCallback(
@@ -516,14 +748,22 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         sprintType === 'cliche'
           ? currentClicheDrill?.correctIndex === idx
           : currentUpgradeDrill?.correctIndex === idx;
-      playSfx(isRight ? 'correct' : 'wrong', { rate: isRight ? 1.12 : 1 });
+      triggerRoundFeedbackFx(isRight ? 3 : 0);
     },
-    [roundStage, sprintType, currentClicheDrill, currentUpgradeDrill],
+    [roundStage, sprintType, currentClicheDrill, currentUpgradeDrill, triggerRoundFeedbackFx],
   );
 
+  const completionBonusXp = useMemo(() => {
+    if (isRetryMode) return 0;
+    return completedTodayW2 ? SESSION_REPEAT_BONUS_XP : SESSION_COMPLETION_BONUS_XP;
+  }, [isRetryMode, completedTodayW2]);
+
   const buildAttemptPayload = useCallback(
-    (rounds: readonly CompletedSprintRound[], isClaude: boolean) => {
-      const summary = computeSessionSummary(rounds, isClaude);
+    (rounds: readonly CompletedSprintRound[], isClaude: boolean, includeCompletionBonus: boolean) => {
+      const summary = computeSessionSummary(rounds, isClaude, {
+        isRetry: isRetrySessionRef.current,
+        completionBonusXp: includeCompletionBonus ? completionBonusXp : 0,
+      });
       const endedAt = Date.now();
       return {
         gameId: 'w2' as const,
@@ -541,21 +781,21 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         })),
       };
     },
-    [sessionStartedAt],
+    [sessionStartedAt, completionBonusXp],
   );
 
-  // Save in-progress attempt after each round / on Esc exit / pagehide (TU-02, F1)
+  // Save in-progress attempt after each round / on Esc exit / pagehide (skip in retry G4)
   const persistProgress = useCallback(
     async (rounds: readonly CompletedSprintRound[]) => {
-      if (rounds.length === 0 || savedSessionRef.current) return;
+      if (rounds.length === 0 || savedSessionRef.current || isRetrySessionRef.current) return;
       try {
         const res = await attemptRepo.saveProgress({
           attemptId: progressAttemptIdRef.current ?? undefined,
-          attempt: buildAttemptPayload(rounds, false),
+          attempt: buildAttemptPayload(rounds, false, false),
         });
         progressAttemptIdRef.current = res.attemptId;
       } catch {
-        // Non-blocking progress fallback
+        // Bỏ qua lỗi lưu tạm nếu IndexedDB bị hạn chế
       }
     },
     [buildAttemptPayload],
@@ -574,12 +814,13 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     };
   }, [phase, completedRounds, persistProgress]);
 
-  // Persist finished session to IndexedDB (once per session, stores attemptId for W2-01)
+  // Persist finished session (G4: retry -> 0 XP, 0 FSRS)
   const persistSession = useCallback(
     async (rounds: readonly CompletedSprintRound[], isClaude: boolean) => {
       if (savedSessionRef.current || rounds.length === 0) return;
       savedSessionRef.current = true;
-      const attempt = buildAttemptPayload(rounds, isClaude);
+      if (isRetrySessionRef.current) return;
+      const attempt = buildAttemptPayload(rounds, isClaude, true);
       try {
         const res =
           progressAttemptIdRef.current !== null
@@ -587,6 +828,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
             : await attemptRepo.saveSession({ attempt });
         savedAttemptIdRef.current = res.attemptId;
         progressAttemptIdRef.current = null;
+        setCompletedTodayW2(true);
         for (const r of rounds) {
           recentCompletedIdsRef.current.add(r.ref);
         }
@@ -603,18 +845,28 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     let record: CompletedSprintRound | null = null;
 
     if (sprintType === 'overview' && activeTask1) {
+      if (!roundScoredRef.current) triggerRoundFeedbackFx(currentOverviewScore.stars);
       record = {
         ref: activeTask1.id,
-        title: activeTask1.chart?.title ?? activeTask1.table?.title ?? activeTask1.process?.title ?? activeTask1.id,
+        title:
+          activeTask1.chart?.title ??
+          activeTask1.table?.title ??
+          activeTask1.process?.title ??
+          'Biểu đồ Task 1',
         promptText: activeTask1.prompt,
         responseText: overviewInput.trim(),
         durationSec: spentSec,
         stars: currentOverviewScore.stars,
+        xpEarned: currentRoundXp,
         checks: { ...overviewChecks },
         gradedBy: 'self',
+        nextTimeTipVi: buildNextTimeTipVi('overview', {
+          hasSpecificNumbers: currentOverviewScore.specificNumbers.length > 0,
+        }),
         keyFeatures: activeTask1.keyFeatures.map((k) => k.textEn),
       };
     } else if (sprintType === 'idea' && currentIdeaPrompt) {
+      if (!roundScoredRef.current) triggerRoundFeedbackFx(currentIdeaScore.stars);
       record = {
         ref: currentIdeaPrompt.id,
         title: currentIdeaPrompt.prompt.slice(0, 72) + '…',
@@ -622,11 +874,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         responseText: formatIdeaOutlineText(ideaOutline),
         durationSec: spentSec,
         stars: currentIdeaScore.stars,
+        xpEarned: currentRoundXp,
         checks: { ...ideaChecks },
         gradedBy: 'self',
+        nextTimeTipVi: buildNextTimeTipVi('idea'),
         partsToAddress: currentIdeaPrompt.partsToAddress,
       };
     } else if (sprintType === 'thesis' && currentThesisPrompt && currentThesisScore) {
+      if (!roundScoredRef.current) triggerRoundFeedbackFx(currentThesisScore.stars);
       record = {
         ref: currentThesisPrompt.id,
         title: currentThesisPrompt.prompt.slice(0, 72) + '…',
@@ -634,46 +889,56 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         responseText: thesisInput.trim(),
         durationSec: spentSec,
         stars: currentThesisScore.stars,
+        xpEarned: currentRoundXp,
         checks: { ...currentThesisScore.checks },
         gradedBy: 'auto',
         tipVi: currentThesisScore.tipVi,
+        nextTimeTipVi: buildNextTimeTipVi('thesis', {
+          thesisChecks: currentThesisScore.checks,
+        }),
       };
     } else if (sprintType === 'cliche' && currentClicheDrill) {
-      // W2-07: record 0-star round even when timed out without selection
       const stars = currentClicheScore?.stars ?? 0;
       const correct = currentClicheScore?.correct ?? false;
       record = {
         ref: currentClicheDrill.id,
-        title: `Cliché: "${currentClicheDrill.entry.phrase}"`,
+        title: `Cụm sáo: "${currentClicheDrill.entry.phrase}"`,
         promptText: `${currentClicheDrill.sentenceBefore}[${currentClicheDrill.entry.phrase}]${currentClicheDrill.sentenceAfter}`,
         responseText:
           selectedChoiceIdx !== null ? currentClicheDrill.options[selectedChoiceIdx] : '(hết giờ)',
         durationSec: spentSec,
         stars,
+        xpEarned: currentRoundXp,
         checks: { correct },
         gradedBy: 'auto',
         tipVi: currentClicheScore?.explanationVi ?? currentClicheDrill.entry.whyAvoidVi,
+        nextTimeTipVi: buildNextTimeTipVi('cliche', {
+          clichePhrase: currentClicheDrill.entry.phrase,
+        }),
         betterChunk: {
           original: currentClicheDrill.entry.phrase,
           better: currentClicheDrill.correctReplacement,
         },
       };
     } else if (sprintType === 'upgrade' && currentUpgradeDrill) {
-      // W2-07: record 0-star round even when timed out without selection
       const stars = currentUpgradeScore?.stars ?? 0;
       const correct = currentUpgradeScore?.correct ?? false;
       record = {
         ref: currentUpgradeDrill.id,
         title:
-          currentUpgradeDrill.subKind === 'hedging' ? 'Hedging Upgrade' : 'Cohesive Repair',
+          currentUpgradeDrill.subKind === 'hedging' ? 'Diễn đạt thận trọng' : 'Liên kết mạch lạc',
         promptText: currentUpgradeDrill.band6Sentence,
         responseText:
           selectedChoiceIdx !== null ? currentUpgradeDrill.options[selectedChoiceIdx] : '(hết giờ)',
         durationSec: spentSec,
         stars,
+        xpEarned: currentRoundXp,
         checks: { correct },
         gradedBy: 'auto',
         tipVi: currentUpgradeScore?.explanationVi ?? currentUpgradeDrill.explanationVi,
+        nextTimeTipVi: buildNextTimeTipVi('upgrade', {
+          upgradeSubKind: currentUpgradeDrill.subKind,
+        }),
         betterChunk: {
           original: currentUpgradeDrill.flawHighlight,
           better: currentUpgradeDrill.keyPhrase,
@@ -684,24 +949,24 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     const nextCompleted = record ? [...completedRounds, record] : completedRounds;
     if (record) {
       setCompletedRounds(nextCompleted);
-      setStreakState((prev) => updateSprintStreak(prev, record.stars));
     }
 
     if (roundIdx + 1 >= totalRounds) {
-      playSfx('sessionDone');
       setPhase('recap');
       void persistSession(nextCompleted, false);
       return;
     }
 
-    // Save intermediate progress (TU-02)
     void persistProgress(nextCompleted);
 
-    // Move to next round
+    // Chuyển lượt tiếp theo
     const nextDuration = getRoundDurationSec(sprintType, level);
+    roundScoredRef.current = false;
     setRoundIdx((i) => i + 1);
     setRoundStage('input');
     setSelfCheckConfirmed(false);
+    setRoundOutcomeTone('idle');
+    setCurrentRoundXp(0);
     setTotalSec(nextDuration);
     setRemainingSec(nextDuration);
     setOverviewInput('');
@@ -711,14 +976,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     setIdeaChecks(EMPTY_IDEA_CHECKLIST);
     setThesisInput('');
     setSelectedChoiceIdx(null);
-    playSfx('tap');
+    playSfx('flip');
   }, [
     totalSec,
     remainingSec,
     sprintType,
     activeTask1,
     overviewInput,
-    currentOverviewScore.stars,
+    currentOverviewScore,
     overviewChecks,
     currentIdeaPrompt,
     ideaOutline,
@@ -732,15 +997,17 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
     selectedChoiceIdx,
     currentUpgradeDrill,
     currentUpgradeScore,
+    currentRoundXp,
     completedRounds,
     roundIdx,
     totalRounds,
     level,
+    triggerRoundFeedbackFx,
     persistProgress,
     persistSession,
   ]);
 
-  // Handle Claude SprintResult paste at recap + persist updated stars & XP to IndexedDB (W2-01)
+  // Handle Claude SprintResult paste at recap
   const handleClaudeGraded = useCallback(
     async (payload: GradingPanelGradedPayload) => {
       if (!isSprintResult(payload.parsed.data)) return;
@@ -749,20 +1016,22 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
       setClaudeGraded(true);
       setClaudeMissingRefs(outcome.missingRefs);
 
-      const updatedAttempt = buildAttemptPayload(outcome.rounds, true);
-      try {
-        if (savedAttemptIdRef.current !== null) {
-          await attemptRepo.finalize(savedAttemptIdRef.current, { attempt: updatedAttempt });
-        } else {
-          const res = await attemptRepo.saveSession({ attempt: updatedAttempt });
-          savedAttemptIdRef.current = res.attemptId;
+      if (!isRetrySessionRef.current) {
+        const updatedAttempt = buildAttemptPayload(outcome.rounds, true, true);
+        try {
+          if (savedAttemptIdRef.current !== null) {
+            await attemptRepo.finalize(savedAttemptIdRef.current, { attempt: updatedAttempt });
+          } else {
+            const res = await attemptRepo.saveSession({ attempt: updatedAttempt });
+            savedAttemptIdRef.current = res.attemptId;
+          }
+        } catch {
+          // Non-blocking storage fallback
         }
-      } catch {
-        // Non-blocking storage fallback
       }
 
       playSfx('levelUp');
-      const xpNote = isRetrySessionRef.current ? '0 XP (luyện lại)' : `+${CLAUDE_SPRINT_BONUS_XP} XP`;
+      const xpNote = isRetrySessionRef.current ? '0 XP (ôn lại)' : `+${CLAUDE_SPRINT_BONUS_XP} XP`;
       showToast(
         outcome.missingRefs.length > 0
           ? `Claude đã chấm ${outcome.matchedRefs.length} lượt (thiếu ${outcome.missingRefs.length} lượt) · ${xpNote}`
@@ -782,11 +1051,20 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         : 'var(--color-writing)';
   const timerRatio = totalSec > 0 ? Math.max(0, Math.min(1, remainingSec / totalSec)) : 0;
 
-  const liveXp = completedRounds.reduce((acc, r) => acc + computeRoundXp(r.stars), 0);
   const recapSummary = useMemo(
-    () => computeSessionSummary(completedRounds, claudeGraded),
-    [completedRounds, claudeGraded],
+    () =>
+      computeSessionSummary(completedRounds, claudeGraded, {
+        isRetry: isRetryMode,
+        completionBonusXp,
+      }),
+    [completedRounds, claudeGraded, isRetryMode, completionBonusXp],
   );
+
+  const scrollMobileToHero = useCallback(() => {
+    if (typeof window !== 'undefined' && window.scrollY > 240) {
+      window.scrollTo({ top: 0, behavior: fx.allowE1Slide ? 'smooth' : 'auto' });
+    }
+  }, [fx.allowE1Slide]);
 
   // -------------------------------------------------------------------------
   // Render: Loading / Error
@@ -810,7 +1088,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
       <div className="max-w-3xl mx-auto p-4 sm:p-6" data-testid="w2-writing-sprints">
         <EmptyState
           icon={<AlertTriangle className="w-8 h-8" />}
-          title="Không tải được dữ liệu Writing Sprints"
+          title="Không tải được dữ liệu luyện viết tốc độ"
           description={loadError}
           action={
             <Button variant="secondary" onClick={() => onExit()}>
@@ -823,128 +1101,320 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
   }
 
   // -------------------------------------------------------------------------
-  // Render: 1. Sprint Hub Selector
+  // Render 1: W2 Launch Lobby (LiveCard Hero + 1 Primary CTA + 5 Selectable Sprints)
   // -------------------------------------------------------------------------
 
   if (phase === 'select') {
+    const featuredMeta = getSprintMeta(selectedSprint);
+    const featuredRoundSec = getRoundDurationSec(featuredMeta.type, level);
+    const lobbyHighlights = [
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/rocket.webp'),
+        title: 'Chuỗi nhân ×2 XP',
+        sub: '15 XP gốc × chuỗi đúng liền',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),
+        title: 'Phản hồi tức thì',
+        sub: 'Bài mẫu Band 8 + lưu sổ ôn',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/clock.webp'),
+        title: 'Phiên ngắn 5–10 phút',
+        sub: `${task1Index.length} biểu đồ · ${task2Prompts.length} đề luận`,
+      },
+    ];
+
     return (
       <div
-        className="max-w-5xl mx-auto px-4 py-5 sm:px-6 space-y-6"
+        className="max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6"
         data-testid="w2-writing-sprints"
+        data-mascot-ok="true"
       >
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button
-              variant="ghost"
-              size="md"
-              className="min-w-[44px] min-h-[44px]"
-              onClick={() => onExit()}
-              aria-label="Quay lại"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1
-                  className="text-xl sm:text-2xl font-bold tracking-tight"
-                  style={{ color: 'var(--color-text)' }}
+        <style>{`
+          @keyframes w2-lobby-float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+          }
+          .w2-lobby-emblem {
+            animation: w2-lobby-float 2.6s ease-in-out infinite;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .w2-lobby-emblem { animation: none !important; }
+          }
+          [data-reduced-motion="true"] .w2-lobby-emblem {
+            animation: none !important;
+          }
+        `}</style>
+
+        {/* Hero LiveCard Sảnh W2 với ĐÚNG 1 nút primary (D6) */}
+        <LiveCard
+          skill="writing"
+          breathing={false}
+          tilt={allowLobbyMotion}
+          className="space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-3 min-w-0 flex-1">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border-2 flex items-center justify-center shrink-0 ${
+                    allowLobbyMotion ? 'w2-lobby-emblem' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-writing) 22%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-writing) 56%, var(--color-border))',
+                  }}
                 >
-                  W2 · Writing Sprints
-                </h1>
-                <Pill tone="writing" size="sm">
-                  Level {level}
-                </Pill>
-              </div>
-              <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
-                Luyện từng kỹ năng con quyết định Band 7.5–8.0 trong phiên ngắn 5–10 phút, không tốn API.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 5 Sprint Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {SPRINT_CATALOG.map((meta) => {
-            const roundSec = getRoundDurationSec(meta.type, level);
-            return (
-              <Card
-                key={meta.type}
-                padding="md"
-                className="flex flex-col justify-between gap-4 transition-transform"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-md)]"
-                      style={{
-                        backgroundColor: 'color-mix(in srgb, var(--color-writing) 14%, transparent)',
-                        color: 'var(--color-writing)',
-                      }}
-                    >
-                      {SPRINT_ICONS[meta.type]}
-                    </span>
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                      <Pill tone="neutral" size="sm">
-                        {meta.roundsPerSession} lượt · {formatSprintClock(roundSec)}
-                      </Pill>
-                      {meta.supportsClaudeBatch && (
-                        <Pill tone="info" size="sm">
-                          Claude gộp
-                        </Pill>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                      {meta.title}
-                    </h2>
-                    <div
-                      className="text-xs font-medium"
-                      style={{ color: 'var(--color-writing)' }}
-                    >
-                      {meta.titleVi}
-                    </div>
-                  </div>
-
-                  <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                    {meta.subtitleVi}
-                  </p>
+                  <img
+                    src={resolveAssetUrl('assets/icons/fluent/games/w2.webp')}
+                    alt=""
+                    aria-hidden="true"
+                    width={48}
+                    height={48}
+                    loading="eager"
+                    decoding="async"
+                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                  />
                 </div>
 
-                <Button
-                  variant="primary"
-                  skill="writing"
-                  className="w-full"
-                  data-testid={`w2-start-${meta.type}`}
-                  onClick={() => startSprint(meta.type)}
-                >
-                  Bắt đầu {meta.title}
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
-                </Button>
-              </Card>
-            );
-          })}
-        </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill tone="writing" size="sm">
+                      W2 · Luyện Viết Tốc Độ
+                    </Pill>
+                    <Pill tone="info" size="sm">
+                      Mức luyện: {formatBandLabel(level)}
+                    </Pill>
+                  </div>
+                  <h1
+                    className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    Rèn kỹ năng viết Band 8 trong 5 phút
+                  </h1>
+                </div>
+              </div>
 
-        {/* Info Footer */}
-        <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span style={{ color: 'var(--color-text-dim)' }}>
-            Kho dữ liệu sẵn sàng: <strong style={{ color: 'var(--color-text)' }}>{task1Index.length}</strong> biểu đồ Task 1 ·{' '}
-            <strong style={{ color: 'var(--color-text)' }}>{task2Prompts.length}</strong> đề Task 2 ·{' '}
-            <strong style={{ color: 'var(--color-text)' }}>{cliches.length}</strong> cụm sáo rỗng.
-          </span>
-          <span style={{ color: 'var(--color-text-faint)' }}>
-            Tối đa 3★/lượt · 10 XP/sao · +20 XP khi dán chấm gộp Claude
-          </span>
-        </Card>
+              <Mascot
+                state="vui"
+                showBubble={true}
+                size={76}
+                say="5 bài tập ngắn — giữ chuỗi đúng để nhân đôi XP!"
+              />
+            </div>
+
+            <div
+              className="hidden lg:flex items-center justify-center p-3 rounded-[var(--radius-lg)] border shrink-0"
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--color-writing) 8%, var(--color-surface-2))',
+                borderColor: 'var(--color-border)',
+              }}
+            >
+              <img
+                src={resolveAssetUrl('assets/illustrations/placement.svg')}
+                alt=""
+                aria-hidden="true"
+                width={176}
+                height={124}
+                loading="eager"
+                decoding="async"
+                className="w-44 h-28 object-contain"
+              />
+            </div>
+          </div>
+
+          {/* Bài tập tốc độ đang chọn trên Hero + 1 nút primary duy nhất (D6) */}
+          <div
+            data-testid="w2-hero-selected"
+            className="p-3.5 sm:p-4 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+            style={{
+              backgroundColor:
+                'color-mix(in srgb, var(--color-writing) 8%, var(--color-surface-2))',
+              borderColor: 'color-mix(in srgb, var(--color-writing) 42%, var(--color-border))',
+            }}
+          >
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Pill tone="writing" size="sm">
+                    {featuredMeta.titleVi}
+                  </Pill>
+                  <Pill tone="neutral" size="sm">
+                    {featuredMeta.roundsPerSession} lượt · {formatSprintClock(featuredRoundSec)}
+                  </Pill>
+                  {featuredMeta.supportsClaudeBatch && (
+                    <Pill tone="info" size="sm">
+                      Hỗ trợ chấm gộp Claude
+                    </Pill>
+                  )}
+                </div>
+                <div className="text-base sm:text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+                  {featuredMeta.title}
+                </div>
+                <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                  {featuredMeta.subtitleVi}
+                </p>
+              </div>
+            </div>
+
+            <Button
+              variant="primary"
+              skill="writing"
+              size="lg"
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+              onClick={() => startSprint(featuredMeta.type)}
+              data-testid="w2-start-selected-btn"
+              className="w-full sm:w-auto min-h-[48px] shrink-0 whitespace-nowrap"
+            >
+              Bắt đầu ngay
+            </Button>
+          </div>
+
+          {/* 3 điểm nổi bật với icon màu Fluent 3D */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {lobbyHighlights.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-[var(--radius-md)] border px-3 py-2.5 flex items-center gap-2.5"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                }}
+              >
+                <img
+                  src={item.icon}
+                  alt=""
+                  aria-hidden="true"
+                  width={32}
+                  height={32}
+                  loading="eager"
+                  decoding="async"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                    {item.title}
+                  </div>
+                  <div className="text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
+                    {item.sub}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </LiveCard>
+
+        {/* 5 thẻ chọn bài luyện tốc độ — role="button" aria-pressed, KHÔNG lặp nút primary (D6) */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+              Chọn 1 trong 5 kỹ năng viết tốc độ
+            </h2>
+            <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+              Chạm thẻ để đổi bài trên khung đầu trang
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {SPRINT_CATALOG.map((meta) => {
+              const roundSec = getRoundDurationSec(meta.type, level);
+              const isSelected = selectedSprint === meta.type;
+              return (
+                <div
+                  key={meta.type}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  data-testid={`w2-select-${meta.type}`}
+                  onClick={() => {
+                    setSelectedSprint(meta.type);
+                    playSfx('tap');
+                    scrollMobileToHero();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedSprint(meta.type);
+                      playSfx('tap');
+                      scrollMobileToHero();
+                    }
+                  }}
+                  className="rounded-[var(--radius-lg)] border p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors focus-visible:outline-2"
+                  style={{
+                    backgroundColor: isSelected
+                      ? 'color-mix(in srgb, var(--color-writing) 10%, var(--color-surface))'
+                      : 'var(--color-surface)',
+                    borderColor: isSelected ? 'var(--color-writing)' : 'var(--color-border)',
+                    borderWidth: isSelected ? '2px' : '1px',
+                  }}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <img
+                        src={resolveAssetUrl(SPRINT_FLUENT_ICONS[meta.type])}
+                        alt=""
+                        aria-hidden="true"
+                        width={40}
+                        height={40}
+                        loading="eager"
+                        decoding="async"
+                        className="w-10 h-10 object-contain shrink-0"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        <Pill tone="neutral" size="sm">
+                          {meta.roundsPerSession} lượt · {formatSprintClock(roundSec)}
+                        </Pill>
+                        {isSelected && (
+                          <Pill tone="writing" size="sm">
+                            Đang chọn
+                          </Pill>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                        {meta.title}
+                      </h3>
+                      <div className="text-xs font-medium" style={{ color: 'var(--color-writing)' }}>
+                        {meta.titleVi}
+                      </div>
+                    </div>
+
+                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      {meta.subtitleVi}
+                    </p>
+                  </div>
+
+                  <div
+                    className="flex items-center justify-between pt-2 border-t text-xs"
+                    style={{ borderColor: 'var(--color-border)' }}
+                  >
+                    <span style={{ color: 'var(--color-text-dim)' }}>
+                      {meta.supportsClaudeBatch ? 'Có chấm gộp Claude' : 'Chấm tức thì tại máy'}
+                    </span>
+                    <span
+                      className="font-semibold"
+                      style={{ color: isSelected ? 'var(--color-writing)' : 'var(--color-text-dim)' }}
+                    >
+                      {isSelected ? '✓ Đang chọn' : 'Chọn bài này'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     );
   }
 
   // -------------------------------------------------------------------------
-  // Render: 3. Session Recap + Optional Claude Batch Grading
+  // Render 3: Balatro Session Recap + Retry Mistakes (<=5, 0 XP) + Claude Batch
   // -------------------------------------------------------------------------
 
   if (phase === 'recap') {
@@ -967,56 +1437,83 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
         )
       : undefined;
 
+    const wrongRounds = sliceRetryMistakes(completedRounds.filter((r) => r.stars < 2));
+    const recapMistakes: RecapMistakeItem[] = wrongRounds.map((r, i) => ({
+      id: `${r.ref}-${i}`,
+      prompt: r.title,
+      userAnswer: r.responseText || '(chưa trả lời)',
+      correctAnswer: r.betterChunk?.better ?? 'Xem gợi ý mẫu ở danh sách dưới',
+      note: r.nextTimeTipVi ?? r.tipVi,
+    }));
+
+    const correctRoundsCount = completedRounds.filter((r) => r.stars >= 2).length;
+    const totalDurationSec = completedRounds.reduce((acc, r) => acc + r.durationSec, 0);
+    const bonusParts: string[] = [];
+    if (!isRetryMode && recapSummary.completionBonusXp > 0) {
+      bonusParts.push(`+${recapSummary.completionBonusXp} hoàn thành`);
+    }
+    if (!isRetryMode && claudeGraded) {
+      bonusParts.push(`+${CLAUDE_SPRINT_BONUS_XP} chấm gộp`);
+    }
+    const mascotSay = isRetryMode
+      ? `Ôn lại xong ${completedRounds.length} câu — nhớ chắc lỗi cũ nhé!`
+      : `${recapSummary.totalStars}/${recapSummary.maxStars} sao · chuỗi ${streakState.bestStreak} — giữ nhịp nào!`;
+
     return (
       <div
-        className="max-w-4xl mx-auto px-4 py-5 sm:px-6 space-y-6"
+        className="max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5"
         data-testid="w2-recap-screen"
       >
-        <Card padding="lg" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <Pill tone="writing" size="sm">
-                Hoàn thành · {meta.title}
-              </Pill>
-              <h1
-                className="text-xl sm:text-2xl font-bold mt-2"
-                style={{ color: 'var(--color-text)' }}
-              >
-                {winSentence}
-              </h1>
-            </div>
-            <Award className="w-10 h-10 shrink-0" style={{ color: 'var(--color-writing)' }} />
-          </div>
+        <RecapScreen
+          scoreLabel={`${recapSummary.totalStars}/${recapSummary.maxStars} ★`}
+          xpEarned={isRetryMode ? 0 : recapSummary.totalXp}
+          correctCount={correctRoundsCount}
+          baseXp={isRetryMode ? 0 : recapSummary.baseXp}
+          comboMultiplier={
+            !isRetryMode && streakState.bestStreak >= 2
+              ? getComboMultiplier(streakState.bestStreak)
+              : undefined
+          }
+          bonusLabel={bonusParts.length > 0 ? bonusParts.join(' · ') : undefined}
+          winStatement={winSentence}
+          accuracyPercent={recapSummary.accuracyPercent}
+          durationSec={totalDurationSec}
+          mascotSay={mascotSay}
+          mistakes={recapMistakes}
+          onRetryMistakes={
+            wrongRounds.length > 0
+              ? () =>
+                  startSprint(sprintType, {
+                    isRetry: true,
+                    retryRefs: wrongRounds.map((w) => w.ref),
+                  })
+              : undefined
+          }
+          nextTask={nextTask}
+          onNextTask={onNextTask}
+          onGoToday={() => onExit()}
+        />
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              {
-                label: 'Tổng sao',
-                value: `${recapSummary.totalStars}/${recapSummary.maxStars} ★`,
-              },
-              { label: 'Độ chính xác', value: `${recapSummary.accuracyPercent}%` },
-              { label: 'Chuỗi tốt nhất', value: `${streakState.bestStreak}` },
-              { label: 'XP nhận được', value: `+${recapSummary.totalXp} XP` },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-[var(--radius-md)] border p-3"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
+        {/* Chi tiết từng lượt + Lưu cụm hay vào sổ ôn tập */}
+        <Card padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+              Chi tiết từng lượt · {meta.title}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<RotateCcw className="w-4 h-4" />}
+                onClick={() => startSprint(sprintType)}
+                data-testid="w2-play-new-session-btn"
               >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  {stat.label}
-                </div>
-                <div
-                  className="text-lg font-bold font-mono tabular-nums mt-0.5"
-                  style={{ color: 'var(--color-text)' }}
-                >
-                  {stat.value}
-                </div>
-              </div>
-            ))}
+                Chơi phiên mới
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setPhase('select')}>
+                Chọn kỹ năng khác
+              </Button>
+            </div>
           </div>
 
           {claudeMissingRefs.length > 0 && (
@@ -1030,23 +1527,18 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-partial)' }} />
               <span>
-                Kết quả Claude thiếu {claudeMissingRefs.length} lượt ({claudeMissingRefs.join(', ')}).
-                Các lượt thiếu vẫn giữ nguyên điểm tự chấm.
+                Kết quả Claude thiếu {claudeMissingRefs.length} lượt. Các lượt thiếu vẫn giữ nguyên điểm tự chấm.
               </span>
             </div>
           )}
 
-          {/* Round-by-round breakdown */}
           <div className="space-y-2.5">
-            <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-              Chi tiết từng lượt
-            </h2>
             {completedRounds.map((round, idx) => (
               <div
                 key={`${round.ref}-${idx}`}
                 className="rounded-[var(--radius-md)] border p-3 space-y-2"
                 style={{
-                  backgroundColor: 'var(--color-surface)',
+                  backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
                 }}
               >
@@ -1056,20 +1548,20 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
                       className="text-xs font-mono font-bold"
                       style={{ color: 'var(--color-writing)' }}
                     >
-                      #{idx + 1} · {round.ref}
+                      Lượt {idx + 1}
                     </span>
-                    <Pill
-                      tone={round.gradedBy === 'claude' ? 'info' : 'neutral'}
-                      size="sm"
-                    >
+                    <Pill tone={round.gradedBy === 'claude' ? 'info' : 'neutral'} size="sm">
                       {round.gradedBy === 'claude'
                         ? 'Claude'
                         : round.gradedBy === 'auto'
-                          ? 'Tự động'
+                          ? 'Chấm tự động'
                           : 'Tự chấm'}
                     </Pill>
                   </div>
-                  <StarReveal stars={round.stars} label={`+${computeRoundXp(round.stars)} XP`} />
+                  <StarReveal
+                    stars={round.stars}
+                    label={isRetryMode ? 'Ôn lại (0 XP)' : `+${round.xpEarned ?? computeRoundXp(round.stars)} XP`}
+                  />
                 </div>
 
                 {round.tipVi && (
@@ -1080,8 +1572,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
 
                 {round.betterChunk && (
                   <div
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] p-2 text-xs"
-                    style={{ backgroundColor: 'var(--color-surface-2)' }}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] p-2.5 text-xs"
+                    style={{ backgroundColor: 'var(--color-surface)' }}
                   >
                     <div className="min-w-0">
                       <span className="line-through mr-2" style={{ color: 'var(--color-text-faint)' }}>
@@ -1104,11 +1596,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
                     >
                       {savedPhrases.has(round.betterChunk.better) ? (
                         <>
-                          <Check className="w-3.5 h-3.5 mr-1" /> Đã lưu SRS
+                          <Check className="w-3.5 h-3.5 mr-1" /> Đã lưu sổ ôn
                         </>
                       ) : (
                         <>
-                          <Plus className="w-3.5 h-3.5 mr-1" /> Lưu SRS
+                          <Plus className="w-3.5 h-3.5 mr-1" /> Lưu sổ ôn
                         </>
                       )}
                     </Button>
@@ -1117,47 +1609,31 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
               </div>
             ))}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 pt-2">
-            <Button
-              variant="primary"
-              skill="writing"
-              onClick={() => startSprint(sprintType, { isRetry: true })}
-            >
-              <RotateCcw className="w-4 h-4 mr-1.5" />
-              Chơi lại {meta.title}
-            </Button>
-            <Button variant="secondary" onClick={() => setPhase('select')}>
-              Chọn sprint khác
-            </Button>
-            <Button variant="ghost" onClick={() => onExit()}>
-              Về trang chính
-            </Button>
-          </div>
         </Card>
 
-        {/* Optional Claude Batch Grading Panel for Overview / Idea Sprint */}
+        {/* Chấm gộp Claude tuỳ chọn cho Overview & Idea */}
         {packetInput && (
           <Card padding="md" className="space-y-3">
             <div className="space-y-1">
               <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                Chấm gộp cả phiên với Claude (tuỳ chọn · +20 XP)
+                Chấm gộp cả phiên với Claude (tuỳ chọn · {isRetryMode ? '0 XP' : '+20 XP'})
               </h2>
-              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Copy 1 gói chấm cho toàn bộ phiên, dán vào Claude chat rồi dán kết quả JSON lại để cập nhật sao và gợi ý diễn đạt Band 8.
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                Sao chép 1 gói chấm cho toàn bộ phiên, gửi Claude rồi dán kết quả lại để cập nhật sao và gợi ý diễn đạt Band 8.
               </p>
             </div>
             <GradingPanel
               packetInput={packetInput}
               sampleResponse={import.meta.env.DEV ? sampleClaude : undefined}
               skill="writing"
+              hidePrimaryVariant={true}
               onGraded={(payload) => void handleClaudeGraded(payload)}
             />
           </Card>
         )}
 
         {toastMsg && (
-          <div className="fixed bottom-4 right-4 z-50 max-w-sm">
+          <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
             <Toast title={toastMsg} tone="correct" onDismiss={() => setToastMsg(null)} />
           </div>
         )}
@@ -1166,572 +1642,872 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
   }
 
   // -------------------------------------------------------------------------
-  // Render: 2. Active Playing Screen
+  // Render 2: Active Playing Screen (Fold <= 80px on 375x667 & 390x844, 0 Mascot)
   // -------------------------------------------------------------------------
 
   const meta = getSprintMeta(sprintType);
+  const currentComboMult = getComboMultiplier(streakState.streak);
 
   return (
     <div
-      className="max-w-4xl mx-auto px-4 py-4 sm:px-6 space-y-4"
+      className="max-w-4xl mx-auto px-3 pt-1 pb-4 sm:px-6 sm:py-3 space-y-1.5 sm:space-y-3 overflow-x-clip"
       data-testid="w2-writing-sprints"
     >
-      {/* Top HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setPhase('select')}
-            aria-label="Thoát sprint"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <span className="font-bold text-sm sm:text-base truncate" style={{ color: 'var(--color-text)' }}>
-            {meta.title}
-          </span>
-          <Pill tone="neutral" size="sm" data-testid="w2-progress">
-            {roundIdx + 1}/{Math.max(1, totalRounds)}
-          </Pill>
-        </div>
-
-        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-mono tabular-nums">
-          <span
-            className="inline-flex items-center gap-1 font-bold"
-            style={{ color: timerColor }}
-            data-testid="w2-timer"
-          >
-            <Clock className="w-4 h-4" />
-            {formatSprintClock(remainingSec)}
-          </span>
-          {streakState.streak > 0 && (
-            <span
-              className="inline-flex items-center gap-1 font-bold"
-              style={{ color: 'var(--color-partial)' }}
+      {/* Thanh HUD thu gọn ≤ 24 px trên mobile để thẻ câu hỏi bắt đầu top ≤ 80 px (SR-42 / B5) */}
+      <div ref={hudRef} className="space-y-1" data-testid="w2-hud">
+        <div className="flex items-center justify-between gap-2 h-5 sm:h-11">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={() => setPhase('select')}
+              aria-label="Đổi bài luyện tốc độ"
             >
-              <Flame className="w-4 h-4" />
-              {streakState.streak}
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+            <span
+              className="font-bold text-xs sm:text-sm truncate"
+              style={{ color: 'var(--color-text)' }}
+            >
+              {meta.title}
             </span>
-          )}
-          <Pill tone="writing" size="sm">
-            +{liveXp} XP
-          </Pill>
+            <span
+              className="text-xs font-mono font-bold tabular-nums shrink-0"
+              style={{ color: 'var(--color-text-dim)' }}
+              data-testid="w2-progress"
+            >
+              {roundIdx + 1}/{Math.max(1, totalRounds)}
+            </span>
+            {isRetryMode && (
+              <span
+                className="text-xs font-semibold shrink-0"
+                style={{ color: 'var(--color-info)' }}
+                data-testid="w2-retry-indicator"
+              >
+                · Ôn lại (0 XP)
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono tabular-nums shrink-0">
+            <motion.span
+              animate={
+                timerTone === 'critical' && fx.allowE1Slide
+                  ? { scale: [1, 1.04, 1] }
+                  : { scale: 1 }
+              }
+              transition={
+                timerTone === 'critical' && fx.allowE1Slide
+                  ? { duration: 1, repeat: Infinity, ease: 'easeInOut' }
+                  : { duration: dur.instant }
+              }
+              className="inline-flex items-center gap-1 font-bold"
+              style={{ color: timerColor }}
+              data-testid="w2-timer"
+            >
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              {formatSprintClock(remainingSec)}
+            </motion.span>
+
+            {/* W2-09: Combo badge động (pop khi tăng, rơi mờ khi vỡ) */}
+            <div className="relative inline-flex items-center">
+              {streakState.streak > 0 && (
+                <motion.span
+                  ref={comboBadgeRef}
+                  key={`combo-${streakState.streak}-${comboBurstKey}`}
+                  initial={fx.allowE1Slide ? { scale: 1.3, opacity: 0.9 } : false}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={fx.allowE1Slide ? spring.bouncy : { duration: dur.instant }}
+                  className="inline-flex items-center gap-0.5 font-extrabold"
+                  style={{
+                    color:
+                      streakState.streak >= 5
+                        ? 'var(--color-wrong)'
+                        : streakState.streak >= 3
+                          ? 'var(--color-writing)'
+                          : 'var(--color-partial)',
+                  }}
+                  data-testid="w2-combo-badge"
+                >
+                  <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>×{streakState.streak}</span>
+                  {streakState.streak >= 3 && (
+                    <span className="hidden sm:inline text-xs">
+                      (×{currentComboMult.toFixed(1)})
+                    </span>
+                  )}
+                </motion.span>
+              )}
+
+              {brokenCombo && streakState.streak === 0 && (
+                <motion.span
+                  key={brokenCombo.key}
+                  initial={fx.allowE1Slide ? { y: 0, opacity: 0.95 } : { opacity: 0 }}
+                  animate={{ y: 12, opacity: 0 }}
+                  transition={{ duration: 0.3, ease: ease.out }}
+                  onAnimationComplete={() => setBrokenCombo(null)}
+                  className="inline-flex items-center gap-0.5 font-bold pointer-events-none"
+                  style={{ color: 'var(--color-text-faint)' }}
+                  data-testid="w2-combo-broken"
+                >
+                  ×{brokenCombo.count}
+                </motion.span>
+              )}
+            </div>
+
+            <span
+              ref={xpBadgeRef}
+              className="font-bold"
+              style={{ color: 'var(--color-writing)' }}
+              data-testid="w2-xp-counter"
+            >
+              +{liveSessionXp} XP
+            </span>
+          </div>
+        </div>
+
+        {/* Thanh tiến độ thời gian mỏng (scaleX transform-only) */}
+        <div
+          className="w-full h-1 rounded-full overflow-hidden"
+          style={{ backgroundColor: 'var(--color-surface-2)' }}
+          role="progressbar"
+          aria-valuenow={remainingSec}
+          aria-valuemin={0}
+          aria-valuemax={totalSec}
+          aria-label="Thời gian còn lại"
+        >
+          <div
+            className="h-full origin-left transition-transform duration-300"
+            style={{
+              transform: `scaleX(${timerRatio})`,
+              backgroundColor: timerColor,
+            }}
+          />
         </div>
       </div>
 
-      {/* Full-width Horizontal Timer Bar (transform scaleX only, changes at 25% & 10%) */}
-      <div
-        className="w-full h-1.5 rounded-full overflow-hidden"
-        style={{ backgroundColor: 'var(--color-surface-2)' }}
-        role="progressbar"
-        aria-valuenow={remainingSec}
-        aria-valuemin={0}
-        aria-valuemax={totalSec}
-        aria-label="Thời gian còn lại"
-      >
-        <div
-          className="h-full origin-left transition-transform duration-300"
-          style={{
-            transform: `scaleX(${timerRatio})`,
-            backgroundColor: timerColor,
-          }}
-        />
-      </div>
-
-      {/* Main Round Card */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`${sprintType}-${roundIdx}`}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-          transition={{ duration: dur.base, ease: ease.out }}
-          className="space-y-4"
-        >
-          {/* ================= 1. OVERVIEW SPRINT ================= */}
-          {sprintType === 'overview' && (
-            <>
-              {task1Loading || !activeTask1 ? (
-                <Skeleton className="h-64 w-full" />
-              ) : (
-                <>
-                  <Card padding="md" className="space-y-3">
+      {/* Thẻ câu hỏi chính (top <= 80px trên iPhone 375×667 & 390×844) */}
+      <div ref={questionCardRef} data-testid="w2-question-card">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${sprintType}-${roundIdx}`}
+            variants={fx.allowE1Slide ? questionSlideVariants : undefined}
+            initial={fx.allowE1Slide ? 'initial' : { opacity: 0 }}
+            animate={
+              roundOutcomeTone === 'correct' && fx.allowE1Slide
+                ? { opacity: 1, x: 0, scale: [1, 1.03, 1] }
+                : fx.allowE1Slide
+                  ? 'animate'
+                  : { opacity: 1 }
+            }
+            exit={fx.allowE1Slide ? 'exit' : { opacity: 0 }}
+            transition={{ duration: dur.fast, ease: ease.out }}
+            className="space-y-2.5 sm:space-y-4"
+          >
+            {/* ================= 1. TỔNG QUAN BIỂU ĐỒ (OVERVIEW SPRINT) ================= */}
+            {sprintType === 'overview' && (
+              <>
+                {task1Loading || !activeTask1 ? (
+                  <Skeleton className="h-56 w-full" />
+                ) : (
+                  <Card
+                    padding="sm"
+                    className="space-y-2.5 sm:p-5"
+                    style={{
+                      borderColor:
+                        roundOutcomeTone === 'wrong'
+                          ? 'var(--color-wrong)'
+                          : roundOutcomeTone === 'correct'
+                            ? 'var(--color-correct)'
+                            : 'var(--color-border)',
+                    }}
+                  >
                     <p
-                      className="text-sm leading-relaxed font-medium"
+                      className="text-sm sm:text-base leading-snug font-semibold"
                       style={{ color: 'var(--color-text)' }}
                     >
                       {activeTask1.prompt}
                     </p>
-                    <ChartRenderer visual={activeTask1} kind={activeTask1.kind} compact />
-                  </Card>
+                    <div className="max-h-[220px] sm:max-h-none overflow-y-auto">
+                      <ChartRenderer visual={activeTask1} kind={activeTask1.kind} compact />
+                    </div>
 
-                  <Card padding="md" className="space-y-3">
-                    <label
-                      htmlFor="w2-overview-input"
-                      className="text-xs font-bold uppercase tracking-wide block"
-                      style={{ color: 'var(--color-writing)' }}
-                    >
-                      Viết 1–2 câu Overview (xu hướng chung + điểm nổi bật, không số liệu chi tiết)
-                    </label>
-                    <textarea
-                      id="w2-overview-input"
-                      data-testid="w2-overview-input"
-                      value={overviewInput}
-                      onChange={(e) => setOverviewInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && roundStage === 'input') {
-                          e.preventDefault();
-                          handleSubmitWritten();
-                        }
-                      }}
-                      disabled={roundStage === 'review'}
-                      rows={3}
-                      placeholder="Overall, ..."
-                      className="w-full rounded-[var(--radius-sm)] border p-3 text-sm leading-relaxed resize-y"
-                      style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border)',
-                        color: 'var(--color-text)',
-                      }}
-                    />
+                    <div className="space-y-2 pt-1">
+                      <label
+                        htmlFor="w2-overview-input"
+                        className="text-xs font-bold block"
+                        style={{ color: 'var(--color-writing)' }}
+                      >
+                        Viết 1–2 câu tổng quan (xu hướng chung + điểm nổi bật, không số liệu chi tiết)
+                      </label>
+                      <textarea
+                        id="w2-overview-input"
+                        data-testid="w2-overview-input"
+                        value={overviewInput}
+                        onChange={(e) => setOverviewInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && roundStage === 'input') {
+                            e.preventDefault();
+                            handleSubmitWritten();
+                          }
+                        }}
+                        disabled={roundStage === 'review'}
+                        rows={2}
+                        placeholder="Overall, ..."
+                        className="w-full rounded-[var(--radius-sm)] border p-2.5 text-base sm:text-sm leading-snug resize-y"
+                        style={{
+                          backgroundColor: 'var(--color-surface-2)',
+                          borderColor: 'var(--color-border)',
+                          color: 'var(--color-text)',
+                        }}
+                      />
 
-                    {roundStage === 'input' ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
-                          Gợi ý: mở bằng &ldquo;Overall,&rdquo; hoặc &ldquo;In general,&rdquo;
-                        </span>
-                        <Button
-                          variant="primary"
-                          skill="writing"
-                          data-testid="w2-submit-btn"
-                          onClick={handleSubmitWritten}
-                        >
-                          Nộp & tự chấm
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-4 pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                        {/* Self-check Checklist */}
-                        <div className="space-y-2" data-testid="w2-selfcheck">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                              Tự chấm checklist
-                            </span>
-                            <StarReveal
-                              stars={currentOverviewScore.stars}
-                              label={`+${computeRoundXp(currentOverviewScore.stars)} XP`}
-                            />
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {OVERVIEW_CHECKLIST_META.map((item) => {
-                              const checked = overviewChecks[item.key];
-                              return (
-                                <label
-                                  key={item.key}
-                                  className="flex items-center gap-2.5 rounded-[var(--radius-sm)] border p-2.5 text-sm cursor-pointer"
-                                  style={{
-                                    backgroundColor: checked
-                                      ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
-                                      : 'var(--color-surface-2)',
-                                    borderColor: checked
-                                      ? 'var(--color-correct)'
-                                      : 'var(--color-border)',
-                                    color: 'var(--color-text)',
-                                    opacity: currentOverviewScore.canSelfCheck ? 1 : 0.5,
-                                  }}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    disabled={!currentOverviewScore.canSelfCheck || selfCheckConfirmed}
-                                    onChange={(e) => {
-                                      const next = { ...overviewChecks, [item.key]: e.target.checked };
-                                      setOverviewChecks(next);
-                                      const sc = scoreOverviewSelfCheck(overviewInput, next);
-                                      if (e.target.checked) {
-                                        playSfx('correct', { rate: 1 + sc.stars * 0.06 });
-                                      }
-                                    }}
-                                  />
-                                  <span>{item.labelVi}</span>
-                                </label>
-                              );
-                            })}
-                          </div>
-
-                          {currentOverviewScore.warningVi && (
-                            <div
-                              className="rounded-[var(--radius-sm)] border p-2.5 text-xs flex items-start gap-2"
-                              style={{
-                                backgroundColor:
-                                  'color-mix(in srgb, var(--color-partial) 12%, transparent)',
-                                borderColor: 'var(--color-partial)',
-                                color: 'var(--color-text)',
-                              }}
-                            >
-                              <AlertTriangle
-                                className="w-4 h-4 shrink-0 mt-0.5"
-                                style={{ color: 'var(--color-partial)' }}
-                              />
-                              <span>{currentOverviewScore.warningVi}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* W2-04 & PP-03: Lock self-check before revealing Band 8 model */}
-                        {!selfCheckConfirmed ? (
-                          <div
-                            className="rounded-[var(--radius-md)] border p-4 flex flex-wrap items-center justify-between gap-3"
-                            style={{
-                              backgroundColor: 'var(--color-surface-2)',
-                              borderColor: 'var(--color-border)',
-                            }}
+                      {roundStage === 'input' ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                            Gợi ý mở câu: &ldquo;Overall,&rdquo; hoặc &ldquo;In general,&rdquo;
+                          </span>
+                          <Button
+                            variant="primary"
+                            skill="writing"
+                            data-testid="w2-submit-btn"
+                            onClick={handleSubmitWritten}
                           >
-                            <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                              Tự đánh dấu checklist trước rồi xác nhận để khoá điểm tự chấm và mở Overview mẫu Band 8.
-                            </p>
-                            <Button
-                              variant="primary"
-                              skill="writing"
-                              data-testid="w2-confirm-selfcheck-btn"
-                              onClick={() => {
-                                setSelfCheckConfirmed(true);
-                                playSfx('tap');
-                              }}
-                            >
-                              Xác nhận tự chấm & xem mẫu
-                            </Button>
+                            Nộp & tự chấm
+                          </Button>
+                        </div>
+                      ) : (
+                        <div
+                          className="space-y-3.5 pt-2.5 border-t"
+                          style={{ borderColor: 'var(--color-border)' }}
+                        >
+                          {/* Danh mục tự chấm bằng role="switch" ≥ 44×44 (D3, D10) */}
+                          <div className="space-y-2" data-testid="w2-selfcheck">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                                Tự chấm 4 tiêu chí tổng quan
+                              </span>
+                              <StarReveal
+                                stars={currentOverviewScore.stars}
+                                label={
+                                  isRetryMode
+                                    ? '0 XP (ôn lại)'
+                                    : `+${computeRoundXp(currentOverviewScore.stars, streakState.streak)} XP`
+                                }
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {OVERVIEW_CHECKLIST_META.map((item) => {
+                                const checked = overviewChecks[item.key];
+                                const disabled =
+                                  !currentOverviewScore.canSelfCheck || selfCheckConfirmed;
+                                return (
+                                  <button
+                                    key={item.key}
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={checked}
+                                    disabled={disabled}
+                                    data-testid={`w2-check-${item.key}`}
+                                    onClick={() => {
+                                      const next = { ...overviewChecks, [item.key]: !checked };
+                                      setOverviewChecks(next);
+                                      if (!checked) playSfx('tap');
+                                    }}
+                                    className="min-h-[44px] w-full flex items-center gap-2.5 rounded-[var(--radius-sm)] border p-2.5 text-left text-xs sm:text-sm cursor-pointer disabled:opacity-55 disabled:cursor-default"
+                                    style={{
+                                      backgroundColor: checked
+                                        ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
+                                        : 'var(--color-surface-2)',
+                                      borderColor: checked
+                                        ? 'var(--color-correct)'
+                                        : 'var(--color-border)',
+                                      color: 'var(--color-text)',
+                                    }}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className="w-5 h-5 rounded-[var(--radius-sm)] border inline-flex items-center justify-center shrink-0"
+                                      style={{
+                                        backgroundColor: checked
+                                          ? 'var(--color-correct)'
+                                          : 'var(--color-surface)',
+                                        borderColor: checked
+                                          ? 'var(--color-correct)'
+                                          : 'var(--color-border-strong)',
+                                        color: 'var(--color-on-accent)',
+                                      }}
+                                    >
+                                      {checked && <Check className="w-3.5 h-3.5" />}
+                                    </span>
+                                    <span>{item.labelVi}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {currentOverviewScore.warningVi && (
+                              <div
+                                className="rounded-[var(--radius-sm)] border p-2.5 text-xs flex items-start gap-2"
+                                style={{
+                                  backgroundColor:
+                                    'color-mix(in srgb, var(--color-partial) 12%, transparent)',
+                                  borderColor: 'var(--color-partial)',
+                                  color: 'var(--color-text)',
+                                }}
+                              >
+                                <AlertTriangle
+                                  className="w-4 h-4 shrink-0 mt-0.5"
+                                  style={{ color: 'var(--color-partial)' }}
+                                />
+                                <span>{currentOverviewScore.warningVi}</span>
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <>
-                            {/* Band 8 Model Overviews + Clickable Key Phrases */}
+
+                          {/* W2-04: Khoá tự chấm trước khi mở mẫu Band 8 */}
+                          {!selfCheckConfirmed ? (
                             <div
-                              data-testid="w2-overview-model"
-                              className="rounded-[var(--radius-md)] border p-3.5 space-y-2.5"
+                              className="rounded-[var(--radius-md)] border p-3.5 flex flex-wrap items-center justify-between gap-3"
                               style={{
                                 backgroundColor: 'var(--color-surface-2)',
                                 borderColor: 'var(--color-border)',
                               }}
                             >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span
-                                  className="text-xs font-bold uppercase tracking-wide"
-                                  style={{ color: 'var(--color-writing)' }}
-                                >
-                                  Overview mẫu Band 8 (bấm cụm highlight để lưu SRS)
-                                </span>
-                                <div className="flex items-center gap-1">
-                                  {activeTask1.overviewModels.map((_, idx) => (
-                                    <button
-                                      key={idx}
-                                      type="button"
-                                      onClick={() => setActiveModelIdx(idx)}
-                                      className="min-h-[44px] px-3 py-1 rounded text-xs font-mono border cursor-pointer"
-                                      style={{
-                                        backgroundColor:
-                                          activeModelIdx === idx
-                                            ? 'var(--color-writing)'
-                                            : 'var(--color-surface)',
-                                        borderColor: 'var(--color-border)',
-                                        color:
-                                          activeModelIdx === idx
-                                            ? 'var(--color-on-accent, var(--color-surface))'
-                                            : 'var(--color-text-dim)',
-                                      }}
-                                    >
-                                      Mẫu {idx + 1}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
-                                {splitByKeyPhrases(
-                                  activeTask1.overviewModels[activeModelIdx] ??
-                                    activeTask1.overviewModels[0] ??
-                                    '',
-                                  activeTask1.overviewKeyPhrases ?? ['Overall,', 'In general,', 'while', 'whereas'],
-                                ).map((seg, sIdx) =>
-                                  seg.isKeyPhrase && seg.phrase ? (
-                                    <button
-                                      key={sIdx}
-                                      type="button"
-                                      onClick={() => void handleAddPhraseToSrs(seg.phrase!)}
-                                      title="Bấm để thêm cụm này vào SRS"
-                                      className="inline px-1.5 py-0.5 mx-0.5 rounded font-semibold underline decoration-dotted cursor-pointer"
-                                      style={{
-                                        backgroundColor: savedPhrases.has(seg.phrase)
-                                          ? 'color-mix(in srgb, var(--color-correct) 22%, transparent)'
-                                          : 'color-mix(in srgb, var(--color-writing) 18%, transparent)',
-                                        color: 'var(--color-text)',
-                                      }}
-                                    >
-                                      {seg.text}
-                                    </button>
-                                  ) : (
-                                    <React.Fragment key={sIdx}>{seg.text}</React.Fragment>
-                                  ),
-                                )}
+                              <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                                Tự đánh dấu checklist trước rồi xác nhận để khoá điểm và mở câu tổng quan mẫu Band 8.
                               </p>
-                            </div>
-
-                            <div className="flex justify-end">
                               <Button
                                 variant="primary"
                                 skill="writing"
-                                data-testid="w2-next-btn"
-                                onClick={handleNextRound}
+                                data-testid="w2-confirm-selfcheck-btn"
+                                onClick={handleConfirmSelfCheck}
                               >
-                                {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Biểu đồ tiếp theo'}
-                                <ArrowRight className="w-4 h-4 ml-1.5" />
+                                Xác nhận tự chấm & xem mẫu
                               </Button>
                             </div>
-                          </>
-                        )}
-                      </div>
-                    )}
+                          ) : (
+                            <>
+                              <div
+                                data-testid="w2-overview-model"
+                                className="rounded-[var(--radius-md)] border p-3.5 space-y-2.5"
+                                style={{
+                                  backgroundColor: 'var(--color-surface-2)',
+                                  borderColor: 'var(--color-border)',
+                                }}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span
+                                    className="text-xs font-bold uppercase tracking-wide"
+                                    style={{ color: 'var(--color-writing)' }}
+                                  >
+                                    Câu tổng quan mẫu Band 8 (bấm cụm tô màu để lưu sổ ôn)
+                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    {activeTask1.overviewModels.map((_, idx) => (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        onClick={() => setActiveModelIdx(idx)}
+                                        className="min-h-[44px] px-3 py-1 rounded text-xs font-mono border cursor-pointer"
+                                        style={{
+                                          backgroundColor:
+                                            activeModelIdx === idx
+                                              ? 'var(--color-writing)'
+                                              : 'var(--color-surface)',
+                                          borderColor: 'var(--color-border)',
+                                          color:
+                                            activeModelIdx === idx
+                                              ? 'var(--color-on-accent)'
+                                              : 'var(--color-text-dim)',
+                                        }}
+                                      >
+                                        Mẫu {idx + 1}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                                  {splitByKeyPhrases(
+                                    activeTask1.overviewModels[activeModelIdx] ??
+                                      activeTask1.overviewModels[0] ??
+                                      '',
+                                    activeTask1.overviewKeyPhrases ?? [
+                                      'Overall,',
+                                      'In general,',
+                                      'while',
+                                      'whereas',
+                                    ],
+                                  ).map((seg, sIdx) =>
+                                    seg.isKeyPhrase && seg.phrase ? (
+                                      <button
+                                        key={sIdx}
+                                        type="button"
+                                        onClick={() => void handleAddPhraseToSrs(seg.phrase!)}
+                                        title="Bấm để thêm cụm này vào sổ ôn"
+                                        className="inline px-1.5 py-0.5 mx-0.5 rounded font-semibold underline decoration-dotted cursor-pointer"
+                                        style={{
+                                          backgroundColor: savedPhrases.has(seg.phrase)
+                                            ? 'color-mix(in srgb, var(--color-correct) 22%, transparent)'
+                                            : 'color-mix(in srgb, var(--color-writing) 18%, transparent)',
+                                          color: 'var(--color-text)',
+                                        }}
+                                      >
+                                        {seg.text}
+                                      </button>
+                                    ) : (
+                                      <React.Fragment key={sIdx}>{seg.text}</React.Fragment>
+                                    ),
+                                  )}
+                                </p>
+
+                                <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                                  <strong style={{ color: 'var(--color-text)' }}>Lần sau để ý:</strong>{' '}
+                                  {buildNextTimeTipVi('overview', {
+                                    hasSpecificNumbers:
+                                      currentOverviewScore.specificNumbers.length > 0,
+                                  })}
+                                </p>
+                              </div>
+
+                              <div className="flex justify-end">
+                                <Button
+                                  variant="primary"
+                                  skill="writing"
+                                  data-testid="w2-next-btn"
+                                  onClick={handleNextRound}
+                                >
+                                  {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Biểu đồ tiếp theo'}
+                                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                                </Button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </Card>
-                </>
-              )}
-            </>
-          )}
+                )}
+              </>
+            )}
 
-          {/* ================= 2. IDEA SPRINT ================= */}
-          {sprintType === 'idea' && currentIdeaPrompt && (
-            <Card padding="md" className="space-y-4">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Pill tone="writing" size="sm">
-                    {currentIdeaPrompt.essayType}
-                  </Pill>
-                  <Pill tone="neutral" size="sm">
-                    {currentIdeaPrompt.topic}
-                  </Pill>
+            {/* ================= 2. LẬP DÀN Ý NHANH (IDEA SPRINT) ================= */}
+            {sprintType === 'idea' && currentIdeaPrompt && (
+              <Card
+                padding="sm"
+                className="space-y-3 sm:p-5"
+                style={{
+                  borderColor:
+                    roundOutcomeTone === 'wrong'
+                      ? 'var(--color-wrong)'
+                      : roundOutcomeTone === 'correct'
+                        ? 'var(--color-correct)'
+                        : 'var(--color-border)',
+                }}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Pill tone="writing" size="sm">
+                      {ESSAY_TYPE_LABELS_VI[currentIdeaPrompt.essayType]}
+                    </Pill>
+                    <Pill tone="neutral" size="sm">
+                      {formatTopicVi(currentIdeaPrompt.topic)}
+                    </Pill>
+                  </div>
+                  <p
+                    className="text-sm sm:text-base font-semibold leading-snug"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    {currentIdeaPrompt.prompt}
+                  </p>
                 </div>
-                <p
-                  className="text-sm sm:text-base font-semibold leading-relaxed"
-                  style={{ color: 'var(--color-text)' }}
-                >
-                  {currentIdeaPrompt.prompt}
-                </p>
-              </div>
 
-              {/* 4-Box Outline */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  {
-                    key: 'stance' as const,
-                    label: '1. Quan điểm rõ (1 câu)',
-                    placeholder: 'While I agree that..., I believe...',
-                    testId: 'w2-idea-stance',
-                  },
-                  {
-                    key: 'main1' as const,
-                    label: '2. Ý chính 1 + 1 câu phát triển',
-                    placeholder: 'Main point 1 -> reason / consequence...',
-                    testId: 'w2-idea-main1',
-                  },
-                  {
-                    key: 'main2' as const,
-                    label: '3. Ý chính 2 + 1 câu phát triển',
-                    placeholder: 'Main point 2 -> reason / consequence...',
-                    testId: 'w2-idea-main2',
-                  },
-                  {
-                    key: 'example' as const,
-                    label: '4. Ví dụ cụ thể',
-                    placeholder: 'For instance, in urban state schools...',
-                    testId: 'w2-idea-example',
-                  },
-                ].map((field) => (
-                  <div key={field.key} className="space-y-1">
-                    <label
-                      htmlFor={field.testId}
-                      className="text-xs font-bold block"
-                      style={{ color: 'var(--color-text-dim)' }}
+                {/* Khung 4 ô lập ý gọn cho màn hình iPhone */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    {
+                      key: 'stance' as const,
+                      label: '1. Quan điểm rõ (1 câu)',
+                      placeholder: 'While I agree that..., I believe...',
+                      testId: 'w2-idea-stance',
+                    },
+                    {
+                      key: 'main1' as const,
+                      label: '2. Ý chính 1 + giải thích',
+                      placeholder: 'Main point 1 -> reason / consequence...',
+                      testId: 'w2-idea-main1',
+                    },
+                    {
+                      key: 'main2' as const,
+                      label: '3. Ý chính 2 + giải thích',
+                      placeholder: 'Main point 2 -> reason / consequence...',
+                      testId: 'w2-idea-main2',
+                    },
+                    {
+                      key: 'example' as const,
+                      label: '4. Ví dụ cụ thể',
+                      placeholder: 'For instance, in urban state schools...',
+                      testId: 'w2-idea-example',
+                    },
+                  ].map((field) => (
+                    <div key={field.key} className="space-y-1">
+                      <label
+                        htmlFor={field.testId}
+                        className="text-xs font-bold block"
+                        style={{ color: 'var(--color-text-dim)' }}
+                      >
+                        {field.label}
+                      </label>
+                      <textarea
+                        id={field.testId}
+                        data-testid={field.testId}
+                        value={ideaOutline[field.key]}
+                        disabled={roundStage === 'review'}
+                        onChange={(e) =>
+                          setIdeaOutline((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        rows={2}
+                        placeholder={field.placeholder}
+                        className="w-full rounded-[var(--radius-sm)] border p-2 text-base sm:text-sm resize-y"
+                        style={{
+                          backgroundColor: 'var(--color-surface-2)',
+                          borderColor: 'var(--color-border)',
+                          color: 'var(--color-text)',
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {roundStage === 'input' ? (
+                  <div className="flex justify-end">
+                    <Button
+                      variant="primary"
+                      skill="writing"
+                      data-testid="w2-submit-btn"
+                      onClick={handleSubmitWritten}
                     >
-                      {field.label}
-                    </label>
-                    <textarea
-                      id={field.testId}
-                      data-testid={field.testId}
-                      value={ideaOutline[field.key]}
-                      disabled={roundStage === 'review'}
-                      onChange={(e) =>
-                        setIdeaOutline((prev) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                      rows={2}
-                      placeholder={field.placeholder}
-                      className="w-full rounded-[var(--radius-sm)] border p-2.5 text-sm resize-y"
+                      Nộp khung lập ý
+                    </Button>
+                  </div>
+                ) : (
+                  <div
+                    className="space-y-3.5 pt-2.5 border-t"
+                    style={{ borderColor: 'var(--color-border)' }}
+                  >
+                    <div
+                      className="rounded-[var(--radius-sm)] border p-3 space-y-1"
                       style={{
                         backgroundColor: 'var(--color-surface-2)',
                         borderColor: 'var(--color-border)',
-                        color: 'var(--color-text)',
                       }}
-                    />
-                  </div>
-                ))}
-              </div>
+                    >
+                      <div className="text-xs font-bold" style={{ color: 'var(--color-info)' }}>
+                        Các vế bắt buộc phải trả lời:
+                      </div>
+                      <ul className="text-xs space-y-1 list-disc pl-4" style={{ color: 'var(--color-text-dim)' }}>
+                        {currentIdeaPrompt.partsToAddress.map((part, idx) => (
+                          <li key={idx}>{part}</li>
+                        ))}
+                      </ul>
+                    </div>
 
-              {roundStage === 'input' ? (
-                <div className="flex justify-end">
-                  <Button
-                    variant="primary"
-                    skill="writing"
-                    data-testid="w2-submit-btn"
-                    onClick={handleSubmitWritten}
+                    {/* Tự chấm 5 tiêu chí bằng role="switch" ≥ 44×44 (D3, D10) */}
+                    <div className="space-y-2" data-testid="w2-selfcheck">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                          Tự chấm 5 tiêu chí lập ý
+                        </span>
+                        <StarReveal
+                          stars={currentIdeaScore.stars}
+                          label={
+                            isRetryMode
+                              ? '0 XP (ôn lại)'
+                              : `+${computeRoundXp(currentIdeaScore.stars, streakState.streak)} XP`
+                          }
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {IDEA_CHECKLIST_META.map((item) => {
+                          const checked = ideaChecks[item.key];
+                          const disabled = !currentIdeaScore.canSelfCheck || selfCheckConfirmed;
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              role="switch"
+                              aria-checked={checked}
+                              disabled={disabled}
+                              data-testid={`w2-check-${item.key}`}
+                              onClick={() => {
+                                const next = { ...ideaChecks, [item.key]: !checked };
+                                setIdeaChecks(next);
+                                if (!checked) playSfx('tap');
+                              }}
+                              className="min-h-[44px] w-full flex items-center gap-2.5 rounded-[var(--radius-sm)] border p-2.5 text-left text-xs sm:text-sm cursor-pointer disabled:opacity-55 disabled:cursor-default"
+                              style={{
+                                backgroundColor: checked
+                                  ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
+                                  : 'var(--color-surface-2)',
+                                borderColor: checked
+                                  ? 'var(--color-correct)'
+                                  : 'var(--color-border)',
+                                color: 'var(--color-text)',
+                              }}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-5 h-5 rounded-[var(--radius-sm)] border inline-flex items-center justify-center shrink-0"
+                                style={{
+                                  backgroundColor: checked
+                                    ? 'var(--color-correct)'
+                                    : 'var(--color-surface)',
+                                  borderColor: checked
+                                    ? 'var(--color-correct)'
+                                    : 'var(--color-border-strong)',
+                                  color: 'var(--color-on-accent)',
+                                }}
+                              >
+                                {checked && <Check className="w-3.5 h-3.5" />}
+                              </span>
+                              <span>{item.labelVi}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {currentIdeaScore.warningVi && (
+                        <div
+                          className="rounded-[var(--radius-sm)] border p-2.5 text-xs"
+                          style={{
+                            backgroundColor:
+                              'color-mix(in srgb, var(--color-partial) 12%, transparent)',
+                            borderColor: 'var(--color-partial)',
+                            color: 'var(--color-text)',
+                          }}
+                        >
+                          {currentIdeaScore.warningVi}
+                        </div>
+                      )}
+                    </div>
+
+                    {!selfCheckConfirmed ? (
+                      <div
+                        className="rounded-[var(--radius-md)] border p-3.5 flex flex-wrap items-center justify-between gap-3"
+                        style={{
+                          backgroundColor: 'var(--color-surface-2)',
+                          borderColor: 'var(--color-border)',
+                        }}
+                      >
+                        <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                          Tự đánh dấu checklist 5 tiêu chí trước rồi xác nhận để khoá điểm và xem Kho ý mẫu Band 8.
+                        </p>
+                        <Button
+                          variant="primary"
+                          skill="writing"
+                          data-testid="w2-confirm-selfcheck-btn"
+                          onClick={handleConfirmSelfCheck}
+                        >
+                          Xác nhận tự chấm & xem kho ý mẫu
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-2" data-testid="w2-idea-model">
+                          <div className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--color-writing)' }}>
+                            Kho ý mẫu Band 8 (xếp ý gần với bạn lên đầu)
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            {rankedIdeaBank.slice(0, 6).map(({ item, matchedKeywords }, i) => (
+                              <div
+                                key={i}
+                                className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
+                                style={{
+                                  backgroundColor: 'var(--color-surface-2)',
+                                  borderColor:
+                                    matchedKeywords.length > 0
+                                      ? 'var(--color-writing)'
+                                      : 'var(--color-border)',
+                                }}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <Pill tone={item.side === 'for' ? 'correct' : 'info'} size="sm">
+                                    {IDEA_SIDE_LABELS_VI[item.side] ?? item.side}
+                                  </Pill>
+                                  {matchedKeywords.length > 0 && (
+                                    <span
+                                      className="text-xs font-mono"
+                                      style={{ color: 'var(--color-writing)' }}
+                                    >
+                                      Khớp: {matchedKeywords.slice(0, 3).join(', ')}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
+                                  {item.idea}
+                                </p>
+                                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                                  {item.develop}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                          <p className="text-xs leading-relaxed pt-1" style={{ color: 'var(--color-text-dim)' }}>
+                            <strong style={{ color: 'var(--color-text)' }}>Lần sau để ý:</strong>{' '}
+                            {buildNextTimeTipVi('idea')}
+                          </p>
+                        </div>
+
+                        <div className="flex justify-end">
+                          <Button
+                            variant="primary"
+                            skill="writing"
+                            data-testid="w2-next-btn"
+                            onClick={handleNextRound}
+                          >
+                            {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Đề tiếp theo'}
+                            <ArrowRight className="w-4 h-4 ml-1.5" />
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {/* ================= 3. CÂU LUẬN ĐIỂM 60S (THESIS SPRINT) ================= */}
+            {sprintType === 'thesis' && currentThesisPrompt && (
+              <Card
+                padding="sm"
+                className="space-y-3 sm:p-5"
+                style={{
+                  borderColor:
+                    roundOutcomeTone === 'wrong'
+                      ? 'var(--color-wrong)'
+                      : roundOutcomeTone === 'correct'
+                        ? 'var(--color-correct)'
+                        : 'var(--color-border)',
+                }}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill tone="writing" size="sm">
+                      {ESSAY_TYPE_LABELS_VI[currentThesisPrompt.essayType]}
+                    </Pill>
+                    <Pill tone="neutral" size="sm">
+                      {formatTopicVi(currentThesisPrompt.topic)}
+                    </Pill>
+                  </div>
+                  <p
+                    className="text-sm sm:text-base font-semibold leading-snug"
+                    style={{ color: 'var(--color-text)' }}
                   >
-                    Nộp khung lập ý
-                  </Button>
+                    {currentThesisPrompt.prompt}
+                  </p>
                 </div>
-              ) : (
-                <div className="space-y-4 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                  {/* Parts to Address Reminder */}
-                  <div
-                    className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="w2-thesis-input"
+                    className="text-xs font-bold block"
+                    style={{ color: 'var(--color-text-dim)' }}
+                  >
+                    Viết câu luận điểm (15–45 từ, rõ lập trường, không sáo rỗng)
+                  </label>
+                  <textarea
+                    id="w2-thesis-input"
+                    data-testid="w2-thesis-input"
+                    value={thesisInput}
+                    disabled={roundStage === 'review'}
+                    onChange={(e) => setThesisInput(e.target.value)}
+                    rows={3}
+                    placeholder="While I acknowledge that..., I contend that..."
+                    className="w-full rounded-[var(--radius-sm)] border p-3 text-base sm:text-sm resize-y"
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
                       borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
                     }}
-                  >
-                    <div className="text-xs font-bold" style={{ color: 'var(--color-info)' }}>
-                      Các phần bắt buộc phải trả lời (partsToAddress):
-                    </div>
-                    <ul className="text-xs space-y-1 list-disc pl-4" style={{ color: 'var(--color-text-dim)' }}>
-                      {currentIdeaPrompt.partsToAddress.map((part, idx) => (
-                        <li key={idx}>{part}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  />
+                </div>
 
-                  {/* 5-item Checklist */}
-                  <div className="space-y-2" data-testid="w2-selfcheck">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                        Tự chấm 5 tiêu chí lập ý
-                      </span>
+                {roundStage === 'input' ? (
+                  <div className="flex justify-end">
+                    <Button
+                      variant="primary"
+                      skill="writing"
+                      data-testid="w2-submit-btn"
+                      onClick={handleSubmitWritten}
+                    >
+                      Chấm tức thì
+                    </Button>
+                  </div>
+                ) : (
+                  currentThesisScore && (
+                    <div
+                      className="space-y-3 pt-2.5 border-t"
+                      style={{ borderColor: 'var(--color-border)' }}
+                      data-testid="w2-feedback-panel"
+                    >
                       <StarReveal
-                        stars={currentIdeaScore.stars}
-                        label={`+${computeRoundXp(currentIdeaScore.stars)} XP`}
+                        stars={currentThesisScore.stars}
+                        label={`${currentThesisScore.wordCount} từ · ${
+                          isRetryMode ? '0 XP' : `+${currentRoundXp} XP`
+                        }`}
                       />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {IDEA_CHECKLIST_META.map((item) => {
-                        const checked = ideaChecks[item.key];
-                        return (
-                          <label
-                            key={item.key}
-                            className="flex items-center gap-2.5 rounded-[var(--radius-sm)] border p-2.5 text-sm cursor-pointer"
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        {[
+                          { ok: currentThesisScore.checks.goodLength, label: 'Độ dài 12–55 từ' },
+                          { ok: currentThesisScore.checks.clearStance, label: 'Lập trường rõ' },
+                          { ok: currentThesisScore.checks.onTopic, label: 'Bám đề bài' },
+                          { ok: currentThesisScore.checks.noCliche, label: 'Không sáo rỗng' },
+                        ].map((chk) => (
+                          <div
+                            key={chk.label}
+                            className="rounded-[var(--radius-sm)] border p-2 flex items-center gap-1.5"
                             style={{
-                              backgroundColor: checked
-                                ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
-                                : 'var(--color-surface-2)',
-                              borderColor: checked
-                                ? 'var(--color-correct)'
-                                : 'var(--color-border)',
+                              borderColor: chk.ok ? 'var(--color-correct)' : 'var(--color-wrong)',
+                              backgroundColor: chk.ok
+                                ? 'color-mix(in srgb, var(--color-correct) 10%, transparent)'
+                                : 'color-mix(in srgb, var(--color-wrong) 10%, transparent)',
                               color: 'var(--color-text)',
-                              opacity: currentIdeaScore.canSelfCheck ? 1 : 0.5,
                             }}
                           >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={!currentIdeaScore.canSelfCheck || selfCheckConfirmed}
-                              onChange={(e) => {
-                                const next = { ...ideaChecks, [item.key]: e.target.checked };
-                                setIdeaChecks(next);
-                                const sc = scoreIdeaSelfCheck(ideaOutline, next);
-                                if (e.target.checked) {
-                                  playSfx('correct', { rate: 1 + sc.stars * 0.06 });
-                                }
-                              }}
+                            <CheckCircle2
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: chk.ok ? 'var(--color-correct)' : 'var(--color-wrong)' }}
                             />
-                            <span>{item.labelVi}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                    {currentIdeaScore.warningVi && (
-                      <div
-                        className="rounded-[var(--radius-sm)] border p-2.5 text-xs"
-                        style={{
-                          backgroundColor: 'color-mix(in srgb, var(--color-partial) 12%, transparent)',
-                          borderColor: 'var(--color-partial)',
-                          color: 'var(--color-text)',
-                        }}
-                      >
-                        {currentIdeaScore.warningVi}
+                            <span>{chk.label}</span>
+                          </div>
+                        ))}
                       </div>
-                    )}
-                  </div>
 
-                  {/* W2-04 & PP-03: Lock self-check before revealing Band 8 Idea Bank */}
-                  {!selfCheckConfirmed ? (
-                    <div
-                      className="rounded-[var(--radius-md)] border p-4 flex flex-wrap items-center justify-between gap-3"
-                      style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border)',
-                      }}
-                    >
-                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                        Tự đánh dấu checklist 5 tiêu chí trước rồi xác nhận để khoá điểm tự chấm và xem Kho ý mẫu Band 8.
+                      <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                        {currentThesisScore.tipVi}
                       </p>
-                      <Button
-                        variant="primary"
-                        skill="writing"
-                        data-testid="w2-confirm-selfcheck-btn"
-                        onClick={() => {
-                          setSelfCheckConfirmed(true);
-                          playSfx('tap');
+
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                        <strong style={{ color: 'var(--color-text)' }}>Lần sau để ý:</strong>{' '}
+                        {buildNextTimeTipVi('thesis', { thesisChecks: currentThesisScore.checks })}
+                      </p>
+
+                      <div
+                        className="rounded-[var(--radius-sm)] border p-3 space-y-1"
+                        style={{
+                          backgroundColor: 'var(--color-surface-2)',
+                          borderColor: 'var(--color-border)',
                         }}
                       >
-                        Xác nhận tự chấm & xem kho ý mẫu
-                      </Button>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Ranked ideaBank */}
-                      <div className="space-y-2" data-testid="w2-idea-model">
-                        <div className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--color-writing)' }}>
-                          Kho ý mẫu Band 8 (xếp ý gần với bạn lên đầu)
+                        <div className="text-xs font-bold" style={{ color: 'var(--color-writing)' }}>
+                          Câu luận điểm mẫu Band 8:
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                          {rankedIdeaBank.slice(0, 6).map(({ item, matchedKeywords }, i) => (
-                            <div
-                              key={i}
-                              className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
-                              style={{
-                                backgroundColor: 'var(--color-surface-2)',
-                                borderColor:
-                                  matchedKeywords.length > 0
-                                    ? 'var(--color-writing)'
-                                    : 'var(--color-border)',
-                              }}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <Pill tone={item.side === 'for' ? 'correct' : 'info'} size="sm">
-                                  {item.side}
-                                </Pill>
-                                {matchedKeywords.length > 0 && (
-                                  <span
-                                    className="text-xs font-mono"
-                                    style={{ color: 'var(--color-writing)' }}
-                                  >
-                                    Khớp: {matchedKeywords.slice(0, 3).join(', ')}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
-                                {item.idea}
-                              </p>
-                              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                                {item.develop}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
+                        <p className="text-sm italic" style={{ color: 'var(--color-text)' }}>
+                          &ldquo;{currentThesisScore.modelThesis}&rdquo;
+                        </p>
                       </div>
 
                       <div className="flex justify-end">
@@ -1745,117 +2521,140 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
                           <ArrowRight className="w-4 h-4 ml-1.5" />
                         </Button>
                       </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
+                    </div>
+                  )
+                )}
+              </Card>
+            )}
 
-          {/* ================= 3. THESIS SPRINT ================= */}
-          {sprintType === 'thesis' && currentThesisPrompt && (
-            <Card padding="md" className="space-y-4">
-              <div className="space-y-2">
-                <Pill tone="writing" size="sm">
-                  {currentThesisPrompt.essayType} · {currentThesisPrompt.topic}
-                </Pill>
-                <p className="text-sm sm:text-base font-semibold leading-relaxed" style={{ color: 'var(--color-text)' }}>
-                  {currentThesisPrompt.prompt}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="w2-thesis-input"
-                  className="text-xs font-bold block"
-                  style={{ color: 'var(--color-text-dim)' }}
-                >
-                  Viết câu luận điểm (15–45 từ, rõ lập trường, không sáo rỗng)
-                </label>
-                <textarea
-                  id="w2-thesis-input"
-                  data-testid="w2-thesis-input"
-                  value={thesisInput}
-                  disabled={roundStage === 'review'}
-                  onChange={(e) => setThesisInput(e.target.value)}
-                  rows={3}
-                  placeholder="While I acknowledge that..., I contend that..."
-                  className="w-full rounded-[var(--radius-sm)] border p-3 text-sm resize-y"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                />
-              </div>
-
-              {roundStage === 'input' ? (
-                <div className="flex justify-end">
-                  <Button
-                    variant="primary"
-                    skill="writing"
-                    data-testid="w2-submit-btn"
-                    onClick={handleSubmitWritten}
+            {/* ================= 4. SỬA CỤM SÁO RỖNG (CLICHÉ SURGERY) ================= */}
+            {sprintType === 'cliche' && currentClicheDrill && (
+              <Card
+                padding="sm"
+                className="space-y-3 sm:p-5"
+                style={{
+                  borderColor:
+                    roundOutcomeTone === 'wrong'
+                      ? 'var(--color-wrong)'
+                      : roundOutcomeTone === 'correct'
+                        ? 'var(--color-correct)'
+                        : 'var(--color-border)',
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Pill tone="wrong" size="sm">
+                    Cụm sáo rỗng ·{' '}
+                    {CLICHE_CATEGORY_LABELS_VI[currentClicheDrill.entry.category] ??
+                      currentClicheDrill.entry.category}
+                  </Pill>
+                  <p
+                    className="text-[17px] sm:text-base leading-snug font-medium"
+                    style={{ color: 'var(--color-text)' }}
                   >
-                    Chấm tức thì
-                  </Button>
-                </div>
-              ) : (
-                currentThesisScore && (
-                  <div className="space-y-3 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <StarReveal
-                        stars={currentThesisScore.stars}
-                        label={`${currentThesisScore.wordCount} từ · +${computeRoundXp(currentThesisScore.stars)} XP`}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                      {[
-                        { ok: currentThesisScore.checks.goodLength, label: 'Độ dài 12–55 từ' },
-                        { ok: currentThesisScore.checks.clearStance, label: 'Lập trường rõ' },
-                        { ok: currentThesisScore.checks.onTopic, label: 'Bám đề bài' },
-                        { ok: currentThesisScore.checks.noCliche, label: 'Không sáo rỗng' },
-                      ].map((chk) => (
-                        <div
-                          key={chk.label}
-                          className="rounded-[var(--radius-sm)] border p-2 flex items-center gap-1.5"
-                          style={{
-                            borderColor: chk.ok ? 'var(--color-correct)' : 'var(--color-wrong)',
-                            backgroundColor: chk.ok
-                              ? 'color-mix(in srgb, var(--color-correct) 10%, transparent)'
-                              : 'color-mix(in srgb, var(--color-wrong) 10%, transparent)',
-                            color: 'var(--color-text)',
-                          }}
-                        >
-                          <CheckCircle2
-                            className="w-3.5 h-3.5 shrink-0"
-                            style={{ color: chk.ok ? 'var(--color-correct)' : 'var(--color-wrong)' }}
-                          />
-                          <span>{chk.label}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                      {currentThesisScore.tipVi}
-                    </p>
-
-                    <div
-                      className="rounded-[var(--radius-sm)] border p-3 space-y-1"
+                    {currentClicheDrill.sentenceBefore}
+                    <mark
+                      className="px-1.5 py-0.5 rounded font-semibold"
                       style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border)',
+                        backgroundColor: 'color-mix(in srgb, var(--color-wrong) 18%, transparent)',
+                        color: 'var(--color-wrong)',
                       }}
                     >
-                      <div className="text-xs font-bold" style={{ color: 'var(--color-writing)' }}>
-                        Thesis mẫu Band 8:
-                      </div>
-                      <p className="text-sm italic" style={{ color: 'var(--color-text)' }}>
-                        &ldquo;{currentThesisScore.modelThesis}&rdquo;
-                      </p>
-                    </div>
+                      {currentClicheDrill.entry.phrase}
+                    </mark>
+                    {currentClicheDrill.sentenceAfter}
+                  </p>
+                  <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                    Chọn cụm học thuật chuẩn Band 8 thay thế phần tô đỏ:
+                  </p>
+                </div>
 
+                <div className="grid grid-cols-1 gap-2">
+                  {currentClicheDrill.options.map((opt, idx) => {
+                    const isSelected = selectedChoiceIdx === idx;
+                    const isCorrect = idx === currentClicheDrill.correctIndex;
+                    const showResult = roundStage === 'review';
+                    let borderColor = 'var(--color-border)';
+                    let bg = 'var(--color-surface-2)';
+                    if (showResult && isCorrect) {
+                      borderColor = 'var(--color-correct)';
+                      bg = 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))';
+                    } else if (showResult && isSelected && !isCorrect) {
+                      borderColor = 'var(--color-wrong)';
+                      bg = 'color-mix(in srgb, var(--color-wrong) 14%, var(--color-surface))';
+                    }
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        data-testid={`w2-choice-${idx}`}
+                        data-result={
+                          showResult
+                            ? isCorrect
+                              ? 'correct'
+                              : isSelected
+                                ? 'wrong'
+                                : undefined
+                            : undefined
+                        }
+                        disabled={showResult}
+                        onClick={() => handleSelectChoice(idx)}
+                        className="design-choice min-h-[48px] text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug cursor-pointer disabled:cursor-default"
+                        style={{
+                          backgroundColor: bg,
+                          borderColor,
+                          borderStyle: showResult && isCorrect && !isSelected ? 'dashed' : 'solid',
+                          borderWidth: showResult && (isCorrect || isSelected) ? '2px' : '1px',
+                          color: 'var(--color-text)',
+                        }}
+                      >
+                        <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
+                          {String.fromCharCode(65 + idx)}.
+                        </span>
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {roundStage === 'review' && (
+                  <div
+                    className="space-y-2.5 pt-2.5 border-t"
+                    style={{ borderColor: 'var(--color-border)' }}
+                    data-testid="w2-feedback-panel"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StarReveal
+                        stars={currentClicheScore?.stars ?? 0}
+                        label={isRetryMode ? '0 XP (ôn lại)' : `+${currentRoundXp} XP`}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={savedPhrases.has(currentClicheDrill.correctReplacement)}
+                        onClick={() =>
+                          void handleAddPhraseToSrs(
+                            currentClicheDrill.correctReplacement,
+                            currentClicheDrill.entry.phrase,
+                          )
+                        }
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        {savedPhrases.has(currentClicheDrill.correctReplacement)
+                          ? 'Đã lưu sổ ôn'
+                          : 'Lưu cụm vào sổ ôn'}
+                      </Button>
+                    </div>
+                    <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      {currentClicheScore?.explanationVi ??
+                        `Hết giờ. Nên thay bằng "${currentClicheDrill.correctReplacement}".`}
+                    </p>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      <strong style={{ color: 'var(--color-text)' }}>Lần sau để ý:</strong>{' '}
+                      {buildNextTimeTipVi('cliche', {
+                        clichePhrase: currentClicheDrill.entry.phrase,
+                      })}
+                    </p>
                     <div className="flex justify-end">
                       <Button
                         variant="primary"
@@ -1863,210 +2662,160 @@ export const W2WritingSprints: React.FC<GameProps> = ({ level, onExit }) => {
                         data-testid="w2-next-btn"
                         onClick={handleNextRound}
                       >
-                        {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Đề tiếp theo'}
+                        {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Câu tiếp theo'}
                         <ArrowRight className="w-4 h-4 ml-1.5" />
                       </Button>
                     </div>
                   </div>
-                )
-              )}
-            </Card>
-          )}
+                )}
+              </Card>
+            )}
 
-          {/* ================= 4. CLICHÉ SURGERY ================= */}
-          {sprintType === 'cliche' && currentClicheDrill && (
-            <Card padding="md" className="space-y-4">
-              <div className="space-y-2">
-                <Pill tone="wrong" size="sm">
-                  Cụm sáo rỗng · {currentClicheDrill.entry.category}
-                </Pill>
-                <p className="text-base leading-relaxed" style={{ color: 'var(--color-text)' }}>
-                  {currentClicheDrill.sentenceBefore}
-                  <mark
-                    className="px-1.5 py-0.5 rounded font-semibold"
+            {/* ================= 5. NÂNG CẤP CÂU BAND 8 (HEDGING & COHESION) ================= */}
+            {sprintType === 'upgrade' && currentUpgradeDrill && (
+              <Card
+                padding="sm"
+                className="space-y-3 sm:p-5"
+                style={{
+                  borderColor:
+                    roundOutcomeTone === 'wrong'
+                      ? 'var(--color-wrong)'
+                      : roundOutcomeTone === 'correct'
+                        ? 'var(--color-correct)'
+                        : 'var(--color-border)',
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Pill tone={currentUpgradeDrill.subKind === 'hedging' ? 'writing' : 'info'} size="sm">
+                    {currentUpgradeDrill.subKind === 'hedging'
+                      ? 'Diễn đạt thận trọng'
+                      : 'Sửa liên kết câu'}
+                  </Pill>
+                  <div
+                    className="rounded-[var(--radius-sm)] border p-2.5 text-sm"
                     style={{
-                      backgroundColor: 'color-mix(in srgb, var(--color-wrong) 18%, transparent)',
-                      color: 'var(--color-wrong)',
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
                     }}
                   >
-                    {currentClicheDrill.entry.phrase}
-                  </mark>
-                  {currentClicheDrill.sentenceAfter}
-                </p>
-                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Chọn cụm học thuật chuẩn Band 8 để thay thế phần tô đỏ:
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5">
-                {currentClicheDrill.options.map((opt, idx) => {
-                  const isSelected = selectedChoiceIdx === idx;
-                  const isCorrect = idx === currentClicheDrill.correctIndex;
-                  const showResult = roundStage === 'review';
-                  let borderColor = 'var(--color-border)';
-                  let bg = 'var(--color-surface-2)';
-                  if (showResult && isCorrect) {
-                    borderColor = 'var(--color-correct)';
-                    bg = 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))';
-                  } else if (showResult && isSelected && !isCorrect) {
-                    borderColor = 'var(--color-wrong)';
-                    bg = 'color-mix(in srgb, var(--color-wrong) 14%, var(--color-surface))';
-                  }
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      data-testid={`w2-choice-${idx}`}
-                      disabled={showResult}
-                      onClick={() => handleSelectChoice(idx)}
-                      className="text-left rounded-[var(--radius-md)] border p-3 text-sm transition-colors cursor-pointer disabled:cursor-default"
-                      style={{ backgroundColor: bg, borderColor, color: 'var(--color-text)' }}
-                    >
-                      <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
-                        {String.fromCharCode(65 + idx)}.
-                      </span>
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {roundStage === 'review' && currentClicheScore && (
-                <div className="space-y-3 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StarReveal
-                      stars={currentClicheScore.stars}
-                      label={`+${computeRoundXp(currentClicheScore.stars)} XP`}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={savedPhrases.has(currentClicheScore.keyPhrase)}
-                      onClick={() => handleAddPhraseToSrs(currentClicheScore.keyPhrase)}
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      {savedPhrases.has(currentClicheScore.keyPhrase) ? 'Đã lưu SRS' : 'Lưu cụm vào SRS'}
-                    </Button>
+                    <div className="text-xs font-mono mb-0.5" style={{ color: 'var(--color-wrong)' }}>
+                      Band 6 · chỗ cần sửa: {currentUpgradeDrill.flawHighlight}
+                    </div>
+                    <p className="font-medium leading-snug">{currentUpgradeDrill.band6Sentence}</p>
                   </div>
-                  <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                    {currentClicheScore.explanationVi}
+                  <p className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                    {currentUpgradeDrill.promptVi}
                   </p>
-                  <div className="flex justify-end">
-                    <Button
-                      variant="primary"
-                      skill="writing"
-                      data-testid="w2-next-btn"
-                      onClick={handleNextRound}
-                    >
-                      {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Câu tiếp theo'}
-                      <ArrowRight className="w-4 h-4 ml-1.5" />
-                    </Button>
-                  </div>
                 </div>
-              )}
-            </Card>
-          )}
 
-          {/* ================= 5. ACADEMIC UPGRADE (HEDGING & COHESION) ================= */}
-          {sprintType === 'upgrade' && currentUpgradeDrill && (
-            <Card padding="md" className="space-y-4">
-              <div className="space-y-2">
-                <Pill tone={currentUpgradeDrill.subKind === 'hedging' ? 'writing' : 'info'} size="sm">
-                  {currentUpgradeDrill.subKind === 'hedging' ? 'Hedging Upgrade' : 'Cohesive Repair'}
-                </Pill>
-                <div
-                  className="rounded-[var(--radius-sm)] border p-3 text-sm"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                >
-                  <div className="text-xs font-mono mb-1" style={{ color: 'var(--color-wrong)' }}>
-                    Band 6 · lỗi cần sửa: {currentUpgradeDrill.flawHighlight}
-                  </div>
-                  <p className="font-medium leading-relaxed">{currentUpgradeDrill.band6Sentence}</p>
+                <div className="grid grid-cols-1 gap-2">
+                  {currentUpgradeDrill.options.map((opt, idx) => {
+                    const isSelected = selectedChoiceIdx === idx;
+                    const isCorrect = idx === currentUpgradeDrill.correctIndex;
+                    const showResult = roundStage === 'review';
+                    let borderColor = 'var(--color-border)';
+                    let bg = 'var(--color-surface-2)';
+                    if (showResult && isCorrect) {
+                      borderColor = 'var(--color-correct)';
+                      bg = 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))';
+                    } else if (showResult && isSelected && !isCorrect) {
+                      borderColor = 'var(--color-wrong)';
+                      bg = 'color-mix(in srgb, var(--color-wrong) 14%, var(--color-surface))';
+                    }
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        data-testid={`w2-choice-${idx}`}
+                        data-result={
+                          showResult
+                            ? isCorrect
+                              ? 'correct'
+                              : isSelected
+                                ? 'wrong'
+                                : undefined
+                            : undefined
+                        }
+                        disabled={showResult}
+                        onClick={() => handleSelectChoice(idx)}
+                        className="design-choice min-h-[48px] text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug cursor-pointer disabled:cursor-default"
+                        style={{
+                          backgroundColor: bg,
+                          borderColor,
+                          borderStyle: showResult && isCorrect && !isSelected ? 'dashed' : 'solid',
+                          borderWidth: showResult && (isCorrect || isSelected) ? '2px' : '1px',
+                          color: 'var(--color-text)',
+                        }}
+                      >
+                        <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
+                          {String.fromCharCode(65 + idx)}.
+                        </span>
+                        {opt}
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
-                  {currentUpgradeDrill.promptVi}
-                </p>
-              </div>
 
-              <div className="grid grid-cols-1 gap-2.5">
-                {currentUpgradeDrill.options.map((opt, idx) => {
-                  const isSelected = selectedChoiceIdx === idx;
-                  const isCorrect = idx === currentUpgradeDrill.correctIndex;
-                  const showResult = roundStage === 'review';
-                  let borderColor = 'var(--color-border)';
-                  let bg = 'var(--color-surface-2)';
-                  if (showResult && isCorrect) {
-                    borderColor = 'var(--color-correct)';
-                    bg = 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))';
-                  } else if (showResult && isSelected && !isCorrect) {
-                    borderColor = 'var(--color-wrong)';
-                    bg = 'color-mix(in srgb, var(--color-wrong) 14%, var(--color-surface))';
-                  }
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      data-testid={`w2-choice-${idx}`}
-                      disabled={showResult}
-                      onClick={() => handleSelectChoice(idx)}
-                      className="text-left rounded-[var(--radius-md)] border p-3 text-sm leading-relaxed transition-colors cursor-pointer disabled:cursor-default"
-                      style={{ backgroundColor: bg, borderColor, color: 'var(--color-text)' }}
-                    >
-                      <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
-                        {String.fromCharCode(65 + idx)}.
-                      </span>
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {roundStage === 'review' && currentUpgradeScore && (
-                <div className="space-y-3 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StarReveal
-                      stars={currentUpgradeScore.stars}
-                      label={`+${computeRoundXp(currentUpgradeScore.stars)} XP`}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={savedPhrases.has(currentUpgradeScore.keyPhrase)}
-                      onClick={() => handleAddPhraseToSrs(currentUpgradeScore.keyPhrase)}
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      {savedPhrases.has(currentUpgradeScore.keyPhrase) ? 'Đã lưu SRS' : 'Lưu cấu trúc vào SRS'}
-                    </Button>
+                {roundStage === 'review' && (
+                  <div
+                    className="space-y-2.5 pt-2.5 border-t"
+                    style={{ borderColor: 'var(--color-border)' }}
+                    data-testid="w2-feedback-panel"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StarReveal
+                        stars={currentUpgradeScore?.stars ?? 0}
+                        label={isRetryMode ? '0 XP (ôn lại)' : `+${currentRoundXp} XP`}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={savedPhrases.has(currentUpgradeDrill.keyPhrase)}
+                        onClick={() =>
+                          void handleAddPhraseToSrs(
+                            currentUpgradeDrill.keyPhrase,
+                            currentUpgradeDrill.flawHighlight,
+                          )
+                        }
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        {savedPhrases.has(currentUpgradeDrill.keyPhrase)
+                          ? 'Đã lưu sổ ôn'
+                          : 'Lưu cấu trúc vào sổ ôn'}
+                      </Button>
+                    </div>
+                    <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      {currentUpgradeScore?.explanationVi ?? currentUpgradeDrill.explanationVi}
+                    </p>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      <strong style={{ color: 'var(--color-text)' }}>Lần sau để ý:</strong>{' '}
+                      {buildNextTimeTipVi('upgrade', {
+                        upgradeSubKind: currentUpgradeDrill.subKind,
+                      })}
+                    </p>
+                    <div className="flex justify-end">
+                      <Button
+                        variant="primary"
+                        skill="writing"
+                        data-testid="w2-next-btn"
+                        onClick={handleNextRound}
+                      >
+                        {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Câu tiếp theo'}
+                        <ArrowRight className="w-4 h-4 ml-1.5" />
+                      </Button>
+                    </div>
                   </div>
-                  <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                    {currentUpgradeScore.explanationVi}
-                  </p>
-                  <div className="flex justify-end">
-                    <Button
-                      variant="primary"
-                      skill="writing"
-                      data-testid="w2-next-btn"
-                      onClick={handleNextRound}
-                    >
-                      {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Câu tiếp theo'}
-                      <ArrowRight className="w-4 h-4 ml-1.5" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </Card>
-          )}
-        </motion.div>
-      </AnimatePresence>
+                )}
+              </Card>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
       {toastMsg && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm">
+        <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
           <Toast title={toastMsg} tone="correct" onDismiss={() => setToastMsg(null)} />
         </div>
       )}
