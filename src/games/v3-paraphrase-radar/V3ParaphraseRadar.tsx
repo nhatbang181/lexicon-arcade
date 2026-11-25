@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ParaphraseItem } from '../../core/content/schemas';
-import { playSfx } from '../../core/audio/sfx';
+import { playSfx, computeComboRate } from '../../core/audio/sfx';
+import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -166,8 +167,10 @@ function buildInteractivePieces(context: string): InteractivePiece[] {
   return pieces;
 }
 
-const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
+const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
   const prefersReduced = useReducedMotion();
+  const isExam = mode === 'exam';
+  const fx = useFxTier({ examMode: isExam });
   const initialMode: 'training' | 'sprint' = mode === 'sprint' ? 'sprint' : 'training';
 
   const [loading, setLoading] = useState(true);
@@ -184,6 +187,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
   const [remainingSec, setRemainingSec] = useState<number>(20);
   const [activeWordIdx, setActiveWordIdx] = useState<number>(0);
   const [kbRangeAnchor, setKbRangeAnchor] = useState<number | null>(null);
+  // Đặt cược trước khi khoá đáp án: "Chắc" ×1,5 XP (đúng) / mất combo (sai), "Thử" ×1 (01-GAME §6.3)
+  const [betChoice, setBetChoice] = useState<'sure' | 'try' | null>(null);
+  const contextRef = useRef<HTMLDivElement | null>(null);
   const roundStartRef = useRef<number>(Date.now());
   const dragAnchorRef = useRef<{ start: number; end: number } | null>(null);
   const isDraggingRef = useRef<boolean>(false);
@@ -232,6 +238,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
       setRemainingSec(next.config.timeLimitSec);
       setActiveWordIdx(0);
       setKbRangeAnchor(null);
+      setBetChoice(null);
       roundStartRef.current = now;
     },
     [initialMode, level],
@@ -252,6 +259,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
     setRemainingSec(retry.config.timeLimitSec);
     setActiveWordIdx(0);
     setKbRangeAnchor(null);
+    setBetChoice(null);
     roundStartRef.current = Date.now();
   }, [allItems, existingCards, prevAvgSec, recentIds, startSession]);
 
@@ -310,32 +318,54 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
         return;
       }
       const elapsedMs = Math.max(250, Date.now() - roundStartRef.current);
+      // Đặt cược: "Chắc" ×1,5 XP (01-GAME §6.3); tắt ở Exam
+      const activeBet = isExam ? null : betChoice;
+      const betMultiplier = activeBet === 'sure' ? 1.5 : 1;
       const { state: next, events } = submitV3Round(
         prev,
         {
           selectedNotInPassage: options.notInPassage,
           timedOut: options.timedOut,
           elapsedMs,
+          betMultiplier,
         },
         Date.now(),
       );
 
       stateRef.current = next;
       setState(next);
+      setBetChoice(null);
 
       const scored = events.find((e) => e.type === 'round_scored');
       if (scored && scored.type === 'round_scored') {
         if (scored.outcome === 'timeout') {
           playSfx('countdownEnd');
         } else if (scored.correct) {
-          playSfx(next.combo >= 3 ? 'streak' : 'correct');
+          const rate = computeComboRate(next.combo);
+          playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate });
+          haptic('correct', { examMode: isExam });
+          // Hiệu ứng mở vùng paraphrase: 10 hạt tại vùng chữ (03§3 #11)
+          if (fx.allowParticles && contextRef.current) {
+            const rect = contextRef.current.getBoundingClientRect();
+            emit('spark', { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, count: Math.min(fx.maxParticles, 10), examMode: isExam });
+          }
+          playSfx('highlight');
+          // numberPop +XP (03§3 #15) lệch 80ms
+          const xp = scored.xpEarned ?? 0;
+          if (xp > 0 && contextRef.current) {
+            const rect = contextRef.current.getBoundingClientRect();
+            window.setTimeout(() => {
+              numberPop(`+${xp} XP`, { x: rect.left + rect.width / 2, y: rect.top + 20, colorVar: '--color-correct', examMode: isExam });
+            }, 80);
+          }
         } else {
           playSfx('wrong');
+          haptic('wrong', { examMode: isExam });
         }
       }
       void persistSnapshot(next, false);
     },
-    [persistSnapshot],
+    [persistSnapshot, betChoice, isExam, fx.allowParticles, fx.maxParticles],
   );
 
   const handleNextRound = useCallback(() => {
@@ -345,6 +375,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
     const { state: next } = nextV3Round(prev, Date.now());
     stateRef.current = next;
     setState(next);
+    setBetChoice(null);
     if (next.stage === 'playing') {
       setRemainingSec(next.config.timeLimitSec);
       setActiveWordIdx(0);
@@ -385,6 +416,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
   }, []);
 
   // Keyboard shortcuts: N = KHÔNG CÓ TRONG ĐOẠN, Enter = Khoá / Tiếp, Escape = Bỏ chọn
+  // 1 = Chắc (×1,5 XP), 2 = Thử (×1 XP) — tắt ở Exam (01-GAME §6.3)
   useEffect(() => {
     if (!state || state.stage !== 'playing') return;
 
@@ -392,6 +424,17 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (!state.answered) {
+        // Phím tắt Đặt cược (tắt ở Exam)
+        if (!isExam && e.key === '1') {
+          e.preventDefault();
+          setBetChoice('sure');
+          return;
+        }
+        if (!isExam && e.key === '2') {
+          e.preventDefault();
+          setBetChoice('try');
+          return;
+        }
         if (e.key === 'n' || e.key === 'N') {
           e.preventDefault();
           handleLockAnswer({ notInPassage: true });
@@ -415,7 +458,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [state, handleLockAnswer, handleNextRound]);
+  }, [state, isExam, handleLockAnswer, handleNextRound]);
 
   // Finalize session atomically on recap + cập nhật recentIds (V3-3) + reload cards
   useEffect(() => {
@@ -620,6 +663,15 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
     );
     const total = Math.max(1, state.items.length);
     const accuracyPercent = Math.round((state.correctCount / total) * 100);
+    const peakCombo = state.maxCombo;
+    const bonusLabel =
+      peakCombo >= 10 ? `Combo ×2 🔥 ${peakCombo} đúng liền` :
+      peakCombo >= 5  ? `Combo ×1,5 ⚡ ${peakCombo} đúng liền` :
+      undefined;
+    const mascotSay =
+      accuracyPercent >= 90 ? 'Radar sắc bén! Phát hiện 100% cụm paraphrase.' :
+      accuracyPercent >= 70 ? 'Khá tốt! Luyện thêm để loại bỏ bẫy từ khoá.' :
+      'Tiếp tục ôn — radar cần thêm thời gian tinh chỉnh.';
 
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6">
@@ -629,8 +681,14 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
           winStatement={formatV3WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
+          correctCount={state.correctCount}
+          bonusLabel={bonusLabel}
+          mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
+          nextTask={nextTask}
+          onNextTask={onNextTask}
+          autoCelebrate={!isExam && accuracyPercent >= 80}
           onGoToday={() =>
             onExit({
               gameId: 'v3',
@@ -771,6 +829,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
               {/* Serif 18px Context Text — V3-5: 1 vùng role="listbox" điều hướng bàn phím */}
               {!state.answered ? (
                 <div
+                  ref={contextRef}
                   role="listbox"
                   tabIndex={0}
                   aria-label="Đoạn văn tìm cụm paraphrase (phím mũi tên di chuyển, Shift + mũi tên mở rộng, Space chọn)"
@@ -983,6 +1042,42 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit }) => {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
+                  {/* Đặt cược trước khi khoá (tắt ở Exam) — 01-GAME §6.3 */}
+                  {!isExam && (
+                    <div className="flex items-center gap-2 flex-wrap w-full">
+                      <span className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                        Cược:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setBetChoice(betChoice === 'sure' ? null : 'sure')}
+                        className="text-xs px-2.5 py-1 rounded-[var(--radius-sm)] border font-medium transition-colors"
+                        style={{
+                          backgroundColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-surface-2)',
+                          borderColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-border)',
+                          color: betChoice === 'sure' ? '#fff' : 'var(--color-text)',
+                        }}
+                        aria-pressed={betChoice === 'sure'}
+                        title="Phím 1"
+                      >
+                        Chắc ×1,5 XP (1)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBetChoice(betChoice === 'try' ? null : 'try')}
+                        className="text-xs px-2.5 py-1 rounded-[var(--radius-sm)] border font-medium transition-colors"
+                        style={{
+                          backgroundColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-surface-2)',
+                          borderColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-border)',
+                          color: betChoice === 'try' ? '#fff' : 'var(--color-text)',
+                        }}
+                        aria-pressed={betChoice === 'try'}
+                        title="Phím 2"
+                      >
+                        Thử ×1 (2)
+                      </button>
+                    </div>
+                  )}
                   <Button
                     variant="secondary"
                     leftIcon={<Ban className="w-4 h-4" />}

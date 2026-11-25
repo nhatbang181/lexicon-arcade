@@ -777,7 +777,7 @@ export function clearV3Selection(state: V3EngineState): V3EngineState {
 
 export function submitV3Round(
   state: V3EngineState,
-  input: Omit<V3RoundInput, 'selectedSpan'> & { selectedSpan?: CharSpan | null },
+  input: Omit<V3RoundInput, 'selectedSpan'> & { selectedSpan?: CharSpan | null; betMultiplier?: number },
   nowMs = Date.now(),
 ): { state: V3EngineState; events: V3EngineEvent[] } {
   if (state.stage !== 'playing' || state.answered) {
@@ -804,7 +804,9 @@ export function submitV3Round(
   const nextCombo = scoreRes.correct ? state.combo + 1 : 0;
   const nextMaxCombo = Math.max(state.maxCombo, nextCombo);
   const comboMult = getV3ComboMultiplier(nextCombo);
-  const finalXpEarned = state.isRetry ? 0 : Math.round(scoreRes.xpEarned * comboMult);
+  // Đặt cược: "Chắc" ×1,5 khi đúng (01-GAME §6.3); sai thì combo đã = 0 rồi
+  const betMult = scoreRes.correct && (input.betMultiplier ?? 1) > 1 ? (input.betMultiplier ?? 1) : 1;
+  const finalXpEarned = state.isRetry ? 0 : Math.round(scoreRes.xpEarned * comboMult * betMult);
   const finalScoreRes: V3ScoreResult =
     finalXpEarned === scoreRes.xpEarned
       ? scoreRes
