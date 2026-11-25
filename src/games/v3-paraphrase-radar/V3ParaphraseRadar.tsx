@@ -1055,7 +1055,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                         style={{
                           backgroundColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-surface-2)',
                           borderColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-border)',
-                          color: betChoice === 'sure' ? '#fff' : 'var(--color-text)',
+                          color: betChoice === 'sure' ? 'var(--color-on-accent)' : 'var(--color-text)',
                         }}
                         aria-pressed={betChoice === 'sure'}
                         title="Phím 1"
@@ -1069,7 +1069,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                         style={{
                           backgroundColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-surface-2)',
                           borderColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-border)',
-                          color: betChoice === 'try' ? '#fff' : 'var(--color-text)',
+                          color: betChoice === 'try' ? 'var(--color-on-accent)' : 'var(--color-text)',
                         }}
                         aria-pressed={betChoice === 'try'}
                         title="Phím 2"

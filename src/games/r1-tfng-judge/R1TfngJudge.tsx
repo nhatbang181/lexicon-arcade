@@ -1670,7 +1670,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           style={{
             position: 'fixed', top: 80, left: '50%', transform: 'translateX(-50%) scale(1)',
             zIndex: 999, padding: '10px 20px', borderRadius: 'var(--radius-lg)',
-            backgroundColor: 'var(--color-correct)', color: '#fff',
+            backgroundColor: 'var(--color-correct)', color: 'var(--color-on-accent)',
             fontWeight: 700, fontSize: '1rem', boxShadow: 'var(--shadow-card)',
             animation: 'none',
           }}
