@@ -955,7 +955,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
               {state.stage === 'sprint' && (
                 <Timer
                   remainingSec={sprintRemaining}
@@ -969,7 +969,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 </Pill>
               )}
               <span
-                className="inline-flex items-center gap-1 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
+                className="inline-flex items-center gap-1 font-bold tabular-nums px-1.5 sm:px-2 py-1 rounded-[var(--radius-sm)] text-xs shrink-0"
                 style={{
                   fontFamily: 'var(--font-mono)',
                   backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
@@ -990,7 +990,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               <button
                 type="button"
                 onClick={() => setSheetOpen(true)}
-                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 sm:px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -1012,7 +1012,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                   )
                 }
                 title="Chuyển giữa Lò rèn 3 giai đoạn và Sprint 60 giây"
-                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 sm:px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
                 style={{
                   backgroundColor:
                     state.mode === 'sprint'
@@ -1040,10 +1040,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           {/* Hàng 2: Đe từ khoá hợp nhất (IMPACT /ˈɪmpækt/ · tác động [Nghe]) + thanh 3 chặng Nung→Đập→Tôi */}
           {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
             <div
-              className="flex items-center justify-between gap-2 pt-2 border-t flex-wrap"
+              className="flex items-center justify-between gap-2 pt-1.5 sm:pt-2 border-t flex-nowrap"
               style={{ borderColor: 'var(--color-border)' }}
             >
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
                 <img
                   src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/goal.webp`}
                   alt=""
@@ -1054,13 +1054,13 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                   className="w-8 h-8 shrink-0 object-contain"
                 />
                 <h1
-                  className="text-lg sm:text-2xl font-extrabold tracking-wide uppercase"
+                  className="text-base sm:text-2xl font-extrabold tracking-wide uppercase shrink-0"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {state.forge.headword}
                 </h1>
                 <span
-                  className="text-xs font-semibold px-1.5 py-0.5 rounded"
+                  className="text-xs font-semibold px-1.5 py-0.5 rounded shrink-0"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     color: 'var(--color-text-dim)',
@@ -1068,10 +1068,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 >
                   {state.forge.pos.join(', ')}.
                 </span>
-                <span className="ipa text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                <span className="ipa text-xs sm:text-sm hidden min-[400px]:inline shrink-0" style={{ color: 'var(--color-text-dim)' }}>
                   {state.forge.ipaUk}
                 </span>
-                <span className="text-xs sm:text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                <span className="text-xs sm:text-sm font-medium truncate" style={{ color: 'var(--color-text-dim)' }}>
                   · {state.forge.meaningVi}
                 </span>
               </div>
