@@ -22,14 +22,14 @@ export const V2_XP = {
   DAP_CORRECT: 12,
   TOI_SPOT_CORRECT: 10,
   TOI_FIX_CORRECT: 8,
-  FORGE_COMPLETE_BONUS: 40,
+  FORGE_COMPLETE_BONUS: 20,
   SPRINT_BASE: 10,
 } as const;
 
-/** Bậc ×1/×2/×3 theo combo (5/10 đúng liền), cùng bảng với V1 (V2-3). */
-export function getComboMultiplier(combo: number): 1 | 2 | 3 {
-  if (combo >= 10) return 3;
-  if (combo >= 5) return 2;
+/** Bậc ×1/×1,5/×2 theo combo (5/10 đúng liền), trần ×2 theo 01-GAME §5. */
+export function getComboMultiplier(combo: number): 1 | 1.5 | 2 {
+  if (combo >= 10) return 2;
+  if (combo >= 5) return 1.5;
   return 1;
 }
 
@@ -328,12 +328,17 @@ export function buildAlternativeExample(col: CollocationItem, headword: string):
 // Headword Forge Discovery & Selection (§4, §9, §11)
 // ---------------------------------------------------------------------------
 
+export type V2VocabLite = Pick<
+  VocabItem,
+  'id' | 'headword' | 'pos' | 'ipa' | 'meaningVi' | 'topics' | 'audio'
+>;
+
 export function buildHeadwordForges(
   collocations: readonly CollocationItem[],
-  vocabItems: readonly VocabItem[],
+  vocabItems: readonly V2VocabLite[],
   existingCards: readonly SRSCard[] = [],
 ): HeadwordForge[] {
-  const vocabById = new Map<string, VocabItem>();
+  const vocabById = new Map<string, V2VocabLite>();
   for (const v of vocabItems) {
     vocabById.set(v.id, v);
   }

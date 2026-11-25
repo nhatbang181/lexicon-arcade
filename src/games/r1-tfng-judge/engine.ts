@@ -43,6 +43,24 @@ export const READING_TRAP_LABELS_VI: Record<ReadingTrap, string> = {
   extra_claim: 'Bẫy thêm chi tiết bài không nhắc (NG)',
 };
 
+export const READING_QTYPE_LABELS_VI: Record<ReadingQType, string> = {
+  tfng: 'Đúng / Sai / Không nêu',
+  ynng: 'Có / Không / Không nêu',
+  headings: 'Nối tiêu đề đoạn',
+  mcq_single: 'Trắc nghiệm 1 đáp án',
+  mcq_multi: 'Trắc nghiệm nhiều đáp án',
+  matching_info: 'Tìm đoạn chứa thông tin',
+  matching_features: 'Nối đặc điểm',
+  sentence_endings: 'Hoàn thành vế câu',
+  sentence_completion: 'Điền từ hoàn thành câu',
+  summary_completion: 'Điền từ tóm tắt',
+  summary_wordlist: 'Điền tóm tắt (chọn từ)',
+  table_completion: 'Điền bảng biểu',
+  flowchart_completion: 'Điền lưu đồ',
+  diagram_labelling: 'Ghi nhãn sơ đồ',
+  short_answer: 'Trả lời ngắn',
+};
+
 export type JudgeVerdict = 'TRUE' | 'FALSE' | 'NOT GIVEN' | 'YES' | 'NO';
 export type VerdictSlot = 'TRUE' | 'FALSE' | 'NOT GIVEN';
 
@@ -1075,11 +1093,15 @@ export interface PassageSessionSummary {
   confusionMatrix: ConfusionMatrix3x3;
   trapStats: TrapStatsMap;
   retryCards: SRSCard[];
+  /** Nội dung thẻ `tfng:*` để ghi `userItemRepo.upsertWithCard` cùng `retryCards` (G1: 0 thẻ mồ côi). */
+  producedItems: UserItemInput[];
 }
 
 export interface PassageSessionState {
   passage: ReadingPassage;
   mode: 'training' | 'exam';
+  /** Phiên ôn lại câu sai của Bài luyện (G4: ≤ 5 câu, 0 XP, không ghi SRS mới). */
+  isRetry: boolean;
   questions: FlatPassageQuestion[];
   currentQid: string;
   answers: Record<string, string | string[]>;
@@ -1101,13 +1123,20 @@ export function createPassageSession(
     durationSec?: number;
     requireEvidence?: boolean;
     nowMs?: number;
+    isRetry?: boolean;
+    onlyQids?: readonly string[];
   },
 ): PassageSessionState {
-  const questions = flattenPassageQuestions(passage);
+  const allQuestions = flattenPassageQuestions(passage);
+  const questions =
+    options.onlyQids && options.onlyQids.length > 0
+      ? allQuestions.filter((q) => options.onlyQids!.includes(q.qid))
+      : allQuestions;
   const durationSec = options.durationSec ?? 20 * 60;
   return {
     passage,
     mode: options.mode,
+    isRetry: Boolean(options.isRetry),
     questions,
     currentQid: questions[0]?.qid ?? '',
     answers: {},
@@ -1121,6 +1150,28 @@ export function createPassageSession(
     submittedAt: null,
     summary: null,
   };
+}
+
+/**
+ * Tạo phiên ôn lại câu sai của Passage Training (G4: ≤ 5 câu sai, 0 XP, không sinh thẻ SRS mới).
+ */
+export function createPassageRetrySession(
+  prev: PassageSessionState,
+  nowMs: number = Date.now(),
+): PassageSessionState | null {
+  if (!prev.summary) return null;
+  const wrongQids = prev.summary.grades
+    .filter((g) => !g.scoreResult.correct)
+    .slice(0, R1_RETRY_MAX_ITEMS)
+    .map((g) => g.qid);
+  if (wrongQids.length === 0) return null;
+  return createPassageSession(prev.passage, {
+    mode: 'training',
+    requireEvidence: prev.requireEvidence,
+    nowMs,
+    isRetry: true,
+    onlyQids: wrongQids,
+  });
 }
 
 export function isPassageAnswerFilled(val: string | readonly string[] | undefined): boolean {
@@ -1204,7 +1255,10 @@ export function submitPassageSession(
   let confusionMatrix = createEmptyConfusionMatrix();
   let trapStats: TrapStatsMap = {};
   const retryCards: SRSCard[] = [];
+  const producedItems: UserItemInput[] = [];
   const grades: PassageQuestionGrade[] = [];
+  const isExam = state.mode === 'exam';
+  const isRetry = Boolean(state.isRetry);
 
   for (const item of state.questions) {
     const rawUser = state.answers[item.qid];
@@ -1240,14 +1294,26 @@ export function submitPassageSession(
       if (userAnswerStr) {
         confusionMatrix = recordConfusion(confusionMatrix, expectedStr, userAnswerStr);
       }
-      if (!scoreResult.correct && state.passage.reserved !== true) {
+      // B7 / G1 / G4: Exam và phiên Retry KHÔNG sinh thẻ SRS mới; Training sinh cả retryCard + UserItemInput (0 thẻ mồ côi)
+      if (!scoreResult.correct && !isExam && !isRetry && state.passage.reserved !== true) {
+        const tfngItemId = `tfng:${item.qid}`;
         retryCards.push(
-          createNewCard(`tfng:${item.qid}`, 'tfng_retry', {
+          createNewCard(tfngItemId, 'tfng_retry', {
             now,
             unlocked: true,
             source: 'reading_mistake',
           }),
         );
+        const firstEv = item.question.evidence[0];
+        const evidenceHint = firstEv ? `Đoạn ${firstEv.paragraph}: “${firstEv.quote}”. ` : '';
+        producedItems.push({
+          id: tfngItemId,
+          kind: 'tfng',
+          front: item.question.prompt,
+          back: expectedStr,
+          noteVi: `${evidenceHint}${item.question.explanationVi}`.trim(),
+          source: 'r1',
+        });
       }
     }
 
@@ -1271,7 +1337,8 @@ export function submitPassageSession(
   const total = state.questions.length;
   const accuracy = total > 0 ? score / total : 0;
   const estimatedBand = accuracyToBand('R', accuracy);
-  const xp = state.mode === 'exam' ? score * 8 : score * 10;
+  // B7 / SR-24 / G4: Thi thử (exam) và Ôn lại câu sai (isRetry) bắt buộc 0 XP
+  const xp = isExam || isRetry ? 0 : score * 10;
 
   return {
     ...state,
@@ -1288,6 +1355,7 @@ export function submitPassageSession(
       confusionMatrix,
       trapStats,
       retryCards,
+      producedItems,
     },
   };
 }

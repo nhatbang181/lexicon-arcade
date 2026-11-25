@@ -78,12 +78,12 @@ describe('V3 · Paraphrase Radar T2-A (V3-2, V3-3, V3-4, V3-7, retry, progress)'
     }
   });
 
-  it('V3-7: hệ số combo ×1 / ×2 (≥5) / ×3 (≥10)', () => {
+  it('V3-7: hệ số combo ×1 / ×1,5 (≥5) / ×2 (≥10, trần ×2 theo 01-GAME §5)', () => {
     expect(getV3ComboMultiplier(1)).toBe(1);
     expect(getV3ComboMultiplier(4)).toBe(1);
-    expect(getV3ComboMultiplier(5)).toBe(2);
-    expect(getV3ComboMultiplier(9)).toBe(2);
-    expect(getV3ComboMultiplier(10)).toBe(3);
+    expect(getV3ComboMultiplier(5)).toBe(1.5);
+    expect(getV3ComboMultiplier(9)).toBe(1.5);
+    expect(getV3ComboMultiplier(10)).toBe(2);
   });
 
   it('C3: phiên retry chỉ gồm câu sai (≤ 5), 0 XP, 0 FSRS review và không lưu snapshot', () => {

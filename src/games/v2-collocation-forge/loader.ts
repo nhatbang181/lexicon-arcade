@@ -7,17 +7,46 @@ import {
   CollocationItemSchema,
   VocabItemSchema,
   type CollocationItem,
-  type VocabItem,
 } from '../../core/content/schemas';
 import { db, type LexiconV3DB } from '../../core/storage/db';
+import type { V2VocabLite } from './engine';
+
+let cachedCoreVocab: V2VocabLite[] | null = null;
 
 /**
- * Tải từ vựng cho V2 từ `public/data/vocab/words.json`.
- * Chỉ nạp fixture ở môi trường `test` để không kéo `v2v3_fixtures` vào production bundle (X6).
+ * Tải nhanh từ vựng cốt lõi (~520 KB) cho V2 từ `public/data/vocab/words.core.json`,
+ * dự phòng sang `words.json` nếu không có. Chỉ nạp fixture ở môi trường `test` (X6).
  */
 export async function loadV2VocabItems(
   options: LoadContentOptions = {},
-): Promise<VocabItem[]> {
+): Promise<V2VocabLite[]> {
+  if (cachedCoreVocab && cachedCoreVocab.length > 0 && !options.fetchImpl && !options.bypassCache) {
+    return cachedCoreVocab;
+  }
+  const fetchFn = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  if (fetchFn && import.meta.env.MODE !== 'test') {
+    try {
+      const res = await fetchFn(resolveAssetUrl('data/vocab/words.core.json', options.baseUrl));
+      if (res.ok) {
+        const raw = (await res.json()) as unknown;
+        if (Array.isArray(raw) && raw.length > 0) {
+          const parsed = raw.filter(
+            (x): x is V2VocabLite =>
+              Boolean(x) &&
+              typeof x === 'object' &&
+              typeof (x as V2VocabLite).id === 'string' &&
+              typeof (x as V2VocabLite).headword === 'string',
+          );
+          if (parsed.length > 0) {
+            if (!options.fetchImpl && !options.bypassCache) cachedCoreVocab = parsed;
+            return parsed;
+          }
+        }
+      }
+    } catch {
+      // Dự phòng sang words.json bên dưới
+    }
+  }
   try {
     const loaded = await loadContentArray(
       'data/vocab/words.json',

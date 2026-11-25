@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -15,9 +15,10 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { ReadingPassage } from '../../core/content/schemas';
-import { playSfx } from '../../core/audio/sfx';
+import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
+import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -28,11 +29,13 @@ import {
   Card,
   EmptyState,
   Highlighter,
+  LiveCard,
   Pill,
   RecapScreen,
   Sheet,
   Skeleton,
   formatSeconds,
+  type QuestionNavItem,
   type RecapMistakeItem,
 } from '../../design/components';
 import {
@@ -41,6 +44,7 @@ import {
   spring,
   wrongShakeVariants,
 } from '../../design/motion';
+import { ExamFrame } from '../_shared/ExamFrame';
 import type { GameProps } from '../registry';
 import { createProgressSaver } from './progressSaver';
 import {
@@ -99,9 +103,29 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   mode: initialModeProp,
   level: initialLevelProp,
   onExit,
+  nextTask,
+  onNextTask,
 }) => {
-  const prefersReduced = useReducedMotion();
   const gameMode: 'training' | 'exam' = initialModeProp === 'exam' ? 'exam' : 'training';
+  const isExam = gameMode === 'exam';
+  const fx = useFxTier({ examMode: isExam });
+  const prefersReduced = fx.tier === 'reduced' || fx.tier === 'exam' || isExam;
+
+  useEffect(() => {
+    sfxEngine.setExamMode(isExam);
+    return () => sfxEngine.setExamMode(false);
+  }, [isExam]);
+  const [isDesktop, setIsDesktop] = useState(
+    () => (typeof window === 'undefined' ? true : window.innerWidth >= 900),
+  );
+  const [expandedIntroParas, setExpandedIntroParas] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsDesktop(window.innerWidth >= 900);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const [catalog, setCatalog] = useState<HeadlineCatalogItem[]>([]);
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');
@@ -124,9 +148,13 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [rejectedHeadingKey, setRejectedHeadingKey] = useState<string | null>(null);
   const [sessionSaved, setSessionSaved] = useState(false);
+  // Lật nhịp Balatro: lần lượt hiện kết quả từng đoạn, cách nhau 120ms (01-GAME §6.3)
+  const [revealedParaCount, setRevealedParaCount] = useState(0);
 
   const pendingSrsCardsRef = useRef<SRSCard[]>([]);
   const activeParaElRef = useRef<HTMLDivElement | null>(null);
+  const prevParaLabelRef = useRef<string | undefined>(undefined);
+  const prevPassageIdRef = useRef<string | undefined>(undefined);
   const saverRef = useRef(
     createProgressSaver({
       saveProgress: (payload) => attemptRepo.saveProgress(payload),
@@ -231,9 +259,23 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     return () => window.clearInterval(id);
   }, [session, isCurrentGraded]);
 
-  // 4. Smooth scroll active paragraph into view on paragraph change
+  // 4. Smooth scroll active paragraph into view ONLY when user switches/advances paragraph (KHÔNG tự cuộn khi mới mount — SR-42)
   useEffect(() => {
     if (!currentTask) return;
+    if (prevPassageIdRef.current !== passage?.id) {
+      prevPassageIdRef.current = passage?.id;
+      prevParaLabelRef.current = currentTask.paragraphLabel;
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      return;
+    }
+    if (prevParaLabelRef.current === undefined) {
+      prevParaLabelRef.current = currentTask.paragraphLabel;
+      return;
+    }
+    if (prevParaLabelRef.current === currentTask.paragraphLabel) return;
+    prevParaLabelRef.current = currentTask.paragraphLabel;
     const el = activeParaElRef.current;
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({
@@ -241,7 +283,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         block: 'nearest',
       });
     }
-  }, [currentTask?.paragraphLabel, prefersReduced]);
+  }, [currentTask?.paragraphLabel, passage?.id, prefersReduced]);
 
   // 5. Finalize completed session to IndexedDB (idempotent qua progressSaver + userItems head:*)
   useEffect(() => {
@@ -316,26 +358,43 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, gradedEvt.srsCard];
       }
       if (gradedEvt.result.headingCorrect) {
-        playSfx('correct', { examMode: gameMode === 'exam' });
+        playSfx('correct', { examMode: isExam });
+        haptic('correct', { examMode: isExam });
+        // Spark + numberPop '+XP' tại vùng đoạn hiện tại (03§3)
+        const rect = activeParaElRef.current?.getBoundingClientRect();
+        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const cy = rect ? Math.max(80, rect.top + 20) : 160;
+        if (fx.allowParticles) {
+          emit('spark', { x: cx, y: cy, count: Math.min(fx.maxParticles, 8), examMode: isExam });
+        }
+        if (fx.allowE1Slide && gradedEvt.result.totalXp > 0 && !isExam) {
+          numberPop(`+${gradedEvt.result.totalXp} XP`, {
+            x: cx,
+            y: cy,
+            colorVar: '--color-correct',
+            examMode: isExam,
+          });
+        }
       } else {
         setShakeTrigger((n) => n + 1);
-        playSfx('wrong', { examMode: gameMode === 'exam' });
+        playSfx('wrong', { examMode: isExam });
+        haptic('wrong', { examMode: isExam });
       }
     }
     void persistSnapshot(transition.state, false);
-  }, [session, paraElapsedSec, gameMode, persistSnapshot]);
+  }, [session, paraElapsedSec, isExam, fx.allowParticles, fx.allowE1Slide, fx.maxParticles, persistSnapshot]);
 
   const handleAdvanceNext = useCallback(() => {
     if (!session) return;
-    playSfx('page', { examMode: gameMode === 'exam' });
+    playSfx('page', { examMode: isExam });
     const transition = advanceAfterParagraphGrade(session);
     setParaElapsedSec(0);
     sessionRef.current = transition.state;
     setSession(transition.state);
-  }, [session, gameMode]);
+  }, [session, isExam]);
 
-  const handleSubmitAllPassage = useCallback(() => {
-    if (!session || !canSubmitPassage(session)) return;
+  const handleSubmitAllPassage = useCallback((forceSubmit = false) => {
+    if (!session || (!forceSubmit && !canSubmitPassage(session))) return;
     const cur = getCurrentTask(session);
     let prepared = session;
     if (cur && paraElapsedSec > 0) {
@@ -349,12 +408,32 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, ...gradedEvt.srsCards];
       // R2-4: phản hồi âm thanh khi nộp cả bài
       const anyCorrect = gradedEvt.results.some((r) => r.headingCorrect);
-      playSfx(anyCorrect ? 'correct' : 'wrong', { examMode: gameMode === 'exam' });
+      playSfx(anyCorrect ? 'correct' : 'wrong', { examMode: isExam });
+      haptic(anyCorrect ? 'correct' : 'wrong', { examMode: isExam });
+      // Lật nhịp Balatro: lần lượt hiện kết quả từng đoạn, cách nhau 120ms theo TỔNG số đoạn của passage (01-GAME §6.3, SR-85)
+      if (!isExam && fx.tier !== 'reduced' && fx.tier !== 'exam') {
+        const totalDisplayParas = passage ? passage.paragraphs.length : gradedEvt.results.length;
+        setRevealedParaCount(1);
+        for (let i = 1; i <= totalDisplayParas; i++) {
+          window.setTimeout(() => {
+            setRevealedParaCount(i);
+            const r = gradedEvt.results[i - 1];
+            if (r) {
+              playSfx(r.headingCorrect ? 'tick' : 'tap', {
+                rate: computeComboRate(Math.min(i, 10)),
+                examMode: isExam,
+              });
+            }
+          }, i * 120);
+        }
+      } else {
+        setRevealedParaCount(passage ? passage.paragraphs.length : gradedEvt.results.length);
+      }
     }
     setParaElapsedSec(0);
     sessionRef.current = transition.state;
     setSession(transition.state);
-  }, [session, paraElapsedSec, gameMode]);
+  }, [session, passage, paraElapsedSec, isExam, fx.tier]);
 
   const handleRestart = useCallback(() => {
     if (!passage) return;
@@ -497,18 +576,37 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       <div className="max-w-4xl mx-auto space-y-6 pb-12" data-testid="r2-recap">
         <RecapScreen
           scoreLabel={`${correctCount}/${editableTasks.length}`}
-          xpEarned={session.totalXp}
+          xpEarned={isExam ? 0 : session.totalXp}
           winStatement={winStatement}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
+          correctCount={correctCount}
+          examMode={isExam}
+          bonusLabel={
+            !isExam && correctCount === editableTasks.length
+              ? '📰 Tòa soạn hoàn hảo!'
+              : undefined
+          }
+          mascotSay={
+            accuracyPercent === 100
+              ? `Tiêu đề sắc bén! Chuẩn trọn ${correctCount}/${editableTasks.length} đoạn (${accuracyPercent}%).`
+              : accuracyPercent >= 80
+                ? `Biên tập chắc tay! Đúng ${correctCount}/${editableTasks.length} đoạn (${accuracyPercent}%).`
+                : accuracyPercent >= 60
+                  ? `Đúng ${correctCount}/${editableTasks.length} đoạn — rà kỹ ý chính vài đoạn còn lại nhé.`
+                  : `Mới đúng ${correctCount}/${editableTasks.length} đoạn — luyện thêm kỹ năng bắt ý chính nhé.`
+          }
           mistakes={mistakes}
           onRetryMistakes={handleRetryMistakes}
+          nextTask={nextTask}
+          onNextTask={onNextTask}
+          autoCelebrate={!isExam && accuracyPercent >= 80}
           onGoToday={() =>
             onExit({
               gameId: 'r2',
               score: correctCount,
               maxScore: editableTasks.length,
-              xp: session.totalXp,
+              xp: isExam ? 0 : session.totalXp,
             })
           }
           className="max-w-none"
@@ -543,15 +641,21 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           </div>
 
           <div className="space-y-6">
-            {passage.paragraphs.map((para) => {
+            {passage.paragraphs.map((para, paraIdx) => {
               const task = session.tasks.find((t) => t.paragraphLabel === para.label);
               const res = session.results[para.label];
               const finalKey = task?.correctHeadingKey;
               const finalHeadingText = finalKey ? headingByKey[finalKey] : undefined;
+              // Lật nhịp Balatro: đoạn không có câu hỏi luôn hiện; các đoạn đều hiện khi đến lượt (SR-85)
+              const isRevealed =
+                isExam || !task || revealedParaCount === 0 || paraIdx < revealedParaCount;
 
               return (
-                <article
+                <motion.article
                   key={para.label}
+                  initial={!isExam && revealedParaCount > 0 && !prefersReduced ? { opacity: 0, y: 12 } : { opacity: 1 }}
+                  animate={{ opacity: isRevealed ? 1 : 0, y: 0 }}
+                  transition={{ duration: 0.25 }}
                   className="p-4 sm:p-5 rounded-[var(--radius-md)] border space-y-3"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
@@ -604,7 +708,9 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     {res && (
                       <Pill tone={res.headingCorrect ? 'correct' : 'wrong'}>
                         {res.headingCorrect
-                          ? `✓ +${res.totalXp} XP`
+                          ? isExam
+                            ? '✓ Đúng'
+                            : `✓ +${res.totalXp} XP`
                           : `Bạn chọn ${res.chosenHeadingKey} → Đúng: ${res.correctHeadingKey}`}
                       </Pill>
                     )}
@@ -617,7 +723,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     answerSpans={task?.mainIdeaSpan ? [task.mainIdeaSpan] : []}
                     autoScrollToAnswer={false}
                   />
-                </article>
+                </motion.article>
               );
             })}
           </div>
@@ -631,9 +737,15 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               Chơi lại bài này
             </Button>
             <Button
-              variant="primary"
-              skill="reading"
-              onClick={() => onExit()}
+              variant="secondary"
+              onClick={() =>
+                onExit({
+                  gameId: 'r2',
+                  score: correctCount,
+                  maxScore: editableTasks.length,
+                  xp: isExam ? 0 : session.totalXp,
+                })
+              }
             >
               Về trang Hôm nay
             </Button>
@@ -663,7 +775,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     Boolean(session.assignedHeadings[t.paragraphLabel]),
   ).length;
 
-  const renderHeadlineBankList = () => (
+  const renderHeadlineBankList = (enableLayoutId: boolean) => (
     <div className="space-y-2" data-testid="r2-heading-bank">
       {session.headings.map((h, idx) => {
         const usedByPara = usedHeadingsMap[h.key];
@@ -683,7 +795,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             variants={prefersReduced ? undefined : wrongShakeVariants}
             animate={isRejected ? 'wrong' : 'idle'}
             data-testid={`r2-heading-${h.key}`}
-            className="w-full text-left px-3.5 py-2.5 rounded-[var(--radius-md)] border transition-colors flex items-start gap-3 cursor-pointer disabled:cursor-not-allowed min-h-[44px]"
+            className="w-full text-left px-3.5 py-2.5 rounded-[var(--radius-md)] border transition-all flex items-start gap-3 cursor-pointer disabled:cursor-not-allowed min-h-[44px]"
             style={{
               backgroundColor: isSelectedForCurrent
                 ? 'color-mix(in srgb, var(--color-reading) 16%, var(--color-surface-2))'
@@ -695,25 +807,36 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 : isRejected
                   ? 'var(--color-wrong)'
                   : 'var(--color-border)',
+              boxShadow: isSelectedForCurrent
+                ? '0 2px 0 color-mix(in srgb, var(--color-reading) 45%, transparent)'
+                : isLockedByOther
+                  ? 'none'
+                  : '0 2px 0 color-mix(in srgb, var(--color-border) 75%, transparent)',
               opacity: isLockedByOther ? 0.45 : 1,
             }}
           >
             <span
-              className="inline-flex items-center justify-center min-w-[28px] h-7 px-1.5 rounded-[var(--radius-sm)] text-xs font-bold shrink-0"
+              className="inline-flex items-center justify-center min-w-[30px] h-7 px-1.5 rounded-[var(--radius-sm)] text-xs font-extrabold shrink-0"
               style={{
                 fontFamily: 'var(--font-mono)',
                 backgroundColor: isSelectedForCurrent
                   ? 'var(--color-reading)'
-                  : 'var(--color-surface)',
-                color: isSelectedForCurrent ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
+                  : 'color-mix(in srgb, var(--color-reading) 12%, var(--color-surface))',
+                color: isSelectedForCurrent ? 'var(--color-bg)' : 'var(--color-reading)',
+                border: `1.5px solid ${isSelectedForCurrent ? 'var(--color-reading)' : 'color-mix(in srgb, var(--color-reading) 35%, var(--color-border))'}`,
               }}
             >
               {h.key}
             </span>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <div
+              {/* layoutId cho Tít bay: chỉ gắn khi chưa gán vào đoạn (tránh mount trùng 2 nơi - SR-44) */}
+              <motion.div
+                layoutId={
+                  enableLayoutId && !isExam && !prefersReduced && !usedByPara
+                    ? `r2-heading-${h.key}`
+                    : undefined
+                }
                 className="text-sm font-medium leading-snug break-words"
                 style={{
                   color: 'var(--color-text)',
@@ -721,7 +844,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 }}
               >
                 {h.text}
-              </div>
+              </motion.div>
               {usedByPara && (
                 <div
                   className="text-xs font-semibold"
@@ -757,184 +880,322 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     </div>
   );
 
-  return (
+  const introParas = passage.paragraphs.filter((p) => {
+    const t = session.tasks.find((x) => x.paragraphLabel === p.label);
+    return !t || t.isExample;
+  });
+  const anyIntroExpanded = introParas.some((p) => Boolean(expandedIntroParas[p.label]));
+  const canPlaceCurrentHeading = canSubmitCurrentParagraph(session);
+  const canSubmitWholePassage = canSubmitPassage(session);
+  const passageNum = passage.level.replace(/^P/i, '');
+
+  const workspaceContent = (
     <div
-      className="max-w-7xl mx-auto px-3 sm:px-4 space-y-4 pb-24 min-[900px]:pb-10 overflow-x-clip"
+      className={`max-w-7xl mx-auto px-2.5 sm:px-4 pt-0 sm:pt-2.5 space-y-0.5 sm:space-y-3 ${isExam ? 'pb-4' : 'pb-24 min-[900px]:pb-4'} overflow-x-clip`}
       data-testid="r2-headline-editor"
     >
-      {/* Thanh trạng thái phiên (không lặp nút thoát ✕ của PlayScreen - U3; chống tràn ngang - U7) */}
+      {/* Newsroom Masthead R2 — tách 2 hàng sạch, 0 đè chữ ở 1180/1280 (REVIEW-B #6), siêu gọn trên 375×667 */}
       <div
-        className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] border flex flex-wrap items-center justify-between gap-2.5 min-w-0"
+        className="px-2 sm:px-4 py-0.5 sm:py-2.5 rounded-[var(--radius-lg)] border flex flex-col gap-0.5 sm:gap-2 min-w-0"
         style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
+          background:
+            'linear-gradient(135deg, color-mix(in srgb, var(--color-reading) 12%, var(--color-surface)), var(--color-surface))',
+          borderColor: 'color-mix(in srgb, var(--color-reading) 40%, var(--color-border))',
           boxShadow: 'var(--shadow-card)',
         }}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="reading" icon={<Newspaper className="w-3.5 h-3.5" />}>
-                R2 · Headline Editor
-              </Pill>
-              {session.isRetry && <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>}
-              <span
-                className="text-xs font-semibold tabular-nums"
-                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+        {/* Hàng 1: Danh tính toà soạn + tiêu đề + (mobile: timer/XP; desktop: SVG bàn in) */}
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+            <style>{'@keyframes r2-press-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'}</style>
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/r2.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={32}
+              height={32}
+              className="w-5 h-5 sm:w-8 sm:h-8 shrink-0 object-contain"
+              style={{
+                animation: !isExam && !prefersReduced ? 'r2-press-float 2.6s ease-in-out infinite' : 'none',
+              }}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="hidden sm:inline-flex shrink-0">
+                  <Pill tone="reading" icon={<Newspaper className="w-3.5 h-3.5" />}>
+                    R2 · Headline Editor
+                  </Pill>
+                </span>
+                {session.isRetry && <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>}
+                <span
+                  className="text-xs font-semibold tabular-nums shrink-0 whitespace-nowrap"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                >
+                  {currentTask
+                    ? `Đoạn ${currentTask.paragraphLabel} (${currentEditablePosition}/${editableTasks.length})`
+                    : `${editableTasks.length} đoạn`}
+                </span>
+              </div>
+              <h1
+                className="hidden sm:block text-base font-bold truncate mt-0.5"
+                style={{ color: 'var(--color-text)' }}
               >
-                {currentTask
-                  ? `Đoạn ${currentTask.paragraphLabel} (${currentEditablePosition}/${editableTasks.length})`
-                  : `${editableTasks.length} đoạn`}
-              </span>
+                {passage.title}
+              </h1>
             </div>
-            <h1
-              className="text-sm sm:text-base font-bold truncate mt-0.5"
-              style={{ color: 'var(--color-text)' }}
-            >
-              {passage.title}
-            </h1>
           </div>
+
+          {/* Mobile compact timer + XP trên Hàng 1 để tiết kiệm chiều cao */}
+          <div className="flex sm:hidden items-center gap-1 shrink-0">
+            <span
+              className="inline-flex items-center gap-1 px-1.5 py-0 rounded-[var(--radius-sm)] border text-xs font-bold tabular-nums leading-5"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                backgroundColor: isOverTimeTarget
+                  ? 'color-mix(in srgb, var(--color-partial) 14%, var(--color-surface-2))'
+                  : 'var(--color-surface-2)',
+                borderColor: isOverTimeTarget ? 'var(--color-partial)' : 'var(--color-border)',
+                color: isOverTimeTarget ? 'var(--color-partial)' : 'var(--color-text)',
+              }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={18}
+                height={18}
+                className="w-4 h-4 shrink-0 object-contain"
+              />
+              <span>{formatSeconds(paraElapsedSec)}</span>
+            </span>
+            {!isExam && (
+              <span
+                className="inline-flex items-center gap-0.5 font-bold tabular-nums px-1.5 py-0 rounded-[var(--radius-sm)] text-xs leading-5"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                  color: 'var(--color-correct)',
+                }}
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={18}
+                  height={18}
+                  className="w-4 h-4 shrink-0 object-contain"
+                />
+                +{session.totalXp}
+              </span>
+            )}
+          </div>
+
+          {/* R2 Press SVG — Bàn In Toà Soạn (R4 minh hoạ, chỉ desktop ≥ 768px) */}
+          <svg
+            aria-hidden="true"
+            className="hidden md:block shrink-0"
+            width="130" height="54"
+            viewBox="0 0 130 62"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            style={{ opacity: isExam ? 0.4 : 1 }}
+          >
+            {/* Cuộn giấy */}
+            <rect x="8" y="18" width="34" height="38" rx="3" fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth="1.5" />
+            <line x1="14" y1="26" x2="36" y2="26" stroke="var(--color-reading)" strokeWidth="2" strokeLinecap="round" />
+            <line x1="14" y1="32" x2="36" y2="32" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="14" y1="38" x2="36" y2="38" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="14" y1="44" x2="28" y2="44" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            {/* Máy in */}
+            <rect x="50" y="8" width="72" height="46" rx="4" fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth="1.5" />
+            <rect x="56" y="14" width="60" height="8" rx="2" fill="color-mix(in srgb, var(--color-reading) 25%, transparent)" stroke="var(--color-reading)" strokeWidth="1" />
+            <line x1="56" y1="26" x2="80" y2="26" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="56" y1="31" x2="80" y2="31" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="84" y1="26" x2="110" y2="26" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="84" y1="31" x2="110" y2="31" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="56" y1="38" x2="110" y2="38" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="56" y1="43" x2="88" y2="43" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+            <rect x="50" y="54" width="72" height="8" rx="2" fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth="1" />
+          </svg>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-          {/* Grading Mode / Level Quick Switcher */}
-          {gameMode === 'training' && (
-            <div
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-sm)] border text-xs max-w-full"
-              style={{
-                backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-border)',
-              }}
-              role="group"
-              aria-label="Kiểu chấm bài"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setLevel(3);
-                  setGradingOverride('per_paragraph');
-                }}
-                data-testid="r2-mode-per-paragraph"
-                className="px-2.5 py-2 min-h-[44px] rounded font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor:
-                    session.config.gradingMode === 'per_paragraph'
-                      ? 'var(--color-surface)'
-                      : 'transparent',
-                  color:
-                    session.config.gradingMode === 'per_paragraph'
-                      ? 'var(--color-reading)'
-                      : 'var(--color-text-dim)',
-                }}
-              >
-                Từng đoạn (Lv.{session.config.gradingMode === 'per_paragraph' ? level : 3})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLevel(8);
-                  setGradingOverride('end_of_passage');
-                }}
-                data-testid="r2-mode-end-passage"
-                className="px-2.5 py-2 min-h-[44px] rounded font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor:
-                    session.config.gradingMode === 'end_of_passage'
-                      ? 'var(--color-surface)'
-                      : 'transparent',
-                  color:
-                    session.config.gradingMode === 'end_of_passage'
-                      ? 'var(--color-reading)'
-                      : 'var(--color-text-dim)',
-                }}
-              >
-                Chấm cuối (Lv.8)
-              </button>
-            </div>
-          )}
-
-          {/* Passage picker button + Sheet (thay <select> gốc để đạt D10 & U7) */}
-          {catalog.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={() => setPassageSheetOpen(true)}
-                className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] inline-flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
+        {/* Hàng 2: Kiểu chấm + Đổi bài + (desktop: Timer + XP) — ẩn trên mobile khi isExam (thi thử cố định bài) */}
+        <div
+          className={`${isExam ? 'hidden sm:flex' : 'flex'} flex-wrap items-center justify-between gap-1.5 sm:gap-2 sm:pt-2 sm:border-t min-w-0`}
+          style={{ borderColor: 'color-mix(in srgb, var(--color-border) 60%, transparent)' }}
+        >
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-none">
+            {gameMode === 'training' && (
+              <div
+                className="inline-flex items-center gap-0.5 sm:gap-1 p-0 sm:p-0.5 rounded-[var(--radius-sm)] border text-xs shrink-0"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
                 }}
+                role="group"
+                aria-label="Kiểu chấm bài"
               >
-                <span className="sr-only">Chọn bài đọc: </span>
-                <span className="truncate">
-                  {passage.level} · {passage.title}
-                </span>
-                <span className="shrink-0" style={{ color: 'var(--color-text-dim)' }}>
-                  Đổi bài
-                </span>
-              </button>
-              <Sheet
-                open={passageSheetOpen}
-                onClose={() => setPassageSheetOpen(false)}
-                title="Chọn bài đọc R2"
-                subtitle="Chọn bài đọc Matching Headings để luyện tập."
-              >
-                <div className="space-y-2">
-                  {catalog.map((c) => {
-                    const active = c.id === selectedCatalogId;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setPassageSheetOpen(false);
-                          void handleSelectCatalogPassage(c.id);
-                        }}
-                        className="w-full text-left min-h-[44px] px-3.5 py-2.5 rounded-[var(--radius-md)] border cursor-pointer transition-colors"
-                        style={{
-                          backgroundColor: active
-                            ? 'color-mix(in srgb, var(--color-reading) 14%, var(--color-surface-2))'
-                            : 'var(--color-surface-2)',
-                          borderColor: active ? 'var(--color-reading)' : 'var(--color-border)',
-                          color: 'var(--color-text)',
-                        }}
-                      >
-                        <div className="text-sm font-semibold">
-                          {c.level} · {c.title}
-                        </div>
-                        <div className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
-                          {c.paragraphCount} đoạn · {c.wordCount} từ
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </Sheet>
-            </>
-          )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLevel(3);
+                    setGradingOverride('per_paragraph');
+                  }}
+                  data-testid="r2-mode-per-paragraph"
+                  className="px-2 sm:px-2.5 min-h-[44px] rounded font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  style={{
+                    backgroundColor:
+                      session.config.gradingMode === 'per_paragraph'
+                        ? 'var(--color-surface)'
+                        : 'transparent',
+                    color:
+                      session.config.gradingMode === 'per_paragraph'
+                        ? 'var(--color-reading)'
+                        : 'var(--color-text-dim)',
+                  }}
+                >
+                  Từng đoạn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLevel(8);
+                    setGradingOverride('end_of_passage');
+                  }}
+                  data-testid="r2-mode-end-passage"
+                  className="px-2 sm:px-2.5 min-h-[44px] rounded font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  style={{
+                    backgroundColor:
+                      session.config.gradingMode === 'end_of_passage'
+                        ? 'var(--color-surface)'
+                        : 'transparent',
+                    color:
+                      session.config.gradingMode === 'end_of_passage'
+                        ? 'var(--color-reading)'
+                        : 'var(--color-text-dim)',
+                  }}
+                >
+                  Chấm cả bài
+                </button>
+              </div>
+            )}
 
-          {/* Skimming Timer */}
-          <div
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-bold tabular-nums"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              backgroundColor: isOverTimeTarget
-                ? 'color-mix(in srgb, var(--color-partial) 14%, var(--color-surface-2))'
-                : 'var(--color-surface-2)',
-              borderColor: isOverTimeTarget ? 'var(--color-partial)' : 'var(--color-border)',
-              color: isOverTimeTarget ? 'var(--color-partial)' : 'var(--color-text)',
-            }}
-            data-testid="r2-skimming-timer"
-            title={`Mục tiêu đọc lướt: ${targetSec}s/đoạn (+5 XP nếu đạt)`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>
-              {formatSeconds(paraElapsedSec)} / {formatSeconds(targetSec)}
-            </span>
+            {/* Passage picker button + Sheet (thay <select> gốc để đạt D10 & U7) */}
+            {catalog.length > 1 && !isExam && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPassageSheetOpen(true)}
+                  className="min-w-0 max-w-full sm:max-w-[320px] min-h-[44px] inline-flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer ml-auto sm:ml-0"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <span className="sr-only">Chọn bài đọc: </span>
+                  <span className="hidden sm:inline truncate">
+                    Bài {passageNum} · {passage.title}
+                  </span>
+                  <span className="shrink-0 font-semibold sm:font-medium" style={{ color: 'var(--color-text)' }}>
+                    Đổi bài
+                  </span>
+                </button>
+                <Sheet
+                  open={passageSheetOpen}
+                  onClose={() => setPassageSheetOpen(false)}
+                  title="Chọn bài đọc R2"
+                  subtitle="Chọn bài đọc nối tiêu đề đoạn để luyện tập."
+                >
+                  <div className="space-y-2">
+                    {catalog.map((c) => {
+                      const active = c.id === selectedCatalogId;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setPassageSheetOpen(false);
+                            void handleSelectCatalogPassage(c.id);
+                          }}
+                          className="w-full text-left min-h-[44px] px-3.5 py-2.5 rounded-[var(--radius-md)] border cursor-pointer transition-colors"
+                          style={{
+                            backgroundColor: active
+                              ? 'color-mix(in srgb, var(--color-reading) 14%, var(--color-surface-2))'
+                              : 'var(--color-surface-2)',
+                            borderColor: active ? 'var(--color-reading)' : 'var(--color-border)',
+                            color: 'var(--color-text)',
+                          }}
+                        >
+                          <div className="text-sm font-semibold">
+                            Bài {c.level.replace(/^P/i, '')} · {c.title}
+                          </div>
+                          <div className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                            {c.paragraphCount} đoạn · {c.wordCount} từ
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Sheet>
+              </>
+            )}
           </div>
 
-          <Pill tone="correct">+{session.totalXp} XP</Pill>
+          {/* Desktop Timer + XP */}
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
+            <div
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-bold tabular-nums"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                backgroundColor: isOverTimeTarget
+                  ? 'color-mix(in srgb, var(--color-partial) 14%, var(--color-surface-2))'
+                  : 'var(--color-surface-2)',
+                borderColor: isOverTimeTarget ? 'var(--color-partial)' : 'var(--color-border)',
+                color: isOverTimeTarget ? 'var(--color-partial)' : 'var(--color-text)',
+              }}
+              data-testid="r2-skimming-timer"
+              title={`Mục tiêu đọc lướt: ${targetSec}s/đoạn (+5 XP nếu đạt)`}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+              />
+              <span>
+                {formatSeconds(paraElapsedSec)} / {formatSeconds(targetSec)}
+              </span>
+            </div>
+
+            {!isExam && (
+              <span
+                className="inline-flex items-center gap-1.5 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                  color: 'var(--color-correct)',
+                }}
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+                />
+                +{session.totalXp} XP
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -943,51 +1204,115 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         {/* LEFT COLUMN: BẢN THẢO (MANUSCRIPT) */}
         <section
           aria-label="Bản thảo bài báo"
-          className="min-[900px]:col-span-7 rounded-[var(--radius-lg)] border flex flex-col"
+          className="min-[900px]:col-span-7 rounded-[var(--radius-lg)] border flex flex-col overflow-hidden"
           style={{
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
             boxShadow: 'var(--shadow-card)',
           }}
         >
-          {/* Manuscript Toolbar */}
+          {/* Manuscript Toolbar — gọn 1 hàng trên mobile, có chip mở Đoạn mở đầu (A) */}
           <div
-            className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
-            style={{ borderColor: 'var(--color-border)' }}
+            className="px-2 sm:px-4 py-0 sm:py-2 border-b flex items-center justify-between gap-1 sm:gap-2 flex-wrap"
+            style={{
+              borderColor: 'var(--color-border)',
+              background:
+                'linear-gradient(90deg, color-mix(in srgb, var(--color-reading) 8%, var(--color-surface)), var(--color-surface))',
+            }}
           >
-            <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/goal.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={28}
+                height={28}
+                className="w-5 h-5 sm:w-8 sm:h-8 shrink-0 object-contain"
+              />
               <span
-                className="text-xs font-bold uppercase tracking-wider"
+                className="text-xs font-bold uppercase tracking-wider truncate"
                 style={{ color: 'var(--color-text-dim)' }}
               >
-                Bản thảo · {passage.level} · {passage.wordCount} từ
+                <span className="sm:hidden">Bản thảo · Bài {passageNum}</span>
+                <span className="hidden sm:inline">Bản thảo · Bài {passageNum} · {passage.wordCount} từ</span>
               </span>
             </div>
 
-            {session.config.mainIdeaStep !== 'off' && (
-              <button
-                type="button"
-                onClick={() => setClickSelectsSentence((v) => !v)}
-                aria-pressed={clickSelectsSentence}
-                data-testid="r2-toggle-sentence-select"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer"
-                style={{
-                  backgroundColor: clickSelectsSentence
-                    ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
-                    : 'var(--color-surface-2)',
-                  borderColor: clickSelectsSentence ? 'var(--color-info)' : 'var(--color-border)',
-                  color: clickSelectsSentence ? 'var(--color-text)' : 'var(--color-text-dim)',
-                }}
-              >
-                <MousePointerClick className="w-3.5 h-3.5" />
-                <span>Chạm câu để bôi ý chính</span>
-              </button>
-            )}
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              {isExam && (
+                <button
+                  type="button"
+                  onClick={() => setMobileBankOpen(true)}
+                  className="min-[900px]:hidden inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <ListChecks className="w-3.5 h-3.5 shrink-0" />
+                  <span>Kho tít ({session.headings.length})</span>
+                </button>
+              )}
+              {/* Mobile chip mở Đoạn mở đầu (A) — ẩn thẻ Đoạn A khỏi luồng dọc mặc định để Đoạn B bắt đầu ở y ≤ 190px */}
+              {introParas.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextVal = !anyIntroExpanded;
+                    const patch: Record<string, boolean> = {};
+                    for (const p of introParas) patch[p.label] = nextVal;
+                    setExpandedIntroParas((prev) => ({ ...prev, ...patch }));
+                  }}
+                  aria-pressed={anyIntroExpanded}
+                  data-testid="r2-toggle-intro-mobile"
+                  className="sm:hidden inline-flex items-center gap-1 min-h-[44px] px-2 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: anyIntroExpanded
+                      ? 'color-mix(in srgb, var(--color-reading) 16%, var(--color-surface))'
+                      : 'var(--color-surface-2)',
+                    borderColor: anyIntroExpanded ? 'var(--color-reading)' : 'var(--color-border)',
+                    color: anyIntroExpanded ? 'var(--color-reading)' : 'var(--color-text-dim)',
+                  }}
+                >
+                  <span>{anyIntroExpanded ? `Ẩn đoạn ${introParas[0].label}` : `Đọc đoạn ${introParas[0].label}`}</span>
+                </button>
+              )}
+
+              {session.config.mainIdeaStep !== 'off' && (
+                <button
+                  type="button"
+                  onClick={() => setClickSelectsSentence((v) => !v)}
+                  aria-pressed={clickSelectsSentence}
+                  data-testid="r2-toggle-sentence-select"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-2 sm:px-3 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: clickSelectsSentence
+                      ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
+                      : 'var(--color-surface-2)',
+                    borderColor: clickSelectsSentence ? 'var(--color-info)' : 'var(--color-border)',
+                    color: clickSelectsSentence ? 'var(--color-text)' : 'var(--color-text-dim)',
+                  }}
+                >
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/lightbulb.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    loading="eager"
+                    width={24}
+                    height={24}
+                    className="w-5 h-5 sm:w-7 sm:h-7 -my-1 shrink-0 object-contain"
+                  />
+                  <span className="sm:hidden">Bôi câu</span>
+                  <span className="hidden sm:inline">Chạm câu để bôi ý chính</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Paragraph List */}
-          <div className="p-4 sm:p-5 space-y-4 min-[900px]:max-h-[calc(100vh-260px)] min-[900px]:overflow-y-auto">
+          <div className="p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto">
             {passage.paragraphs.map((para) => {
               const taskIdx = session.tasks.findIndex((t) => t.paragraphLabel === para.label);
               const task = taskIdx >= 0 ? session.tasks[taskIdx] : null;
@@ -999,11 +1324,13 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               const userSpan = session.userMainIdeaSpans[para.label];
               const showGoldAnswer = Boolean(res && task?.mainIdeaSpan);
 
-              // Visual dimming per R2 §10: active = crisp surface-2 + reading left border, others dimmed 40% (opacity 0.6)
+              // Visual dimming per R2 §10: active = crisp surface-2 + reading left border, others dimmed 40%
               const isInteractiveSwitch =
                 Boolean(task) &&
                 !task?.isExample &&
                 (session.config.gradingMode === 'end_of_passage' || Boolean(res));
+
+              const isCollapsedIntro = Boolean((!task || task.isExample) && !isActive && !expandedIntroParas[para.label]);
 
               return (
                 <div
@@ -1015,7 +1342,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     }
                   }}
                   data-testid={`r2-paragraph-${para.label}`}
-                  className={`rounded-[var(--radius-md)] border p-4 transition-all ${
+                  className={`${isCollapsedIntro ? 'hidden sm:block p-2.5 sm:p-3' : 'p-3 sm:p-4'} rounded-[var(--radius-md)] border transition-all ${
                     isInteractiveSwitch && !isActive ? 'cursor-pointer hover:opacity-85' : ''
                   }`}
                   style={{
@@ -1025,11 +1352,11 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     borderColor: isActive ? 'var(--color-reading)' : 'var(--color-border)',
                     borderLeftWidth: isActive ? '4px' : '1px',
                     borderLeftColor: isActive ? 'var(--color-reading)' : 'var(--color-border)',
-                    opacity: isActive ? 1 : 0.6,
+                    opacity: isActive ? 1 : 0.72,
                   }}
                 >
                   {/* Paragraph header row + Printed Serif Headline */}
-                  <div className="flex flex-wrap items-start justify-between gap-2 mb-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 sm:mb-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="inline-flex items-center justify-center w-7 h-7 rounded-[var(--radius-sm)] border text-xs font-bold shrink-0"
@@ -1049,7 +1376,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
                       {!task && (
                         <span className="text-xs italic" style={{ color: 'var(--color-text-faint)' }}>
-                          Đoạn đọc thêm (không đặt tít)
+                          Đoạn mở đầu (không đặt tít)
                         </span>
                       )}
 
@@ -1060,9 +1387,31 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       )}
                     </div>
 
+                    {(!task || task.isExample) && !isActive && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedIntroParas((prev) => ({ ...prev, [para.label]: !prev[para.label] }));
+                        }}
+                        className="text-xs font-semibold px-2.5 py-1 min-h-[44px] rounded-[var(--radius-sm)] border cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--color-surface-2)',
+                          borderColor: 'var(--color-border)',
+                          color: 'var(--color-reading)',
+                        }}
+                      >
+                        {isCollapsedIntro ? 'Xem đoạn mở đầu' : 'Thu gọn'}
+                      </button>
+                    )}
+
                     {res && (
                       <Pill tone={res.headingCorrect ? 'correct' : 'wrong'}>
-                        {res.headingCorrect ? `✓ +${res.totalXp} XP` : `Đúng: ${res.correctHeadingKey}`}
+                        {res.headingCorrect
+                          ? isExam
+                            ? '✓ Đúng'
+                            : `✓ +${res.totalXp} XP`
+                          : `Đúng: ${res.correctHeadingKey}`}
                       </Pill>
                     )}
 
@@ -1077,7 +1426,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                               e.stopPropagation();
                               setSession(clearHeadingChoice(session, para.label));
                             }}
-                            className="p-1 rounded hover:opacity-80 cursor-pointer"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded hover:opacity-80 cursor-pointer"
                             style={{ color: 'var(--color-text-dim)' }}
                             aria-label={`Bỏ chọn tít đoạn ${para.label}`}
                             title="Bỏ chọn tít"
@@ -1088,16 +1437,17 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       )}
                   </div>
 
-                  {/* Printed Headline in Bold Serif */}
+                  {/* Printed Headline in Bold Serif — tắt layoutId khi đã chấm (res) để không đụng Kho tít tạo hộp đen rỗng */}
                   <AnimatePresence mode="wait">
                     {printedHeadingKey && printedHeadingText && (
                       <motion.div
-                        key={`${para.label}-${printedHeadingKey}`}
+                        key={`${para.label}-${printedHeadingKey}-${res ? 'graded' : 'draft'}`}
+                        layoutId={!res && !isExam && !prefersReduced ? `r2-heading-${printedHeadingKey}` : undefined}
                         initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0 }}
                         transition={prefersReduced ? { duration: 0.1 } : spring.snappy}
-                        className="mb-3 px-3 py-2 rounded-[var(--radius-sm)] border-l-2"
+                        className="mb-2.5 px-3 py-2 rounded-[var(--radius-sm)] border-l-2"
                         style={{
                           backgroundColor: 'color-mix(in srgb, var(--color-reading) 10%, var(--color-surface))',
                           borderLeftColor: 'var(--color-reading)',
@@ -1126,33 +1476,83 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     )}
                   </AnimatePresence>
 
-                  {/* Paragraph text with Highlighter */}
-                  <Highlighter
-                    paragraphLabel={para.label}
-                    text={para.text}
-                    mode={
-                      isActive &&
-                      !isCurrentGraded &&
-                      session.config.mainIdeaStep !== 'off'
-                        ? 'evidence'
-                        : 'readonly'
-                    }
-                    clickSelectsSentence={clickSelectsSentence}
-                    userSpans={userSpan ? [userSpan] : []}
-                    answerSpans={showGoldAnswer && task?.mainIdeaSpan ? [task.mainIdeaSpan] : []}
-                    autoScrollToAnswer={false}
-                    onSelectSpan={(sp) => {
-                      if (!isActive || isCurrentGraded) return;
-                      playSfx('highlight', { examMode: gameMode === 'exam' });
-                      const tr = selectMainIdeaSpan(session, {
-                        paragraph: para.label,
-                        start: sp.start,
-                        end: sp.end,
-                        quote: sp.quote ?? para.text.slice(sp.start, sp.end),
-                      });
-                      setSession(tr.state);
-                    }}
-                  />
+                  {/* Inline Mobile Feedback Banner đặt ngay ĐẦU đoạn đang active (ngay dưới tiêu đề đoạn, không tuột xuống y=1535) */}
+                  {isActive && res && (
+                    <div
+                      className="min-[900px]:hidden mb-3 p-3 rounded-[var(--radius-md)] border-2 space-y-2"
+                      style={{
+                        backgroundColor: res.headingCorrect
+                          ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))'
+                          : 'color-mix(in srgb, var(--color-wrong) 10%, var(--color-surface))',
+                        borderColor: res.headingCorrect
+                          ? 'var(--color-correct)'
+                          : 'var(--color-wrong)',
+                      }}
+                      data-testid="r2-mobile-inline-feedback"
+                      role="region"
+                      aria-live="polite"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-sm font-bold">
+                        <span style={{ color: 'var(--color-text)' }}>
+                          {res.headingCorrect
+                            ? 'Đặt tít chuẩn xác!'
+                            : `Chưa đúng — Đáp án đúng: ${res.correctHeadingKey}`}
+                        </span>
+                        {!isExam && (
+                          <Pill tone={res.headingCorrect ? 'correct' : 'wrong'}>
+                            +{res.totalXp} XP
+                          </Pill>
+                        )}
+                      </div>
+                      {res.distractorType && (
+                        <Pill tone="wrong">
+                          Bẫy: {HEADING_DISTRACTOR_LABELS_VI[res.distractorType]}
+                        </Pill>
+                      )}
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                        {res.feedbackVi}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Paragraph text with Highlighter (bọc riêng hidden sm:block ngoài <p className="line-clamp-2"> để cắt dòng chuẩn trên desktop) */}
+                  {isCollapsedIntro ? (
+                    <div className="hidden sm:block">
+                      <p
+                        className="text-sm leading-snug line-clamp-2"
+                        style={{ fontFamily: 'var(--font-reading)', color: 'var(--color-text-dim)' }}
+                      >
+                        {para.text}
+                      </p>
+                    </div>
+                  ) : (
+                    <Highlighter
+                      paragraphLabel={para.label}
+                      text={para.text}
+                      mode={
+                        isActive &&
+                        !isCurrentGraded &&
+                        session.config.mainIdeaStep !== 'off'
+                          ? 'evidence'
+                          : 'readonly'
+                      }
+                      clickSelectsSentence={clickSelectsSentence}
+                      userSpans={userSpan ? [userSpan] : []}
+                      answerSpans={showGoldAnswer && task?.mainIdeaSpan ? [task.mainIdeaSpan] : []}
+                      autoScrollToAnswer={false}
+                      onSelectSpan={(sp) => {
+                        if (!isActive || isCurrentGraded) return;
+                        playSfx('highlight', { examMode: gameMode === 'exam' });
+                        const tr = selectMainIdeaSpan(session, {
+                          paragraph: para.label,
+                          start: sp.start,
+                          end: sp.end,
+                          quote: sp.quote ?? para.text.slice(sp.start, sp.end),
+                        });
+                        setSession(tr.state);
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -1164,10 +1564,25 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           aria-label="Kho tiêu đề"
           className="hidden min-[900px]:flex min-[900px]:col-span-5 flex-col gap-4 min-[900px]:sticky min-[900px]:top-4"
         >
-          <Card padding="md" className="space-y-3">
+          <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
+          <div className="p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
+                <motion.img
+                  src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/bookmark.webp`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 shrink-0 object-contain"
+                  animate={
+                    !isExam && !prefersReduced
+                      ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
+                      : undefined
+                  }
+                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                />
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--color-text)' }}>
                   Kho tít ({session.headings.length})
                 </h2>
@@ -1177,10 +1592,11 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               </span>
             </div>
 
-            <div className="max-h-[calc(100vh-380px)] overflow-y-auto pr-1">
-              {renderHeadlineBankList()}
+            <div className="max-h-[calc(100vh-425px)] overflow-y-auto pr-1">
+              {isDesktop ? renderHeadlineBankList(true) : null}
             </div>
-          </Card>
+          </div>
+          </LiveCard>
 
           {/* Immediate Feedback Card (per_paragraph mode) */}
           <AnimatePresence mode="wait">
@@ -1252,7 +1668,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       style={{ color: 'var(--color-text-dim)' }}
                     >
                       <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--color-vocab)' }} />
-                      <span>Đã thêm thẻ ôn tập head:{activeResult.qid} vào hàng đợi FSRS.</span>
+                      <span>Đã lưu câu này vào lịch ôn tập hằng ngày.</span>
                     </div>
                   )}
                 </Card>
@@ -1262,44 +1678,39 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         </aside>
       </div>
 
-      {/* Mobile Feedback Banner (< 900px) */}
-      {activeResult && (
-        <div className="min-[900px]:hidden">
-          <Card
-            padding="md"
-            className="space-y-2"
-            style={{
-              borderColor: activeResult.headingCorrect
-                ? 'var(--color-correct)'
-                : 'var(--color-wrong)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 text-sm font-bold">
-              <span style={{ color: 'var(--color-text)' }}>
-                {activeResult.headingCorrect ? 'Đặt tít chuẩn xác!' : 'Chưa đúng tít'}
-              </span>
-              <Pill tone={activeResult.headingCorrect ? 'correct' : 'wrong'}>
-                +{activeResult.totalXp} XP
-              </Pill>
-            </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text)' }}>
-              {activeResult.feedbackVi}
-            </p>
-          </Card>
-        </div>
-      )}
-
-      {/* Sticky Bottom Action Bar */}
+      {/* Sticky Bottom Action Bar (tắt fixed bottom-0 khi isExam để không đè thanh ExamFrame — REVIEW-A #3) */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-30 border-t px-4 py-3 backdrop-blur-md min-[900px]:static min-[900px]:rounded-[var(--radius-lg)] min-[900px]:border"
+        className={
+          isExam
+            ? 'rounded-[var(--radius-lg)] border px-3 sm:px-4 py-2.5'
+            : 'fixed bottom-0 left-0 right-0 z-30 border-t px-3 sm:px-4 py-2 sm:py-2.5 backdrop-blur-md min-[900px]:static min-[900px]:rounded-[var(--radius-lg)] min-[900px]:border'
+        }
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--color-surface) 94%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--color-surface) 95%, transparent)',
           borderColor: 'var(--color-border)',
         }}
       >
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Step indicators */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+            {/* Biểu tượng Editor Desk R2 — ẩn hoàn toàn ở Exam (B7) */}
+            {!isExam && (
+              <motion.img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/bookmark.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={28}
+                height={28}
+                className="w-7 h-7 shrink-0 object-contain"
+                animate={
+                  !prefersReduced
+                    ? { y: [0, -2, 0], scale: [1, 1.05, 1] }
+                    : undefined
+                }
+                transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+              />
+            )}
             {session.config.mainIdeaStep !== 'off' && (
               <div className="inline-flex items-center gap-1.5">
                 <span
@@ -1376,9 +1787,19 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 <Button
                   variant="primary"
                   skill="reading"
-                  disabled={!canSubmitCurrentParagraph(session)}
+                  disabled={!canPlaceCurrentHeading}
                   onClick={handleSubmitParagraph}
                   data-testid="r2-place-heading-btn"
+                  style={
+                    !canPlaceCurrentHeading
+                      ? {
+                          backgroundColor: 'var(--color-surface-2)',
+                          color: 'var(--color-text-dim)',
+                          borderColor: 'var(--color-border)',
+                          opacity: 1,
+                        }
+                      : undefined
+                  }
                 >
                   Đặt tít (Enter)
                 </Button>
@@ -1387,9 +1808,19 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               <Button
                 variant="primary"
                 skill="reading"
-                disabled={!canSubmitPassage(session)}
-                onClick={handleSubmitAllPassage}
+                disabled={!canSubmitWholePassage}
+                onClick={() => handleSubmitAllPassage()}
                 data-testid="r2-submit-passage-btn"
+                style={
+                  !canSubmitWholePassage
+                    ? {
+                        backgroundColor: 'var(--color-surface-2)',
+                        color: 'var(--color-text-dim)',
+                        borderColor: 'var(--color-border)',
+                        opacity: 1,
+                      }
+                    : undefined
+                }
               >
                 Nộp cả bài ({assignedCount}/{editableTasks.length})
               </Button>
@@ -1406,10 +1837,40 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         title={`Kho tít — Đoạn ${currentTask?.paragraphLabel ?? ''}`}
         subtitle="Mỗi tít chỉ dùng 1 lần. Chọn tít phù hợp nhất với ý chính cả đoạn."
       >
-        {renderHeadlineBankList()}
+        {!isDesktop ? renderHeadlineBankList(true) : null}
       </Sheet>
     </div>
   );
+
+  if (isExam) {
+    const examNavItems: QuestionNavItem[] = editableTasks.map((t, idx) => ({
+      qid: t.qid,
+      number: idx + 1,
+      answered: Boolean(session.assignedHeadings[t.paragraphLabel]),
+      flagged: false,
+    }));
+    const activeQid = currentTask?.qid ?? editableTasks[0]?.qid ?? '';
+    return (
+      <ExamFrame
+        title={`IELTS Academic Reading · ${passage.title}`}
+        subtitle={`${editableTasks.length} đoạn cần đặt tiêu đề · Tự nộp khi hết 20 phút`}
+        durationSec={20 * 60}
+        submitted={session.completed}
+        navItems={examNavItems}
+        currentQid={activeQid}
+        onSelectQuestion={(qid) => {
+          const idx = session.tasks.findIndex((t) => t.qid === qid);
+          if (idx >= 0) handleFocusParagraph(idx);
+        }}
+        onSubmit={() => handleSubmitAllPassage(true)}
+        onExit={() => onExit()}
+      >
+        {workspaceContent}
+      </ExamFrame>
+    );
+  }
+
+  return workspaceContent;
 };
 
 export default R2HeadlineEditor;
