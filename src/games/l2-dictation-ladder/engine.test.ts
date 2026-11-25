@@ -636,6 +636,9 @@ describe('L2 Dictation Ladder engine', () => {
       const summary = summarizeL2Session(s);
       expect(summary.totalXp).toBe(0);
       expect(summary.mascotSay.trim().split(/\s+/).length).toBeLessThanOrEqual(12);
+      const payload = buildL2SessionSavePayload(s, new Map(), new Date(6000));
+      expect(payload.attempt.mode).toBe('exam');
+      expect(payload.attempt.xp).toBe(0);
     });
   });
 });

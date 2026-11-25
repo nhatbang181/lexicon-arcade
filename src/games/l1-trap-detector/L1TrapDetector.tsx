@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   Headphones,
   Map as MapIcon,
+  Pause,
   Play,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
   Volume2,
@@ -23,7 +25,9 @@ import {
 } from '../../core/audio/trackPlayer';
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
 import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
+import { resolveAssetUrl } from '../../core/content/loaders';
 import type {
   ListeningEpisode,
   ListeningQuestionGroup,
@@ -37,7 +41,9 @@ import {
   Button,
   Card,
   ChoiceButton,
+  LiveCard,
   MapView,
+  Mascot,
   Modal,
   Pill,
   QuestionNav,
@@ -155,6 +161,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   const [examDoneIds, setExamDoneIds] = useState<string[]>([]);
 
   const [partFilter, setPartFilter] = useState<'all' | 1 | 2 | 3 | 4>('all');
+  const [selectedEpisodeId, setSelectedEpisodeId] = useState<string | null>(null);
   const [selectedMode, setSelectedMode] = useState<L1Mode>(
     initialMode === 'exam' ? 'exam' : 'training',
   );
@@ -570,38 +577,68 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   }, [catalog, partFilter]);
 
   // ---------------------------------------------------------------------------
-  // VIEW 0: EPISODE PICKER
+  // VIEW 0: SẢNH KHỞI CHẠY & CHỌN BÀI NGHE (L1 LAUNCH LOBBY)
   // ---------------------------------------------------------------------------
   if (!session) {
-    return (
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-6" data-testid="l1-episode-picker">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="md"
-              className="min-h-[44px] whitespace-nowrap shrink-0"
-              leftIcon={<ArrowLeft className="w-4 h-4" />}
-              onClick={() => onExit()}
-            >
-              Quay lại
-            </Button>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-                  L1 · Trap Detector
-                </Pill>
-                <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Part 1–4 · Bắt bẫy &amp; tua lại đúng đoạn
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold mt-1" style={{ color: 'var(--color-text)' }}>
-                Chọn bài nghe IELTS Academic
-              </h1>
-            </div>
-          </div>
+    const featuredEpisode =
+      filteredCatalog.find((ep) => ep.id === selectedEpisodeId) ??
+      filteredCatalog[0] ??
+      null;
+    const allowLobbyMotion = !examModeActive && fx.tier !== 'reduced';
+    const bandLabel = formatBandLabel(selectedLevel);
 
-          {/* Mode switch: Training vs Exam */}
+    const lobbyHighlights = [
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/compass.webp'),
+        title: 'Đoán loại từ',
+        sub: '+2 XP / đúng',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/shield.webp'),
+        title: 'Gắn nhãn bẫy',
+        sub: '+5 XP / bẫy',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/clock.webp'),
+        title: 'Tua đúng đoạn',
+        sub: 'Sóng xanh / đỏ',
+      },
+    ];
+
+    return (
+      <div
+        className="max-w-5xl mx-auto px-3 sm:px-4 py-3 sm:py-5 space-y-4 sm:space-y-5"
+        data-testid="l1-episode-picker"
+        data-mascot-ok="true"
+      >
+        <style>{`
+          @keyframes l1-lobby-float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+          }
+          .l1-lobby-emblem {
+            animation: l1-lobby-float 2.6s ease-in-out infinite;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .l1-lobby-emblem { animation: none !important; }
+          }
+          [data-reduced-motion="true"] .l1-lobby-emblem {
+            animation: none !important;
+          }
+        `}</style>
+
+        {/* Top bar: Quay lại + Chuyển chế độ Luyện tập / Thi thử */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            size="md"
+            className="min-h-[44px] whitespace-nowrap shrink-0"
+            leftIcon={<ArrowLeft className="w-4 h-4" />}
+            onClick={() => onExit()}
+          >
+            Quay lại
+          </Button>
+
           <div
             className="inline-flex items-center rounded-[var(--radius-md)] border p-1 gap-1"
             style={{
@@ -615,102 +652,273 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               type="button"
               onClick={() => setSelectedMode('training')}
               data-testid="l1-mode-training"
-              className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-sm font-semibold cursor-pointer transition-colors"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
               style={{
                 backgroundColor:
                   selectedMode === 'training' ? 'var(--color-listening)' : 'transparent',
                 color: selectedMode === 'training' ? 'var(--color-bg)' : 'var(--color-text-dim)',
               }}
             >
-              Training
+              <img
+                src={resolveAssetUrl('assets/icons/fluent/badges/band-70.webp')}
+                alt=""
+                aria-hidden="true"
+                width={32}
+                height={32}
+                loading="eager"
+                decoding="async"
+                className="w-8 h-8 object-contain shrink-0"
+              />
+              <span>Luyện tập</span>
             </button>
             <button
               type="button"
               onClick={() => setSelectedMode('exam')}
               data-testid="l1-mode-exam"
-              className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-sm font-semibold cursor-pointer transition-colors"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
               style={{
                 backgroundColor:
                   selectedMode === 'exam' ? 'var(--color-text)' : 'transparent',
                 color: selectedMode === 'exam' ? 'var(--color-bg)' : 'var(--color-text-dim)',
               }}
             >
-              Exam (tính band)
+              <img
+                src={resolveAssetUrl('assets/icons/fluent/ui/brain.webp')}
+                alt=""
+                aria-hidden="true"
+                width={32}
+                height={32}
+                loading="eager"
+                decoding="async"
+                className="w-8 h-8 object-contain shrink-0"
+              />
+              <span>Thi thử (Band)</span>
             </button>
           </div>
         </div>
 
-        {/* Mode explanation & Training level slider */}
-        <Card padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-              <span
-                className={`inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0${
-                  !examModeActive && fx.allowE1Slide ? ' motion-safe:animate-pulse' : ''
-                }`}
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))',
-                  color: 'var(--color-listening)',
-                }}
-                aria-hidden="true"
+        {/* Hero LiveCard Sảnh Khởi Chạy L1 */}
+        <LiveCard
+          skill={selectedMode === 'exam' ? 'exam' : 'listening'}
+          breathing={allowLobbyMotion}
+          tilt={allowLobbyMotion}
+          examMode={examModeActive}
+          className="p-4 sm:p-6 space-y-3.5 sm:space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-3 min-w-0 flex-1">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border flex items-center justify-center shrink-0 ${
+                    allowLobbyMotion ? 'l1-lobby-emblem' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-listening) 40%, var(--color-border))',
+                  }}
+                >
+                  <img
+                    src={resolveAssetUrl('assets/icons/fluent/games/l1.webp')}
+                    alt=""
+                    aria-hidden="true"
+                    width={48}
+                    height={48}
+                    loading="eager"
+                    decoding="async"
+                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                  />
+                </div>
+
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
+                      L1 · Trap Detector
+                    </Pill>
+                    <Pill tone={selectedMode === 'exam' ? 'exam' : 'info'}>
+                      {selectedMode === 'exam' ? 'Thi thử tính Band' : bandLabel}
+                    </Pill>
+                  </div>
+                  <h1
+                    className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    Săn bẫy bài nghe IELTS Academic
+                  </h1>
+                </div>
+              </div>
+
+              {!examModeActive && (
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <Mascot state="co-vu" showBubble={false} size={72} examMode={false} />
+                  <div
+                    className="rounded-[var(--radius-md)] border px-3 py-2 text-xs sm:text-sm font-medium leading-snug"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    Đọc trước, đoán loại đáp án — bắt trọn bẫy tự sửa lời và đổi kế hoạch!
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <img
+              src={resolveAssetUrl('assets/illustrations/goals.svg')}
+              alt=""
+              aria-hidden="true"
+              width={180}
+              height={130}
+              loading="eager"
+              decoding="async"
+              className="hidden lg:block w-44 h-32 object-contain shrink-0"
+            />
+          </div>
+
+          {/* Bài nghe đang chọn + 1 nút Primary duy nhất (D6) */}
+          {featuredEpisode && (
+            <div
+              className="p-3 sm:p-3.5 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface-2))',
+                borderColor: 'color-mix(in srgb, var(--color-listening) 38%, var(--color-border))',
+              }}
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Pill tone="listening">{PART_LABELS[featuredEpisode.part]}</Pill>
+                  <span
+                    className="text-xs tabular-nums"
+                    style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                  >
+                    {featuredEpisode.questionCount} câu · {formatTrackTime(featuredEpisode.durationSec)} ·{' '}
+                    {featuredEpisode.accents.map((a) => a.toUpperCase()).join('/')}
+                  </span>
+                </div>
+                <div className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--color-text)' }}>
+                  {featuredEpisode.title}
+                </div>
+              </div>
+
+              <Button
+                variant="primary"
+                skill={selectedMode === 'exam' ? 'exam' : 'listening'}
+                size="lg"
+                className="w-full sm:w-auto min-h-[48px] shrink-0"
+                loading={loadingEpisode}
+                leftIcon={<Play className="w-4 h-4" />}
+                onClick={() => void startEpisode(featuredEpisode)}
+                data-testid={`l1-start-${featuredEpisode.id}`}
               >
-                <Headphones className="w-4 h-4" />
-              </span>
+                Bắt đầu nghe ngay
+              </Button>
+            </div>
+          )}
+
+          {/* 3 thẻ nổi bật dùng icon màu Fluent 3D 32×32 */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {lobbyHighlights.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-[var(--radius-md)] border px-2 py-2 sm:px-3 sm:py-2.5 flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-2.5 text-center sm:text-left"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                }}
+              >
+                <img
+                  src={item.icon}
+                  alt=""
+                  aria-hidden="true"
+                  width={32}
+                  height={32}
+                  loading="eager"
+                  decoding="async"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                    {item.title}
+                  </div>
+                  <div className="text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
+                    {item.sub}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Thanh chọn độ khó theo Band (không dùng chữ Level/Training — D7, B6) */}
+          <div
+            className="pt-2 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            style={{ borderColor: 'var(--color-border)' }}
+          >
+            <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--color-text-dim)' }}>
+              <img
+                src={resolveAssetUrl('assets/icons/fluent/ui/lightbulb.webp')}
+                alt=""
+                aria-hidden="true"
+                width={32}
+                height={32}
+                loading="eager"
+                decoding="async"
+                className="w-8 h-8 object-contain shrink-0"
+              />
               <span>
                 {selectedMode === 'exam'
-                  ? 'Exam Mode: Nghe 1 lần duy nhất · Khóa tua/dừng · Có 30s soát bài · Tính Band Listening'
-                  : `Training Mode (Cấp ${selectedLevel}/10): ${
+                  ? 'Thi thử: Nghe 1 lần duy nhất · Khóa tua/dừng · 30s soát bài · Tính Band Listening (0 XP).'
+                  : `${bandLabel}: ${
                       selectedLevel <= 2
-                        ? 'Tốc độ 0.9× mặc định, có tín hiệu câu hỏi & đoán trước loại đáp án'
+                        ? 'Tốc độ 0.9× mặc định, có tín hiệu câu hỏi & đoán loại đáp án'
                         : selectedLevel <= 4
-                          ? 'Tốc độ 1.0×, còn tín hiệu câu hỏi & đoán trước loại đáp án'
+                          ? 'Tốc độ 1.0×, có tín hiệu câu hỏi & đoán loại đáp án'
                           : selectedLevel <= 6
                             ? 'Tốc độ 1.0×, tắt tín hiệu, vẫn được dừng/tua 5s'
                             : selectedLevel <= 8
                               ? 'Không dừng, luyện bám mạch liên tục'
-                              : 'Giống Exam (khóa tua/dừng) nhưng không ảnh hưởng Band'
+                              : 'Khóa tua/dừng như thi thật nhưng không ảnh hưởng Band'
                     }`}
               </span>
             </div>
-            <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Sau khi nộp bài, Debrief mở dạng sóng xanh/đỏ, highlight transcript và +5 XP khi bạn tự gắn đúng nhãn bẫy.
-            </p>
-          </div>
 
-          {selectedMode === 'training' && (
-            <div className="flex items-center gap-2 shrink-0">
-              <label
-                htmlFor="l1-level-range"
-                className="text-xs font-medium whitespace-nowrap"
-                style={{ color: 'var(--color-text-dim)' }}
-              >
-                Cấp độ:
-              </label>
-              <input
-                id="l1-level-range"
-                type="range"
-                min={1}
-                max={10}
-                value={selectedLevel}
-                onChange={(e) => setSelectedLevel(Number(e.target.value))}
-                className="w-28 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-surface-2)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)]"
-              />
-              <span
-                className="text-xs font-bold tabular-nums w-6 text-right"
-                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
-              >
-                {selectedLevel}
-              </span>
-            </div>
-          )}
-        </Card>
+            {selectedMode === 'training' && (
+              <div className="flex items-center gap-2 shrink-0">
+                <label
+                  htmlFor="l1-level-range"
+                  className="text-xs font-medium whitespace-nowrap"
+                  style={{ color: 'var(--color-text-dim)' }}
+                >
+                  Độ khó:
+                </label>
+                <input
+                  id="l1-level-range"
+                  type="range"
+                  min={1}
+                  max={10}
+                  value={selectedLevel}
+                  onChange={(e) => setSelectedLevel(Number(e.target.value))}
+                  className="w-28 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-surface-2)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)]"
+                />
+                <span
+                  className="text-xs font-bold tabular-nums whitespace-nowrap"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
+                >
+                  {bandLabel}
+                </span>
+              </div>
+            )}
+          </div>
+        </LiveCard>
 
         {episodeError && (
           <Card
             padding="md"
-            className="flex flex-wrap items-center justify-between gap-3 border"
+            className="flex flex-wrap items-center justify-between gap-3 ring-1 ring-[var(--color-wrong)]"
             style={{
-              borderColor: 'var(--color-wrong)',
               backgroundColor: 'color-mix(in srgb, var(--color-wrong) 10%, var(--color-surface))',
             }}
             data-testid="l1-episode-error"
@@ -733,30 +941,35 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         )}
 
         {/* Part Filter pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(['all', 1, 2, 3, 4] as const).map((p) => {
-            const active = partFilter === p;
-            return (
-              <button
-                key={String(p)}
-                type="button"
-                onClick={() => setPartFilter(p)}
-                className="min-h-[44px] min-w-[44px] px-3.5 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active
-                    ? 'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface))'
-                    : 'var(--color-surface)',
-                  borderColor: active ? 'var(--color-listening)' : 'var(--color-border)',
-                  color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
-                }}
-              >
-                {p === 'all' ? `Tất cả (${catalog.length})` : `Part ${p}`}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {(['all', 1, 2, 3, 4] as const).map((p) => {
+              const active = partFilter === p;
+              return (
+                <button
+                  key={String(p)}
+                  type="button"
+                  onClick={() => setPartFilter(p)}
+                  className="min-h-[44px] min-w-[44px] px-3.5 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: active
+                      ? 'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface))'
+                      : 'var(--color-surface)',
+                    borderColor: active ? 'var(--color-listening)' : 'var(--color-border)',
+                    color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+                  }}
+                >
+                  {p === 'all' ? `Tất cả (${catalog.length})` : `Part ${p}`}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            Chọn bài khác bên dưới hoặc bấm nút phía trên để vào nghe
+          </span>
         </div>
 
-        {/* Episode grid */}
+        {/* Episode grid — nút phụ dùng variant="secondary" để cả màn chỉ có đúng 1 nút primary (D6) */}
         {loadingCatalog ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[1, 2].map((i) => (
@@ -787,66 +1000,76 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredCatalog.map((item) => {
               const doneExam = examDoneIds.includes(item.id);
+              const isFeatured = featuredEpisode?.id === item.id;
               return (
-              <Card
-                key={item.id}
-                padding="md"
-                className="flex flex-col justify-between gap-4 border-l-4"
-                style={{ borderLeftColor: 'var(--color-listening)' }}
-                data-testid={`l1-episode-card-${item.id}`}
-              >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Pill tone="listening">{PART_LABELS[item.part]}</Pill>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {selectedMode === 'exam' && doneExam && (
-                        <Pill tone="partial" data-testid={`l1-exam-done-${item.id}`}>
-                          Đã làm Exam
-                        </Pill>
-                      )}
-                      {item.hasMap && (
-                        <Pill tone="info" icon={<MapIcon className="w-3 h-3" />}>
-                          Bản đồ SVG
-                        </Pill>
-                      )}
-                      <Pill tone="neutral">Độ khó {item.difficulty}/10</Pill>
+                <Card
+                  key={item.id}
+                  padding="md"
+                  skillAccent="listening"
+                  className={`flex flex-col justify-between gap-4 ${
+                    isFeatured ? 'ring-2 ring-[var(--color-listening)]' : ''
+                  }`}
+                  onClick={() => setSelectedEpisodeId(item.id)}
+                  data-testid={`l1-episode-card-${item.id}`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Pill tone="listening">{PART_LABELS[item.part]}</Pill>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isFeatured && <Pill tone="correct">Đang chọn</Pill>}
+                        {selectedMode === 'exam' && doneExam && (
+                          <Pill tone="partial" data-testid={`l1-exam-done-${item.id}`}>
+                            Đã làm Exam
+                          </Pill>
+                        )}
+                        {item.hasMap && (
+                          <Pill tone="info" icon={<MapIcon className="w-3 h-3" />}>
+                            Bản đồ SVG
+                          </Pill>
+                        )}
+                        <Pill tone="neutral">{formatBandLabel(item.difficulty)}</Pill>
+                      </div>
                     </div>
+
+                    <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                      {item.title}
+                    </h2>
+                    {item.contextEn && (
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                        {item.contextEn}
+                      </p>
+                    )}
                   </div>
 
-                  <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                    {item.title}
-                  </h2>
-                  {item.contextEn && (
-                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                      {item.contextEn}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
                   <div
-                    className="flex items-center gap-3 text-xs tabular-nums"
-                    style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                    className="flex items-center justify-between gap-2 pt-2 border-t"
+                    style={{ borderColor: 'var(--color-border)' }}
                   >
-                    <span>{item.questionCount} câu</span>
-                    <span>{formatTrackTime(item.durationSec)}</span>
-                    <span>{item.accents.map((a) => a.toUpperCase()).join('/')}</span>
-                  </div>
+                    <div
+                      className="flex items-center gap-3 text-xs tabular-nums"
+                      style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                    >
+                      <span>{item.questionCount} câu</span>
+                      <span>{formatTrackTime(item.durationSec)}</span>
+                      <span>{item.accents.map((a) => a.toUpperCase()).join('/')}</span>
+                    </div>
 
-                  <Button
-                    variant="primary"
-                    skill={selectedMode === 'exam' ? 'exam' : 'listening'}
-                    size="md"
-                    className="min-h-[44px]"
-                    loading={loadingEpisode}
-                    leftIcon={<Play className="w-3.5 h-3.5" />}
-                    onClick={() => void startEpisode(item)}
-                    data-testid={`l1-start-${item.id}`}
-                  >
-                    Bắt đầu
-                  </Button>
-                </div>
-              </Card>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      className="min-h-[44px]"
+                      loading={loadingEpisode}
+                      leftIcon={<Play className="w-3.5 h-3.5" />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void startEpisode(item);
+                      }}
+                      data-testid={isFeatured ? undefined : `l1-start-${item.id}`}
+                    >
+                      {isFeatured ? 'Vào ngay' : `Nghe Part ${item.part}`}
+                    </Button>
+                  </div>
+                </Card>
               );
             })}
           </div>
@@ -1729,7 +1952,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
-                          Bạn đã sập loại bẫy nào? (+5 XP khi nhận diện đúng)
+                          {session.mode === 'exam'
+                            ? 'Bạn đã sập loại bẫy nào? (Thi thử · 0 XP)'
+                            : 'Bạn đã sập loại bẫy nào? (+5 XP khi nhận diện đúng)'}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {trapChips.map((trap) => {
@@ -1798,6 +2023,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                 data-testid={`debrief-trap-chip-${r.number}-${trap}`}
                                 className="min-h-[44px] px-3 py-1.5 rounded-full border text-xs font-medium cursor-pointer disabled:cursor-default transition-colors"
                                 style={{
+                                  fontFamily: 'var(--font-body)',
                                   backgroundColor: bg,
                                   borderColor,
                                   color: 'var(--color-text)',
@@ -1809,29 +2035,60 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                           })}
                         </div>
                         {selfLabel && (
-                          <motion.div
-                            initial={fx.allowE1Slide ? { opacity: 0, scaleX: 0.72 } : false}
-                            animate={{ opacity: 1, scaleX: 1 }}
-                            transition={{ duration: fx.allowE1Slide ? 0.35 : 0, ease: [0.2, 0.8, 0.2, 1] }}
-                            style={{ transformOrigin: 'center' }}
-                            className="overflow-hidden"
+                          <div
+                            className="relative overflow-hidden rounded-[var(--radius-sm)] px-2.5 py-1.5"
                             data-testid={`debrief-trap-result-${r.number}`}
                           >
-                            <p
-                              className="text-xs font-medium pt-1"
+                            {/* SR-45 / J3: chỉ scaleX lớp nền highlight riêng, không bóp méo chữ và tắt khi audio đang chạy */}
+                            <motion.div
+                              aria-hidden="true"
+                              initial={
+                                fx.allowE1Slide && trackState.status !== 'playing'
+                                  ? { scaleX: 0, opacity: 0.4 }
+                                  : false
+                              }
+                              animate={{ scaleX: 1, opacity: 1 }}
+                              transition={{
+                                duration:
+                                  fx.allowE1Slide && trackState.status !== 'playing' ? 0.35 : 0,
+                                ease: [0.2, 0.8, 0.2, 1],
+                              }}
                               style={{
+                                transformOrigin: 'center',
+                                backgroundColor: selfLabel.matched
+                                  ? 'color-mix(in srgb, var(--color-correct) 14%, transparent)'
+                                  : 'color-mix(in srgb, var(--color-wrong) 10%, transparent)',
+                              }}
+                              className="absolute inset-0 pointer-events-none rounded-[var(--radius-sm)]"
+                            />
+                            <motion.p
+                              initial={
+                                fx.allowE1Slide && trackState.status !== 'playing'
+                                  ? { opacity: 0, y: 4 }
+                                  : false
+                              }
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{
+                                duration:
+                                  fx.allowE1Slide && trackState.status !== 'playing' ? 0.22 : 0,
+                              }}
+                              className="relative text-xs font-medium"
+                              style={{
+                                fontFamily: 'var(--font-body)',
                                 color: selfLabel.matched
                                   ? 'var(--color-correct)'
                                   : 'var(--color-text-dim)',
                               }}
                             >
                               {selfLabel.matched
-                                ? 'Nhận diện chính xác! +5 XP siêu nhận thức.'
+                                ? selfLabel.xpAwarded > 0
+                                  ? `Nhận diện chính xác! +${selfLabel.xpAwarded} XP siêu nhận thức.`
+                                  : 'Nhận diện chính xác loại bẫy!'
                                 : `Nhãn bẫy chính của câu này là: ${selfLabel.expected
                                     .map((t) => LISTENING_TRAP_LABELS_VI[t])
                                     .join(', ')}.`}
-                            </p>
-                          </motion.div>
+                            </motion.p>
+                          </div>
                         )}
                       </div>
                     )}
@@ -1936,6 +2193,8 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   // ---------------------------------------------------------------------------
   const submitCheck = canSubmitNow(session, trackState.status === 'ended', reviewRemaining);
   const predictionEntries = Object.entries(session.predictions);
+  const audioDur = trackState.duration || session.episode.audio.durationSec || 1;
+  const audioProgressPct = Math.min(100, Math.max(0, (trackState.currentTime / audioDur) * 100));
 
   return (
     <div
@@ -1948,21 +2207,96 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       }}
       data-testid="l1-active-session"
     >
-      {/* Top Session Header */}
+      {/* Controls Bar: trên mobile (< 768px) neo gọn ở đáy (vùng ngón cái, SR-42/B5) để câu hỏi Q1 luôn mở ngay trên top <= 80px; trên desktop giữ sticky top */}
       <header
-        className="px-4 py-3 border-b sticky top-0 z-20"
+        className="order-2 md:order-1 px-3 sm:px-4 py-2 md:py-3 border-t md:border-t-0 md:border-b sticky bottom-0 md:top-0 md:bottom-auto z-20"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
         }}
       >
-        <div className="max-w-6xl mx-auto space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-6xl mx-auto space-y-2">
+          {/* Mobile ultra-compact audio bar (≤ 44px) khi đang ở pha listening/review */}
+          {session.phase !== 'preview' && (
+            <div
+              className="flex md:hidden items-center gap-2 min-h-[44px]"
+              data-testid="l1-mobile-audio-bar"
+            >
+              <button
+                type="button"
+                disabled={
+                  trackState.status === 'audio_missing' ||
+                  (trackState.status === 'playing' && !session.config.allowPause)
+                }
+                onClick={() => {
+                  if (trackState.status === 'playing') {
+                    if (session.config.allowPause) playerRef.current?.pause();
+                  } else {
+                    playerRef.current?.unlock();
+                    void playerRef.current?.play();
+                  }
+                }}
+                aria-label={trackState.status === 'playing' ? 'Tạm dừng bài nghe' : 'Phát bài nghe'}
+                className="min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-45"
+                style={{
+                  backgroundColor: 'var(--color-listening)',
+                  color: 'var(--color-bg)',
+                }}
+              >
+                {trackState.status === 'playing' ? (
+                  <Pause className="w-4 h-4" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+              </button>
+
+              <div className="flex-1 min-w-0 space-y-1">
+                <div
+                  className="h-1.5 w-full rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--color-surface-2)' }}
+                >
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${audioProgressPct}%`,
+                      backgroundColor: 'var(--color-listening)',
+                    }}
+                  />
+                </div>
+                <div
+                  className="flex items-center justify-between text-xs tabular-nums"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                >
+                  <span>{formatTrackTime(trackState.currentTime)}</span>
+                  <span>{formatTrackTime(audioDur)}</span>
+                </div>
+              </div>
+
+              {session.config.allowRewind && (
+                <button
+                  type="button"
+                  onClick={() => playerRef.current?.rewind(5)}
+                  aria-label="Tua lùi 5 giây"
+                  className="min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>5s</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <Button
                 variant="ghost"
                 size="md"
-                className="min-h-[44px] whitespace-nowrap"
+                className="min-h-[44px] px-2.5 sm:px-3.5 whitespace-nowrap shrink-0"
                 leftIcon={<ArrowLeft className="w-4 h-4" />}
                 onClick={() => {
                   if (session.mode === 'exam' && session.phase !== 'debrief') {
@@ -1976,22 +2310,24 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               >
                 Đổi bài
               </Button>
-              <Pill tone={isExamSurface ? 'exam' : 'listening'}>
-                Part {session.episode.part} ·{' '}
-                {session.isRetry
-                  ? 'Ôn câu sai'
-                  : session.mode === 'exam'
-                    ? session.alreadyDoneExam
-                      ? 'Exam (làm lại · 0 band)'
-                      : 'Exam'
-                    : `Cấp ${session.level}`}
-              </Pill>
-              <h1 className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--color-text)' }}>
-                {session.episode.title}
-              </h1>
+              <div className="hidden md:flex items-center gap-2 min-w-0">
+                <Pill tone={isExamSurface ? 'exam' : 'listening'}>
+                  Part {session.episode.part} ·{' '}
+                  {session.isRetry
+                    ? 'Ôn câu sai'
+                    : session.mode === 'exam'
+                      ? session.alreadyDoneExam
+                        ? 'Thi thử (làm lại · 0 band)'
+                        : 'Thi thử'
+                      : formatBandLabel(session.level)}
+                </Pill>
+                <h1 className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--color-text)' }}>
+                  {session.episode.title}
+                </h1>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {session.phase === 'preview' && (
                 <>
                   <Timer
@@ -2015,7 +2351,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                     data-testid="l1-start-listening-btn"
                   >
                     {session.mode === 'exam' && trackState.status === 'loading'
-                      ? 'Đang tải audio...'
+                      ? 'Đang tải...'
                       : 'Bắt đầu nghe'}
                   </Button>
                 </>
@@ -2048,142 +2384,146 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           </div>
 
           {session.phase !== 'preview' && (
-            <TrackPlayer
-              status={trackState.status}
-              currentTime={trackState.currentTime}
-              duration={trackState.duration || session.episode.audio.durationSec}
-              rate={trackState.rate}
-              volume={trackState.volume}
-              muted={trackState.muted}
-              examMode={session.config.examLocked}
-              disablePause={!session.config.allowPause}
-              simulatedMode={trackState.simulatedMode}
-              autoplayBlocked={trackState.autoplayBlocked}
-              onPlay={() => {
-                playerRef.current?.unlock();
-                void playerRef.current?.play();
-              }}
-              onPause={() => playerRef.current?.pause()}
-              onSeek={
-                session.config.allowSeek ? (sec) => playerRef.current?.seek(sec) : undefined
-              }
-              onRewind={
-                session.config.allowRewind ? (s) => playerRef.current?.rewind(s) : undefined
-              }
-              onRateChange={
-                session.config.allowRateChange
-                  ? (r: PlaybackRate) => playerRef.current?.setRate(r)
-                  : undefined
-              }
-              onVolumeChange={(v) => playerRef.current?.setVolume(v)}
-              onToggleMute={() => playerRef.current?.setMuted(!trackState.muted)}
-              onRetryLoad={() => {
-                playerRef.current?.load(session.episode.audio.path, {
-                  durationHintSec: session.episode.audio.durationSec,
-                  examLocked: session.config.examLocked,
-                });
-              }}
-            />
-          )}
-        </div>
-      </header>
-
-      {/* Banners */}
-      <div className="max-w-6xl w-full mx-auto px-4 pt-4 space-y-3">
-        {session.phase === 'preview' && (
-          <div
-            className="p-3.5 rounded-[var(--radius-md)] border text-sm flex flex-wrap items-center justify-between gap-2"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--color-listening) 10%, var(--color-surface))',
-              borderColor: 'color-mix(in srgb, var(--color-listening) 35%, var(--color-border))',
-            }}
-            data-testid="l1-preview-banner"
-          >
-            <div>
-              <strong>Pha 1 · Đọc trước câu hỏi (30s):</strong>{' '}
-              {session.config.allowPredictions
-                ? 'Đọc lướt câu hỏi và bấm chip đoán loại đáp án (số, ngày, tên, danh từ số nhiều...) trước khi audio chạy.'
-                : 'Đọc nhanh toàn bộ câu hỏi. Audio sẽ tự chạy khi hết 30 giây và chỉ phát 1 lần.'}
-            </div>
-          </div>
-        )}
-
-        {session.phase === 'review' && (
-          <div
-            className="p-3.5 rounded-[var(--radius-md)] border text-sm"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--color-partial) 12%, var(--color-surface))',
-              borderColor: 'var(--color-partial)',
-            }}
-            data-testid="l1-review-banner"
-          >
-            <strong>Pha 3 · Soát lại đáp án (30s):</strong> Kiểm tra chính tả, số nhiều (-s) và giới hạn từ trước khi hệ thống tự động nộp bài.
-          </div>
-        )}
-
-        {trackState.status === 'audio_missing' && (
-          <div
-            className="p-3.5 rounded-[var(--radius-md)] border text-sm flex flex-wrap items-center justify-between gap-3"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--color-wrong) 12%, var(--color-surface))',
-              borderColor: 'var(--color-wrong)',
-            }}
-            data-testid="l1-audio-missing-banner"
-          >
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-wrong)' }} />
-              <span>Không tải được file MP3 của bài nghe này. Không thể bắt đầu phiên khi thiếu âm thanh.</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-                onClick={() => {
+            <div className="hidden md:block">
+              <TrackPlayer
+                status={trackState.status}
+                currentTime={trackState.currentTime}
+                duration={trackState.duration || session.episode.audio.durationSec}
+                rate={trackState.rate}
+                volume={trackState.volume}
+                muted={trackState.muted}
+                examMode={session.config.examLocked}
+                disablePause={!session.config.allowPause}
+                simulatedMode={trackState.simulatedMode}
+                autoplayBlocked={trackState.autoplayBlocked}
+                onPlay={() => {
+                  playerRef.current?.unlock();
+                  void playerRef.current?.play();
+                }}
+                onPause={() => playerRef.current?.pause()}
+                onSeek={
+                  session.config.allowSeek ? (sec) => playerRef.current?.seek(sec) : undefined
+                }
+                onRewind={
+                  session.config.allowRewind ? (s) => playerRef.current?.rewind(s) : undefined
+                }
+                onRateChange={
+                  session.config.allowRateChange
+                    ? (r: PlaybackRate) => playerRef.current?.setRate(r)
+                    : undefined
+                }
+                onVolumeChange={(v) => playerRef.current?.setVolume(v)}
+                onToggleMute={() => playerRef.current?.setMuted(!trackState.muted)}
+                onRetryLoad={() => {
                   playerRef.current?.load(session.episode.audio.path, {
                     durationHintSec: session.episode.audio.durationSec,
                     examLocked: session.config.examLocked,
                   });
                 }}
-              >
-                Thử tải lại MP3
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  playerRef.current?.pause();
-                  setSession(null);
-                }}
-              >
-                Đổi bài khác
-              </Button>
+              />
             </div>
-          </div>
-        )}
+          )}
+        </div>
+      </header>
 
-        {tabHiddenWarning && (
-          <div
-            className="p-3 rounded-[var(--radius-md)] border text-xs flex items-center gap-2"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--color-wrong) 12%, var(--color-surface))',
-              borderColor: 'var(--color-wrong)',
-            }}
-          >
-            <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-wrong)' }} />
-            <span>Bạn vừa chuyển khỏi tab trong lúc Exam đang chạy — audio vẫn tiếp tục phát giống bài thi máy thật.</span>
-          </div>
-        )}
-      </div>
-
-      {/* Main Content Split */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 space-y-4">
-          {session.episode.questionGroups.map((group) => renderQuestionGroup(group))}
+      {/* Main Content Split — trên mobile hiện câu hỏi ngay top <= 80px (SR-42, B5) */}
+      <main className="order-1 md:order-2 flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 pt-2 pb-4 md:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+        <div className="lg:col-span-8 space-y-3 sm:space-y-4">
+          {session.episode.questionGroups.map((group, gIdx) => (
+            <div
+              key={group.groupId}
+              data-testid={gIdx === 0 ? 'l1-first-question-group' : undefined}
+            >
+              {renderQuestionGroup(group)}
+            </div>
+          ))}
         </div>
 
-        {/* Right Sidebar: Dimmed Waveform & Prediction summary (CẤM kịch bản mô phỏng trong pha nghe/Exam — L1-01, SR-23) */}
-        <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-28">
+        {/* Right Sidebar: Banners, Dimmed Waveform & Prediction summary (CẤM kịch bản mô phỏng trong pha nghe/Exam — L1-01, SR-23) */}
+        <aside className="lg:col-span-4 space-y-3 sm:space-y-4 lg:sticky lg:top-28">
+          {session.phase === 'preview' && (
+            <div
+              className="p-3 rounded-[var(--radius-md)] border text-xs sm:text-sm"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-listening) 10%, var(--color-surface))',
+                borderColor: 'color-mix(in srgb, var(--color-listening) 35%, var(--color-border))',
+              }}
+              data-testid="l1-preview-banner"
+            >
+              <strong>Pha 1 · Đọc trước câu hỏi (30s):</strong>{' '}
+              {session.config.allowPredictions
+                ? 'Đọc lướt câu hỏi và bấm chip đoán loại đáp án (+2 XP/đúng) trước khi audio chạy.'
+                : 'Đọc nhanh toàn bộ câu hỏi. Audio sẽ tự chạy khi hết 30 giây và chỉ phát 1 lần.'}
+            </div>
+          )}
+
+          {session.phase === 'review' && (
+            <div
+              className="p-3 rounded-[var(--radius-md)] border text-xs sm:text-sm"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-partial) 12%, var(--color-surface))',
+                borderColor: 'var(--color-partial)',
+              }}
+              data-testid="l1-review-banner"
+            >
+              <strong>Pha 3 · Soát lại đáp án (30s):</strong> Kiểm tra chính tả, số nhiều (-s) và giới hạn từ trước khi tự động nộp bài.
+            </div>
+          )}
+
+          {trackState.status === 'audio_missing' && (
+            <div
+              className="p-3 rounded-[var(--radius-md)] border text-xs sm:text-sm space-y-2"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-wrong) 12%, var(--color-surface))',
+                borderColor: 'var(--color-wrong)',
+              }}
+              data-testid="l1-audio-missing-banner"
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-wrong)' }} />
+                <span>Không tải được file MP3 của bài nghe này. Không thể bắt đầu phiên khi thiếu âm thanh.</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    playerRef.current?.load(session.episode.audio.path, {
+                      durationHintSec: session.episode.audio.durationSec,
+                      examLocked: session.config.examLocked,
+                    });
+                  }}
+                >
+                  Thử tải lại MP3
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    playerRef.current?.pause();
+                    setSession(null);
+                  }}
+                >
+                  Đổi bài khác
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {tabHiddenWarning && (
+            <div
+              className="p-3 rounded-[var(--radius-md)] border text-xs flex items-center gap-2"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-wrong) 12%, var(--color-surface))',
+                borderColor: 'var(--color-wrong)',
+              }}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-wrong)' }} />
+              <span>Bạn vừa chuyển khỏi tab trong lúc Thi thử đang chạy — audio vẫn tiếp tục phát giống thi máy thật.</span>
+            </div>
+          )}
+
           <Card padding="md" className="space-y-3">
             <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
               Tiến độ bài nghe
@@ -2224,9 +2564,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         </aside>
       </main>
 
-      {/* Bottom QuestionNav */}
+      {/* Bottom QuestionNav (chỉ sticky trên desktop để tránh chồng thanh audio đáy ở mobile) */}
       <footer
-        className="px-4 py-3 border-t sticky bottom-0 z-10"
+        className="order-3 px-3 sm:px-4 py-2.5 md:py-3 border-t md:sticky md:bottom-0 z-10"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',

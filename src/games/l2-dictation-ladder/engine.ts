@@ -1,3 +1,4 @@
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { alignTranscript, detectEndingError, type AlignedToken, type AlignTokenStatus } from '../../core/text/align';
 import { normalizeTypography, slugifyWord } from '../../core/text/normalize';
 import { canonicalizeSpelling } from '../../core/text/spellingVariants';
@@ -1147,24 +1148,26 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
     (r) => r.effectiveScore < L2_SRS_CREATE_THRESHOLD,
   ).length;
 
+  const bandLabel = formatBandLabel(state.level);
+  const nextBandLabel = formatBandLabel(nextRecommendedLevel);
   let winStatement: string;
   if (shouldRecommendLevelUp) {
-    winStatement = `${highScoreCount}/${completedCount} câu đạt ≥ 90% ở Level ${state.level} — sẵn sàng leo lên Level ${nextRecommendedLevel}!`;
+    winStatement = `${highScoreCount}/${completedCount} câu đạt ≥ 90% ở ${bandLabel} — sẵn sàng lên ${nextBandLabel}!`;
   } else if (perfectCount >= 5) {
-    winStatement = `${perfectCount}/${completedCount} câu chép hoàn hảo 100% ở Level ${state.level}.`;
+    winStatement = `${perfectCount}/${completedCount} câu chép hoàn hảo 100% ở ${bandLabel}.`;
   } else if (totalErrors === 0 && completedCount > 0) {
-    winStatement = `Không có lỗi nào trong cả phiên Level ${state.level} — khả năng nghe chi tiết rất vững!`;
+    winStatement = `Không có lỗi nào ở ${bandLabel} — khả năng nghe chi tiết rất vững!`;
   } else {
     const topError = [...ALL_DICTATION_ERROR_TYPES].sort(
       (a, b) => errorCounts[b] - errorCounts[a],
     )[0];
-    winStatement = `Độ chính xác trung bình ${averageScorePct}% ở Level ${state.level}. Điểm cần tập trung nhất: ${DICTATION_ERROR_LABELS_VI[topError]} (${errorCounts[topError]} lỗi).`;
+    winStatement = `Độ chính xác trung bình ${averageScorePct}% ở ${bandLabel}. Điểm cần tập trung nhất: ${DICTATION_ERROR_LABELS_VI[topError]} (${errorCounts[topError]} lỗi).`;
   }
 
   const finalSpeedRate = L2_SPEED_TIERS[state.speedTierIndex] ?? 1;
   const bonusParts: string[] = [];
   if (state.comboBonusXp > 0) {
-    bonusParts.push(`+${state.comboBonusXp} thưởng chuỗi (max x${state.maxCombo})`);
+    bonusParts.push(`${state.comboBonusXp} XP thưởng chuỗi (max x${state.maxCombo})`);
   }
   if (state.tierUpsCount > 0) {
     bonusParts.push(`Lên ${state.tierUpsCount} tầng tốc độ (${finalSpeedRate}×)`);
@@ -1173,11 +1176,13 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
 
   let mascotSay: string;
   if (state.tierUpsCount > 0) {
-    mascotSay = `Lên tốc độ ${finalSpeedRate}× (${state.tierUpsCount} tầng), đúng ${highScoreCount}/${completedCount} câu.`;
+    mascotSay = `Lên tốc độ ${finalSpeedRate}× (${state.tierUpsCount} tầng), đúng ${highScoreCount}/${completedCount} câu!`;
   } else if (state.maxCombo >= 3) {
-    mascotSay = `Chuỗi x${state.maxCombo}, chép chuẩn ${perfectCount}/${completedCount} câu bậc ${state.level}.`;
+    mascotSay = `Chuỗi x${state.maxCombo}, chép chuẩn ${perfectCount}/${completedCount} câu (${bandLabel}).`;
+  } else if (averageScorePct < 50) {
+    mascotSay = `Đã lưu câu khó vào lịch ôn — nghe chậm 0.75× sẽ lên nhanh!`;
   } else {
-    mascotSay = `Xong ${completedCount} câu bậc ${state.level}, chính xác ${averageScorePct}%.`;
+    mascotSay = `Xong ${completedCount} câu (${bandLabel}), chính xác ${averageScorePct}%.`;
   }
 
   return {
@@ -1372,12 +1377,12 @@ export function buildL2SessionSavePayload(
   return {
     attempt: {
       gameId: 'l2',
-      mode: 'training',
+      mode: state.examMode ? 'exam' : 'training',
       startedAt: state.startedAt,
       endedAt,
       score: highScoreCount,
       total: state.results.length,
-      xp: state.isRetry ? 0 : state.totalXp,
+      xp: state.isRetry || state.examMode ? 0 : state.totalXp,
       items: attemptItems,
     },
     updatedCards: Array.from(updatedCardsMap.values()),

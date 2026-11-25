@@ -1118,20 +1118,12 @@ export function gradePredictions(state: L1SessionState): {
 function computeBaseAndBonusXp(
   mode: L1Mode,
   correctCount: number,
-  totalQuestions: number,
+  _totalQuestions: number,
   isRetry = false,
 ): { baseXp: number; bonusXp: number } {
-  if (isRetry) {
+  // SR-24 / B7 / 01 §5: Exam và phiên ôn câu sai (retry) luôn thưởng 0 XP (chỉ tính Band cho Exam)
+  if (isRetry || mode === 'exam') {
     return { baseXp: 0, bonusXp: 0 };
-  }
-  if (mode === 'exam') {
-    const baseXp = correctCount * 15;
-    // L1-TRAP-DETECTOR.md §4.3: Exam +50 if >= 9/10 (or >= 90% on smaller test episodes)
-    const bonusXp =
-      totalQuestions > 0 && (correctCount >= 9 || (totalQuestions < 10 && correctCount / totalQuestions >= 0.9))
-        ? 50
-        : 0;
-    return { baseXp, bonusXp };
   }
   return { baseXp: correctCount * 10, bonusXp: 0 };
 }
@@ -1348,8 +1340,8 @@ export function submitTrapLabel(
 
   const expected = graded.trapTypes;
   const matched = expected.includes(chosenTrap);
-  // L1-08: phiên retry không thưởng XP
-  const xpAwarded = !state.isRetry && matched ? 5 : 0;
+  // SR-24 / B7 / L1-08: Exam và phiên retry luôn 0 XP kể cả khi gắn nhãn bẫy đúng ở Debrief
+  const xpAwarded = !state.isRetry && state.mode !== 'exam' && matched ? 5 : 0;
 
   const nextLabels: Record<string, SelfTrapLabelRecord> = {
     ...state.selfTrapLabels,
@@ -1366,7 +1358,10 @@ export function submitTrapLabel(
     ...state,
     selfTrapLabels: nextLabels,
     debriefXp: nextDebriefXp,
-    totalXp: state.isRetry ? 0 : state.baseXp + state.bonusXp + state.predictionXp + nextDebriefXp,
+    totalXp:
+      state.isRetry || state.mode === 'exam'
+        ? 0
+        : state.baseXp + state.bonusXp + state.predictionXp + nextDebriefXp,
   };
 
   return {
@@ -1442,33 +1437,38 @@ export function buildL1WinStatement(state: L1SessionState): string {
  * Tách minh bạch nhãn thưởng ngoài baseXp cho RecapScreen chuẩn T3-A (03-ANIMATION §3 dòng 16).
  */
 export function buildL1BonusLabel(state: L1SessionState): string | undefined {
-  if (state.isRetry) return undefined;
+  if (state.isRetry || state.mode === 'exam') return undefined;
   const parts: string[] = [];
-  if (state.bonusXp > 0) {
-    parts.push(`+${state.bonusXp} thưởng Exam ≥ 90%`);
-  }
   if (state.predictionXp > 0) {
     parts.push(
-      `+${state.predictionXp} dự đoán (${state.predictionMatchedCount}/${state.predictionTotalCount})`,
+      `${state.predictionXp} XP dự đoán (${state.predictionMatchedCount}/${state.predictionTotalCount})`,
     );
   }
   if (state.debriefXp > 0) {
-    parts.push(`+${state.debriefXp} gắn nhãn bẫy`);
+    parts.push(`${state.debriefXp} XP gắn nhãn bẫy`);
   }
   return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 /**
- * Câu thoại thật của Lexi trên màn Recap L1 dựa trên số bẫy né được & dự đoán L1-07.
+ * Câu thoại thật của Lexi trên màn Recap L1 (≤ 12 từ, giọng khích lệ — J10, 08 §7).
  */
 export function buildL1MascotSay(state: L1SessionState): string {
   const trappedQs = state.results.filter((r) => r.trapTypes.length > 0);
   const trapsDodged = trappedQs.filter((r) => r.correct).length;
+  const acc = state.totalQuestions > 0 ? state.correctCount / state.totalQuestions : 0;
+
   if (state.totalQuestions > 0 && state.correctCount === state.totalQuestions) {
     if (state.predictionTotalCount > 0) {
-      return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy, đoán đúng ${state.predictionMatchedCount}/${state.predictionTotalCount} câu.`;
+      return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy, đoán đúng ${state.predictionMatchedCount}/${state.predictionTotalCount} câu!`;
     }
-    return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}.`;
+    return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}!`;
+  }
+  if (acc < 0.5) {
+    if (state.predictionMatchedCount > 0) {
+      return `Đoán chuẩn ${state.predictionMatchedCount}/${state.predictionTotalCount} câu — nghe lại đoạn bẫy để bứt lên!`;
+    }
+    return `Đã nhận diện xong bẫy — nghe lại đoạn bẫy để lên tay!`;
   }
   if (trappedQs.length > 0) {
     if (state.predictionTotalCount > 0) {
@@ -1602,7 +1602,7 @@ export function buildL1ProgressPayload(
       endedAt: nowMs,
       score: state.correctCount,
       total: state.totalQuestions,
-      xp: state.isRetry ? 0 : state.totalXp,
+      xp: state.isRetry || state.mode === 'exam' ? 0 : state.totalXp,
       items,
     },
   };
@@ -1699,7 +1699,7 @@ export function buildL1SessionSavePayload(
       endedAt: endedAtMs,
       score: state.correctCount,
       total: state.totalQuestions,
-      xp: state.isRetry ? 0 : state.totalXp,
+      xp: state.isRetry || state.mode === 'exam' ? 0 : state.totalXp,
       items,
     },
     updatedCards,

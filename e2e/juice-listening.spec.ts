@@ -319,17 +319,18 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     // Đợi hạt tan hết trước khi test câu sai
     await page.waitForTimeout(1300);
 
-    // Câu 4: GẦN ĐÚNG (70–89%) -> highlight SFX
+    // Câu 4: GẦN ĐÚNG (70–89%) -> ≥ 3 kênh: highlight SFX + hạt spark nhẹ + diff view nhấp nháy từ sai
     await resetSpy(page);
     await page.getByTestId('l2-answer-input').fill(partialText);
     await page.getByTestId('l2-submit-btn').click();
     await page.waitForTimeout(120);
     const tPartial = await readTelemetry(page);
     expect(tPartial.sfx.map((s) => s.name)).toContain('highlight');
+    expect(tPartial.activeParticles).toBeGreaterThan(0);
     await expect(page.getByTestId('l2-diff-view')).toBeVisible();
     await page.getByTestId('l2-next-btn').click();
 
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(1300);
 
     // Câu 5: SAI (< 70%) -> wrong SFX, 0 hạt, không rung body (L-7)
     await resetSpy(page);
@@ -381,22 +382,25 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
         const hud = document.querySelector('[data-testid="l2-hud"]');
         const playBtn = document.querySelector('[data-testid="l2-play-btn"]');
         const input = document.querySelector('[data-testid="l2-answer-input"]');
+        const submitBtn = document.querySelector('[data-testid="l2-submit-btn"]');
         const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           hudTop: hud ? hud.getBoundingClientRect().top : 999,
           playBtnBottom: playBtn ? playBtn.getBoundingClientRect().bottom : 999,
-          inputTop: input ? input.getBoundingClientRect().top : 999,
+          inputBottom: input ? input.getBoundingClientRect().bottom : 999,
+          submitBtnBottom: submitBtn ? submitBtn.getBoundingClientRect().bottom : 999,
           lexi,
         };
       });
       expect(metricsL2.overflow, `L2 playing overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
       expect(metricsL2.hudTop, `L2 HUD top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
       expect(metricsL2.playBtnBottom, `L2 play button in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
-      expect(metricsL2.inputTop, `L2 input in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL2.inputBottom, `L2 input in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL2.submitBtnBottom, `L2 submit button in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
       expect(metricsL2.lexi, `0 Lexi in L2 question area`).toBe(0);
 
-      // L1 Episode Picker + Active Session trên iPhone
+      // L1 Launch Lobby + Preview & Listening trên iPhone (SR-42: nhóm câu hỏi đầu top <= 80px, Q1 & Q2 trong màn đầu)
       await page.goto('/#/play/l1', { waitUntil: 'networkidle' });
       await expect(page.getByTestId('l1-start-lep:p1_001')).toBeVisible({ timeout: 15_000 });
       const overflowL1Picker = await page.evaluate(
@@ -405,19 +409,47 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
       expect(overflowL1Picker, `L1 picker overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
 
       await page.getByTestId('l1-start-lep:p1_001').click();
-      await expect(page.getByTestId('l1-active-session')).toBeVisible({ timeout: 15_000 });
-      const metricsL1 = await page.evaluate(() => {
-        const active = document.querySelector('[data-testid="l1-active-session"]');
+      await expect(page.getByTestId('l1-first-question-group')).toBeVisible({ timeout: 15_000 });
+      const metricsL1Preview = await page.evaluate(() => {
+        const firstGroup = document.querySelector('[data-testid="l1-first-question-group"]');
+        const q1 = document.querySelector('[data-testid="l1-input-1"]');
+        const q2 = document.querySelector('[data-testid="l1-input-2"]');
         const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
-          activeTop: active ? active.getBoundingClientRect().top : 999,
+          firstGroupTop: firstGroup ? firstGroup.getBoundingClientRect().top : 999,
+          q1Bottom: q1 ? q1.getBoundingClientRect().bottom : 999,
+          q2Top: q2 ? q2.getBoundingClientRect().top : 999,
           lexi,
         };
       });
-      expect(metricsL1.overflow, `L1 active overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
-      expect(metricsL1.activeTop, `L1 active top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
-      expect(metricsL1.lexi, `0 Lexi in L1 question area`).toBe(0);
+      expect(metricsL1Preview.overflow, `L1 preview overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
+      expect(metricsL1Preview.firstGroupTop, `L1 preview first group top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
+      expect(metricsL1Preview.q1Bottom, `L1 preview Q1 in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL1Preview.q2Top, `L1 preview Q2 starts in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL1Preview.lexi, `0 Lexi in L1 preview area`).toBe(0);
+
+      // Bắt đầu pha Listening: kiểm tra firstGroupTop vẫn <= 80px và thanh audio đáy gọn
+      await page.getByTestId('l1-start-listening-btn').click();
+      await expect(page.getByTestId('l1-mobile-audio-bar')).toBeVisible({ timeout: 10_000 });
+      const metricsL1Listen = await page.evaluate(() => {
+        const firstGroup = document.querySelector('[data-testid="l1-first-question-group"]');
+        const q1 = document.querySelector('[data-testid="l1-input-1"]');
+        const q2 = document.querySelector('[data-testid="l1-input-2"]');
+        const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          firstGroupTop: firstGroup ? firstGroup.getBoundingClientRect().top : 999,
+          q1Bottom: q1 ? q1.getBoundingClientRect().bottom : 999,
+          q2Top: q2 ? q2.getBoundingClientRect().top : 999,
+          lexi,
+        };
+      });
+      expect(metricsL1Listen.overflow, `L1 listening overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
+      expect(metricsL1Listen.firstGroupTop, `L1 listening first group top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
+      expect(metricsL1Listen.q1Bottom, `L1 listening Q1 in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL1Listen.q2Top, `L1 listening Q2 starts in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL1Listen.lexi, `0 Lexi in L1 listening area`).toBe(0);
     }
 
     expect(consoleErrors).toEqual([]);

@@ -285,10 +285,32 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
 
     const { state: graded } = submitAndGrade(s);
     expect(graded.correctCount).toBe(10);
-    // Exam XP: 10 * 15 + 50 (>= 9/10 bonus) = 200
-    expect(graded.baseXp).toBe(150);
-    expect(graded.bonusXp).toBe(50);
-    expect(graded.totalXp).toBe(200);
+    // SR-24 / B7 / 01 §5: Exam mode luôn 0 XP (chỉ ghi Band evidence)
+    expect(graded.baseXp).toBe(0);
+    expect(graded.bonusXp).toBe(0);
+    expect(graded.predictionXp).toBe(0);
+    expect(graded.totalXp).toBe(0);
+  });
+
+  it('SR-24/B7: Exam mode trả 0 XP tuyệt đối kể cả khi gắn nhãn bẫy đúng ở Exam Debrief', () => {
+    let s = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'exam', level: 5 })).state;
+    s = setAnswer(s, 'fp1_q02', '84'); // wrong -> trap self_correction
+    s = submitAndGrade(s).state;
+    expect(s.baseXp).toBe(0);
+    expect(s.bonusXp).toBe(0);
+    expect(s.predictionXp).toBe(0);
+    expect(s.totalXp).toBe(0);
+
+    const labeled = submitTrapLabel(s, 'fp1_q02', 'self_correction');
+    expect(labeled.events[0]?.matched).toBe(true);
+    expect(labeled.events[0]?.xpDelta).toBe(0);
+    expect(labeled.state.debriefXp).toBe(0);
+    expect(labeled.state.totalXp).toBe(0);
+
+    const recap = finishDebrief(labeled.state).state;
+    const payload = buildL1SessionSavePayload(recap);
+    expect(payload.attempt.xp).toBe(0);
+    expect(payload.bandEvidence?.length).toBe(1);
   });
 
   it('awards 1 point out of 2 when paired mcq_multi has 1 correct and 1 wrong selection', () => {
@@ -370,13 +392,14 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     };
 
     const at8 = answerCorrectly(8);
-    expect(at8.baseXp).toBe(120);
+    expect(at8.baseXp).toBe(0);
     expect(at8.bonusXp).toBe(0);
+    expect(at8.totalXp).toBe(0);
 
     const at9 = answerCorrectly(9);
-    expect(at9.baseXp).toBe(135);
-    expect(at9.bonusXp).toBe(50);
-    expect(at9.totalXp).toBe(185);
+    expect(at9.baseXp).toBe(0);
+    expect(at9.bonusXp).toBe(0);
+    expect(at9.totalXp).toBe(0);
   });
 
   it('shows active signpost ONLY in Training Lv 1–4 within ±10s and NEVER in Exam or Lv >= 5', () => {

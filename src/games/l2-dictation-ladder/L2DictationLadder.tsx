@@ -22,7 +22,9 @@ import {
 } from '../../core/audio/trackPlayer';
 import { filterByAudioFile } from '../../core/audio/audioAvailability';
 import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
+import { resolveAssetUrl } from '../../core/content/loaders';
 import { formatDateKey } from '../../core/gamification/streak';
 import type { DictationItem } from '../../core/content/schemas';
 import { db } from '../../core/storage/db';
@@ -34,6 +36,8 @@ import {
   Button,
   Card,
   FeedbackPanel,
+  LiveCard,
+  Mascot,
   Pill,
   RecapScreen,
   Skeleton,
@@ -119,17 +123,29 @@ const LadderRail: React.FC<LadderRailProps> = ({
   return (
     <Card padding="md" className="space-y-3" data-testid="l2-ladder-rail">
       <div className="flex items-center justify-between gap-2">
-        <span
-          className="text-xs font-bold uppercase tracking-wider"
-          style={{ color: 'var(--color-listening)' }}
-        >
-          Thang 10 bậc
-        </span>
+        <div className="flex items-center gap-2">
+          <img
+            src={resolveAssetUrl('assets/icons/fluent/ui/chart.webp')}
+            alt=""
+            aria-hidden="true"
+            width={32}
+            height={32}
+            loading="eager"
+            decoding="async"
+            className="w-8 h-8 object-contain shrink-0"
+          />
+          <span
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: 'var(--color-listening)' }}
+          >
+            Thang tốc độ
+          </span>
+        </div>
         <span
           className="text-xs font-semibold tabular-nums"
           style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
         >
-          Bậc {currentLevel}/{L2_MAX_LEVEL}
+          {formatBandLabel(currentLevel)}
         </span>
       </div>
 
@@ -172,7 +188,7 @@ const LadderRail: React.FC<LadderRailProps> = ({
                         : 'var(--color-text)',
                   }}
                 >
-                  Lv {lvl}
+                  {formatBandLabel(lvl)}
                 </span>
                 <span
                   className="text-xs truncate"
@@ -272,17 +288,27 @@ const DiffTokenView: React.FC<DiffTokenViewProps> = ({
   reducedMotion,
   highlightPartial = false,
 }) => {
-  const delay = reducedMotion ? 0 : Math.min(index * 0.025, 0.6);
+  const isErrorToken =
+    token.status === 'missing' ||
+    token.status === 'substitution' ||
+    token.status === 'ending_error';
+  const delay = reducedMotion ? 0 : Math.min(index * (highlightPartial ? 0.03 : 0.025), 0.6);
 
   return (
     <motion.span
       initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
       animate={
         !reducedMotion && highlightPartial && token.status === 'correct'
-          ? { opacity: 1, y: 0, scale: [1, 1.06, 1] }
-          : { opacity: 1, y: 0 }
+          ? { opacity: 1, y: 0, scale: [1, 1.05, 1] }
+          : !reducedMotion && highlightPartial && isErrorToken
+            ? { opacity: [1, 0.3, 1, 0.3, 1], y: 0 }
+            : { opacity: 1, y: 0 }
       }
-      transition={{ duration: dur.fast, ease: ease.out, delay }}
+      transition={
+        !reducedMotion && highlightPartial && isErrorToken
+          ? { duration: 0.4, ease: ease.out, times: [0, 0.25, 0.5, 0.75, 1] }
+          : { duration: dur.fast, ease: ease.out, delay }
+      }
       className="inline-flex items-baseline gap-1 mr-1.5 mb-1.5"
       data-testid={`l2-diff-token-${token.status}`}
     >
@@ -450,22 +476,36 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           initialLevel || profile?.skillLevels?.l2 || L2_MIN_LEVEL,
         );
 
-        // L2-01 / SR-22: kiểm HEAD nhanh nhóm câu của bậc hiện tại trước (~30 file) để màn hình mở tức thì,
-        // rồi xác minh phần còn lại ở nền (mọi câu vào phiên đều đã qua HEAD thật).
-        const dueSet = new Set(due);
-        const priorityCandidates = loaded.items.filter(
-          (it) => it.level === startLvl || dueSet.has(it.id),
-        );
-        const firstBatch =
-          priorityCandidates.length >= 10
-            ? priorityCandidates
-            : loaded.items.filter((it) => Math.abs(it.level - startLvl) <= 1);
-        const verifiedInitial = await filterByAudioFile(firstBatch, (item) => item.audio);
+        // L2-01 / SR-22: chọn 10 câu ứng viên cho phiên hiện tại và kiểm HEAD thật đúng 10 file MP3 trước
+        // (không bắn 700 HEAD đồng thời gây nghẽn kết nối HTTP/1.1 và làm chậm tải icon/ảnh).
+        // Nếu bất kỳ câu nào thiếu MP3, tự động kiểm bổ sung các câu còn lại cùng bậc để bù đủ 10 câu có MP3 thật.
+        const seed = buildSeed(sessionNonceRef.current);
+        const primaryPick = selectL2SessionItems(loaded.items, startLvl, undefined, {
+          seed,
+          recentItemIds: recent,
+          dueItemIds: due,
+        });
+        let verifiedItems = await filterByAudioFile(primaryPick, (item) => item.audio);
         if (!alive) return;
 
+        if (verifiedItems.length < primaryPick.length) {
+          const pickedSet = new Set(primaryPick.map((it) => it.id));
+          const sameLevelRest = loaded.items.filter(
+            (it) => !pickedSet.has(it.id) && Math.abs(it.level - startLvl) <= 1,
+          );
+          const verifiedRest = await filterByAudioFile(sameLevelRest, (item) => item.audio);
+          if (!alive) return;
+          const combined = [...verifiedItems, ...verifiedRest];
+          verifiedItems = selectL2SessionItems(combined, startLvl, undefined, {
+            seed,
+            recentItemIds: recent,
+            dueItemIds: due,
+          });
+        }
+
         const initialPool =
-          verifiedInitial.length > 0
-            ? verifiedInitial
+          verifiedItems.length > 0
+            ? verifiedItems
             : await filterByAudioFile(loaded.items, (item) => item.audio);
         if (!alive) return;
 
@@ -477,7 +517,6 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         setLoadError(null);
 
         setSelectedLevel(startLvl);
-        const seed = buildSeed(sessionNonceRef.current);
         const items = selectL2SessionItems(initialPool, startLvl, undefined, {
           seed,
           recentItemIds: recent,
@@ -490,15 +529,6 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           }),
         );
         setLoading(false);
-
-        // Xác minh nền toàn bộ pool còn lại (dùng cache HEAD chung trong audioAvailability)
-        if (initialPool.length < loaded.items.length) {
-          void filterByAudioFile(loaded.items, (item) => item.audio).then((allVerified) => {
-            if (alive && allVerified.length > 0) {
-              setPool(allVerified);
-            }
-          });
-        }
       } catch {
         if (alive) {
           setLoadError('Không tải được dữ liệu bài nghe chép chính tả. Vui lòng thử lại.');
@@ -717,8 +747,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           });
         }
       } else if (g.effectiveScore >= 0.7) {
-        // Gần đúng (03 §3 dòng 5): highlight 0.9x + haptic nhẹ
+        // Gần đúng (03 §3 dòng 5): highlight 0.9x + 6 hạt spark nhẹ + nhấp nháy từ sai + haptic (≥ 3 kênh)
         playSfx('highlight', { rate: 0.9, examMode: false });
+        emit('spark', { x: cx, y: cy, count: 6, examMode: false });
         haptic('tap', { examMode: false });
       } else {
         // Sai (L-7): screenPunch wrong-card ±6px/300ms chỉ trên thẻ câu + wrong SFX + haptic + 0 hạt
@@ -909,14 +940,79 @@ export const L2DictationLadder: React.FC<GameProps> = ({
   }
 
   // -------------------------------------------------------------------------
-  // INTRO SCREEN
+  // INTRO SCREEN (SẢNH KHỞI CHẠY L2)
   // -------------------------------------------------------------------------
   if (session.phase === 'intro') {
     const maxK = getMaxPlaysForLevel(selectedLevel);
+    const bandLabel = formatBandLabel(selectedLevel);
+    const allowLobbyMotion = !examMode && fx.tier !== 'reduced';
+
+    const heroStats = [
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/badges/band-70.webp'),
+        label: 'Mục tiêu',
+        value: bandLabel,
+        sub: LEVEL_WPM_HINTS[selectedLevel],
+        color: 'var(--color-listening)',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/rocket.webp'),
+        label: 'Tốc độ',
+        value: '0.85×–1.25×',
+        sub: '3 câu liền lên tầng',
+        color: 'var(--color-text)',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),
+        label: 'Thưởng',
+        value: '15 XP ×2',
+        sub: 'Chuỗi combo trần ×2',
+        color: 'var(--color-correct)',
+      },
+    ];
+
+    const lobbyPerks = [
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/clock.webp'),
+        title: `${maxK} lượt nghe`,
+        sub: '+1 lượt 0.75×',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/check.webp'),
+        title: '≥ 8/10 lên bậc',
+        sub: 'Mỗi câu ≥ 90%',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/brain.webp'),
+        title: 'Tự ôn SRS',
+        sub: 'Lưu câu < 70%',
+      },
+    ];
+
     return (
-      <div className="max-w-5xl mx-auto space-y-6 pb-10" data-testid="l2-dictation-ladder">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+      <div
+        className="max-w-5xl mx-auto px-1 sm:px-0 space-y-4 sm:space-y-5 pb-10"
+        data-testid="l2-dictation-ladder"
+        data-mascot-ok="true"
+      >
+        <style>{`
+          @keyframes l2-lobby-float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+          }
+          .l2-lobby-emblem {
+            animation: l2-lobby-float 2.6s ease-in-out infinite;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .l2-lobby-emblem { animation: none !important; }
+          }
+          [data-reduced-motion="true"] .l2-lobby-emblem {
+            animation: none !important;
+          }
+        `}</style>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <Button
               variant="ghost"
               size="md"
@@ -930,110 +1026,135 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               L2 · Dictation Ladder
             </Pill>
           </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0${
-                !examMode && fx.allowE1Slide ? ' motion-safe:animate-pulse' : ''
-              }`}
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))',
-                color: 'var(--color-listening)',
-              }}
-              aria-hidden="true"
-            >
-              <Volume2 className="w-4 h-4" />
-            </span>
-            <Pill tone="neutral">
-              {pool.length >= totalInDataset && totalInDataset > 0
-                ? `${pool.length}/${totalInDataset} câu có audio thật`
-                : `${pool.length} câu sẵn sàng`}
-            </Pill>
-          </div>
+          <Pill tone="neutral">
+            {totalInDataset > 0
+              ? `${totalInDataset} câu · ${session.items.length} câu sẵn sàng`
+              : `${pool.length} câu sẵn sàng`}
+          </Pill>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <Card skillAccent="listening" padding="lg" className="lg:col-span-2 space-y-5">
-            <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: 'var(--color-text)' }}>
-                Dictation Ladder · Chép chính tả leo thang
-              </h1>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                Luyện nghe từ dưới lên: nhận diện âm cuối (-s/-ed/-t/-d), âm yếu (a/the/to/of),
-                nối âm, số và chính tả học thuật qua 10 bậc tốc độ tăng dần.
-              </p>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <LiveCard
+            skill="listening"
+            breathing={allowLobbyMotion}
+            tilt={allowLobbyMotion}
+            examMode={examMode}
+            className="lg:col-span-2 p-4 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border flex items-center justify-center shrink-0 ${
+                    allowLobbyMotion ? 'l2-lobby-emblem' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-listening) 40%, var(--color-border))',
+                  }}
+                >
+                  <img
+                    src={resolveAssetUrl('assets/icons/fluent/games/l2.webp')}
+                    alt=""
+                    aria-hidden="true"
+                    width={48}
+                    height={48}
+                    loading="eager"
+                    decoding="async"
+                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                  />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill tone="info">{bandLabel}</Pill>
+                    <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                      {LEVEL_WPM_HINTS[selectedLevel]}
+                    </span>
+                  </div>
+                  <h1
+                    className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    Chép chính tả leo thang tốc độ
+                  </h1>
+                </div>
+              </div>
+
+              <img
+                src={resolveAssetUrl('assets/illustrations/devices.svg')}
+                alt=""
+                aria-hidden="true"
+                width={150}
+                height={112}
+                loading="eager"
+                decoding="async"
+                className="hidden sm:block w-36 h-28 object-contain shrink-0"
+              />
             </div>
+
+            {!examMode && (
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <Mascot state="co-vu" showBubble={false} size={72} examMode={false} />
+                <div
+                  className="rounded-[var(--radius-md)] border px-3 py-2 text-xs sm:text-sm font-medium leading-snug"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  Đúng 3 câu liền là tự mở tầng tốc độ nhanh hơn ngay trong phiên nha!
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <div
-                className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-0.5 sm:space-y-1"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
-              >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Bậc chọn
-                </div>
+              {heroStats.map((st) => (
                 <div
-                  className="text-base sm:text-xl font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
+                  key={st.label}
+                  className="p-2.5 sm:p-3 rounded-[var(--radius-md)] border text-center sm:text-left space-y-1"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
                 >
-                  Level {selectedLevel}
+                  <div className="flex flex-col sm:flex-row items-center gap-1.5">
+                    <img
+                      src={st.icon}
+                      alt=""
+                      aria-hidden="true"
+                      width={32}
+                      height={32}
+                      loading="eager"
+                      decoding="async"
+                      className="w-8 h-8 object-contain shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                        {st.label}
+                      </div>
+                      <div
+                        className="text-sm sm:text-base font-bold tabular-nums leading-tight"
+                        style={{ fontFamily: 'var(--font-mono)', color: st.color }}
+                      >
+                        {st.value}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
+                    {st.sub}
+                  </div>
                 </div>
-                <div className="text-xs hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
-                  {LEVEL_WPM_HINTS[selectedLevel]}
-                </div>
-              </div>
-
-              <div
-                className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-0.5 sm:space-y-1"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
-              >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Lượt phát
-                </div>
-                <div
-                  className="text-base sm:text-xl font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
-                >
-                  {maxK} lần
-                </div>
-                <div className="text-xs hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
-                  +1 lần 0.75× (−30% điểm)
-                </div>
-              </div>
-
-              <div
-                className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-0.5 sm:space-y-1"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
-              >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Lên bậc
-                </div>
-                <div
-                  className="text-base sm:text-xl font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
-                >
-                  ≥ 8/10
-                </div>
-                <div className="text-xs hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
-                  Mỗi câu đạt ≥ 90%
-                </div>
-              </div>
+              ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
               <Button
                 variant="primary"
                 skill="listening"
                 size="lg"
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto min-h-[48px]"
                 rightIcon={<ArrowRight className="w-4 h-4" />}
                 onClick={handleStartSession}
                 data-testid="l2-start-btn"
@@ -1045,8 +1166,40 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               </span>
             </div>
 
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {lobbyPerks.map((pk) => (
+                <div
+                  key={pk.title}
+                  className="rounded-[var(--radius-md)] border px-2 py-2 sm:px-3 sm:py-2.5 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 text-center sm:text-left"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                >
+                  <img
+                    src={pk.icon}
+                    alt=""
+                    aria-hidden="true"
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                      {pk.title}
+                    </div>
+                    <div className="text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
+                      {pk.sub}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div
-              className="p-3.5 rounded-[var(--radius-md)] border text-xs space-y-1"
+              className="p-3 rounded-[var(--radius-md)] border text-xs space-y-1"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -1057,13 +1210,10 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                 Luật chấm thông minh (Levenshtein mức từ):
               </div>
               <p>
-                • Bỏ qua dấu câu & viết hoa · Chấp nhận viết tắt (don&apos;t = do not), số chữ/số (fifteen = 15), từ ghép có/không gạch nối (well-known = well known), chính tả Anh/Mỹ.
-              </p>
-              <p>
-                • Câu đúng nhận <strong>15 XP × combo (trần ×2)</strong> · Đúng 3 câu liền lên tầng tốc độ · Câu &lt; 70% tự động lưu vào SRS ôn lại.
+                • Bỏ qua dấu câu & viết hoa · Chấp nhận viết tắt (don&apos;t = do not), số chữ/số (fifteen = 15), từ ghép có/không gạch nối, chính tả Anh/Mỹ.
               </p>
             </div>
-          </Card>
+          </LiveCard>
 
           <LadderRail
             currentLevel={selectedLevel}
@@ -1098,7 +1248,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
       <div className="max-w-5xl mx-auto space-y-6 pb-10" data-testid="l2-recap">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-            L2 · Dictation Ladder · Tổng kết Level {session.level}
+            L2 · Dictation Ladder · Tổng kết {formatBandLabel(session.level)}
           </Pill>
           {savingSession && (
             <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
@@ -1107,14 +1257,13 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           )}
         </div>
 
-        {/* Promotion banner */}
+        {/* Promotion banner — nút secondary để giữ đúng 1 nút primary trên Recap (D6) */}
         {summary.shouldRecommendLevelUp && (
           <Card
             padding="md"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 ring-2 ring-[var(--color-correct)]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))',
-              borderColor: 'var(--color-correct)',
             }}
             data-testid="l2-promotion-banner"
           >
@@ -1122,12 +1271,12 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               <TrendingUp className="w-6 h-6 shrink-0 mt-0.5" style={{ color: 'var(--color-correct)' }} />
               <div className="space-y-0.5">
                 <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                  Đủ điều kiện leo lên Level {summary.nextRecommendedLevel}!
+                  Đủ điều kiện lên {formatBandLabel(summary.nextRecommendedLevel)}!
                 </div>
                 <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                   Bạn đạt ≥ 90% ở {summary.highScoreCount}/{summary.completedCount} câu.
                   {promotedToLevel === summary.nextRecommendedLevel
-                    ? ` Đã cập nhật level L2 lên Level ${promotedToLevel}.`
+                    ? ` Đã cập nhật mục tiêu lên ${formatBandLabel(promotedToLevel)}.`
                     : ' Nhấn nút bên phải để lên bậc ngay.'}
                 </p>
               </div>
@@ -1135,8 +1284,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
             <div className="flex items-center gap-2 shrink-0">
               {promotedToLevel === summary.nextRecommendedLevel ? (
                 <Button
-                  variant="primary"
-                  skill="listening"
+                  variant="secondary"
                   size="sm"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => {
@@ -1157,18 +1305,17 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                     );
                   }}
                 >
-                  Chơi ngay Level {summary.nextRecommendedLevel}
+                  Chơi ngay {formatBandLabel(summary.nextRecommendedLevel)}
                 </Button>
               ) : (
                 <Button
-                  variant="primary"
-                  skill="listening"
+                  variant="secondary"
                   size="sm"
                   rightIcon={<ArrowUpRight className="w-4 h-4" />}
                   onClick={() => void handleAcceptPromotion(summary.nextRecommendedLevel)}
                   data-testid="l2-accept-promotion-btn"
                 >
-                  Lên Level {summary.nextRecommendedLevel}
+                  Lên {formatBandLabel(summary.nextRecommendedLevel)}
                 </Button>
               )}
             </div>
@@ -1298,14 +1445,17 @@ export const L2DictationLadder: React.FC<GameProps> = ({
   const feedbackMotion = pickVariants(feedbackSlideVariants, prefersReduced);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-3 sm:space-y-4 pb-8" data-testid="l2-dictation-ladder">
-      {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3" data-testid="l2-hud">
-        <div className="flex items-center gap-2">
+    <div
+      className="max-w-3xl mx-auto flex flex-col gap-2 sm:gap-3.5 pb-6"
+      data-testid="l2-dictation-ladder"
+    >
+      {/* Header bar — 1 hàng gọn (SR-42: top <= 80px và giữ toàn bộ ô gõ + nút Nộp trong màn 375x667) */}
+      <div className="flex items-center justify-between gap-2" data-testid="l2-hud">
+        <div className="flex items-center gap-1.5 min-w-0">
           <Button
             variant="ghost"
             size="md"
-            className="min-h-[44px]"
+            className="min-h-[44px] px-2 sm:px-3 shrink-0"
             leftIcon={<ArrowLeft className="w-4 h-4" />}
             onClick={() => {
               playerRef.current?.pause();
@@ -1314,12 +1464,14 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           >
             Thoát
           </Button>
-          <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-            Dictation Ladder · Level {session.level}
-          </Pill>
+          <div className="hidden sm:block">
+            <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
+              Dictation · {formatBandLabel(session.level)}
+            </Pill>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <span
             className="text-xs font-bold tabular-nums"
             style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
@@ -1330,7 +1482,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
           {/* Remaining play dots ●●○ */}
           <div
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs"
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -1338,7 +1490,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({
             aria-label={`Còn ${playsRemaining} trên ${session.maxPlays} lượt phát`}
             data-testid="l2-play-dots"
           >
-            <span style={{ color: 'var(--color-text-dim)' }}>Lượt phát:</span>
+            <span className="hidden sm:inline" style={{ color: 'var(--color-text-dim)' }}>
+              Lượt phát:
+            </span>
             <span className="inline-flex items-center gap-1" aria-hidden="true">
               {Array.from({ length: session.maxPlays }).map((_, i) => (
                 <span
@@ -1357,7 +1511,10 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
           <span
             className="text-xs font-bold tabular-nums"
-            style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+            style={{
+              fontFamily: 'var(--font-mono)',
+              color: session.totalXp > 0 ? 'var(--color-correct)' : 'var(--color-text-dim)',
+            }}
             data-testid="l2-xp-counter"
           >
             +{session.totalXp} XP
@@ -1365,7 +1522,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
           {!examMode && session.combo >= 2 && (
             <Pill tone="correct" data-testid="l2-combo-pill">
-              Chuỗi x{session.combo} (×{computeL2ComboMultiplier(session.combo)})
+              x{session.combo} (×{computeL2ComboMultiplier(session.combo)})
             </Pill>
           )}
         </div>
@@ -1389,19 +1546,19 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         />
       </div>
 
-      {/* Thang leo tốc độ thật trong phiên (01-GAME.md §6.3) */}
+      {/* Thang leo tốc độ thật trong phiên — 1 hàng ngang compact trên mobile và xếp dưới PlayCard để nút Nộp luôn trong 375x667 (SR-42, B5) */}
       {!examMode && (
         <div
-          className="px-3.5 py-2.5 rounded-[var(--radius-md)] border flex flex-wrap items-center justify-between gap-2.5"
+          className="order-2 sm:order-none px-2.5 sm:px-3.5 py-2 rounded-[var(--radius-md)] border flex items-center justify-between gap-2 overflow-x-auto"
           style={{
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
           }}
           data-testid="l2-speed-ladder"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <span
-              className="text-xs font-bold uppercase tracking-wider mr-1"
+              className="text-xs font-bold uppercase tracking-wider mr-0.5 hidden sm:inline"
               style={{ color: 'var(--color-listening)' }}
             >
               Tầng tốc độ:
@@ -1417,7 +1574,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                   onClick={() =>
                     setSession((prev) => (prev ? setL2SpeedTier(prev, idx) : prev))
                   }
-                  className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-full border text-xs font-bold tabular-nums cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-full border text-xs font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
                   style={{
                     fontFamily: 'var(--font-mono)',
                     backgroundColor: isCurrent
@@ -1438,32 +1595,32 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           </div>
 
           <span
-            className="text-xs tabular-nums"
+            className="text-xs tabular-nums whitespace-nowrap shrink-0"
             style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
             data-testid="l2-tier-streak"
           >
             {session.manualSpeedOverride
-              ? 'Đang chỉnh tay'
+              ? 'Chỉnh tay'
               : session.speedTierIndex >= L2_SPEED_TIERS.length - 1
-                ? 'Đỉnh tốc độ 1.25×'
-                : `Đúng liền lên tầng: ${session.speedTierStreak}/${L2_TIER_UP_STREAK}`}
+                ? 'Đỉnh 1.25×'
+                : `${session.speedTierStreak}/${L2_TIER_UP_STREAK} lên tầng`}
           </span>
         </div>
       )}
 
-      {/* Main Play Card */}
-      <div ref={playCardRef} data-testid="l2-play-card">
+      {/* Main Play Card — ưu tiên trên cùng ở mobile để Play + Ô nhập + Nút Nộp vừa khít 375x667 */}
+      <div ref={playCardRef} className="order-1 sm:order-none" data-testid="l2-play-card">
       <Card
         skillAccent="listening"
-        padding="md"
-        className={`space-y-4 sm:space-y-5 ${
+        padding="sm"
+        className={`sm:p-5 space-y-3 sm:space-y-4 ${
           session.phase === 'graded' && graded && graded.effectiveScore < 0.7
             ? 'ring-2 ring-[var(--color-wrong)]'
             : ''
         }`}
       >
         {currentItem && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <Pill tone="neutral">{ACCENT_LABELS[currentItem.accent]}</Pill>
               <Pill tone="neutral">{Math.round(currentItem.wpm)} WPM</Pill>
@@ -1484,58 +1641,54 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           </div>
         )}
 
-        {/* Centered Large Play Button (Luật cứng J3/J7: 0 chuyển động trên vùng câu hỏi khi đang phát audio) */}
-        <div className="flex flex-col items-center justify-center gap-4 py-2">
-          <div className="relative flex items-center justify-center">
-            <button
-              type="button"
-              disabled={session.phase !== 'playing' || normalDisabled}
-              onClick={handlePlayNormal}
-              data-testid="l2-play-btn"
-              className="relative z-10 inline-flex items-center justify-center gap-2.5 min-h-[60px] px-8 rounded-full font-bold text-base shadow-sm transition-transform active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-              style={{
-                backgroundColor:
-                  session.phase === 'playing' && !normalDisabled
-                    ? 'var(--color-listening)'
-                    : 'var(--color-surface-2)',
-                color:
-                  session.phase === 'playing' && !normalDisabled
-                    ? 'var(--color-bg)'
-                    : 'var(--color-text-dim)',
-              }}
-            >
-              {isPlaying ? (
-                <>
-                  <Square className="w-5 h-5 fill-current" />
-                  <span>Đang phát...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-5 h-5 fill-current" />
-                  <span>
-                    {playsRemaining > 0
-                      ? `Phát ${session.examMode ? '1' : L2_SPEED_TIERS[session.speedTierIndex]}× (R)`
-                      : 'Hết lượt phát'}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
+        {/* Play Controls Row — ngang gọn trên mobile để tiết kiệm chiều cao cho bàn phím ảo iOS */}
+        <div className="flex flex-wrap items-center justify-center gap-2 py-0.5 sm:py-1">
+          <button
+            type="button"
+            disabled={session.phase !== 'playing' || normalDisabled}
+            onClick={handlePlayNormal}
+            data-testid="l2-play-btn"
+            className="relative z-10 inline-flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[56px] px-5 sm:px-8 rounded-full font-bold text-sm sm:text-base shadow-sm transition-transform active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={{
+              backgroundColor:
+                session.phase === 'playing' && !normalDisabled
+                  ? 'var(--color-listening)'
+                  : 'var(--color-surface-2)',
+              color:
+                session.phase === 'playing' && !normalDisabled
+                  ? 'var(--color-bg)'
+                  : 'var(--color-text-dim)',
+            }}
+          >
+            {isPlaying ? (
+              <>
+                <Square className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
+                <span>Đang phát...</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
+                <span>
+                  {playsRemaining > 0
+                    ? `Phát ${session.examMode ? '1' : L2_SPEED_TIERS[session.speedTierIndex]}× (R)`
+                    : 'Hết lượt phát'}
+                </span>
+              </>
+            )}
+          </button>
 
           {session.phase === 'playing' && (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                className="min-h-[44px]"
-                leftIcon={<Volume2 className="w-4 h-4" />}
-                disabled={slowDisabled || isPlaying}
-                onClick={handlePlaySlowBeforeGrade}
-                data-testid="l2-slow-play-btn"
-              >
-                {session.slowPlayUsed ? 'Đã dùng 0.75× (−30%)' : 'Phát chậm 0.75× (−30%)'}
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="md"
+              className="min-h-[48px] sm:min-h-[44px]"
+              leftIcon={<Volume2 className="w-4 h-4" />}
+              disabled={slowDisabled || isPlaying}
+              onClick={handlePlaySlowBeforeGrade}
+              data-testid="l2-slow-play-btn"
+            >
+              {session.slowPlayUsed ? 'Đã dùng 0.75×' : 'Chậm 0.75× (−30%)'}
+            </Button>
           )}
         </div>
 
@@ -1546,12 +1699,12 @@ export const L2DictationLadder: React.FC<GameProps> = ({
             className="block text-xs font-semibold"
             style={{ color: 'var(--color-text-dim)' }}
           >
-            Gõ lại nguyên văn câu bạn nghe được (cho phép gõ ngay khi audio đang phát):
+            Gõ lại nguyên văn câu bạn nghe được:
           </label>
           <textarea
             id="l2-dictation-input"
             ref={inputRef}
-            rows={3}
+            rows={2}
             disabled={session.phase !== 'playing'}
             value={session.currentInput}
             onChange={(e) => setSession((prev) => (prev ? setDictationInput(prev, e.target.value) : prev))}
@@ -1566,7 +1719,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
             autoComplete="off"
             autoCorrect="off"
             data-testid="l2-answer-input"
-            className="w-full px-4 py-3 rounded-[var(--radius-md)] border text-base leading-relaxed resize-none focus:outline-none focus:ring-2"
+            className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-[var(--radius-md)] border text-base leading-relaxed resize-none focus:outline-none focus:ring-2"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -1575,13 +1728,14 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           />
 
           {session.phase === 'playing' && (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+              <span className="text-xs hidden sm:inline" style={{ color: 'var(--color-text-dim)' }}>
                 Nhấn <kbd className="font-mono">Enter</kbd> để nộp và xem phân tích lỗi.
               </span>
               <Button
                 variant="primary"
                 skill="listening"
+                className="w-full sm:w-auto min-h-[48px]"
                 onClick={handleSubmit}
                 data-testid="l2-submit-btn"
               >
@@ -1680,7 +1834,10 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
                 <span
                   className="text-xs font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    color: graded.xpEarned > 0 ? 'var(--color-correct)' : 'var(--color-text-dim)',
+                  }}
                 >
                   +{graded.xpEarned} XP
                 </span>
