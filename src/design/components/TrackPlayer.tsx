@@ -113,8 +113,11 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
             data-testid="track-play-toggle"
             className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] px-3 rounded-[var(--radius-sm)] font-semibold text-sm transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90"
             style={{
-              backgroundColor: examMode ? 'var(--color-text)' : 'var(--color-listening)',
-              color: 'var(--color-bg)',
+              backgroundColor: examMode
+                ? 'var(--color-text)'
+                : 'color-mix(in srgb, var(--color-listening) 14%, var(--color-surface-2))',
+              border: examMode ? 'none' : '2px solid var(--color-listening)',
+              color: examMode ? 'var(--color-bg)' : 'var(--color-text)',
             }}
           >
             {isPlaying ? (
@@ -154,7 +157,7 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
         )}
 
         {/* Progress bar & timestamps */}
-        <div className="flex-1 min-w-[160px] flex items-center gap-2.5">
+        <div className="flex-1 min-w-0 flex items-center gap-2">
           <span
             className="text-xs font-semibold tabular-nums shrink-0"
             style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
@@ -165,7 +168,7 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
 
           {examMode || !onSeek ? (
             <div
-              className="flex-1 h-2 rounded-full overflow-hidden"
+              className="flex-1 min-w-0 h-2 rounded-full overflow-hidden"
               style={{ backgroundColor: 'var(--color-surface-2)' }}
               aria-label={`Tiến độ bài nghe ${Math.round(progressPct)}%`}
             >
@@ -187,7 +190,7 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
               onChange={(e) => onSeek(Number(e.target.value))}
               aria-label="Thanh tiến trình bài nghe"
               data-testid="track-seek-slider"
-              className="flex-1 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-surface-2)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)]"
+              className="flex-1 min-w-0 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-border-strong)] [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-[var(--color-border-strong)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--color-listening)]"
             />
           )}
 
@@ -222,8 +225,11 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
                   className="min-w-[44px] min-h-[44px] px-2 rounded-[6px] text-xs font-semibold tabular-nums cursor-pointer transition-colors"
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    backgroundColor: active ? 'var(--color-listening)' : 'transparent',
-                    color: active ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                    backgroundColor: active
+                      ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
+                      : 'transparent',
+                    border: active ? '2px solid var(--color-listening)' : '1px solid transparent',
+                    color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
                   }}
                 >
                   {r === 1 ? '1.0×' : `${r}×`}
@@ -257,7 +263,7 @@ export const TrackPlayer: React.FC<TrackPlayerProps> = ({
               value={muted ? 0 : volume}
               onChange={(e) => onVolumeChange(Number(e.target.value))}
               aria-label="Âm lượng bài nghe"
-              className="w-16 sm:w-20 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-surface-2)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)]"
+              className="w-16 sm:w-20 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-border-strong)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)] [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-[var(--color-border-strong)] [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[var(--color-listening)]"
             />
           )}
         </div>

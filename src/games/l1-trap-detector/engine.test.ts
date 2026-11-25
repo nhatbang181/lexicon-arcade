@@ -15,6 +15,7 @@ import {
   loadListeningEpisode,
 } from './listeningLoader';
 import {
+  buildL1MascotSay,
   buildL1ProgressPayload,
   buildL1SessionSavePayload,
   buildL1UserItems,
@@ -28,6 +29,7 @@ import {
   getActiveSignpostQid,
   getL1DifficultyConfig,
   getSelectedMultiKeys,
+  inferExpectedPredictionTypes,
   resolveScriptTimings,
   setAnswer,
   setPrediction,
@@ -285,10 +287,32 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
 
     const { state: graded } = submitAndGrade(s);
     expect(graded.correctCount).toBe(10);
-    // Exam XP: 10 * 15 + 50 (>= 9/10 bonus) = 200
-    expect(graded.baseXp).toBe(150);
-    expect(graded.bonusXp).toBe(50);
-    expect(graded.totalXp).toBe(200);
+    // SR-24 / B7 / 01 §5: Exam mode luôn 0 XP (chỉ ghi Band evidence)
+    expect(graded.baseXp).toBe(0);
+    expect(graded.bonusXp).toBe(0);
+    expect(graded.predictionXp).toBe(0);
+    expect(graded.totalXp).toBe(0);
+  });
+
+  it('SR-24/B7: Exam mode trả 0 XP tuyệt đối kể cả khi gắn nhãn bẫy đúng ở Exam Debrief', () => {
+    let s = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'exam', level: 5 })).state;
+    s = setAnswer(s, 'fp1_q02', '84'); // wrong -> trap self_correction
+    s = submitAndGrade(s).state;
+    expect(s.baseXp).toBe(0);
+    expect(s.bonusXp).toBe(0);
+    expect(s.predictionXp).toBe(0);
+    expect(s.totalXp).toBe(0);
+
+    const labeled = submitTrapLabel(s, 'fp1_q02', 'self_correction');
+    expect(labeled.events[0]?.matched).toBe(true);
+    expect(labeled.events[0]?.xpDelta).toBe(0);
+    expect(labeled.state.debriefXp).toBe(0);
+    expect(labeled.state.totalXp).toBe(0);
+
+    const recap = finishDebrief(labeled.state).state;
+    const payload = buildL1SessionSavePayload(recap);
+    expect(payload.attempt.xp).toBe(0);
+    expect(payload.bandEvidence?.length).toBe(1);
   });
 
   it('awards 1 point out of 2 when paired mcq_multi has 1 correct and 1 wrong selection', () => {
@@ -370,13 +394,14 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     };
 
     const at8 = answerCorrectly(8);
-    expect(at8.baseXp).toBe(120);
+    expect(at8.baseXp).toBe(0);
     expect(at8.bonusXp).toBe(0);
+    expect(at8.totalXp).toBe(0);
 
     const at9 = answerCorrectly(9);
-    expect(at9.baseXp).toBe(135);
-    expect(at9.bonusXp).toBe(50);
-    expect(at9.totalXp).toBe(185);
+    expect(at9.baseXp).toBe(0);
+    expect(at9.bonusXp).toBe(0);
+    expect(at9.totalXp).toBe(0);
   });
 
   it('shows active signpost ONLY in Training Lv 1–4 within ±10s and NEVER in Exam or Lv >= 5', () => {
@@ -391,7 +416,7 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     expect(getActiveSignpostQid(exam, 38)).toBeNull();
   });
 
-  it('buildL1SessionSavePayload includes bandEvidence ONLY in Exam mode and creates SRS cards for spelling/plural/traps', () => {
+  it('buildL1SessionSavePayload includes bandEvidence ONLY in Exam mode and defers FSRS card creation to buildL1UserItems (SR-22/B3)', () => {
     // Training session with spelling, plural, and trap misses
     let training = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state;
     training = setAnswer(training, 'fp1_q01', 'Bramwel'); // spelling -> vocab:bramwell#listen_spell
@@ -402,10 +427,12 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     const trainPayload = buildL1SessionSavePayload(training, 500_000);
     expect(trainPayload.attempt.gameId).toBe('l1');
     expect(trainPayload.bandEvidence).toBeUndefined();
-    const cardIds = (trainPayload.updatedCards ?? []).map((c) => c.id);
-    expect(cardIds).toContain('vocab:bramwell#listen_spell');
-    expect(cardIds).toContain('vocab:towels#listen_spell');
-    expect(cardIds).toContain('ltrap:fixture_p1_sports_centre_fp1_q02#ltrap_replay');
+    // Không đẩy createNewCard() vào bulkPut (bảo toàn lịch FSRS đã có); mọi thẻ mới đi qua buildL1UserItems + upsertWithCard
+    expect(trainPayload.updatedCards).toEqual([]);
+    const userItemCardIds = buildL1UserItems(training).map((d) => `${d.item.id}#${d.cardFace}`);
+    expect(userItemCardIds).toContain('vocab:bramwell#listen_spell');
+    expect(userItemCardIds).toContain('vocab:towels#listen_spell');
+    expect(userItemCardIds).toContain('ltrap:fixture_p1_sports_centre_fp1_q02#ltrap_replay');
 
     // Exam session emits bandEvidence
     let exam = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'exam' })).state;
@@ -415,6 +442,31 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     expect(examPayload.bandEvidence).toHaveLength(1);
     expect(examPayload.bandEvidence?.[0].skill).toBe('L');
     expect(examPayload.bandEvidence?.[0].mode).toBe('exam');
+  });
+
+  it('G4 / SR-22: createL1RetrySession chỉ lấy tối đa 5 câu sai, 0 XP và không chạm FSRS', () => {
+    // Để trống toàn bộ 10 câu -> 10 câu sai, Retry phải cắt còn tối đa 5 câu
+    let s = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state;
+    s = setAnswer(s, 'fp1_q01', 'Bramwel');
+    s = setAnswer(s, 'fp1_q02', '84');
+    s = submitAndGrade(s).state;
+    expect(s.results.filter((r) => !r.correct).length).toBe(10);
+
+    const retry = createL1RetrySession(s);
+    expect(retry).not.toBeNull();
+    expect(retry!.isRetry).toBe(true);
+    expect(retry!.totalQuestions).toBe(5);
+
+    let retryActive = startListeningPhase(retry!).state;
+    retryActive = setAnswer(retryActive, 'fp1_q01', 'Bramwell');
+    retryActive = setAnswer(retryActive, 'fp1_q02', '84');
+    const retryGraded = submitAndGrade(retryActive).state;
+    expect(retryGraded.totalXp).toBe(0);
+    expect(buildL1UserItems(retryGraded)).toEqual([]);
+    const retryPayload = buildL1SessionSavePayload(retryGraded, 800_000);
+    expect(retryPayload.attempt.xp).toBe(0);
+    expect(retryPayload.updatedCards).toEqual([]);
+    expect(retryPayload.reviews).toEqual([]);
   });
 
   it('never creates SRS cards for reserved exam episodes ([INV-X1])', () => {
@@ -735,6 +787,93 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
       const graded = submitAndGrade(s).state;
       const q6 = graded.results.find((r) => r.qid === 'fp1_q06');
       expect(q6?.correct).toBe(true);
+    });
+
+    it('T4-B / L1-07: chấm thật dự đoán loại đáp án (+2 XP/câu khớp ở Training, 0 XP ở Exam)', () => {
+      // Training mode: chọn 4 dự đoán (3 khớp: Bramwell->name, 48->number, towels->plural; 1 lệch: 48->date? Không, fp1_q01->number lệch)
+      let s = createL1Session(L1_FIXTURE_P1, { mode: 'training', level: 3 });
+      s = setPrediction(s, 'fp1_q01', 'name'); // Bramwell -> name ✓ (+2 XP)
+      s = setPrediction(s, 'fp1_q02', 'number'); // 48 -> number ✓ (+2 XP)
+      s = setPrediction(s, 'fp1_q04', 'date'); // 30 March -> date ✓ (+2 XP)
+      s = setPrediction(s, 'fp1_q07', 'date'); // towels -> không phải date ✗ (+0 XP)
+      s = startListeningPhase(s).state;
+      s = setAnswer(s, 'fp1_q01', 'Bramwell'); // 1 câu đúng = 10 baseXp
+      const graded = submitAndGrade(s).state;
+
+      expect(graded.predictionTotalCount).toBe(4);
+      expect(graded.predictionMatchedCount).toBe(3);
+      expect(graded.predictionXp).toBe(6);
+      expect(graded.baseXp).toBe(10);
+      expect(graded.totalXp).toBe(16);
+      expect(graded.predictionResults['fp1_q01']?.matched).toBe(true);
+      expect(graded.predictionResults['fp1_q01']?.xpAwarded).toBe(2);
+      expect(graded.predictionResults['fp1_q07']?.matched).toBe(false);
+      expect(graded.predictionResults['fp1_q07']?.xpAwarded).toBe(0);
+
+      // Exam mode: 0 XP cho dự đoán (kể cả nếu có predictions trong state)
+      const examSession = {
+        ...createL1Session(L1_FIXTURE_P1, { mode: 'exam' }),
+        predictions: { fp1_q01: 'name' as const, fp1_q02: 'number' as const },
+      };
+      const examListening = startListeningPhase(examSession).state;
+      const examGraded = submitAndGrade(examListening).state;
+      expect(examGraded.predictionXp).toBe(0);
+      expect(examGraded.predictionResults['fp1_q01']?.xpAwarded).toBe(0);
+    });
+
+    it('J10 & L1-07: mọi nhánh buildL1MascotSay ≤ 12 token; inferExpectedPredictionTypes không cộng thừa noun cho tên/số/ngày/tính từ', () => {
+      // Kiểm tra inferExpectedPredictionTypes không gán 'noun' tràn lan
+      const mkQ = (prompt: string, accepted: string[]) => ({
+        qid: 'q_test',
+        number: 1,
+        prompt,
+        answer: { accepted },
+        evidence: { lineId: 'l1', start: 0, end: 5 },
+        traps: [],
+      });
+      const g0 = L1_FIXTURE_P1.questionGroups[0];
+      expect(inferExpectedPredictionTypes(mkQ('Surname', ['Bramwell']), g0)).toEqual(['name']);
+      expect(inferExpectedPredictionTypes(mkQ('Number of sessions', ['six']), g0)).toEqual(['number']);
+      expect(inferExpectedPredictionTypes(mkQ('Start date', ['12 October']), g0)).not.toContain('noun');
+      expect(inferExpectedPredictionTypes(mkQ('Membership type', ['off-peak']), g0)).toEqual(['adjective']);
+      expect(inferExpectedPredictionTypes(mkQ('Items included', ['towels']), g0)).toContain('plural');
+
+      // Kiểm tra mọi nhánh buildL1MascotSay <= 12 token khoảng trắng
+      const countTokens = (s: string) => s.trim().split(/\s+/).length;
+
+      // Nhánh < 50% không dự đoán
+      const lowNoPred = submitAndGrade(
+        startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state,
+      ).state;
+      expect(countTokens(buildL1MascotSay(lowNoPred))).toBeLessThanOrEqual(12);
+
+      // Nhánh < 50% có dự đoán khớp
+      let lowWithPred = createL1Session(L1_FIXTURE_P1, { mode: 'training' });
+      lowWithPred = setPrediction(lowWithPred, 'fp1_q01', 'name');
+      lowWithPred = submitAndGrade(startListeningPhase(lowWithPred).state).state;
+      expect(countTokens(buildL1MascotSay(lowWithPred))).toBeLessThanOrEqual(12);
+
+      // Nhánh 50–99% (có & không dự đoán)
+      let mid = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state;
+      for (const g of L1_FIXTURE_P1.questionGroups) {
+        for (const q of g.questions.slice(0, 6)) {
+          mid = setAnswer(mid, q.qid, q.answer.accepted[0]);
+        }
+      }
+      mid = submitAndGrade(mid).state;
+      expect(countTokens(buildL1MascotSay(mid))).toBeLessThanOrEqual(12);
+
+      // Nhánh 100% có dự đoán
+      let full = createL1Session(L1_FIXTURE_P1, { mode: 'training' });
+      full = setPrediction(full, 'fp1_q01', 'name');
+      full = startListeningPhase(full).state;
+      for (const g of L1_FIXTURE_P1.questionGroups) {
+        for (const q of g.questions) {
+          full = setAnswer(full, q.qid, q.answer.accepted[0]);
+        }
+      }
+      full = submitAndGrade(full).state;
+      expect(countTokens(buildL1MascotSay(full))).toBeLessThanOrEqual(12);
     });
   });
 });

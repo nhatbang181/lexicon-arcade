@@ -178,30 +178,11 @@ export const Waveform: React.FC<WaveformProps> = ({
               marker.kind === 'evidence' ? 'var(--color-correct)' : 'var(--color-wrong)';
 
             return (
-              <button
+              <span
                 key={marker.id}
-                type="button"
-                title={
-                  marker.label ??
-                  `${marker.kind === 'evidence' ? 'Đoạn đáp án' : 'Đoạn bẫy'} (${formatTrackTime(
-                    marker.startSec,
-                  )}–${formatTrackTime(marker.endSec)})`
-                }
-                aria-label={`Phát ${
-                  marker.kind === 'evidence' ? 'đoạn đáp án' : 'đoạn bẫy'
-                } ${marker.label ?? ''} từ ${formatTrackTime(marker.startSec)} đến ${formatTrackTime(
-                  marker.endSec,
-                )}`}
+                aria-hidden="true"
                 data-testid={`waveform-marker-${marker.kind}-${marker.id}`}
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  if (onSelectMarker) {
-                    onSelectMarker(marker);
-                  } else {
-                    onSeek?.(marker.startSec);
-                  }
-                }}
-                className="absolute top-0 bottom-0 z-10 border-x transition-opacity hover:opacity-100 cursor-pointer"
+                className="absolute top-0 bottom-0 z-10 border-x pointer-events-none"
                 style={{
                   left: `${leftPct}%`,
                   width: `${widthPct}%`,

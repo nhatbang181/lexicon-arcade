@@ -10,7 +10,7 @@ import {
   type ListeningScoreResult,
 } from '../../core/scoring/listeningAnswer';
 import { scoreMCQ } from '../../core/scoring/readingAnswer';
-import { createNewCard, type SRSCard } from '../../core/srs/fsrsAdapter';
+import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { accuracyToBand } from '../../core/band/tables';
 import type { AttemptItem, BandSnapshotRecord } from '../../core/storage/db';
 import type { ProgressPayload, SessionSavePayload } from '../../core/storage/repos/attemptRepo';
@@ -35,22 +35,22 @@ export interface PredictionOption {
 
 export const PREDICTION_OPTIONS: readonly PredictionOption[] = [
   { id: 'number', labelVi: 'Số' },
-  { id: 'date', labelVi: 'Ngày / Giờ' },
+  { id: 'date', labelVi: 'Ngày/Giờ' },
   { id: 'name', labelVi: 'Tên riêng' },
   { id: 'noun', labelVi: 'Danh từ' },
-  { id: 'plural', labelVi: 'Số nhiều (-s)' },
+  { id: 'plural', labelVi: 'Số nhiều' },
   { id: 'adjective', labelVi: 'Tính từ' },
 ] as const;
 
 export const LISTENING_TRAP_LABELS_VI: Record<ListeningTrap, string> = {
-  self_correction: 'Tự sửa lời (self-correction)',
+  self_correction: 'Tự sửa lời',
   changed_plan: 'Đổi kế hoạch / lịch trình',
-  distractor_number: 'Số nhiễu (distractor number)',
+  distractor_number: 'Số gây nhiễu',
   spelling_out: 'Đánh vần tên / mã',
-  double_letter: 'Chữ cái lặp (double letter)',
+  double_letter: 'Chữ cái lặp',
   negation_shift: 'Phủ định / đổi chiều',
   option_mentioned_rejected: 'Nhắc rồi loại bỏ',
-  synonym_paraphrase: 'Paraphrase đồng nghĩa',
+  synonym_paraphrase: 'Diễn đạt đồng nghĩa',
   plural_singular: 'Số nhiều / số ít (-s)',
   word_limit: 'Vượt giới hạn từ',
   homophone_minimal_pair: 'Từ đồng âm / dễ nhầm âm',
@@ -131,6 +131,15 @@ export interface GradedListeningQuestion {
   primaryTrapClip: ResolvedTimestampRange | null;
 }
 
+export const L1_PREDICTION_XP = 2;
+
+export interface PredictionGradeRecord {
+  predicted: PredictionType;
+  expectedTypes: PredictionType[];
+  matched: boolean;
+  xpAwarded: number;
+}
+
 export interface SelfTrapLabelRecord {
   chosen: ListeningTrap;
   expected: ListeningTrap[];
@@ -149,6 +158,11 @@ export interface L1SessionState {
   endedAt: number | null;
   /** User predictions during preview (Training only): qid -> PredictionType */
   predictions: Record<string, PredictionType>;
+  /** Graded predictions populated when entering debrief (L1-07) */
+  predictionResults: Record<string, PredictionGradeRecord>;
+  predictionMatchedCount: number;
+  predictionTotalCount: number;
+  predictionXp: number;
   /** Raw text or choice letter answers keyed by qid */
   answers: Record<string, string>;
   /** Flagged question IDs */
@@ -486,6 +500,10 @@ export function createL1Session(
     gradedAt: null,
     endedAt: null,
     predictions: {},
+    predictionResults: {},
+    predictionMatchedCount: 0,
+    predictionTotalCount: 0,
+    predictionXp: 0,
     answers: {},
     flaggedQids: [],
     currentQid: flat[0]?.question.qid ?? '',
@@ -508,11 +526,14 @@ export function createL1Session(
  * - Chỉ giữ câu sai và nhóm chứa chúng (kèm khoảng audio primaryTrapClip ∪ evidence).
  * - Chế độ luyện, 0 XP, 0 bandEvidence, vào thẳng pha `listening` để nghe từng đoạn.
  */
+/** G4 (01-GAME.md): phiên ôn câu sai tối đa 5 câu, 0 XP, 0 FSRS. */
+export const L1_RETRY_MAX_QUESTIONS = 5;
+
 export function createL1RetrySession(
   previous: L1SessionState,
   nowMs = Date.now(),
 ): L1SessionState {
-  const wrongResults = previous.results.filter((r) => !r.correct);
+  const wrongResults = previous.results.filter((r) => !r.correct).slice(0, L1_RETRY_MAX_QUESTIONS);
   if (wrongResults.length === 0) {
     return createL1Session(previous.episode, {
       mode: 'training',
@@ -918,23 +939,197 @@ function defaultFeedbackForError(
   return `Chưa đúng nội dung. Đáp án đúng: "${accepted[0] ?? ''}".`;
 }
 
+const NON_PLURAL_S_WORDS = new Set([
+  'bus', 'class', 'glass', 'grass', 'pass', 'address', 'yes', 'this', 'his', 'is', 'was', 'us',
+  'plus', 'less', 'news', 'physics', 'mathematics', 'economics', 'series', 'species', 'campus',
+  'status', 'focus', 'bonus', 'access', 'process', 'progress', 'success', 'business', 'fitness',
+  'illness', 'witness', 'tennis', 'paris', 'charles', 'thomas', 'james', 'jones', 'williams',
+  'across', 'always', 'sometimes', 'outdoors', 'indoors', 'upstairs', 'downstairs',
+]);
+
+const COMMON_ADJECTIVES = new Set([
+  'free', 'local', 'main', 'new', 'old', 'large', 'small', 'big', 'cheap', 'expensive', 'quiet',
+  'modern', 'annual', 'weekly', 'monthly', 'daily', 'outdoor', 'indoor', 'private', 'public',
+  'senior', 'junior', 'off-peak', 'peak', 'full-time', 'part-time', 'extra', 'open', 'closed',
+  'safe', 'fast', 'slow', 'high', 'low', 'hot', 'cold', 'warm', 'cool', 'dry', 'wet', 'green',
+  'blue', 'red', 'white', 'black', 'dark', 'light', 'heavy', 'clean', 'fresh', 'special',
+  'normal', 'regular', 'general', 'central', 'northern', 'southern', 'eastern', 'western',
+  'wooden', 'metal', 'plastic', 'digital', 'online', 'flexible', 'mobile', 'direct', 'single',
+  'double', 'shared', 'mixed', 'basic', 'standard', 'premium', 'advanced', 'beginner', 'short',
+  'long', 'wide', 'narrow', 'deep', 'shallow', 'early', 'late', 'young', 'tall', 'strong',
+]);
+
+const NUMBER_WORD_RE = /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|percent|pound|pounds|dollar|dollars|euro|euros)\b/i;
+const DATE_TIME_RE = /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|am|pm|a\.m\.|p\.m\.|o'clock|morning|afternoon|evening|noon|midnight|weekend|weekday)\b|\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b(?:19|20)\d{2}\b/i;
+const PLACE_NAME_RE = /\b(street|st\.?|road|rd\.?|avenue|ave\.?|lane|hall|centre|center|park|hotel|university|college|station|library|museum|hospital|building|square|bridge|river|lake|bay|island|mr|mrs|ms|dr|professor)\b/i;
+const ADJ_SUFFIX_RE = /(?:ful|less|ous|ive|able|ible|ern|ary|ory|ic|al)$/i;
+
+/**
+ * L1-07: Suy luận các loại đáp án hợp lệ (`PredictionType[]`) từ đáp án thật, bẫy và ngữ cảnh câu hỏi.
+ * Một đáp án có thể thuộc nhiều loại tự nhiên (vd "14 March" -> date + number; "students" -> plural + noun).
+ */
+export function inferExpectedPredictionTypes(
+  question: ListeningQuestion,
+  group: ListeningQuestionGroup,
+): PredictionType[] {
+  const types = new Set<PredictionType>();
+  const isChoice = CHOICE_QUESTION_TYPES.has(group.type);
+  const trapTypes = new Set(question.traps.map((t) => t.type));
+
+  const samples: string[] = [];
+  if (isChoice) {
+    const { options: opts } = extractQuestionOptions(question, group);
+    const keys = new Set(
+      (question.answer.keys && question.answer.keys.length > 0
+        ? question.answer.keys
+        : question.answer.accepted
+      ).map((k) => k.trim().toUpperCase()),
+    );
+    for (const opt of opts) {
+      if (keys.has(opt.key.toUpperCase())) {
+        samples.push(opt.text);
+      }
+    }
+  }
+  for (const acc of question.answer.accepted) {
+    if (acc && acc.trim()) samples.push(acc.trim());
+  }
+
+  const promptLower = `${group.instructions ?? ''} ${question.prompt}`.toLowerCase();
+
+  if (trapTypes.has('distractor_number')) types.add('number');
+  if (trapTypes.has('plural_singular')) types.add('plural');
+  if (trapTypes.has('spelling_out') || trapTypes.has('double_letter')) types.add('name');
+
+  for (const raw of samples) {
+    const text = raw.trim();
+    if (!text) continue;
+    const lower = text.toLowerCase();
+    const words = text.split(/[\s/]+/).filter(Boolean);
+
+    if (/\d/.test(text) || NUMBER_WORD_RE.test(lower) || /[£$€¥%]/.test(text)) {
+      types.add('number');
+    }
+
+    if (DATE_TIME_RE.test(lower)) {
+      types.add('date');
+    }
+
+    // Tên riêng / địa danh: viết hoa chữ cái đầu (không phải câu MCQ toàn chữ cái đơn) hoặc từ chỉ địa điểm
+    const hasProperCase =
+      words.length > 0 &&
+      words.some((w) => /^[A-Z][a-z]{1,}$/.test(w)) &&
+      !/^[A-Z]$/.test(text);
+    if (
+      hasProperCase ||
+      PLACE_NAME_RE.test(lower) ||
+      /\b(name|surname|address|street|road|city|town|country|location|venue|building|hotel|street)\b/.test(promptLower)
+    ) {
+      types.add('name');
+    }
+
+    // Số nhiều (-s)
+    const lastWord = words[words.length - 1]?.replace(/[^a-z]/gi, '').toLowerCase() ?? '';
+    if (
+      lastWord.length >= 3 &&
+      lastWord.endsWith('s') &&
+      !lastWord.endsWith('ss') &&
+      !NON_PLURAL_S_WORDS.has(lastWord)
+    ) {
+      types.add('plural');
+    }
+
+    // Tính từ
+    const cleanedSingle = lower.replace(/[^a-z-]/g, '');
+    if (
+      COMMON_ADJECTIVES.has(cleanedSingle) ||
+      (words.length <= 2 &&
+        words.some((w) => {
+          const cw = w.replace(/[^a-z-]/gi, '').toLowerCase();
+          return COMMON_ADJECTIVES.has(cw) || (cw.length >= 5 && ADJ_SUFFIX_RE.test(cw));
+        }))
+    ) {
+      types.add('adjective');
+    }
+
+    // Danh từ: chỉ cộng thêm khi đáp án không thuần số, ngày/giờ, tính từ đơn hay tên riêng thuần
+    const hasAlphaWord = /[a-z]{2,}/i.test(text);
+    const isPureNumber = /^[\d.,:\s£$€¥%-]+$/.test(text);
+    const isAlreadyTypedNonNoun =
+      (words.length <= 1 &&
+        (types.has('number') || types.has('date') || types.has('adjective') || hasProperCase)) ||
+      (types.has('date') && !types.has('plural')) ||
+      (words.length <= 2 && hasProperCase && !types.has('plural'));
+    if (hasAlphaWord && !isPureNumber && !isAlreadyTypedNonNoun) {
+      types.add('noun');
+    }
+  }
+
+  if (/\b(date|day|time|month|year|when|schedule|deadline)\b/.test(promptLower) && types.has('number')) {
+    types.add('date');
+  }
+
+  if (types.size === 0) {
+    types.add('noun');
+  }
+
+  return Array.from(types);
+}
+
+/**
+ * L1-07: Chấm toàn bộ dự đoán loại đáp án người học đã chọn ở pha Preview.
+ * Mỗi dự đoán khớp cộng +2 XP (0 XP ở chế độ Exam hoặc phiên Retry).
+ */
+export function gradePredictions(state: L1SessionState): {
+  predictionResults: Record<string, PredictionGradeRecord>;
+  predictionMatchedCount: number;
+  predictionTotalCount: number;
+  predictionXp: number;
+} {
+  const predictionResults: Record<string, PredictionGradeRecord> = {};
+  let predictionMatchedCount = 0;
+  let predictionTotalCount = 0;
+  let predictionXp = 0;
+
+  const canAwardXp = state.mode === 'training' && !state.isRetry;
+  const flat = flattenEpisodeQuestions(state.episode);
+  const byQid = new Map(flat.map((f) => [f.question.qid, f]));
+
+  for (const [qid, predicted] of Object.entries(state.predictions)) {
+    const entry = byQid.get(qid);
+    if (!entry) continue;
+    const expectedTypes = inferExpectedPredictionTypes(entry.question, entry.group);
+    const matched = expectedTypes.includes(predicted);
+    const xpAwarded = canAwardXp && matched ? L1_PREDICTION_XP : 0;
+
+    predictionResults[qid] = {
+      predicted,
+      expectedTypes,
+      matched,
+      xpAwarded,
+    };
+    predictionTotalCount += 1;
+    if (matched) predictionMatchedCount += 1;
+    predictionXp += xpAwarded;
+  }
+
+  return {
+    predictionResults,
+    predictionMatchedCount,
+    predictionTotalCount,
+    predictionXp,
+  };
+}
+
 function computeBaseAndBonusXp(
   mode: L1Mode,
   correctCount: number,
-  totalQuestions: number,
+  _totalQuestions: number,
   isRetry = false,
 ): { baseXp: number; bonusXp: number } {
-  if (isRetry) {
+  // SR-24 / B7 / 01 §5: Exam và phiên ôn câu sai (retry) luôn thưởng 0 XP (chỉ tính Band cho Exam)
+  if (isRetry || mode === 'exam') {
     return { baseXp: 0, bonusXp: 0 };
-  }
-  if (mode === 'exam') {
-    const baseXp = correctCount * 15;
-    // L1-TRAP-DETECTOR.md §4.3: Exam +50 if >= 9/10 (or >= 90% on smaller test episodes)
-    const bonusXp =
-      totalQuestions > 0 && (correctCount >= 9 || (totalQuestions < 10 && correctCount / totalQuestions >= 0.9))
-        ? 50
-        : 0;
-    return { baseXp, bonusXp };
   }
   return { baseXp: correctCount * 10, bonusXp: 0 };
 }
@@ -1088,13 +1283,23 @@ export function submitAndGrade(
     totalQuestions,
     state.isRetry,
   );
-  const totalXp = state.isRetry ? 0 : baseXp + bonusXp + state.debriefXp;
+  const {
+    predictionResults,
+    predictionMatchedCount,
+    predictionTotalCount,
+    predictionXp,
+  } = gradePredictions(state);
+  const totalXp = state.isRetry ? 0 : baseXp + bonusXp + predictionXp + state.debriefXp;
 
   const nextState: L1SessionState = {
     ...state,
     phase: 'debrief',
     gradedAt: nowMs,
     results,
+    predictionResults,
+    predictionMatchedCount,
+    predictionTotalCount,
+    predictionXp,
     correctCount,
     totalQuestions,
     baseXp,
@@ -1110,7 +1315,7 @@ export function submitAndGrade(
         phase: 'debrief',
         correctCount,
         totalQuestions,
-        xpDelta: baseXp + bonusXp,
+        xpDelta: state.isRetry ? 0 : baseXp + bonusXp + predictionXp,
       },
     ],
   };
@@ -1141,8 +1346,8 @@ export function submitTrapLabel(
 
   const expected = graded.trapTypes;
   const matched = expected.includes(chosenTrap);
-  // L1-08: phiên retry không thưởng XP
-  const xpAwarded = !state.isRetry && matched ? 5 : 0;
+  // SR-24 / B7 / L1-08: Exam và phiên retry luôn 0 XP kể cả khi gắn nhãn bẫy đúng ở Debrief
+  const xpAwarded = !state.isRetry && state.mode !== 'exam' && matched ? 5 : 0;
 
   const nextLabels: Record<string, SelfTrapLabelRecord> = {
     ...state.selfTrapLabels,
@@ -1159,7 +1364,10 @@ export function submitTrapLabel(
     ...state,
     selfTrapLabels: nextLabels,
     debriefXp: nextDebriefXp,
-    totalXp: state.baseXp + state.bonusXp + nextDebriefXp,
+    totalXp:
+      state.isRetry || state.mode === 'exam'
+        ? 0
+        : state.baseXp + state.bonusXp + state.predictionXp + nextDebriefXp,
   };
 
   return {
@@ -1231,6 +1439,52 @@ export function buildL1WinStatement(state: L1SessionState): string {
   return `Hoàn thành Part ${episode.part} với ${correctCount}/${totalQuestions} câu đúng.`;
 }
 
+/**
+ * Tách minh bạch nhãn thưởng ngoài baseXp cho RecapScreen chuẩn T3-A (03-ANIMATION §3 dòng 16).
+ */
+export function buildL1BonusLabel(state: L1SessionState): string | undefined {
+  if (state.isRetry || state.mode === 'exam') return undefined;
+  const parts: string[] = [];
+  if (state.predictionXp > 0) {
+    parts.push(
+      `${state.predictionXp} XP dự đoán (${state.predictionMatchedCount}/${state.predictionTotalCount})`,
+    );
+  }
+  if (state.debriefXp > 0) {
+    parts.push(`${state.debriefXp} XP gắn nhãn bẫy`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+/**
+ * Câu thoại thật của Lexi trên màn Recap L1 (≤ 12 từ, giọng khích lệ — J10, 08 §7).
+ */
+export function buildL1MascotSay(state: L1SessionState): string {
+  const trappedQs = state.results.filter((r) => r.trapTypes.length > 0);
+  const trapsDodged = trappedQs.filter((r) => r.correct).length;
+  const acc = state.totalQuestions > 0 ? state.correctCount / state.totalQuestions : 0;
+
+  if (state.totalQuestions > 0 && state.correctCount === state.totalQuestions) {
+    if (state.predictionTotalCount > 0) {
+      return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy, đoán đúng ${state.predictionMatchedCount}/${state.predictionTotalCount} câu!`;
+    }
+    return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}!`;
+  }
+  if (acc < 0.5) {
+    if (state.predictionMatchedCount > 0) {
+      return `Đoán chuẩn ${state.predictionMatchedCount}/${state.predictionTotalCount} — nghe lại đoạn bẫy nhé!`;
+    }
+    return `Nhận diện xong bẫy — nghe lại đoạn bẫy nhé!`;
+  }
+  if (trappedQs.length > 0) {
+    if (state.predictionTotalCount > 0) {
+      return `Bắt ${trapsDodged}/${trappedQs.length} bẫy, đoán đúng ${state.predictionMatchedCount}/${state.predictionTotalCount} câu.`;
+    }
+    return `Bắt được ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}.`;
+  }
+  return `Xong ${state.correctCount}/${state.totalQuestions} câu Part ${state.episode.part}.`;
+}
+
 function slugifyAnswer(text: string): string {
   return text
     .toLowerCase()
@@ -1262,7 +1516,8 @@ export function buildL1UserItems(
   state: L1SessionState,
   options: BuildL1SaveOptions = {},
 ): L1UserItemDraft[] {
-  if (state.episode.reserved === true || options.simulatedMode || options.audioMissing) {
+  // G4 / SR-22 / [INV-X1]: không tạo thẻ SRS cho phiên ôn câu sai (retry), bài thi dự phòng hoặc thiếu audio
+  if (state.isRetry || state.episode.reserved === true || options.simulatedMode || options.audioMissing) {
     return [];
   }
   const epSlug = stripEpisodePrefix(state.episode.id);
@@ -1354,7 +1609,7 @@ export function buildL1ProgressPayload(
       endedAt: nowMs,
       score: state.correctCount,
       total: state.totalQuestions,
-      xp: state.isRetry ? 0 : state.totalXp,
+      xp: state.isRetry || state.mode === 'exam' ? 0 : state.totalXp,
       items,
     },
   };
@@ -1383,45 +1638,10 @@ export function buildL1SessionSavePayload(
       : r.primaryTrap ?? undefined,
   }));
 
+  // SR-22 / B3 / G4: KHÔNG đẩy createNewCard() vào updatedCards của attemptRepo.saveSession (vì bulkPut sẽ
+  // ghi đè & xoá lịch FSRS cũ của thẻ đã học). Việc tạo thẻ mới (khi chưa tồn tại) và bảo toàn lịch ôn cũ
+  // do `userItemRepo.upsertWithCard` xử lý qua `buildL1UserItems(state)` (trả rỗng ở retry/reserved/audioMissing).
   const updatedCards: SRSCard[] = [];
-  const seenCardIds = new Set<string>();
-  const nowDate = new Date(endedAtMs);
-
-  // L1-TRAP-DETECTOR.md §8 & SR-22: Reserved exam episodes and missing-audio sessions MUST NOT create SRS cards
-  if (state.episode.reserved !== true && !noAudioOrSim) {
-    const epSlug = stripEpisodePrefix(state.episode.id);
-
-    for (const r of state.results) {
-      if (r.correct) continue;
-
-      if (r.errorCategory === 'spelling' || r.errorCategory === 'plural') {
-        const primaryWord = r.acceptedAnswers[0] ?? '';
-        if (primaryWord) {
-          const itemId = `vocab:${slugifyAnswer(primaryWord)}`;
-          const card = createNewCard(itemId, 'listen_spell', {
-            now: nowDate,
-            source: 'listening_trap',
-            unlocked: true,
-          });
-          if (!seenCardIds.has(card.id)) {
-            seenCardIds.add(card.id);
-            updatedCards.push(card);
-          }
-        }
-      } else if (r.errorCategory.startsWith('trap:')) {
-        const itemId = `ltrap:${epSlug}_${r.qid}`;
-        const card = createNewCard(itemId, 'ltrap_replay', {
-          now: nowDate,
-          source: 'listening_trap',
-          unlocked: true,
-        });
-        if (!seenCardIds.has(card.id)) {
-          seenCardIds.add(card.id);
-          updatedCards.push(card);
-        }
-      }
-    }
-  }
 
   const bandEvidence: Array<Omit<BandSnapshotRecord, 'id'>> = [];
   if (
@@ -1451,10 +1671,11 @@ export function buildL1SessionSavePayload(
       endedAt: endedAtMs,
       score: state.correctCount,
       total: state.totalQuestions,
-      xp: state.isRetry ? 0 : state.totalXp,
+      xp: state.isRetry || state.mode === 'exam' ? 0 : state.totalXp,
       items,
     },
     updatedCards,
+    reviews: [],
     bandEvidence: bandEvidence.length > 0 ? bandEvidence : undefined,
   };
 }

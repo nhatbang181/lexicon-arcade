@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
   Square,
   TrendingUp,
   Volume2,
+  XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -20,17 +22,38 @@ import {
   type TrackPlayerController,
   type TrackPlayerState,
 } from '../../core/audio/trackPlayer';
-import { playSfx, sfxEngine } from '../../core/audio/sfx';
+import { filterByAudioFile } from '../../core/audio/audioAvailability';
+import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
+import { resolveAssetUrl } from '../../core/content/loaders';
 import { formatDateKey } from '../../core/gamification/streak';
 import type { DictationItem } from '../../core/content/schemas';
+import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
-import { Button, Card, Pill, RecapScreen, Skeleton, type RecapMistakeItem } from '../../design/components';
-import { dur, ease, feedbackSlideVariants, pickVariants } from '../../design/motion';
+import {
+  Button,
+  Card,
+  LiveCard,
+  Mascot,
+  Pill,
+  RecapScreen,
+  Skeleton,
+  type RecapMistakeItem,
+} from '../../design/components';
+import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import {
+  dur,
+  ease,
+  feedbackSlideVariants,
+  pickVariants,
+  questionSlideVariants,
+  spring,
+} from '../../design/motion';
 import type { GameProps } from '../registry';
 import { loadDictationPool } from './dictationLoader';
 import {
@@ -38,8 +61,10 @@ import {
   DICTATION_ERROR_LABELS_VI,
   L2_MAX_LEVEL,
   L2_MIN_LEVEL,
-  L2_PERFECT_BONUS_XP,
+  L2_RETRY_MAX_ITEMS,
   L2_SPELLING_CARD_THRESHOLD,
+  L2_SPEED_TIERS,
+  L2_TIER_UP_STREAK,
   advanceToNextSentence,
   buildL2ProgressPayload,
   buildL2SessionSavePayload,
@@ -47,12 +72,15 @@ import {
   canPlayNormal,
   canPlaySlow,
   clampL2Level,
+  computeL2ComboMultiplier,
+  createL2RetrySession,
   createL2Session,
   getMaxPlaysForLevel,
   recordNormalPlay,
   recordSlowPlay,
   selectL2SessionItems,
   setDictationInput,
+  setL2SpeedTier,
   startL2Session,
   submitCurrentSentence,
   summarizeL2Session,
@@ -72,7 +100,7 @@ const ACCENT_LABELS: Record<'uk' | 'us' | 'au', string> = {
 const LEVEL_WPM_HINTS: Record<number, string> = {
   1: '110–120 WPM · Câu ngắn',
   2: '120–130 WPM · Số & đuôi -s',
-  3: '130–145 WPM · Contraction',
+  3: '130–145 WPM · Dạng rút gọn',
   4: '145–155 WPM · Nối âm & âm yếu',
   5: '155–165 WPM · Học thuật',
   6: '165–175 WPM · Đa giọng',
@@ -93,6 +121,9 @@ interface LadderRailProps {
   recommendedLevel?: number;
   interactive?: boolean;
   onSelectLevel?: (level: number) => void;
+  /** Tăng mỗi khi người học bấm nhận lên bậc ở Recap để bật nhịp nảy spring.bouncy trên bậc mới (REVIEW-A #5). */
+  promotedPulseKey?: number;
+  reducedMotion?: boolean;
 }
 
 const LadderRail: React.FC<LadderRailProps> = ({
@@ -100,22 +131,36 @@ const LadderRail: React.FC<LadderRailProps> = ({
   recommendedLevel,
   interactive = false,
   onSelectLevel,
+  promotedPulseKey = 0,
+  reducedMotion = false,
 }) => {
   const levels = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
   return (
     <Card padding="md" className="space-y-3" data-testid="l2-ladder-rail">
       <div className="flex items-center justify-between gap-2">
-        <span
-          className="text-xs font-bold uppercase tracking-wider"
-          style={{ color: 'var(--color-listening)' }}
-        >
-          Thang 10 bậc
-        </span>
+        <div className="flex items-center gap-2">
+          <img
+            src={resolveAssetUrl('assets/icons/fluent/ui/chart.webp')}
+            alt=""
+            aria-hidden="true"
+            width={32}
+            height={32}
+            loading="eager"
+            decoding="async"
+            className="w-8 h-8 object-contain shrink-0"
+          />
+          <span
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: 'var(--color-listening)' }}
+          >
+            Thang tốc độ
+          </span>
+        </div>
         <span
           className="text-xs font-semibold tabular-nums"
           style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
         >
-          Bậc {currentLevel}/{L2_MAX_LEVEL}
+          {formatBandLabel(currentLevel)}
         </span>
       </div>
 
@@ -158,10 +203,10 @@ const LadderRail: React.FC<LadderRailProps> = ({
                         : 'var(--color-text)',
                   }}
                 >
-                  Lv {lvl}
+                  {formatBandLabel(lvl)}
                 </span>
                 <span
-                  className="text-xs truncate"
+                  className="text-xs leading-snug"
                   style={{ color: 'var(--color-text-dim)' }}
                 >
                   {LEVEL_WPM_HINTS[lvl]}
@@ -230,11 +275,28 @@ const LadderRail: React.FC<LadderRailProps> = ({
             );
           }
 
+          if (isCurrent && promotedPulseKey > 0 && !reducedMotion) {
+            return (
+              <motion.div
+                key={`${lvl}-promoted-${promotedPulseKey}`}
+                initial={{ scale: 0.94 }}
+                animate={{ scale: [1, 1.05, 1] }}
+                transition={spring.bouncy}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-sm)] border"
+                style={baseStyle}
+                data-testid={`l2-level-rung-${lvl}`}
+              >
+                {rowContent}
+              </motion.div>
+            );
+          }
+
           return (
             <div
               key={lvl}
               className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-sm)] border"
               style={baseStyle}
+              data-testid={`l2-level-rung-${lvl}`}
             >
               {rowContent}
             </div>
@@ -249,16 +311,36 @@ interface DiffTokenViewProps {
   token: L2DiffToken;
   index: number;
   reducedMotion: boolean;
+  highlightPartial?: boolean;
 }
 
-const DiffTokenView: React.FC<DiffTokenViewProps> = ({ token, index, reducedMotion }) => {
-  const delay = reducedMotion ? 0 : Math.min(index * 0.025, 0.6);
+const DiffTokenView: React.FC<DiffTokenViewProps> = ({
+  token,
+  index,
+  reducedMotion,
+  highlightPartial = false,
+}) => {
+  const isErrorToken =
+    token.status === 'missing' ||
+    token.status === 'substitution' ||
+    token.status === 'ending_error';
+  const delay = reducedMotion ? 0 : Math.min(index * (highlightPartial ? 0.03 : 0.025), 0.6);
 
   return (
     <motion.span
       initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: dur.fast, ease: ease.out, delay }}
+      animate={
+        !reducedMotion && highlightPartial && token.status === 'correct'
+          ? { opacity: 1, y: 0, scale: [1, 1.05, 1] }
+          : !reducedMotion && highlightPartial && isErrorToken
+            ? { opacity: [1, 0.3, 1, 0.3, 1], y: 0 }
+            : { opacity: 1, y: 0 }
+      }
+      transition={
+        !reducedMotion && highlightPartial && isErrorToken
+          ? { duration: 0.4, ease: ease.out, times: [0, 0.25, 0.5, 0.75, 1] }
+          : { duration: dur.fast, ease: ease.out, delay }
+      }
       className="inline-flex items-baseline gap-1 mr-1.5 mb-1.5"
       data-testid={`l2-diff-token-${token.status}`}
     >
@@ -282,7 +364,10 @@ const DiffTokenView: React.FC<DiffTokenViewProps> = ({ token, index, reducedMoti
             borderColor: 'color-mix(in srgb, var(--color-wrong) 35%, var(--color-border))',
           }}
         >
-          <span className="line-through" style={{ color: 'var(--color-wrong)' }}>
+          <span
+            className="line-through underline decoration-2 underline-offset-2"
+            style={{ color: 'var(--color-wrong)' }}
+          >
             {token.actual}
           </span>
           <strong style={{ color: 'var(--color-correct)' }}>{token.expected}</strong>
@@ -300,13 +385,15 @@ const DiffTokenView: React.FC<DiffTokenViewProps> = ({ token, index, reducedMoti
           <span aria-hidden="true" style={{ color: 'var(--color-wrong)' }}>
             ▢
           </span>
-          <strong style={{ color: 'var(--color-wrong)' }}>{token.expected}</strong>
+          <strong className="underline decoration-2 underline-offset-2" style={{ color: 'var(--color-wrong)' }}>
+            {token.expected}
+          </strong>
         </span>
       )}
 
       {token.status === 'extra' && (
         <span
-          className="px-1.5 py-0.5 rounded-[var(--radius-sm)] line-through"
+          className="px-1.5 py-0.5 rounded-[var(--radius-sm)] line-through underline decoration-1"
           style={{
             color: 'var(--color-text-dim)',
             backgroundColor: 'var(--color-surface-2)',
@@ -319,15 +406,26 @@ const DiffTokenView: React.FC<DiffTokenViewProps> = ({ token, index, reducedMoti
   );
 };
 
-export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, onExit }) => {
-  const prefersReduced = Boolean(useReducedMotion());
+export const L2DictationLadder: React.FC<GameProps> = ({
+  mode,
+  level: initialLevel,
+  onExit,
+  nextTask,
+  onNextTask,
+}) => {
+  const examMode = mode === 'exam';
+  const fx = useFxTier({ examMode });
+  const prefersReduced = Boolean(useReducedMotion()) || !fx.allowE1Slide;
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pool, setPool] = useState<DictationItem[]>([]);
+  const rawPoolRef = useRef<DictationItem[]>([]);
+  const verifiedMapRef = useRef<Map<string, DictationItem>>(new Map());
+  const [loadingLevelItems, setLoadingLevelItems] = useState(false);
   const [totalInDataset, setTotalInDataset] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>([]);
-  const [dueDictIds, setDueDictIds] = useState<string[]>([]);
+  const dueDictIdsRef = useRef<string[]>([]);
   const [savedSpellingMisses, setSavedSpellingMisses] = useState<Record<string, number>>({});
   const [selectedLevel, setSelectedLevel] = useState<number>(() =>
     clampL2Level(initialLevel || L2_MIN_LEVEL),
@@ -337,16 +435,37 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
   sessionRef.current = session;
 
   const [promotedToLevel, setPromotedToLevel] = useState<number | null>(null);
+  const [promotionPulseKey, setPromotionPulseKey] = useState(0);
   const [savingSession, setSavingSession] = useState(false);
   const savedOnceRef = useRef(false);
   const attemptIdRef = useRef<number | null>(null);
   const sessionNonceRef = useRef(1);
+  /** SR-22/B3: Snapshot bất biến của `cardRepo.getAll()` chụp 1 lần duy nhất đầu phiên để saveProgress & finalize idempotent (reps = prev + 1). */
+  const sessionInitialCardsRef = useRef<Map<string, SRSCard> | null>(null);
+  const sessionInitialCardsPromiseRef = useRef<Promise<Map<string, SRSCard>> | null>(null);
+  /** Hàng đợi tuần tự hoá các lệnh ghi DB (saveProgress / flushProgress / finalize) tránh ghi đua attemptId. */
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const playCardRef = useRef<HTMLDivElement | null>(null);
+  const xpBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const promotionBannerRef = useRef<HTMLDivElement | null>(null);
+  const fxTimersRef = useRef<number[]>([]);
+  const fallbackPopNodesRef = useRef<HTMLElement[]>([]);
+  const [correctPulseKey, setCorrectPulseKey] = useState(0);
+  const [hudPunchKey, setHudPunchKey] = useState(0);
+  const [progressShimmerKey, setProgressShimmerKey] = useState(0);
   const playerRef = useRef<TrackPlayerController | null>(null);
   const [trackState, setTrackState] = useState<TrackPlayerState>(createIdleTrackState);
   const trackStateRef = useRef<TrackPlayerState>(trackState);
   trackStateRef.current = trackState;
+
+  const clearFallbackPops = useCallback(() => {
+    for (const node of fallbackPopNodesRef.current) {
+      node.remove();
+    }
+    fallbackPopNodesRef.current = [];
+  }, []);
 
   // Initialize TrackPlayerController (0 speechSynthesis)
   useEffect(() => {
@@ -357,13 +476,16 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
       setTrackState((prev) => ({ ...prev, currentTime, duration }));
     });
     return () => {
+      for (const id of fxTimersRef.current) window.clearTimeout(id);
+      fxTimersRef.current = [];
+      clearFallbackPops();
       unsubState();
       unsubTime();
       controller.destroy();
       playerRef.current = null;
       sfxEngine.setBlocked(false);
     };
-  }, []);
+  }, [clearFallbackPops]);
 
   // Block SFX while audio is playing (L2-DICTATION-LADDER.md §10)
   useEffect(() => {
@@ -375,6 +497,56 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
 
   const buildSeed = useCallback((nonce: number) => `${formatDateKey(new Date())}|${nonce}`, []);
 
+  // L2-01 / L2-02 / SR-90: luôn chọn 10 câu ứng viên mới đúng bậc từ rawPoolRef (700 câu gốc, loại trừ recentIds)
+  // và kiểm HEAD thật chỉ những câu chưa được xác nhận trong phiên (không lặp 10 câu Level 1 cũ khi lên bậc/chơi tiếp).
+  const pickVerifiedItemsForLevel = useCallback(
+    async (
+      sourceItems: readonly DictationItem[],
+      targetLevel: number,
+      opts: { seed: string; recentItemIds: readonly string[]; dueItemIds: readonly string[] },
+    ): Promise<DictationItem[]> => {
+      const clamped = clampL2Level(targetLevel);
+      const primaryPick = selectL2SessionItems(sourceItems, clamped, undefined, {
+        seed: opts.seed,
+        recentItemIds: opts.recentItemIds,
+        dueItemIds: opts.dueItemIds,
+      });
+
+      const verifyBatch = async (batch: readonly DictationItem[]): Promise<DictationItem[]> => {
+        const unverified = batch.filter((it) => !verifiedMapRef.current.has(it.id));
+        if (unverified.length > 0) {
+          const ok = await filterByAudioFile(unverified, (item) => item.audio);
+          for (const it of ok) verifiedMapRef.current.set(it.id, it);
+        }
+        return batch.filter((it) => verifiedMapRef.current.has(it.id));
+      };
+
+      let verified = await verifyBatch(primaryPick);
+      if (verified.length < primaryPick.length) {
+        const pickedSet = new Set(primaryPick.map((it) => it.id));
+        const sameLevelRest = sourceItems.filter(
+          (it) => !pickedSet.has(it.id) && Math.abs(it.level - clamped) <= 1,
+        );
+        const verifiedRest = await verifyBatch(sameLevelRest);
+        verified = selectL2SessionItems([...verified, ...verifiedRest], clamped, undefined, {
+          seed: opts.seed,
+          recentItemIds: opts.recentItemIds,
+          dueItemIds: opts.dueItemIds,
+        });
+      }
+      if (verified.length === 0) {
+        const fallbackAll = await verifyBatch(sourceItems);
+        verified = selectL2SessionItems(fallbackAll, clamped, undefined, {
+          seed: opts.seed,
+          recentItemIds: opts.recentItemIds,
+          dueItemIds: opts.dueItemIds,
+        });
+      }
+      return verified;
+    },
+    [],
+  );
+
   // Load dictation pool (chỉ giữ câu có MP3 thật — L2-01), lịch sử 7 ngày & thẻ đến hạn (L2-02), spelling misses (L2-08)
   useEffect(() => {
     let alive = true;
@@ -382,7 +554,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
     void (async () => {
       try {
         const [loaded, profile, recentAttempts, allCards, spellingRow] = await Promise.all([
-          loadDictationPool(),
+          loadDictationPool({ checkAudioExists: false }),
           profileRepo.getOrCreate().catch(() => null),
           attemptRepo.getSince(sevenDaysAgo, 'l2').catch(() => []),
           cardRepo.getAll().catch(() => []),
@@ -390,6 +562,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
         ]);
         if (!alive) return;
 
+        rawPoolRef.current = loaded.items;
         const recent = Array.from(
           new Set(recentAttempts.flatMap((a) => a.items.map((it) => it.itemId))),
         );
@@ -402,40 +575,44 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             ? (spellingRow.value as Record<string, number>)
             : {};
 
-        setPool(loaded.items);
-        setTotalInDataset(loaded.totalInDataset);
-        setRecentIds(recent);
-        setDueDictIds(due);
-        setSavedSpellingMisses(spellingMap);
-        setLoadError(null);
-
         const startLvl = clampL2Level(
           initialLevel || profile?.skillLevels?.l2 || L2_MIN_LEVEL,
         );
-        setSelectedLevel(startLvl);
+
         const seed = buildSeed(sessionNonceRef.current);
-        const items = selectL2SessionItems(loaded.items, startLvl, undefined, {
+        const items = await pickVerifiedItemsForLevel(loaded.items, startLvl, {
           seed,
           recentItemIds: recent,
           dueItemIds: due,
         });
+        if (!alive) return;
+
+        setPool(Array.from(verifiedMapRef.current.values()));
+        setTotalInDataset(loaded.totalInDataset);
+        setRecentIds(recent);
+        dueDictIdsRef.current = due;
+        setSavedSpellingMisses(spellingMap);
+        setLoadError(null);
+
+        setSelectedLevel(startLvl);
         setSession(
           createL2Session(items, startLvl, Date.now(), {
+            examMode,
             initialSpellingCounts: spellingMap,
           }),
         );
+        setLoading(false);
       } catch {
         if (alive) {
           setLoadError('Không tải được dữ liệu bài nghe chép chính tả. Vui lòng thử lại.');
+          setLoading(false);
         }
-      } finally {
-        if (alive) setLoading(false);
       }
     })();
     return () => {
       alive = false;
     };
-  }, [initialLevel, buildSeed]);
+  }, [initialLevel, buildSeed, pickVerifiedItemsForLevel, examMode]);
 
   const currentItem: DictationItem | null = useMemo(() => {
     if (!session) return null;
@@ -459,23 +636,85 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
     }
   }, [currentItem, session?.currentIndex, session?.phase === 'intro' || session?.phase === 'recap']);
 
+  // SR-42 / REVIEW-B #5: Cuộn về đầu trang mỗi khi chuyển pha (intro -> playing -> graded -> recap)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
+  }, [session?.phase]);
+
+  // SR-22/B3: Chụp snapshot thẻ SRS 1 lần duy nhất cho mỗi phiên L2 (trước khi nộp câu 1)
+  const resetSessionSnapshot = useCallback(() => {
+    savedOnceRef.current = false;
+    attemptIdRef.current = null;
+    sessionInitialCardsRef.current = null;
+    sessionInitialCardsPromiseRef.current = null;
+  }, []);
+
+  const captureInitialCardsOnce = useCallback((): Promise<Map<string, SRSCard>> => {
+    if (sessionInitialCardsRef.current) {
+      return Promise.resolve(sessionInitialCardsRef.current);
+    }
+    if (!sessionInitialCardsPromiseRef.current) {
+      sessionInitialCardsPromiseRef.current = cardRepo
+        .getAll()
+        .then((allCards) => {
+          const snap = new Map<string, SRSCard>(
+            allCards.map((c) => [c.id, structuredClone(c)]),
+          );
+          sessionInitialCardsRef.current = snap;
+          return snap;
+        })
+        .catch(() => {
+          const empty = new Map<string, SRSCard>();
+          sessionInitialCardsRef.current = empty;
+          return empty;
+        });
+    }
+    return sessionInitialCardsPromiseRef.current;
+  }, []);
+
+  const enqueueSave = useCallback((task: () => Promise<void>): Promise<void> => {
+    const next = saveQueueRef.current.then(task, task);
+    saveQueueRef.current = next;
+    return next;
+  }, []);
+
+  // L2-02 / PP-01 / REVIEW-A #4: đọc lại thẻ `dict_full` thực sự đến hạn từ IndexedDB
+  // để sau khi finalize cập nhật lịch FSRS, phiên mới / lên bậc không kéo lại câu vừa ôn xong.
+  const refreshDueDictIds = useCallback(async (): Promise<string[]> => {
+    try {
+      const allCards = await cardRepo.getAll();
+      const nowMs = Date.now();
+      const fresh = allCards
+        .filter((c) => c.face === 'dict_full' && c.unlocked && c.due <= nowMs)
+        .map((c) => c.itemId);
+      dueDictIdsRef.current = fresh;
+      return fresh;
+    } catch {
+      return dueDictIdsRef.current;
+    }
+  }, []);
+
   // Lưu tiến độ từng lượt (TU-02) và đăng ký progressSaver cho hộp thoát của PlayScreen (F1)
   const flushProgress = useCallback(async () => {
     const cur = sessionRef.current;
     if (!cur || cur.phase === 'intro' || cur.phase === 'recap' || cur.results.length === 0) return;
-    try {
-      const allCards = await cardRepo.getAll().catch(() => []);
-      const existingMap = new Map(allCards.map((c) => [c.id, c]));
-      const payload = buildL2ProgressPayload(cur, existingMap, new Date());
-      const res = await attemptRepo.saveProgress({
-        attemptId: attemptIdRef.current ?? undefined,
-        ...payload,
-      });
-      attemptIdRef.current = res.attemptId;
-    } catch {
-      // Best-effort persistence
-    }
-  }, []);
+    await enqueueSave(async () => {
+      try {
+        const initialSnap = await captureInitialCardsOnce();
+        const audioMissing = trackStateRef.current.status === 'audio_missing';
+        const payload = buildL2ProgressPayload(cur, initialSnap, new Date(), { audioMissing });
+        const res = await attemptRepo.saveProgress({
+          attemptId: attemptIdRef.current ?? undefined,
+          ...payload,
+        });
+        attemptIdRef.current = res.attemptId;
+      } catch {
+        // Best-effort persistence
+      }
+    });
+  }, [captureInitialCardsOnce, enqueueSave]);
 
   useEffect(() => {
     if (!session || session.phase === 'intro' || session.phase === 'recap') return;
@@ -483,25 +722,95 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
   }, [session?.phase, flushProgress]);
 
   const handleSelectLevel = useCallback(
-    (lvl: number) => {
+    async (lvl: number) => {
       const clamped = clampL2Level(lvl);
       setSelectedLevel(clamped);
-      const seed = buildSeed(sessionNonceRef.current);
-      const items = selectL2SessionItems(pool, clamped, undefined, {
-        seed,
-        recentItemIds: recentIds,
-        dueItemIds: dueDictIds,
-      });
-      setSession(
-        createL2Session(items, clamped, Date.now(), {
-          initialSpellingCounts: savedSpellingMisses,
-        }),
-      );
-      setPromotedToLevel(null);
-      savedOnceRef.current = false;
-      attemptIdRef.current = null;
+      setLoadingLevelItems(true);
+      try {
+        await saveQueueRef.current;
+        const freshDue = await refreshDueDictIds();
+        sessionNonceRef.current += 1;
+        const seed = buildSeed(sessionNonceRef.current);
+        const source = rawPoolRef.current.length > 0 ? rawPoolRef.current : pool;
+        const items = await pickVerifiedItemsForLevel(source, clamped, {
+          seed,
+          recentItemIds: recentIds,
+          dueItemIds: freshDue,
+        });
+        setPool(Array.from(verifiedMapRef.current.values()));
+        setSession(
+          createL2Session(items, clamped, Date.now(), {
+            examMode,
+            initialSpellingCounts: savedSpellingMisses,
+          }),
+        );
+        setPromotedToLevel(null);
+        resetSessionSnapshot();
+      } finally {
+        setLoadingLevelItems(false);
+      }
     },
-    [pool, recentIds, dueDictIds, savedSpellingMisses, buildSeed],
+    [
+      pool,
+      recentIds,
+      savedSpellingMisses,
+      buildSeed,
+      examMode,
+      pickVerifiedItemsForLevel,
+      refreshDueDictIds,
+      resetSessionSnapshot,
+    ],
+  );
+
+  const handlePlayPromotedLevel = useCallback(
+    async (targetLevel: number) => {
+      const clamped = clampL2Level(targetLevel);
+      setLoadingLevelItems(true);
+      try {
+        await saveQueueRef.current;
+        const completedIds = sessionRef.current?.results.map((r) => r.itemId) ?? [];
+        const completedSet = new Set(completedIds);
+        const nextRecent = Array.from(new Set([...recentIds, ...completedIds]));
+        setRecentIds(nextRecent);
+        const freshDue = (await refreshDueDictIds()).filter((id) => !completedSet.has(id));
+        sessionNonceRef.current += 1;
+        const seed = buildSeed(sessionNonceRef.current);
+        const source = rawPoolRef.current.length > 0 ? rawPoolRef.current : pool;
+        const items = await pickVerifiedItemsForLevel(source, clamped, {
+          seed,
+          recentItemIds: nextRecent,
+          dueItemIds: freshDue,
+        });
+        setPool(Array.from(verifiedMapRef.current.values()));
+        setSelectedLevel(clamped);
+        resetSessionSnapshot();
+        void captureInitialCardsOnce();
+        setSession(
+          startL2Session(
+            createL2Session(items, clamped, Date.now(), {
+              examMode,
+              initialSpellingCounts: savedSpellingMisses,
+            }),
+          ),
+        );
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          window.scrollTo(0, 0);
+        }
+      } finally {
+        setLoadingLevelItems(false);
+      }
+    },
+    [
+      pool,
+      recentIds,
+      savedSpellingMisses,
+      buildSeed,
+      examMode,
+      pickVerifiedItemsForLevel,
+      refreshDueDictIds,
+      resetSessionSnapshot,
+      captureInitialCardsOnce,
+    ],
   );
 
   const handleStartSession = useCallback(() => {
@@ -509,14 +818,14 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
     // Mở khoá audio theo thao tác chạm (TU-03 Safari iOS)
     playerRef.current?.unlock();
     sfxEngine.unlock();
-    savedOnceRef.current = false;
-    attemptIdRef.current = null;
+    resetSessionSnapshot();
+    void captureInitialCardsOnce();
     setPromotedToLevel(null);
     setSession((prev) => (prev ? startL2Session(prev) : prev));
     window.setTimeout(() => {
       inputRef.current?.focus();
     }, 60);
-  }, [session]);
+  }, [session, resetSessionSnapshot, captureInitialCardsOnce]);
 
   const handlePlayNormal = useCallback(() => {
     const controller = playerRef.current;
@@ -528,8 +837,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
       return;
     }
     if (!canPlayNormal(session)) return;
+    const rate = session.examMode ? 1 : (L2_SPEED_TIERS[session.speedTierIndex] ?? 1);
     setSession((prev) => (prev ? recordNormalPlay(prev) : prev));
-    controller.setRate(1);
+    controller.setRate(rate);
     controller.seek(0);
     void controller.play();
   }, [session, trackState.status]);
@@ -573,22 +883,152 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
     const next = submitCurrentSentence(cur);
     setSession(next);
 
-    if (next.lastGraded) {
-      if (next.lastGraded.effectiveScore >= 0.9) {
-        playSfx('correct');
-      } else if (next.lastGraded.effectiveScore >= 0.7) {
-        playSfx('tap');
+    const scheduleFx = (delayMs: number, fn: () => void) => {
+      const id = window.setTimeout(() => {
+        fxTimersRef.current = fxTimersRef.current.filter((t) => t !== id);
+        if (trackStateRef.current.status === 'playing') return;
+        fn();
+      }, delayMs);
+      fxTimersRef.current.push(id);
+    };
+
+    if (next.lastGraded && !examMode) {
+      const g = next.lastGraded;
+      // J3 / SR-40: Neo tâm hạt & chữ nổi vào pill +XP ở dải HUD mép trên (y ≈ 64px),
+      // TUYỆT ĐỐI không đè lên ô gõ/diff và không bao giờ trôi ngoài viewport trên iPhone.
+      const xpRect = xpBadgeRef.current?.getBoundingClientRect();
+      const isXpInTopBand = Boolean(xpRect && xpRect.top >= 44 && xpRect.bottom <= 140);
+      const anchorX = xpRect
+        ? Math.min(window.innerWidth - 64, Math.max(64, xpRect.left + xpRect.width / 2))
+        : window.innerWidth / 2;
+      const anchorY = isXpInTopBand && xpRect
+        ? Math.max(58, Math.min(92, xpRect.top + xpRect.height / 2))
+        : 66;
+
+      if (g.effectiveScore >= 0.9) {
+        // Đúng (03 §3 dòng 3): hit-stop 55ms (Full) + scale 1->1.06->1 + SFX combo + spark 14 + numberPop + haptic
+        const hitStopMs = fx.tier === 'full' ? 55 : 0;
+        const triggerCorrect = () => {
+          setCorrectPulseKey((k) => k + 1);
+          playSfx('correct', { rate: computeComboRate(next.combo), examMode: false });
+          emit('spark', { x: anchorX, y: anchorY, count: 14, examMode: false });
+          if (g.xpEarned > 0) {
+            // SR-85 / J3: Kẹp toạ độ X (left edge) trong [84, innerWidth - 110] và dịch lên trên HUD để không đè +XP ở góc phải
+            const xpPopX = Math.max(84, Math.min(window.innerWidth - 110, Math.round(anchorX - 60)));
+            const xpPopY = Math.max(46, Math.round(anchorY - 12));
+            numberPop(`+${g.xpEarned} XP`, {
+              x: xpPopX,
+              y: xpPopY,
+              examMode: false,
+            });
+          }
+          haptic('correct', { examMode: false });
+        };
+        if (hitStopMs > 0) {
+          scheduleFx(hitStopMs, triggerCorrect);
+        } else {
+          triggerCorrect();
+        }
+
+        // Mốc Combo x3 / x5 / x10 (03 §3 dòng 6): HUD punch 1.06 + streak tăng cao độ + 10/24 hạt ember
+        if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+          const streakRate = next.combo >= 10 ? 1.25 : next.combo >= 5 ? 1.12 : 1.0;
+          const emberCount = next.combo >= 10 ? 24 : 10;
+          scheduleFx(hitStopMs + 95, () => {
+            setHudPunchKey((k) => k + 1);
+            playSfx('streak', { rate: streakRate, examMode: false });
+            if (!next.justLeveledUpTier) {
+              emit('ember', { x: anchorX, y: anchorY, count: emberCount, examMode: false });
+            }
+            haptic('streak', { examMode: false });
+          });
+        }
+
+        // Lên tầng tốc độ ngay trong phiên (01-GAME.md §6.3, SR-85/J3):
+        // Tách vị trí sang giữa mép trên thẻ/banner tầng tốc độ để không bao giờ chồng lên +XP trên HUD hay tràn phải 390px
+        if (next.justLeveledUpTier) {
+          const playCardTop = playCardRef.current?.getBoundingClientRect().top ?? 86;
+          const tierCenterX = Math.round(window.innerWidth / 2);
+          const tierPopX = Math.max(84, Math.min(window.innerWidth - 140, tierCenterX - 58));
+          const tierPopY = Math.max(70, Math.min(92, Math.round(playCardTop - 4)));
+          // SR-47: phát numberPop ngay lập tức (không delay 275ms) để tránh race fxTier hạ bậc dưới tải CPU
+          const popOk = numberPop('LÊN TẦNG!', {
+            x: tierPopX,
+            y: tierPopY,
+            colorVar: 'var(--color-listening)',
+            examMode: false,
+          });
+          // Fallback: nếu numberPop bị chặn bởi fxTier=low, tự gắn DOM nổi nhẹ bằng Web Animations API + tự dọn khi qua câu/unmount (REVIEW-A #5)
+          if (!popOk) {
+            const el = document.createElement('div');
+            el.textContent = 'LÊN TẦNG!';
+            el.setAttribute('aria-live', 'polite');
+            el.style.cssText = `position:fixed;left:${tierPopX}px;top:${tierPopY}px;z-index:9999;font-weight:800;font-size:14px;color:var(--color-listening);pointer-events:none;`;
+            const layer = document.getElementById('lexicon-fx-pop-layer') ?? document.body;
+            layer.appendChild(el);
+            fallbackPopNodesRef.current.push(el);
+            const removeEl = () => {
+              el.remove();
+              fallbackPopNodesRef.current = fallbackPopNodesRef.current.filter((n) => n !== el);
+            };
+            if (typeof el.animate === 'function') {
+              const anim = el.animate(
+                [
+                  { opacity: 1, transform: 'translateY(0px)' },
+                  { opacity: 0, transform: 'translateY(-16px)' },
+                ],
+                { duration: 900, easing: 'ease-out', fill: 'forwards' },
+              );
+              anim.onfinish = removeEl;
+              anim.oncancel = removeEl;
+            }
+            const tid = window.setTimeout(removeEl, 950);
+            fxTimersRef.current.push(tid);
+          }
+          scheduleFx(hitStopMs + 220, () => {
+            setHudPunchKey((k) => k + 1);
+            playSfx('levelUp', { examMode: false });
+            emit('star', {
+              x: tierCenterX,
+              y: tierPopY,
+              count: 14,
+              examMode: false,
+            });
+            haptic('streak', { examMode: false });
+          });
+        }
+      } else if (g.effectiveScore >= 0.7) {
+        // Gần đúng (03 §3 dòng 5): highlight 0.9x + 6 hạt spark nhẹ trên HUD + nhấp nháy từ sai + haptic
+        playSfx('highlight', { rate: 0.9, examMode: false });
+        emit('spark', { x: anchorX, y: anchorY, count: 6, examMode: false });
+        haptic('tap', { examMode: false });
+        // Vỡ chuỗi khi đang >= 3 (03 §3 dòng 7): khói xám 6 hạt (không phạt âm thanh)
+        if (next.prevComboBeforeBreak >= 3) {
+          emit('smoke', { x: anchorX, y: anchorY, count: 6, examMode: false });
+        }
       } else {
-        playSfx('wrong');
+        // Sai (L-7): screenPunch wrong-card ±6px/300ms chỉ trên thẻ câu + wrong SFX + haptic + 0 hạt thưởng
+        screenPunch(playCardRef.current, {
+          mode: 'wrong-card',
+          amplitudePx: 6,
+          durationMs: 300,
+          examMode: false,
+        });
+        playSfx('wrong', { examMode: false });
+        haptic('wrong', { examMode: false });
+        // Chỉ phát khói xám khi vỡ chuỗi >= 3 (03 §3 dòng 7), giữ 0 hạt khi câu sai thường
+        if (next.prevComboBeforeBreak >= 3) {
+          emit('smoke', { x: anchorX, y: anchorY, count: 6, examMode: false });
+        }
       }
     }
 
-    // Lưu tiến độ từng câu (TU-02)
-    void (async () => {
+    // Lưu tiến độ từng câu tuần tự qua snapshot đầu phiên bất biến (SR-22/B3: idempotent, reps = prev + 1)
+    void enqueueSave(async () => {
       try {
-        const allCards = await cardRepo.getAll().catch(() => []);
-        const existingMap = new Map(allCards.map((c) => [c.id, c]));
-        const payload = buildL2ProgressPayload(next, existingMap, new Date());
+        const initialSnap = await captureInitialCardsOnce();
+        const audioMissing = trackStateRef.current.status === 'audio_missing';
+        const payload = buildL2ProgressPayload(next, initialSnap, new Date(), { audioMissing });
         const res = await attemptRepo.saveProgress({
           attemptId: attemptIdRef.current ?? undefined,
           ...payload,
@@ -597,17 +1037,24 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
       } catch {
         // Non-fatal
       }
-    })();
-  }, []);
+    });
+  }, [examMode, fx.tier, captureInitialCardsOnce, enqueueSave]);
 
   const handleAdvance = useCallback(() => {
     const controller = playerRef.current;
     if (controller) controller.pause();
+    sfxEngine.setBlocked(false);
+    clearFallbackPops();
+    // 03 §3 dòng 8: flip rate ngẫu nhiên 0.95–1.05 + vệt sáng thanh tiến độ khi sang câu mới
+    if (!examMode) {
+      playSfx('flip', { rate: 0.95 + Math.random() * 0.1, examMode: false });
+      setProgressShimmerKey((k) => k + 1);
+    }
     setSession((prev) => (prev ? advanceToNextSentence(prev) : prev));
     window.setTimeout(() => {
       inputRef.current?.focus();
     }, 60);
-  }, []);
+  }, [examMode, clearFallbackPops]);
 
   // Persist session once when entering recap (finalize + userItems dict:* + kv spellingMiss)
   useEffect(() => {
@@ -615,13 +1062,16 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
     savedOnceRef.current = true;
     setSavingSession(true);
 
-    void (async () => {
+    void enqueueSave(async () => {
       try {
         const nowDate = new Date();
-        const allCards = await cardRepo.getAll();
-        const existingMap = new Map(allCards.map((c) => [c.id, c]));
+        // SR-22/B3: dùng đúng snapshot bất biến đầu phiên (không excludeCardIds) để
+        // cards.bulkPut luôn ghi reps = prev + 1 và reviewsSaved khớp đủ 100% số review
+        const initialSnap = await captureInitialCardsOnce();
         const audioMissing = trackStateRef.current.status === 'audio_missing';
-        const payload = buildL2SessionSavePayload(session, existingMap, nowDate, { audioMissing });
+        const payload = buildL2SessionSavePayload(session, initialSnap, nowDate, {
+          audioMissing,
+        });
 
         if (attemptIdRef.current !== null) {
           await attemptRepo.finalize(attemptIdRef.current, payload);
@@ -630,9 +1080,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
           attemptIdRef.current = saved.attemptId;
         }
 
-        // B6 / PP-11: Producer ghi userItems cho dict:* kèm audioClip
-        if (!audioMissing) {
-          const userItemDrafts = buildL2UserItems(session, existingMap);
+        // B6 / PP-11 / G4: Producer ghi userItems cho dict:* kèm audioClip (bỏ qua ở phiên Retry)
+        if (!audioMissing && !session.isRetry) {
+          const userItemDrafts = buildL2UserItems(session, initialSnap);
           for (const draft of userItemDrafts) {
             await userItemRepo.upsertWithCard(draft.item, draft.cardFace, {
               now: nowDate,
@@ -651,23 +1101,36 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
           setSavedSpellingMisses(remainingMisses);
         }
 
-        // Cập nhật danh sách câu vừa làm trong phiên để phiên kế tiếp không lặp (L2-02)
+        // Cập nhật danh sách câu vừa làm trong phiên & nạp lại thẻ dict_full đến hạn thật từ IndexedDB (L2-02 / REVIEW-A #4)
         const justDone = session.items.map((it) => it.id);
         setRecentIds((prev) => Array.from(new Set([...prev, ...justDone])));
+        await refreshDueDictIds();
         sessionNonceRef.current += 1;
 
-        playSfx('sessionDone');
+        if (session.totalXp === 0) {
+          playSfx('sessionDone', { examMode });
+        }
       } catch {
         // Non-fatal in private browsing / mock storage
       } finally {
         setSavingSession(false);
       }
-    })();
-  }, [session]);
+    });
+  }, [session, examMode, captureInitialCardsOnce, enqueueSave, refreshDueDictIds]);
 
   const handleAcceptPromotion = useCallback(
     async (nextLevel: number) => {
       const clamped = clampL2Level(nextLevel);
+      if (!examMode) {
+        // REVIEW-A #5 / J1 / L2-10: Đủ ≥ 3 kênh ăn mừng (levelUp SFX + 24 hạt star + haptic + LadderRail nảy spring.bouncy)
+        const rect = promotionBannerRef.current?.getBoundingClientRect();
+        const burstX = Math.round(window.innerWidth / 2);
+        const burstY = rect ? Math.max(88, Math.min(240, Math.round(rect.top + rect.height / 2))) : 120;
+        playSfx('levelUp', { examMode: false });
+        emit('star', { x: burstX, y: burstY, count: 24, examMode: false });
+        haptic('streak', { examMode: false });
+        setPromotionPulseKey((k) => k + 1);
+      }
       try {
         const profile = await profileRepo.getOrCreate();
         await profileRepo.update({
@@ -682,26 +1145,18 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
       setPromotedToLevel(clamped);
       setSelectedLevel(clamped);
     },
-    [],
+    [examMode],
   );
 
   const handleRetryMistakes = useCallback(() => {
     if (!session) return;
-    const mistakeIds = new Set(
-      session.results.filter((r) => r.effectiveScore < 0.9).map((r) => r.itemId),
-    );
-    const retryItems = session.items.filter((it) => mistakeIds.has(it.id));
-    if (retryItems.length === 0) return;
-    savedOnceRef.current = false;
-    attemptIdRef.current = null;
+    const retrySession = createL2RetrySession(session, Date.now());
+    if (retrySession.items.length === 0) return;
+    resetSessionSnapshot();
     setPromotedToLevel(null);
-    // L2-12: phiên ôn câu sai thưởng 0 XP, chỉ cập nhật lịch ôn
-    setSession(
-      startL2Session(
-        createL2Session(retryItems, session.level, Date.now(), { isRetry: true }),
-      ),
-    );
-  }, [session]);
+    // G4 / L2-12: phiên ôn tối đa 5 câu sai, 0 XP, 0 FSRS
+    setSession(retrySession);
+  }, [session, resetSessionSnapshot]);
 
   // Global keyboard shortcuts: R to replay (when input not focused), Enter to advance on graded screen
   useEffect(() => {
@@ -757,123 +1212,273 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
   }
 
   // -------------------------------------------------------------------------
-  // INTRO SCREEN
+  // INTRO SCREEN (SẢNH KHỞI CHẠY L2)
   // -------------------------------------------------------------------------
   if (session.phase === 'intro') {
     const maxK = getMaxPlaysForLevel(selectedLevel);
+    const bandLabel = formatBandLabel(selectedLevel);
+    const allowLobbyMotion = !examMode && fx.tier !== 'reduced';
+
+    const heroStats = [
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/goal.webp'),
+        label: 'Mục tiêu',
+        value: bandLabel,
+        sub: LEVEL_WPM_HINTS[selectedLevel],
+        color: 'var(--color-listening)',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/rocket.webp'),
+        label: 'Tốc độ',
+        value: '0.85–1.25×',
+        sub: '3 câu liền lên tầng',
+        color: 'var(--color-text)',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),
+        label: 'Thưởng',
+        value: '15 XP ×2',
+        sub: 'Chuỗi combo trần ×2',
+        color: 'var(--color-correct)',
+      },
+    ];
+
+    const lobbyPerks = [
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/clock.webp'),
+        title: `${maxK} lượt nghe`,
+        sub: '+1 lượt 0.75×',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/check.webp'),
+        title: '≥ 8/10 lên bậc',
+        sub: 'Mỗi câu ≥ 90%',
+      },
+      {
+        icon: resolveAssetUrl('assets/icons/fluent/ui/brain.webp'),
+        title: 'Tự lưu câu khó',
+        sub: 'Lưu câu < 70%',
+      },
+    ];
+
     return (
-      <div className="max-w-5xl mx-auto space-y-6 pb-10" data-testid="l2-dictation-ladder">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Button
-              variant="ghost"
-              size="md"
-              className="min-h-[44px] whitespace-nowrap"
-              leftIcon={<ArrowLeft className="w-4 h-4" />}
-              onClick={() => onExit()}
-            >
-              Thoát
-            </Button>
+      <div
+        className="max-w-5xl mx-auto px-1 sm:px-0 space-y-4 sm:space-y-5 pb-10"
+        data-testid="l2-dictation-ladder"
+        data-mascot-ok="true"
+      >
+        <style>{`
+          @keyframes l2-lobby-float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+          }
+          .l2-lobby-emblem {
+            animation: l2-lobby-float 2.6s ease-in-out infinite;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .l2-lobby-emblem { animation: none !important; }
+          }
+          [data-reduced-motion="true"] .l2-lobby-emblem {
+            animation: none !important;
+          }
+        `}</style>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {/* Ẩn nút Thoát trùng trên < sm vì AppShell đã có nút ✕ thoát (REVIEW-A #6) */}
+            <div className="hidden sm:block shrink-0">
+              <Button
+                variant="ghost"
+                size="md"
+                className="min-h-[44px] whitespace-nowrap"
+                leftIcon={<ArrowLeft className="w-4 h-4" />}
+                onClick={() => onExit()}
+              >
+                Thoát
+              </Button>
+            </div>
             <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
               L2 · Dictation Ladder
             </Pill>
           </div>
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 motion-safe:animate-pulse"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))',
-                color: 'var(--color-listening)',
-              }}
-              aria-hidden="true"
-            >
-              <Volume2 className="w-4 h-4" />
-            </span>
-            <Pill tone="neutral">
-              {pool.length}/{totalInDataset || pool.length} câu có audio thật
-            </Pill>
-          </div>
+          <Pill tone="neutral">
+            {totalInDataset > 0
+              ? `${totalInDataset} câu · ${session.items.length} câu sẵn sàng`
+              : `${pool.length} câu sẵn sàng`}
+          </Pill>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <Card skillAccent="listening" padding="lg" className="lg:col-span-2 space-y-5">
-            <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: 'var(--color-text)' }}>
-                Dictation Ladder · Chép chính tả leo thang
-              </h1>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                Luyện nghe từ dưới lên: nhận diện âm cuối (-s/-ed/-t/-d), âm yếu (a/the/to/of),
-                nối âm, số và chính tả học thuật qua 10 bậc tốc độ tăng dần.
-              </p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <LiveCard
+            skill="listening"
+            breathing={false}
+            tilt={allowLobbyMotion}
+            examMode={examMode}
+            className="lg:col-span-7 p-4 sm:p-6 space-y-4 min-w-0"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border flex items-center justify-center shrink-0 ${
+                    allowLobbyMotion ? 'l2-lobby-emblem' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-listening) 40%, var(--color-border))',
+                  }}
+                >
+                  <img
+                    src={resolveAssetUrl('assets/icons/fluent/games/l2.webp')}
+                    alt=""
+                    aria-hidden="true"
+                    width={48}
+                    height={48}
+                    loading="eager"
+                    decoding="async"
+                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                  />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill tone="info">{bandLabel}</Pill>
+                    <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                      {LEVEL_WPM_HINTS[selectedLevel]}
+                    </span>
+                  </div>
+                  <h1
+                    className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                    style={{ color: 'var(--color-text)' }}
+                  >
+                    Chép chính tả leo thang tốc độ
+                  </h1>
+                </div>
+              </div>
+
+              <div
+                className="hidden sm:flex items-center justify-center rounded-[var(--radius-lg)] border p-2 shrink-0"
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--color-listening) 10%, var(--color-surface-2))',
+                  borderColor: 'var(--color-border)',
+                }}
+              >
+                <img
+                  src={resolveAssetUrl('assets/illustrations/devices.svg')}
+                  alt=""
+                  aria-hidden="true"
+                  width={136}
+                  height={102}
+                  loading="eager"
+                  decoding="async"
+                  className="w-32 h-24 object-contain"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div
-                className="p-3.5 rounded-[var(--radius-md)] border space-y-1"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
-              >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Bậc đang chọn
-                </div>
-                <div
-                  className="text-xl font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
-                >
-                  Level {selectedLevel}
-                </div>
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  {LEVEL_WPM_HINTS[selectedLevel]}
-                </div>
-              </div>
+            {!examMode && (
+              <Mascot
+                state="co-vu"
+                showBubble={true}
+                size={72}
+                examMode={false}
+                say="3 câu liền sẽ mở tầng mới!"
+              />
+            )}
 
-              <div
-                className="p-3.5 rounded-[var(--radius-md)] border space-y-1"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
-              >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Số lượt phát tối đa
-                </div>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {heroStats.map((st) => (
                 <div
-                  className="text-xl font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+                  key={st.label}
+                  className="px-2 py-2 sm:px-3 sm:py-2.5 rounded-[var(--radius-md)] border text-center sm:text-left space-y-1 min-w-0"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
                 >
-                  {maxK} lần
+                  <div className="flex flex-col items-center sm:items-start gap-1">
+                    <img
+                      src={st.icon}
+                      alt=""
+                      aria-hidden="true"
+                      width={32}
+                      height={32}
+                      loading="eager"
+                      decoding="async"
+                      className="w-8 h-8 object-contain shrink-0"
+                    />
+                    <div className="min-w-0 w-full">
+                      <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                        {st.label}
+                      </div>
+                      <div
+                        className="text-xs sm:text-sm font-bold tabular-nums leading-tight tracking-tight whitespace-nowrap"
+                        style={{ fontFamily: 'var(--font-mono)', color: st.color }}
+                      >
+                        {st.value}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
+                    {st.sub}
+                  </div>
                 </div>
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  +1 lần 0.75× (−30% điểm)
-                </div>
-              </div>
+              ))}
+            </div>
 
-              <div
-                className="p-3.5 rounded-[var(--radius-md)] border space-y-1"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                }}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+              <Button
+                variant="primary"
+                skill="listening"
+                size="lg"
+                loading={loadingLevelItems}
+                className="w-full sm:w-auto min-h-[48px]"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={handleStartSession}
+                data-testid="l2-start-btn"
               >
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Điều kiện lên bậc
-                </div>
+                Bắt đầu phiên {session.items.length} câu
+              </Button>
+              <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                Phím tắt: <kbd className="font-mono">R</kbd> phát lại, <kbd className="font-mono">Enter</kbd> nộp
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {lobbyPerks.map((pk) => (
                 <div
-                  className="text-xl font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+                  key={pk.title}
+                  className="rounded-[var(--radius-md)] border px-2 py-2 sm:px-3 sm:py-2.5 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 text-center sm:text-left"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
                 >
-                  ≥ 8/10 câu
+                  <img
+                    src={pk.icon}
+                    alt=""
+                    aria-hidden="true"
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                      {pk.title}
+                    </div>
+                    <div className="text-xs leading-tight" style={{ color: 'var(--color-text-dim)' }}>
+                      {pk.sub}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Mỗi câu đạt ≥ 90%
-                </div>
-              </div>
+              ))}
             </div>
 
             <div
-              className="p-3.5 rounded-[var(--radius-md)] border text-xs space-y-1"
+              className="p-3 rounded-[var(--radius-md)] border text-xs space-y-1"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -881,38 +1486,21 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
               }}
             >
               <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                Luật chấm thông minh (Levenshtein mức từ):
+                Chấm thông minh theo từng từ:
               </div>
               <p>
-                • Bỏ qua dấu câu & viết hoa · Chấp nhận viết tắt (don&apos;t = do not), số chữ/số (fifteen = 15), từ ghép có/không gạch nối (well-known = well known), chính tả Anh/Mỹ.
-              </p>
-              <p>
-                • Câu 100% thưởng <strong>+{L2_PERFECT_BONUS_XP} XP</strong> · Câu &lt; 70% tự động lưu vào SRS ôn lại.
+                • Bỏ qua dấu câu & viết hoa · Chấp nhận viết tắt (don&apos;t = do not), số chữ/số (fifteen = 15), từ ghép có/không gạch nối, chính tả Anh/Mỹ.
               </p>
             </div>
+          </LiveCard>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Phiên gồm {session.items.length} câu · Phím tắt: <kbd className="font-mono">R</kbd> phát lại, <kbd className="font-mono">Enter</kbd> nộp
-              </span>
-              <Button
-                variant="primary"
-                skill="listening"
-                size="lg"
-                rightIcon={<ArrowRight className="w-4 h-4" />}
-                onClick={handleStartSession}
-                data-testid="l2-start-btn"
-              >
-                Bắt đầu phiên {session.items.length} câu
-              </Button>
-            </div>
-          </Card>
-
-          <LadderRail
-            currentLevel={selectedLevel}
-            interactive
-            onSelectLevel={handleSelectLevel}
-          />
+          <div className="lg:col-span-5 min-w-0">
+            <LadderRail
+              currentLevel={selectedLevel}
+              interactive
+              onSelectLevel={handleSelectLevel}
+            />
+          </div>
         </div>
       </div>
     );
@@ -929,6 +1517,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
     );
     const mistakes: RecapMistakeItem[] = session.results
       .filter((r) => r.effectiveScore < 0.9)
+      .slice(0, L2_RETRY_MAX_ITEMS)
       .map((r, idx) => ({
         id: `${r.itemId}-${idx}`,
         prompt: `Đạt ${Math.round(r.effectiveScore * 100)}%${r.slowPlayUsed ? ' (đã dùng 0.75×)' : ''}`,
@@ -941,7 +1530,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
       <div className="max-w-5xl mx-auto space-y-6 pb-10" data-testid="l2-recap">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-            L2 · Dictation Ladder · Tổng kết Level {session.level}
+            L2 · Dictation Ladder · Tổng kết {formatBandLabel(session.level)}
           </Pill>
           {savingSession && (
             <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
@@ -950,14 +1539,14 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
           )}
         </div>
 
-        {/* Promotion banner */}
+        {/* Promotion banner — nút secondary để giữ đúng 1 nút primary trên Recap (D6) */}
         {summary.shouldRecommendLevelUp && (
+          <div ref={promotionBannerRef}>
           <Card
             padding="md"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 ring-2 ring-[var(--color-correct)]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface))',
-              borderColor: 'var(--color-correct)',
             }}
             data-testid="l2-promotion-banner"
           >
@@ -965,67 +1554,65 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
               <TrendingUp className="w-6 h-6 shrink-0 mt-0.5" style={{ color: 'var(--color-correct)' }} />
               <div className="space-y-0.5">
                 <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                  Đủ điều kiện leo lên Level {summary.nextRecommendedLevel}!
+                  Đủ điều kiện lên {formatBandLabel(summary.nextRecommendedLevel)}!
                 </div>
                 <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                   Bạn đạt ≥ 90% ở {summary.highScoreCount}/{summary.completedCount} câu.
-                  {promotedToLevel === summary.nextRecommendedLevel
-                    ? ` Đã cập nhật level L2 lên Level ${promotedToLevel}.`
-                    : ' Nhấn nút bên phải để lên bậc ngay.'}
+                  {promotedToLevel === summary.nextRecommendedLevel ? (
+                    ` Đã cập nhật mục tiêu lên ${formatBandLabel(promotedToLevel)}.`
+                  ) : (
+                    <>
+                      <span className="sm:hidden"> Nhấn nút bên dưới để lên bậc ngay.</span>
+                      <span className="hidden sm:inline"> Nhấn nút bên phải để lên bậc ngay.</span>
+                    </>
+                  )}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {promotedToLevel === summary.nextRecommendedLevel ? (
                 <Button
-                  variant="primary"
-                  skill="listening"
+                  variant="secondary"
                   size="sm"
+                  loading={loadingLevelItems}
                   rightIcon={<ArrowRight className="w-4 h-4" />}
-                  onClick={() => {
-                    const seed = buildSeed(sessionNonceRef.current);
-                    const items = selectL2SessionItems(pool, summary.nextRecommendedLevel, undefined, {
-                      seed,
-                      recentItemIds: recentIds,
-                      dueItemIds: dueDictIds,
-                    });
-                    savedOnceRef.current = false;
-                    attemptIdRef.current = null;
-                    setSession(
-                      startL2Session(
-                        createL2Session(items, summary.nextRecommendedLevel, Date.now(), {
-                          initialSpellingCounts: savedSpellingMisses,
-                        }),
-                      ),
-                    );
-                  }}
+                  onClick={() => void handlePlayPromotedLevel(summary.nextRecommendedLevel)}
+                  data-testid="l2-play-promoted-btn"
                 >
-                  Chơi ngay Level {summary.nextRecommendedLevel}
+                  Chơi ngay {formatBandLabel(summary.nextRecommendedLevel)}
                 </Button>
               ) : (
                 <Button
-                  variant="primary"
-                  skill="listening"
+                  variant="secondary"
                   size="sm"
                   rightIcon={<ArrowUpRight className="w-4 h-4" />}
                   onClick={() => void handleAcceptPromotion(summary.nextRecommendedLevel)}
                   data-testid="l2-accept-promotion-btn"
                 >
-                  Lên Level {summary.nextRecommendedLevel}
+                  Lên {formatBandLabel(summary.nextRecommendedLevel)}
                 </Button>
               )}
             </div>
           </Card>
+          </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <div className="lg:col-span-2 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 space-y-5 min-w-0">
             <RecapScreen
               scoreLabel={`${summary.highScoreCount}/${summary.completedCount}`}
               xpEarned={summary.totalXp}
               winStatement={summary.winStatement}
               accuracyPercent={summary.averageScorePct}
               durationSec={durationSec}
+              correctCount={summary.highScoreCount}
+              baseXp={summary.correctBaseXpTotal}
+              bonusLabel={summary.bonusLabel}
+              mascotSay={summary.mascotSay}
+              examMode={examMode}
+              autoCelebrate={true}
+              nextTask={nextTask}
+              onNextTask={onNextTask}
               mistakes={mistakes}
               onRetryMistakes={mistakes.length > 0 ? handleRetryMistakes : undefined}
               onGoToday={() => onExit({ gameId: 'l2', summary })}
@@ -1106,12 +1693,16 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             </Card>
           </div>
 
-          <LadderRail
-            currentLevel={promotedToLevel ?? session.level}
-            recommendedLevel={
-              summary.shouldRecommendLevelUp ? summary.nextRecommendedLevel : undefined
-            }
-          />
+          <div className="lg:col-span-5 min-w-0">
+            <LadderRail
+              currentLevel={promotedToLevel ?? session.level}
+              recommendedLevel={
+                summary.shouldRecommendLevelUp ? summary.nextRecommendedLevel : undefined
+              }
+              promotedPulseKey={promotionPulseKey}
+              reducedMotion={prefersReduced}
+            />
+          </div>
         </div>
       </div>
     );
@@ -1128,30 +1719,46 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
   const feedbackMotion = pickVariants(feedbackSlideVariants, prefersReduced);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5 pb-10" data-testid="l2-dictation-ladder">
-      {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="md"
-            className="min-h-[44px]"
-            leftIcon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => {
-              playerRef.current?.pause();
-              onExit();
-            }}
+    <div
+      className="max-w-3xl mx-auto flex flex-col gap-1 sm:gap-3.5 pb-6"
+      data-testid="l2-dictation-ladder"
+    >
+      {/* Header bar — luôn ở order-1 (trên PlayCard) ở cả mobile & desktop; mobile siêu gọn min-h-[20px] (bỏ nút Thoát trùng vì shell đã có ✕) để l2-play-card đạt top <= 80px VÀ xpBadgeRef luôn cố định trên đỉnh màn hình (J3, SR-42) */}
+      <div
+        className="order-1 flex items-center justify-between gap-2 min-h-[20px] sm:min-h-0"
+        data-testid="l2-hud"
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="hidden sm:block shrink-0">
+            <Button
+              variant="ghost"
+              size="md"
+              className="min-h-[44px] px-3"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
+              onClick={() => {
+                playerRef.current?.pause();
+                onExit();
+              }}
+            >
+              Thoát
+            </Button>
+          </div>
+          <span
+            className="sm:hidden text-xs font-semibold leading-none truncate"
+            style={{ color: 'var(--color-listening)' }}
           >
-            Thoát
-          </Button>
-          <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-            Dictation Ladder · Level {session.level}
-          </Pill>
+            {formatBandLabel(session.level)}
+          </span>
+          <div className="hidden sm:block">
+            <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
+              Dictation · {formatBandLabel(session.level)}
+            </Pill>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <span
-            className="text-xs font-bold tabular-nums"
+            className="text-xs font-bold leading-none tabular-nums"
             style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
             data-testid="l2-progress-counter"
           >
@@ -1160,7 +1767,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
 
           {/* Remaining play dots ●●○ */}
           <div
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs"
+            className="inline-flex items-center gap-1.5 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full border text-xs leading-none"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -1168,12 +1775,14 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             aria-label={`Còn ${playsRemaining} trên ${session.maxPlays} lượt phát`}
             data-testid="l2-play-dots"
           >
-            <span style={{ color: 'var(--color-text-dim)' }}>Lượt phát:</span>
+            <span className="hidden sm:inline" style={{ color: 'var(--color-text-dim)' }}>
+              Lượt phát:
+            </span>
             <span className="inline-flex items-center gap-1" aria-hidden="true">
               {Array.from({ length: session.maxPlays }).map((_, i) => (
                 <span
                   key={i}
-                  className="w-2.5 h-2.5 rounded-full border"
+                  className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full border"
                   style={{
                     backgroundColor:
                       i < playsRemaining ? 'var(--color-listening)' : 'transparent',
@@ -1186,18 +1795,57 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
           </div>
 
           <span
-            className="text-xs font-bold tabular-nums"
-            style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+            ref={xpBadgeRef}
+            className="inline-flex items-center text-xs font-bold leading-none tabular-nums"
+            style={{
+              fontFamily: 'var(--font-mono)',
+              color: session.totalXp > 0 ? 'var(--color-correct)' : 'var(--color-text-dim)',
+            }}
             data-testid="l2-xp-counter"
           >
-            +{session.totalXp} XP
+            <motion.span
+              key={`xp-punch-${hudPunchKey}`}
+              initial={false}
+              animate={
+                !prefersReduced && !examMode && hudPunchKey > 0
+                  ? { scale: [1, 1.06, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.22, ease: ease.out }}
+              className="inline-block"
+            >
+              +{session.totalXp} XP
+            </motion.span>
           </span>
+
+          {!examMode && session.combo >= 2 && (
+            <motion.div
+              key={`combo-pop-${session.combo}`}
+              initial={prefersReduced ? false : { scale: 1.4 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.22, ease: ease.out }}
+            >
+              <span
+                className="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 rounded-full border text-xs font-bold leading-none tabular-nums"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--color-correct) 16%, var(--color-surface-2))',
+                  borderColor: 'color-mix(in srgb, var(--color-correct) 45%, var(--color-border))',
+                  color: 'var(--color-correct)',
+                  fontFamily: 'var(--font-mono)',
+                }}
+                data-testid="l2-combo-pill"
+              >
+                x{session.combo}
+                <span className="hidden sm:inline"> (×{computeL2ComboMultiplier(session.combo)})</span>
+              </span>
+            </motion.div>
+          )}
         </div>
       </div>
 
-      {/* Progress bar */}
+      {/* Progress bar với shimmer ngắn khi qua câu (#8) */}
       <div
-        className="h-1.5 w-full rounded-full overflow-hidden"
+        className="order-3 sm:order-2 relative h-1.5 w-full rounded-full overflow-hidden"
         style={{ backgroundColor: 'var(--color-surface-2)' }}
         role="progressbar"
         aria-valuenow={session.currentIndex + 1}
@@ -1211,15 +1859,115 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             backgroundColor: 'var(--color-listening)',
           }}
         />
+        {!prefersReduced && !examMode && progressShimmerKey > 0 && (
+          <motion.div
+            key={`shimmer-${progressShimmerKey}`}
+            initial={{ x: '-100%', opacity: 0.55 }}
+            animate={{ x: '300%', opacity: 0 }}
+            transition={{ duration: 0.42, ease: ease.out }}
+            className="absolute inset-y-0 left-0 w-1/3 rounded-full pointer-events-none"
+            style={{
+              background: 'linear-gradient(90deg, transparent, var(--color-text), transparent)',
+            }}
+          />
+        )}
       </div>
 
-      {/* Main Play Card */}
-      <Card skillAccent="listening" padding="lg" className="space-y-6">
+      {/* Thang leo tốc độ thật trong phiên — 4 cột đều text-xs (>= 12px, D4), nhãn mobile rút gọn 0.85×..1.25× */}
+      {!examMode && (
+        <div
+          className="order-4 sm:order-3 px-2 sm:px-3.5 py-2 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2"
+          style={{
+            backgroundColor: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+          }}
+          data-testid="l2-speed-ladder"
+        >
+          <div className="grid grid-cols-4 sm:flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto">
+            <span
+              className="text-xs font-bold uppercase tracking-wider mr-0.5 hidden sm:inline"
+              style={{ color: 'var(--color-listening)' }}
+            >
+              Tầng tốc độ:
+            </span>
+            {L2_SPEED_TIERS.map((rate, idx) => {
+              const isCurrent = idx === session.speedTierIndex;
+              const isUnlocked = idx <= session.speedTierIndex;
+              const rateText = rate === 1 ? '1.0' : String(rate);
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  disabled={isPlaying}
+                  onClick={() =>
+                    setSession((prev) => (prev ? setL2SpeedTier(prev, idx) : prev))
+                  }
+                  className="min-h-[44px] px-1.5 sm:px-2.5 py-1 rounded-full border text-xs font-bold tabular-nums whitespace-nowrap text-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    backgroundColor: isCurrent
+                      ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
+                      : isUnlocked
+                        ? 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface-2))'
+                        : 'var(--color-surface-2)',
+                    borderColor: isCurrent ? 'var(--color-listening)' : 'var(--color-border)',
+                    borderWidth: isCurrent ? '2px' : '1px',
+                    color: isCurrent ? 'var(--color-text)' : 'var(--color-text-dim)',
+                  }}
+                  aria-pressed={isCurrent}
+                  data-testid={`l2-speed-tier-${idx + 1}`}
+                >
+                  <span className="hidden sm:inline">T{idx + 1} · </span>
+                  {rateText}×
+                </button>
+              );
+            })}
+          </div>
+
+          <span
+            className="text-xs tabular-nums whitespace-nowrap shrink-0 text-right sm:text-left"
+            style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+            data-testid="l2-tier-streak"
+          >
+            {session.manualSpeedOverride
+              ? 'Chỉnh tay'
+              : session.speedTierIndex >= L2_SPEED_TIERS.length - 1
+                ? 'Đỉnh 1.25×'
+                : `${session.speedTierStreak}/${L2_TIER_UP_STREAK} lên tầng`}
+          </span>
+        </div>
+      )}
+
+      {/* Main Play Card — ngay dưới dải HUD 18px ở mobile (top <= 80px) để Play + Ô nhập + Nút Nộp vừa khít 375x667 (SR-42, B5) */}
+      <div ref={playCardRef} className="order-2 sm:order-4" data-testid="l2-play-card">
+      <Card
+        skillAccent="listening"
+        padding="sm"
+        className={`sm:p-5 space-y-2.5 sm:space-y-4 ${
+          session.phase === 'graded' && graded && graded.effectiveScore < 0.7
+            ? 'ring-2 ring-[var(--color-wrong)]'
+            : ''
+        }`}
+      >
+        <motion.div
+          key={currentItem?.id ?? 'none'}
+          variants={pickVariants(questionSlideVariants, prefersReduced)}
+          initial="initial"
+          animate="animate"
+          className={
+            session.phase === 'graded'
+              ? 'hidden sm:block space-y-2.5 sm:space-y-4'
+              : 'space-y-2.5 sm:space-y-4'
+          }
+        >
         {currentItem && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <Pill tone="neutral">{ACCENT_LABELS[currentItem.accent]}</Pill>
               <Pill tone="neutral">{Math.round(currentItem.wpm)} WPM</Pill>
+              <Pill tone="listening">
+                Tầng {session.speedTierIndex + 1} · {session.examMode ? '1' : L2_SPEED_TIERS[session.speedTierIndex]}×
+              </Pill>
             </div>
             {trackState.status === 'audio_missing' && (
               <span style={{ color: 'var(--color-wrong)' }} data-testid="l2-audio-missing">
@@ -1234,81 +1982,58 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
           </div>
         )}
 
-        {/* Centered Large Play Button with animated sound wave rings */}
-        <div className="flex flex-col items-center justify-center gap-4 py-2">
-          <div className="relative flex items-center justify-center">
-            {isPlaying && !prefersReduced && (
+        {/* Play Controls Row — nút Phát dùng viền phụ (secondary outline) để giữ đúng 1 nút primary Nộp bài (D6) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 py-0.5 sm:py-1">
+          <button
+            type="button"
+            disabled={session.phase !== 'playing' || normalDisabled}
+            onClick={handlePlayNormal}
+            data-testid="l2-play-btn"
+            className="relative z-10 inline-flex items-center justify-center gap-2 min-h-[46px] sm:min-h-[52px] px-4 sm:px-7 rounded-full border-2 font-bold text-sm sm:text-base transition-transform active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={{
+              backgroundColor:
+                session.phase === 'playing' && !normalDisabled
+                  ? 'color-mix(in srgb, var(--color-listening) 14%, var(--color-surface-2))'
+                  : 'var(--color-surface-2)',
+              borderColor:
+                session.phase === 'playing' && !normalDisabled
+                  ? 'var(--color-listening)'
+                  : 'var(--color-border)',
+              color:
+                session.phase === 'playing' && !normalDisabled
+                  ? 'var(--color-text)'
+                  : 'var(--color-text-dim)',
+            }}
+          >
+            {isPlaying ? (
               <>
-                <motion.span
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full pointer-events-none"
-                  style={{
-                    border: '2px solid var(--color-listening)',
-                  }}
-                  initial={{ scale: 1, opacity: 0.7 }}
-                  animate={{ scale: 1.55, opacity: 0 }}
-                  transition={{ duration: 1.2, repeat: Infinity, ease: 'easeOut' }}
-                />
-                <motion.span
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full pointer-events-none"
-                  style={{
-                    border: '2px solid var(--color-listening)',
-                  }}
-                  initial={{ scale: 1, opacity: 0.55 }}
-                  animate={{ scale: 1.35, opacity: 0 }}
-                  transition={{ duration: 1.2, repeat: Infinity, delay: 0.4, ease: 'easeOut' }}
-                />
+                <Square className="w-4 h-4 sm:w-5 sm:h-5 fill-current" style={{ color: 'var(--color-listening)' }} />
+                <span>Đang phát...</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current" style={{ color: 'var(--color-listening)' }} />
+                <span>
+                  {playsRemaining > 0
+                    ? `Phát ${session.examMode ? '1' : L2_SPEED_TIERS[session.speedTierIndex]}× (R)`
+                    : 'Hết lượt phát'}
+                </span>
               </>
             )}
-
-            <button
-              type="button"
-              disabled={session.phase !== 'playing' || normalDisabled}
-              onClick={handlePlayNormal}
-              data-testid="l2-play-btn"
-              className="relative z-10 inline-flex items-center justify-center gap-2.5 min-h-[60px] px-8 rounded-full font-bold text-base shadow-sm transition-transform active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-              style={{
-                backgroundColor:
-                  session.phase === 'playing' && !normalDisabled
-                    ? 'var(--color-listening)'
-                    : 'var(--color-surface-2)',
-                color:
-                  session.phase === 'playing' && !normalDisabled
-                    ? 'var(--color-bg)'
-                    : 'var(--color-text-dim)',
-              }}
-            >
-              {isPlaying ? (
-                <>
-                  <Square className="w-5 h-5 fill-current" />
-                  <span>Đang phát...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-5 h-5 fill-current" />
-                  <span>
-                    {playsRemaining > 0 ? 'Phát (R)' : 'Hết lượt phát'}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
+          </button>
 
           {session.phase === 'playing' && (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                className="min-h-[44px]"
-                leftIcon={<Volume2 className="w-4 h-4" />}
-                disabled={slowDisabled || isPlaying}
-                onClick={handlePlaySlowBeforeGrade}
-                data-testid="l2-slow-play-btn"
-              >
-                {session.slowPlayUsed ? 'Đã dùng 0.75× (−30%)' : 'Phát chậm 0.75× (−30%)'}
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="md"
+              className="min-h-[46px] sm:min-h-[44px]"
+              leftIcon={<Volume2 className="w-4 h-4" />}
+              disabled={slowDisabled || isPlaying}
+              onClick={handlePlaySlowBeforeGrade}
+              data-testid="l2-slow-play-btn"
+            >
+              {session.slowPlayUsed ? 'Đã dùng 0.75×' : 'Chậm 0.75× (−30%)'}
+            </Button>
           )}
         </div>
 
@@ -1319,12 +2044,12 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             className="block text-xs font-semibold"
             style={{ color: 'var(--color-text-dim)' }}
           >
-            Gõ lại nguyên văn câu bạn nghe được (cho phép gõ ngay khi audio đang phát):
+            Gõ lại nguyên văn câu bạn nghe được:
           </label>
           <textarea
             id="l2-dictation-input"
             ref={inputRef}
-            rows={3}
+            rows={2}
             disabled={session.phase !== 'playing'}
             value={session.currentInput}
             onChange={(e) => setSession((prev) => (prev ? setDictationInput(prev, e.target.value) : prev))}
@@ -1339,7 +2064,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             autoComplete="off"
             autoCorrect="off"
             data-testid="l2-answer-input"
-            className="w-full px-4 py-3 rounded-[var(--radius-md)] border text-base leading-relaxed resize-none focus:outline-none focus:ring-2"
+            className="w-full px-3.5 py-2 sm:px-4 sm:py-3 rounded-[var(--radius-md)] border text-base leading-relaxed resize-none focus:outline-none focus:ring-2"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -1348,13 +2073,14 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
           />
 
           {session.phase === 'playing' && (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+              <span className="text-xs hidden sm:inline" style={{ color: 'var(--color-text-dim)' }}>
                 Nhấn <kbd className="font-mono">Enter</kbd> để nộp và xem phân tích lỗi.
               </span>
               <Button
                 variant="primary"
                 skill="listening"
+                className="w-full sm:w-auto min-h-[48px]"
                 onClick={handleSubmit}
                 data-testid="l2-submit-btn"
               >
@@ -1363,8 +2089,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
             </div>
           )}
         </div>
+        </motion.div>
 
-        {/* Graded Diff & Focus Tips */}
+        {/* Graded Diff & Unified Feedback (SR-40/42/B5: mobile <640px ẩn vùng nhập cũ & gộp 1 khối phản hồi để nút Tiếp nằm trọn trong 375x667) */}
         <AnimatePresence mode="wait">
           {session.phase === 'graded' && graded && (
             <motion.div
@@ -1373,15 +2100,61 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="pt-5 border-t space-y-4"
+              className="pt-0 sm:pt-5 border-t-0 sm:border-t space-y-2 sm:space-y-3.5"
               style={{ borderColor: 'var(--color-border)' }}
               data-testid="l2-graded-panel"
             >
+              {/* Banner ăn mừng mở tầng tốc độ mới trong phiên (01-GAME.md §6.3) */}
+              {session.justLeveledUpTier && !examMode && (
+                <div
+                  className="px-2.5 py-2 sm:p-3.5 rounded-[var(--radius-md)] border flex flex-wrap items-center justify-between gap-2"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--color-listening) 14%, var(--color-surface))',
+                    borderColor: 'var(--color-listening)',
+                  }}
+                  data-testid="l2-tier-up-banner"
+                >
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                    <TrendingUp className="w-4 h-4 shrink-0" style={{ color: 'var(--color-listening)' }} />
+                    <span>
+                      Mở tầng tốc độ mới! Tầng {session.speedTierIndex + 1} · {L2_SPEED_TIERS[session.speedTierIndex]}×
+                    </span>
+                  </div>
+                  <Pill tone="correct">3 câu đúng liền</Pill>
+                </div>
+              )}
+
+              {/* Thông báo vỡ chuỗi combo >= 3 với hiệu ứng rơi nhẹ (#7) */}
+              {session.prevComboBeforeBreak >= 3 && !examMode && (
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.26, ease: ease.out }}
+                  className="text-xs px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-[var(--radius-sm)] border"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text-dim)',
+                  }}
+                  data-testid="l2-combo-broken"
+                >
+                  Vỡ chuỗi x{session.prevComboBeforeBreak} — giữ nhịp và bắt đầu chuỗi mới ở câu kế tiếp nhé!
+                </motion.div>
+              )}
+
               {/* Score header */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="text-2xl font-extrabold tabular-nums"
+                  <motion.span
+                    key={`score-${correctPulseKey}-${graded.itemId}`}
+                    initial={false}
+                    animate={
+                      !prefersReduced && graded.effectiveScore >= 0.9
+                        ? { scale: [1, 1.06, 1] }
+                        : { scale: 1 }
+                    }
+                    transition={{ duration: 0.24, ease: ease.out }}
+                    className="inline-block text-xl sm:text-2xl font-extrabold tabular-nums"
                     style={{
                       fontFamily: 'var(--font-mono)',
                       color:
@@ -1394,7 +2167,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
                     data-testid="l2-score-pct"
                   >
                     {Math.round(graded.effectiveScore * 100)}%
-                  </span>
+                  </motion.span>
                   <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                     ({graded.correctWords}/{graded.totalRefWords} từ đúng)
                   </span>
@@ -1403,22 +2176,25 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
                   )}
                   {graded.isPerfect && (
                     <Pill tone="correct" icon={<Sparkles className="w-3.5 h-3.5" />}>
-                      Hoàn hảo +{L2_PERFECT_BONUS_XP} XP
+                      Hoàn hảo 100%
                     </Pill>
                   )}
                 </div>
 
                 <span
                   className="text-xs font-bold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    color: graded.xpEarned > 0 ? 'var(--color-correct)' : 'var(--color-text-dim)',
+                  }}
                 >
                   +{graded.xpEarned} XP
                 </span>
               </div>
 
-              {/* Staggered word-level colored diff */}
+              {/* Staggered word-level colored diff — giới hạn chiều cao gọn trên mobile để nút Tiếp luôn trong 667px */}
               <div
-                className="p-4 rounded-[var(--radius-md)] border text-base leading-relaxed"
+                className="p-2.5 sm:p-4 max-h-[144px] sm:max-h-none overflow-y-auto rounded-[var(--radius-md)] border text-sm sm:text-base leading-relaxed"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -1431,6 +2207,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
                     token={tok}
                     index={idx}
                     reducedMotion={prefersReduced}
+                    highlightPartial={graded.effectiveScore >= 0.7 && graded.effectiveScore < 0.9}
                   />
                 ))}
               </div>
@@ -1446,48 +2223,92 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
                 </div>
               )}
 
-              {/* Focus tips ("Điểm nghe khó") */}
-              {graded.focusTips.length > 0 && (
-                <div
-                  className="p-4 rounded-[var(--radius-md)] border space-y-2.5"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface-2))',
-                    borderColor: 'color-mix(in srgb, var(--color-listening) 35%, var(--color-border))',
-                  }}
-                  data-testid="l2-focus-tips"
-                >
+              {/* Khối phản hồi & Điểm nghe khó hợp nhất (không lặp đáp án chuẩn đã có ở l2-diff-view, không hack ẩn nút) */}
+              {(() => {
+                const statusTone =
+                  graded.effectiveScore >= 0.9
+                    ? 'var(--color-correct)'
+                    : graded.effectiveScore >= 0.7
+                      ? 'var(--color-partial)'
+                      : 'var(--color-wrong)';
+                const StatusIcon =
+                  graded.effectiveScore >= 0.9
+                    ? CheckCircle2
+                    : graded.effectiveScore >= 0.7
+                      ? AlertTriangle
+                      : XCircle;
+                const statusTitle = graded.isPerfect
+                  ? 'Chính xác tuyệt đối!'
+                  : graded.effectiveScore >= 0.9
+                    ? 'Rất tốt — vượt ngưỡng 90%!'
+                    : graded.effectiveScore >= 0.7
+                      ? 'Gần đúng — xem lại các từ gạch chân'
+                      : 'Cần nghe kỹ lại đoạn này';
+                const firstTip = graded.focusTips[0];
+                return (
                   <div
-                    className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
-                    style={{ color: 'var(--color-listening)' }}
+                    role="region"
+                    aria-live="polite"
+                    aria-label="Phản hồi kết quả"
+                    className="p-2.5 sm:p-4 rounded-[var(--radius-md)] border space-y-1.5 sm:space-y-2.5"
+                    style={{
+                      backgroundColor: 'var(--color-surface)',
+                      borderColor: statusTone,
+                      borderTopWidth: '3px',
+                    }}
                   >
-                    <Info className="w-4 h-4" />
-                    <span>Điểm nghe khó</span>
-                  </div>
+                    <div className="flex items-center gap-2">
+                      <StatusIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" style={{ color: statusTone }} />
+                      <h3 className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                        {statusTitle}
+                      </h3>
+                    </div>
 
-                  <div className="space-y-2">
-                    {graded.focusTips.map((tip, idx) => (
-                      <div key={idx} className="text-xs leading-relaxed space-y-0.5">
-                        {tip.ipaConnected && (
-                          <div
-                            className="font-semibold"
-                            style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
-                          >
-                            {tip.ipaConnected}
-                          </div>
-                        )}
-                        <p style={{ color: 'var(--color-text)' }}>{tip.tipVi}</p>
+                    {firstTip ? (
+                      <div
+                        className="p-2 sm:p-3 rounded-[var(--radius-sm)] border space-y-0.5 sm:space-y-1"
+                        style={{
+                          backgroundColor: 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface-2))',
+                          borderColor: 'color-mix(in srgb, var(--color-listening) 35%, var(--color-border))',
+                        }}
+                        data-testid="l2-focus-tips"
+                      >
+                        <div
+                          className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
+                          style={{ color: 'var(--color-listening)' }}
+                        >
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                          <span>Điểm nghe khó</span>
+                          {firstTip.ipaConnected && (
+                            <span
+                              className="normal-case font-semibold ml-1 truncate"
+                              style={{ fontFamily: 'var(--font-mono)' }}
+                            >
+                              {firstTip.ipaConnected}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs leading-snug sm:leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                          {firstTip.tipVi}
+                        </p>
                       </div>
-                    ))}
+                    ) : (
+                      <p className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--color-text-dim)' }}>
+                        {graded.isPerfect
+                          ? 'Bạn đã bắt trọn từng âm cuối, âm yếu và chính tả của câu này.'
+                          : 'Lần sau để ý: Nghe lại 0.75× và chú ý âm cuối (-s/-ed) cùng các từ nối âm.'}
+                      </p>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
-              {/* Post-grade actions */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              {/* Post-grade actions — 1 hàng gọn nằm trọn trong 375×667 (bottom <= 667px, SR-40/42) */}
+              <div className="flex items-center justify-between gap-2 pt-1">
                 <Button
                   variant="secondary"
-                  size="md"
-                  className="min-h-[44px]"
+                  size="sm"
+                  className="min-h-[44px] sm:px-4 whitespace-nowrap"
                   leftIcon={isPlaying ? <Square className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
                   onClick={handleReplaySlowAfterGrade}
                   data-testid="l2-replay-slow-btn"
@@ -1498,6 +2319,8 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
                 <Button
                   variant="primary"
                   skill="listening"
+                  size="sm"
+                  className="min-h-[44px] sm:px-4 whitespace-nowrap"
                   rightIcon={
                     session.currentIndex + 1 >= session.items.length ? (
                       <CheckCircle2 className="w-4 h-4" />
@@ -1508,15 +2331,24 @@ export const L2DictationLadder: React.FC<GameProps> = ({ level: initialLevel, on
                   onClick={handleAdvance}
                   data-testid="l2-next-btn"
                 >
-                  {session.currentIndex + 1 >= session.items.length
-                    ? 'Xem tổng kết (Enter)'
-                    : 'Câu tiếp theo (Enter)'}
+                  {session.currentIndex + 1 >= session.items.length ? (
+                    <>
+                      <span className="sm:hidden">Tổng kết</span>
+                      <span className="hidden sm:inline">Xem tổng kết (Enter)</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Câu tiếp theo</span>
+                      <span className="hidden sm:inline">Câu tiếp theo (Enter)</span>
+                    </>
+                  )}
                 </Button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </Card>
+      </div>
     </div>
   );
 };

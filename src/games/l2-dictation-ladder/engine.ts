@@ -1,3 +1,4 @@
+import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { alignTranscript, detectEndingError, type AlignedToken, type AlignTokenStatus } from '../../core/text/align';
 import { normalizeTypography, slugifyWord } from '../../core/text/normalize';
 import { canonicalizeSpelling } from '../../core/text/spellingVariants';
@@ -19,10 +20,38 @@ export const L2_MIN_LEVEL = 1;
 export const L2_MAX_LEVEL = 10;
 export const L2_SLOW_PLAY_PENALTY = 0.3;
 export const L2_PERFECT_BONUS_XP = 5;
+export const L2_BASE_CORRECT_XP = 15;
+export const L2_COMBO_MAX_MULTIPLIER = 2;
+export const L2_SPEED_TIERS = [0.85, 1, 1.15, 1.25] as const;
+export type L2SpeedRate = (typeof L2_SPEED_TIERS)[number];
+export const L2_TIER_UP_STREAK = 3;
 export const L2_PROMOTION_THRESHOLD_COUNT = 8;
 export const L2_PROMOTION_SCORE_THRESHOLD = 0.9;
 export const L2_SRS_CREATE_THRESHOLD = 0.7;
 export const L2_SPELLING_CARD_THRESHOLD = 2;
+/** G4 (01-GAME.md): phiên ôn câu sai tối đa 5 câu, 0 XP, 0 FSRS. */
+export const L2_RETRY_MAX_ITEMS = 5;
+
+export function getInitialSpeedTierIndex(level: number): number {
+  const lvl = clampL2Level(level);
+  if (lvl <= 2) return 0; // 0.85×
+  if (lvl <= 6) return 1; // 1.0×
+  if (lvl <= 8) return 2; // 1.15×
+  return 3; // 1.25×
+}
+
+/**
+ * Kinh tế XP thống nhất (01-GAME.md §5): piecewise tuyến tính:
+ * combo 1→5: ×1.0 → ×1.5 (+0.125/bậc); combo 5→10: ×1.5 → ×2.0 (+0.1/bậc); trần ×2.
+ */
+export function computeL2ComboMultiplier(combo: number): number {
+  if (!Number.isFinite(combo) || combo <= 1) return 1;
+  const c = Math.floor(combo);
+  if (c <= 5) {
+    return Number((1 + (c - 1) * 0.125).toFixed(3));
+  }
+  return Math.min(L2_COMBO_MAX_MULTIPLIER, Number((1.5 + (c - 5) * 0.1).toFixed(3)));
+}
 
 export type DictationErrorType =
   | 'final_consonant'
@@ -239,6 +268,18 @@ export interface L2SessionState {
   lastGraded: L2GradedSentence | null;
   results: L2GradedSentence[];
   totalXp: number;
+  baseXpTotal: number;
+  comboBonusXp: number;
+  combo: number;
+  maxCombo: number;
+  prevComboBeforeBreak: number;
+  /** Thang leo tốc độ thật trong phiên (01-GAME.md §6.3): 0=0.85×, 1=1.0×, 2=1.15×, 3=1.25× */
+  speedTierIndex: number;
+  speedTierStreak: number;
+  justLeveledUpTier: boolean;
+  tierUpsCount: number;
+  manualSpeedOverride: boolean;
+  examMode: boolean;
   startedAt: number;
   questionStartedAt: number;
   endedAt: number | null;
@@ -255,6 +296,17 @@ export interface L2SessionSummary {
   perfectCount: number;
   highScoreCount: number;
   totalXp: number;
+  baseXpTotal: number;
+  /** XP nền riêng của các câu đạt ≥ 90% (khớp công thức Recap UX-04). */
+  correctBaseXpTotal: number;
+  /** XP riêng của các câu gần đúng 70–89% (tách vào bonusLabel). */
+  partialXpTotal: number;
+  comboBonusXp: number;
+  maxCombo: number;
+  finalSpeedRate: L2SpeedRate;
+  tierUpsCount: number;
+  bonusLabel?: string;
+  mascotSay: string;
   shouldRecommendLevelUp: boolean;
   nextRecommendedLevel: number;
   errorCounts: Record<DictationErrorType, number>;
@@ -806,7 +858,9 @@ export function selectL2SessionItems(
 
 export interface CreateL2SessionOptions {
   isRetry?: boolean;
+  examMode?: boolean;
   initialSpellingCounts?: Record<string, number>;
+  initialSpeedTierIndex?: number;
 }
 
 export function createL2Session(
@@ -817,6 +871,16 @@ export function createL2Session(
 ): L2SessionState {
   const safeLevel = clampL2Level(level);
   const sessionItems = items.slice(0, L2_SESSION_LENGTH);
+  const examMode = options.examMode === true;
+  const speedTierIndex = examMode
+    ? 1
+    : Math.max(
+        0,
+        Math.min(
+          L2_SPEED_TIERS.length - 1,
+          options.initialSpeedTierIndex ?? getInitialSpeedTierIndex(safeLevel),
+        ),
+      );
   return {
     phase: 'intro',
     level: safeLevel,
@@ -829,6 +893,17 @@ export function createL2Session(
     lastGraded: null,
     results: [],
     totalXp: 0,
+    baseXpTotal: 0,
+    comboBonusXp: 0,
+    combo: 0,
+    maxCombo: 0,
+    prevComboBeforeBreak: 0,
+    speedTierIndex,
+    speedTierStreak: 0,
+    justLeveledUpTier: false,
+    tierUpsCount: 0,
+    manualSpeedOverride: false,
+    examMode,
     startedAt: now,
     questionStartedAt: now,
     endedAt: null,
@@ -852,10 +927,52 @@ export function startL2Session(
     lastGraded: null,
     results: [],
     totalXp: 0,
+    baseXpTotal: 0,
+    comboBonusXp: 0,
+    combo: 0,
+    maxCombo: 0,
+    prevComboBeforeBreak: 0,
+    speedTierIndex: state.examMode ? 1 : state.speedTierIndex,
+    speedTierStreak: 0,
+    justLeveledUpTier: false,
+    tierUpsCount: 0,
     startedAt: now,
     questionStartedAt: now,
     endedAt: null,
     spellingErrorCounts: { ...state.spellingErrorCounts },
+  };
+}
+
+export function createL2RetrySession(
+  previous: L2SessionState,
+  now = Date.now(),
+): L2SessionState {
+  const mistakeIds = new Set(
+    previous.results
+      .filter((r) => r.effectiveScore < L2_PROMOTION_SCORE_THRESHOLD)
+      .map((r) => r.itemId),
+  );
+  const retryItems = previous.items
+    .filter((it) => mistakeIds.has(it.id))
+    .slice(0, L2_RETRY_MAX_ITEMS);
+  return startL2Session(
+    createL2Session(retryItems, previous.level, now, { isRetry: true }),
+    now,
+  );
+}
+
+export function setL2SpeedTier(
+  state: L2SessionState,
+  tierIndex: number,
+): L2SessionState {
+  if (state.examMode) return state;
+  const clamped = Math.max(0, Math.min(L2_SPEED_TIERS.length - 1, Math.round(tierIndex)));
+  return {
+    ...state,
+    speedTierIndex: clamped,
+    speedTierStreak: 0,
+    justLeveledUpTier: false,
+    manualSpeedOverride: true,
   };
 }
 
@@ -908,8 +1025,56 @@ export function submitCurrentSentence(
     slowPlayUsed: state.slowPlayUsed,
     durationMs: Math.max(0, now - state.questionStartedAt),
   });
+
+  const isCorrect = rawGraded.effectiveScore >= L2_PROMOTION_SCORE_THRESHOLD;
+  const nextCombo = !state.examMode && isCorrect ? state.combo + 1 : 0;
+  const prevComboBeforeBreak =
+    !state.examMode && !isCorrect && state.combo >= 3 ? state.combo : 0;
+  const nextMaxCombo = Math.max(state.maxCombo, nextCombo);
+
+  // Kinh tế XP thống nhất (01-GAME.md §5): 15 XP × combo (trần ×2), 0 XP ở retry / Exam / câu sai (< 70%, PP-C2)
+  let sentenceBaseXp = 0;
+  let sentenceXp = 0;
+  let sentenceComboBonus = 0;
+  if (!state.isRetry && !state.examMode) {
+    if (isCorrect) {
+      sentenceBaseXp = rawGraded.isPerfect
+        ? L2_BASE_CORRECT_XP
+        : Math.round(rawGraded.effectiveScore * L2_BASE_CORRECT_XP);
+      const mult = computeL2ComboMultiplier(nextCombo);
+      sentenceXp = Math.round(sentenceBaseXp * mult);
+      sentenceComboBonus = Math.max(0, sentenceXp - sentenceBaseXp);
+    } else if (rawGraded.effectiveScore >= 0.7) {
+      sentenceBaseXp = rawGraded.xpEarned;
+      sentenceXp = rawGraded.xpEarned;
+    }
+  }
+
+  // Thang leo tốc độ trong phiên (01-GAME.md §6.3): đúng 3 câu liền không dùng 0.75× -> tự mở tầng nhanh hơn
+  let nextSpeedTierIndex = state.speedTierIndex;
+  let nextSpeedTierStreak = state.speedTierStreak;
+  let justLeveledUpTier = false;
+  let nextTierUpsCount = state.tierUpsCount;
+
+  if (!state.examMode && !state.manualSpeedOverride) {
+    if (isCorrect && !rawGraded.slowPlayUsed) {
+      nextSpeedTierStreak += 1;
+      if (
+        nextSpeedTierStreak >= L2_TIER_UP_STREAK &&
+        nextSpeedTierIndex < L2_SPEED_TIERS.length - 1
+      ) {
+        nextSpeedTierIndex += 1;
+        nextSpeedTierStreak = 0;
+        justLeveledUpTier = true;
+        nextTierUpsCount += 1;
+      }
+    } else {
+      nextSpeedTierStreak = 0;
+    }
+  }
+
   // L2-12: phiên ôn lại câu sai thưởng 0 XP
-  const graded: L2GradedSentence = state.isRetry ? { ...rawGraded, xpEarned: 0 } : rawGraded;
+  const graded: L2GradedSentence = { ...rawGraded, xpEarned: sentenceXp };
 
   const nextSpellingCounts = { ...state.spellingErrorCounts };
   for (const word of graded.spellingWrongWords) {
@@ -921,7 +1086,16 @@ export function submitCurrentSentence(
     phase: 'graded',
     lastGraded: graded,
     results: [...state.results, graded],
-    totalXp: state.isRetry ? 0 : state.totalXp + graded.xpEarned,
+    totalXp: state.isRetry || state.examMode ? 0 : state.totalXp + sentenceXp,
+    baseXpTotal: state.isRetry || state.examMode ? 0 : state.baseXpTotal + sentenceBaseXp,
+    comboBonusXp: state.isRetry || state.examMode ? 0 : state.comboBonusXp + sentenceComboBonus,
+    combo: nextCombo,
+    maxCombo: nextMaxCombo,
+    prevComboBeforeBreak,
+    speedTierIndex: nextSpeedTierIndex,
+    speedTierStreak: nextSpeedTierStreak,
+    justLeveledUpTier,
+    tierUpsCount: nextTierUpsCount,
     spellingErrorCounts: nextSpellingCounts,
   };
 }
@@ -936,6 +1110,8 @@ export function advanceToNextSentence(
     return {
       ...state,
       phase: 'recap',
+      justLeveledUpTier: false,
+      prevComboBeforeBreak: 0,
       endedAt: now,
     };
   }
@@ -947,6 +1123,8 @@ export function advanceToNextSentence(
     slowPlayUsed: false,
     currentInput: '',
     lastGraded: null,
+    justLeveledUpTier: false,
+    prevComboBeforeBreak: 0,
     questionStartedAt: now,
   };
 }
@@ -999,18 +1177,58 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
     (r) => r.effectiveScore < L2_SRS_CREATE_THRESHOLD,
   ).length;
 
+  const bandLabel = formatBandLabel(state.level);
+  const nextBandLabel = formatBandLabel(nextRecommendedLevel);
   let winStatement: string;
   if (shouldRecommendLevelUp) {
-    winStatement = `${highScoreCount}/${completedCount} câu đạt ≥ 90% ở Level ${state.level} — sẵn sàng leo lên Level ${nextRecommendedLevel}!`;
+    winStatement = `${highScoreCount}/${completedCount} câu đạt ≥ 90% ở ${bandLabel} — sẵn sàng lên ${nextBandLabel}!`;
   } else if (perfectCount >= 5) {
-    winStatement = `${perfectCount}/${completedCount} câu chép hoàn hảo 100% ở Level ${state.level}.`;
+    winStatement = `${perfectCount}/${completedCount} câu chép hoàn hảo 100% ở ${bandLabel}.`;
   } else if (totalErrors === 0 && completedCount > 0) {
-    winStatement = `Không có lỗi nào trong cả phiên Level ${state.level} — khả năng nghe chi tiết rất vững!`;
+    winStatement = `Không có lỗi nào ở ${bandLabel} — khả năng nghe chi tiết rất vững!`;
   } else {
     const topError = [...ALL_DICTATION_ERROR_TYPES].sort(
       (a, b) => errorCounts[b] - errorCounts[a],
     )[0];
-    winStatement = `Độ chính xác trung bình ${averageScorePct}% ở Level ${state.level}. Điểm cần tập trung nhất: ${DICTATION_ERROR_LABELS_VI[topError]} (${errorCounts[topError]} lỗi).`;
+    winStatement = `Độ chính xác trung bình ${averageScorePct}% ở ${bandLabel}. Điểm cần tập trung nhất: ${DICTATION_ERROR_LABELS_VI[topError]} (${errorCounts[topError]} lỗi).`;
+  }
+
+  const finalSpeedRate = L2_SPEED_TIERS[state.speedTierIndex] ?? 1;
+  // Tách XP nền câu đúng (>=90%) và câu gần đúng (70-89%) để phép tính Recap khớp 100% totalXp (UX-04)
+  let correctBaseXpTotal = 0;
+  let partialXpTotal = 0;
+  if (!state.isRetry && !state.examMode) {
+    for (const r of results) {
+      if (r.effectiveScore >= L2_PROMOTION_SCORE_THRESHOLD) {
+        correctBaseXpTotal += r.isPerfect
+          ? L2_BASE_CORRECT_XP
+          : Math.round(r.effectiveScore * L2_BASE_CORRECT_XP);
+      } else if (r.effectiveScore >= L2_SRS_CREATE_THRESHOLD) {
+        partialXpTotal += r.xpEarned;
+      }
+    }
+  }
+  const bonusParts: string[] = [];
+  if (state.comboBonusXp > 0) {
+    bonusParts.push(`${state.comboBonusXp} XP thưởng chuỗi (max x${state.maxCombo})`);
+  }
+  if (partialXpTotal > 0) {
+    bonusParts.push(`${partialXpTotal} XP gần đúng`);
+  }
+  if (state.tierUpsCount > 0) {
+    bonusParts.push(`Lên ${state.tierUpsCount} tầng (${finalSpeedRate}×)`);
+  }
+  const bonusLabel = bonusParts.length > 0 ? bonusParts.join(' · ') : undefined;
+
+  let mascotSay: string;
+  if (state.tierUpsCount > 0) {
+    mascotSay = `Lên tốc độ ${finalSpeedRate}× (${state.tierUpsCount} tầng), đúng ${highScoreCount}/${completedCount} câu!`;
+  } else if (state.maxCombo >= 3) {
+    mascotSay = `Chuỗi x${state.maxCombo}, chép chuẩn ${perfectCount}/${completedCount} câu (${bandLabel}).`;
+  } else if (averageScorePct < 50) {
+    mascotSay = `Lưu câu khó để ôn — nghe 0.75× sẽ lên nhanh!`;
+  } else {
+    mascotSay = `Xong ${completedCount} câu (${bandLabel}), chính xác ${averageScorePct}%.`;
   }
 
   return {
@@ -1021,6 +1239,15 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
     perfectCount,
     highScoreCount,
     totalXp: state.totalXp,
+    baseXpTotal: state.baseXpTotal,
+    correctBaseXpTotal,
+    partialXpTotal,
+    comboBonusXp: state.comboBonusXp,
+    maxCombo: state.maxCombo,
+    finalSpeedRate,
+    tierUpsCount: state.tierUpsCount,
+    bonusLabel,
+    mascotSay,
     shouldRecommendLevelUp,
     nextRecommendedLevel,
     errorCounts,
@@ -1051,6 +1278,8 @@ export function buildL2UserItems(
   state: L2SessionState,
   existingCards: ReadonlyMap<string, SRSCard> = new Map(),
 ): L2UserItemDraft[] {
+  // G4: phiên ôn câu sai không tạo / không chấm lặp thẻ FSRS
+  if (state.isRetry) return [];
   const itemById = new Map<string, DictationItem>(state.items.map((it) => [it.id, it]));
   const out: L2UserItemDraft[] = [];
   const seen = new Set<string>();
@@ -1070,7 +1299,7 @@ export function buildL2UserItems(
       item: {
         id: item.id,
         kind: 'dict',
-        front: `Nghe và chép lại câu (Bậc ${item.level})`,
+        front: `Nghe và chép lại câu (${formatBandLabel(item.level)})`,
         back: accepted.join(' | '),
         noteVi: tips || 'Chú ý âm cuối, âm yếu và nối âm trong câu.',
         audioClip: {
@@ -1089,13 +1318,16 @@ export function buildL2UserItems(
 
 /**
  * Dựng payload lưu giữa phiên cho `attemptRepo.saveProgress` (TU-02 / F1).
+ * `existingCards` PHẢI là bản snapshot bất biến lúc bắt đầu phiên để mọi lệnh
+ * `saveProgress` nối tiếp đều idempotent (`reps = prev + 1`, `reviews` append-only).
  */
 export function buildL2ProgressPayload(
   state: L2SessionState,
   existingCards: ReadonlyMap<string, SRSCard> = new Map(),
   nowDate: Date = new Date(),
+  options: { audioMissing?: boolean } = {},
 ): ProgressPayload {
-  const full = buildL2SessionSavePayload(state, existingCards, nowDate);
+  const full = buildL2SessionSavePayload(state, existingCards, nowDate, options);
   return {
     attempt: full.attempt,
     updatedCards: full.updatedCards,
@@ -1108,7 +1340,9 @@ export function buildL2ProgressPayload(
  * - Sentences < 70% create/update `dict:*#dict_full` cards (rating: >=95% Good, 80-95% Hard, <80% Again).
  * - Existing `dict:*#dict_full` cards are also updated with their new rating.
  * - Words with >= 2 spelling errors create/update `vocab:<slug>#listen_spell` cards for V1.
- * - Retry sessions earn 0 XP (L2-12); missing-audio sessions emit 0 cards/reviews (SR-22).
+ * - `reviews` is strictly append-only across sequential `saveProgress` calls (compatible with
+ *   `attemptRepo.writeProgress` slicing `reviews.slice(alreadySaved)`).
+ * - Retry sessions earn 0 XP & 0 SRS (G4 / L2-12); missing-audio sessions emit 0 cards/reviews (SR-22).
  */
 export function buildL2SessionSavePayload(
   state: L2SessionState,
@@ -1121,7 +1355,61 @@ export function buildL2SessionSavePayload(
   const updatedCardsMap = new Map<string, SRSCard>();
   const reviews: Array<Omit<ReviewRecord, 'id'>> = [];
   const attemptItems: AttemptItem[] = [];
-  const skipSrs = options.audioMissing === true;
+  const skipSrs = options.audioMissing === true || state.isRetry === true;
+
+  // Khôi phục số đếm lỗi chính tả đầu phiên (trước câu 1) để phát `vocab:<slug>#listen_spell`
+  // theo đúng thứ tự thời gian từng câu (giữ `reviews` 100% append-only qua các lượt saveProgress).
+  const runningSpelling = new Map<string, number>();
+  const emittedListenSpell = new Set<string>();
+  if (!skipSrs) {
+    const sessionWordDelta = new Map<string, number>();
+    for (const r of state.results) {
+      for (const w of r.spellingWrongWords) {
+        sessionWordDelta.set(w, (sessionWordDelta.get(w) ?? 0) + 1);
+      }
+    }
+    for (const [w, totalCnt] of Object.entries(state.spellingErrorCounts)) {
+      const initialCnt = Math.max(0, totalCnt - (sessionWordDelta.get(w) ?? 0));
+      if (initialCnt > 0) runningSpelling.set(w, initialCnt);
+    }
+  }
+
+  const emitListenSpellCard = (word: string) => {
+    const slug = slugifyWord(word);
+    if (!slug || emittedListenSpell.has(slug)) return;
+    emittedListenSpell.add(slug);
+    const vocabItemId = `vocab:${slug}`;
+    const cardId = makeCardId(vocabItemId, 'listen_spell');
+    const existing = updatedCardsMap.get(cardId) ?? existingCards.get(cardId);
+    const baseCard =
+      existing ??
+      createNewCard(vocabItemId, 'listen_spell', {
+        now: nowDate,
+        unlocked: true,
+        source: 'dictation',
+      });
+    const scheduled = scheduleCard(baseCard, Rating.Again, nowDate);
+    updatedCardsMap.set(cardId, scheduled.card);
+    reviews.push({
+      cardId,
+      rating: Rating.Again,
+      correct: false,
+      hintUsed: false,
+      durationMs: 0,
+      ts: endedAt,
+      gameId: 'l2',
+      prevState: scheduled.prevState,
+    });
+  };
+
+  // REVIEW-B #3: nếu initialSpellingCounts đã có từ >= 2 từ đầu phiên, phát TRƯỚC vòng lặp results để giữ reviews 100% append-only
+  if (!skipSrs) {
+    for (const [word, initialCnt] of runningSpelling.entries()) {
+      if (initialCnt >= L2_SPELLING_CARD_THRESHOLD) {
+        emitListenSpellCard(word);
+      }
+    }
+  }
 
   for (const r of state.results) {
     attemptItems.push({
@@ -1158,36 +1446,14 @@ export function buildL2SessionSavePayload(
         prevState: scheduled.prevState,
       });
     }
-  }
 
-  // Words with >= 2 spelling errors -> create/update vocab:<slug>#listen_spell for V1
-  if (!skipSrs) {
-    for (const [word, count] of Object.entries(state.spellingErrorCounts)) {
-      if (count < L2_SPELLING_CARD_THRESHOLD) continue;
-      const slug = slugifyWord(word);
-      if (!slug) continue;
-      const vocabItemId = `vocab:${slug}`;
-      const cardId = makeCardId(vocabItemId, 'listen_spell');
-      const existing = updatedCardsMap.get(cardId) ?? existingCards.get(cardId);
-      const baseCard =
-        existing ??
-        createNewCard(vocabItemId, 'listen_spell', {
-          now: nowDate,
-          unlocked: true,
-          source: 'dictation',
-        });
-      const scheduled = scheduleCard(baseCard, Rating.Again, nowDate);
-      updatedCardsMap.set(cardId, scheduled.card);
-      reviews.push({
-        cardId,
-        rating: Rating.Again,
-        correct: false,
-        hintUsed: false,
-        durationMs: 0,
-        ts: endedAt,
-        gameId: 'l2',
-        prevState: scheduled.prevState,
-      });
+    // Phát thẻ `vocab:<slug>#listen_spell` ngay tại câu làm từ chạm ngưỡng >= 2 lỗi
+    for (const word of r.spellingWrongWords) {
+      const nextCount = (runningSpelling.get(word) ?? 0) + 1;
+      runningSpelling.set(word, nextCount);
+      if (nextCount >= L2_SPELLING_CARD_THRESHOLD) {
+        emitListenSpellCard(word);
+      }
     }
   }
 
@@ -1198,12 +1464,12 @@ export function buildL2SessionSavePayload(
   return {
     attempt: {
       gameId: 'l2',
-      mode: 'training',
+      mode: state.examMode ? 'exam' : 'training',
       startedAt: state.startedAt,
       endedAt,
       score: highScoreCount,
       total: state.results.length,
-      xp: state.isRetry ? 0 : state.totalXp,
+      xp: state.isRetry || state.examMode ? 0 : state.totalXp,
       items: attemptItems,
     },
     updatedCards: Array.from(updatedCardsMap.values()),

@@ -40,6 +40,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   const autoId = useId();
   const inputId = id ?? autoId;
   const prefersReduced = useReducedMotion();
+  const hasSubmit = Boolean(onSubmit);
   const wordCount = countIeltsWords(value);
   const showWordCount = wordLimit !== undefined && !hideWordCount;
   const overLimit = showWordCount && wordCount > wordLimit;
@@ -117,7 +118,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           placeholder={placeholder}
           spellCheck={false}
           autoComplete="off"
-          className="w-full min-h-[48px] px-4 pr-16 py-2.5 text-lg font-medium rounded-[var(--radius-md)] border transition-colors"
+          className={`w-full min-h-[48px] ${hasSubmit ? 'px-4 pr-16' : 'px-3'} py-2.5 text-lg font-medium rounded-[var(--radius-md)] border transition-colors`}
           style={{
             fontFamily: 'var(--font-mono)',
             backgroundColor: 'var(--color-surface-2)',
@@ -127,21 +128,23 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           }}
           {...rest}
         />
-        <div className="absolute right-3 pointer-events-none">
-          <kbd
-            className="inline-flex items-center justify-center min-w-[24px] h-[24px] px-1.5 text-xs font-medium leading-none rounded border select-none"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-dim)',
-              boxShadow: '0 1px 0 var(--color-border)',
-            }}
-            aria-label="Phím tắt Enter"
-          >
-            ↵
-          </kbd>
-        </div>
+        {hasSubmit && (
+          <div className="absolute right-3 pointer-events-none">
+            <kbd
+              className="inline-flex items-center justify-center min-w-[24px] h-[24px] px-1.5 text-xs font-medium leading-none rounded border select-none"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-dim)',
+                boxShadow: '0 1px 0 var(--color-border)',
+              }}
+              aria-label="Phím tắt Enter"
+            >
+              ↵
+            </kbd>
+          </div>
+        )}
       </motion.div>
 
       {helperText && (

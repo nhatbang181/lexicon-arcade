@@ -1,0 +1,740 @@
+{
+ "at": "2026-11-25T19:48:24.181Z",
+ "base": "http://127.0.0.1:5262/#",
+ "runs": [
+  {
+   "vp": "390x844",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 298
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "390x844",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "390x844",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 298
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "390x844",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 283
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 291
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 283
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 291
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 338
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 338
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1280x800",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1280x800",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1280x800",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1280x800",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1366x768",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1366x768",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1366x768",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1366x768",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 299
+     }
+    ]
+   },
+   "violations": []
+  }
+ ],
+ "total": {
+  "CHAN": 0,
+  "NANG": 0,
+  "NHE": 0
+ },
+ "byCode": {}
+}
