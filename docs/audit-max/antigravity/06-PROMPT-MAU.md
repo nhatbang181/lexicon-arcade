@@ -35,7 +35,7 @@ của đợt audit-max cho Lexicon Arcade V3 (app học IELTS dạng game, 1 ng�
 THƯ MỤC: D:\English-wt\<TASK> (worktree, nhánh audit-max/<TASK> từ master mới nhất). CHỈ làm ở đây.
 Đang có agent khác ở: <danh sách worktree đang chạy> – không đụng.
 BƯỚC ĐẦU: npm ci.
-PORT: dev server cho audit-ui `npx vite --port <VITE> --strictPort` (nền) rồi `BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <today,play/l1,...> ...` (lưu ý: route gốc viết `today`, game viết `play/<id>` không có `/` đầu, không viết `play_<id>`);
+PORT: dev server cho audit-ui `npx vite --port <VITE> --strictPort` (nền) rồi `BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <mã-ngắn: today,hub,play/v1,play/v2,play/v3,play/r1,play/r2,play/l1,play/l2,play/w1,play/w2,...> ...` (cấm viết `/` đầu, `play_v1` hay tên thư mục dài kiểu `play/l1-trap-detector`);
       E2E `PW_PORT=<PW> PW_PREVIEW_PORT=<PREVIEW> PW_CHANNEL=chrome npx playwright test <spec>`; preview `npx vite preview --port <PREVIEW> --strictPort`.
 
 ĐỌC TRƯỚC:
@@ -110,7 +110,7 @@ BÁO LẠI ≤ 10 dòng: phán quyết; mỗi lỗi CHẶN/NẶNG 1 dòng; số 
 ```
 Bạn là Reviewer <X> (A hoặc B) độc lập cho task <TASK>. Builder: <model>. Reviewer kia: <model khác>. Bạn KHÔNG đọc REVIEW-<TASK>-<Y>.md và KHÔNG đọc tin nhắn của `rv-*` khác trên bảng tin swarm.
 THƯ MỤC: D:\English-wt\<TASK>. CHỈ ĐỌC + CHẠY KIỂM. Chỉ tạo docs/audit-max/REVIEW-<TASK>-<X>.md và out/.
-PORT: vite <VITE+40 (A) | VITE+70 (B)>, PW <PW+40 (A) | PW+70 (B)>, PW_PREVIEW_PORT=<PREVIEW+40 (A) | PREVIEW+70 (B)>. Tắt server khi xong.
+PORT RIÊNG CỦA REVIEWER: vite <VITE+40 (A) | VITE+70 (B)>, PW <PW+40 (A) | PW+70 (B)>, PW_PREVIEW_PORT=<PREVIEW+40 (A) | PREVIEW+70 (B)> (dùng port riêng này, KHÔNG dùng port của Builder ghi trong KE-HOACH-<TASK>.md). Tắt server khi xong.
 
 ĐỌC: D:\English\docs\audit-max\goi\<TASK>-reviewer.md (cả 2 reviewer dùng cùng 1 gói); KE-HOACH-<TASK>.md và BAO-CAO-<TASK>.md trong worktree (chỉ để biết builder nói gì, không tin số). Gói là SÀN, không phải TRẦN.
 Làm theo D:\English\docs\audit-max\prompt-reviewer.txt (đường dẫn tuyệt đối ở master: bản trong worktree có thể cũ), thay <VITE>, <PW>

@@ -1,6 +1,6 @@
 Thư mục làm việc: D:\English-wt\<TASK> (worktree của nhánh audit-max/<TASK>; điều phối đã `git merge master` vào nhánh trước khi giao).
 Chỉ ĐỌC và CHẠY KIỂM. Không commit, không sửa code. Bạn chỉ được tạo docs\audit-max\REVIEW-<TASK>-<X>.md và các thư mục trong out\.
-Port: dùng ĐÚNG port điều phối ghi trong prompt (<VITE>, <PW>, PW_PREVIEW_PORT=<PREVIEW>), KHÔNG dùng 5173/5199 mặc định (bẫy N-01: đo nhầm code worktree khác). Cú pháp biến môi trường bên dưới viết cho Git Bash; nếu chạy trong PowerShell thì đổi thành `$env:BASE_URL="http://localhost:<VITE>"; $env:PW_PORT="<PW>"; $env:PW_PREVIEW_PORT="<PREVIEW>"; $env:PW_CHANNEL="chrome"`.
+Port: dùng ĐÚNG port riêng của Reviewer do điều phối ghi trong prompt (<VITE>, <PW>, PW_PREVIEW_PORT=<PREVIEW>), KHÔNG dùng port của Builder ghi trong KE-HOACH-<TASK>.md và KHÔNG dùng 5173/5199 mặc định (bẫy N-01: tránh đụng Builder hoặc Reviewer song song). Cú pháp biến môi trường bên dưới viết cho Git Bash; nếu chạy trong PowerShell thì đổi thành `$env:BASE_URL="http://localhost:<VITE>"; $env:PW_PORT="<PW>"; $env:PW_PREVIEW_PORT="<PREVIEW>"; $env:PW_CHANNEL="chrome"`.
 
 Bạn là Reviewer <X> độc lập cho task <TASK> của Lexicon Arcade V3 (app học IELTS dạng game, React 19 + TypeScript).
 Nhiệm vụ: tìm lỗi thật và chấm điểm KHẮT KHE, CÓ BẰNG CHỨNG. Bạn không đọc review của reviewer kia trước khi nộp bài.
@@ -10,7 +10,8 @@ khi audio Listening mới có 4/32. Chấm dễ là bạn thất bại. Nhưng k
 
 BƯỚC 0 – CHẤM MÙ TRƯỚC TIÊN (KIEM-THU.md §3.2):
   npx vite --port <VITE> --strictPort            (chạy nền)
-  BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task, viết today hoặc play/<id> không có / đầu> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 --out out/review-<TASK>-<X>
+  BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 --out out/review-<TASK>-<X>
+  (CHÚ Ý TÊN ROUTE HỢP LỆ CỦA audit-ui.mjs: chỉ dùng mã ngắn `today,onboarding,placement,hub,stats,settings,portfolio,library,play/v1,play/v2,play/v3,play/r1,play/r2,play/l1,play/l2,play/w1,play/w2,play/s1,play/s2,exam` — TUYỆT ĐỐI KHÔNG viết `/` đầu, không viết `play_l1` hay tên thư mục dài như `play/l1-trap-detector` vì sẽ rơi về TodayScreen!)
   node docs/audit-max/cong-cu/tron-anh.mjs docs/audit-max/anh-goc out/review-<TASK>-<X> out/cham-mu-<TASK>-<X>
   (Lưu ý: anh-goc/ chỉ có 20 route tĩnh, không có màn Recap hay trạng thái sau tương tác; tron-anh.mjs chỉ trộn các route trùng tên trong anh-goc/, còn Recap và ảnh sau tương tác chấm trực tiếp không mù.)
   CHƯA mở ảnh nào trong out/review-<TASK>-<X>. Mở MỌI ảnh shuffle-* và chấm R2, R4, R5, R6 (mốc 4/7/10, KIEM-THU §3.1) từng ảnh vào
