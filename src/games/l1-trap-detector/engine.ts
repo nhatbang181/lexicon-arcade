@@ -10,7 +10,7 @@ import {
   type ListeningScoreResult,
 } from '../../core/scoring/listeningAnswer';
 import { scoreMCQ } from '../../core/scoring/readingAnswer';
-import { createNewCard, type SRSCard } from '../../core/srs/fsrsAdapter';
+import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { accuracyToBand } from '../../core/band/tables';
 import type { AttemptItem, BandSnapshotRecord } from '../../core/storage/db';
 import type { ProgressPayload, SessionSavePayload } from '../../core/storage/repos/attemptRepo';
@@ -43,14 +43,14 @@ export const PREDICTION_OPTIONS: readonly PredictionOption[] = [
 ] as const;
 
 export const LISTENING_TRAP_LABELS_VI: Record<ListeningTrap, string> = {
-  self_correction: 'Tự sửa lời (self-correction)',
+  self_correction: 'Tự sửa lời',
   changed_plan: 'Đổi kế hoạch / lịch trình',
-  distractor_number: 'Số nhiễu (distractor number)',
+  distractor_number: 'Số gây nhiễu',
   spelling_out: 'Đánh vần tên / mã',
-  double_letter: 'Chữ cái lặp (double letter)',
+  double_letter: 'Chữ cái lặp',
   negation_shift: 'Phủ định / đổi chiều',
   option_mentioned_rejected: 'Nhắc rồi loại bỏ',
-  synonym_paraphrase: 'Paraphrase đồng nghĩa',
+  synonym_paraphrase: 'Diễn đạt đồng nghĩa',
   plural_singular: 'Số nhiều / số ít (-s)',
   word_limit: 'Vượt giới hạn từ',
   homophone_minimal_pair: 'Từ đồng âm / dễ nhầm âm',
@@ -526,11 +526,14 @@ export function createL1Session(
  * - Chỉ giữ câu sai và nhóm chứa chúng (kèm khoảng audio primaryTrapClip ∪ evidence).
  * - Chế độ luyện, 0 XP, 0 bandEvidence, vào thẳng pha `listening` để nghe từng đoạn.
  */
+/** G4 (01-GAME.md): phiên ôn câu sai tối đa 5 câu, 0 XP, 0 FSRS. */
+export const L1_RETRY_MAX_QUESTIONS = 5;
+
 export function createL1RetrySession(
   previous: L1SessionState,
   nowMs = Date.now(),
 ): L1SessionState {
-  const wrongResults = previous.results.filter((r) => !r.correct);
+  const wrongResults = previous.results.filter((r) => !r.correct).slice(0, L1_RETRY_MAX_QUESTIONS);
   if (wrongResults.length === 0) {
     return createL1Session(previous.episode, {
       mode: 'training',
@@ -1510,7 +1513,8 @@ export function buildL1UserItems(
   state: L1SessionState,
   options: BuildL1SaveOptions = {},
 ): L1UserItemDraft[] {
-  if (state.episode.reserved === true || options.simulatedMode || options.audioMissing) {
+  // G4 / SR-22 / [INV-X1]: không tạo thẻ SRS cho phiên ôn câu sai (retry), bài thi dự phòng hoặc thiếu audio
+  if (state.isRetry || state.episode.reserved === true || options.simulatedMode || options.audioMissing) {
     return [];
   }
   const epSlug = stripEpisodePrefix(state.episode.id);
@@ -1631,45 +1635,10 @@ export function buildL1SessionSavePayload(
       : r.primaryTrap ?? undefined,
   }));
 
+  // SR-22 / B3 / G4: KHÔNG đẩy createNewCard() vào updatedCards của attemptRepo.saveSession (vì bulkPut sẽ
+  // ghi đè & xoá lịch FSRS cũ của thẻ đã học). Việc tạo thẻ mới (khi chưa tồn tại) và bảo toàn lịch ôn cũ
+  // do `userItemRepo.upsertWithCard` xử lý qua `buildL1UserItems(state)` (trả rỗng ở retry/reserved/audioMissing).
   const updatedCards: SRSCard[] = [];
-  const seenCardIds = new Set<string>();
-  const nowDate = new Date(endedAtMs);
-
-  // L1-TRAP-DETECTOR.md §8 & SR-22: Reserved exam episodes and missing-audio sessions MUST NOT create SRS cards
-  if (state.episode.reserved !== true && !noAudioOrSim) {
-    const epSlug = stripEpisodePrefix(state.episode.id);
-
-    for (const r of state.results) {
-      if (r.correct) continue;
-
-      if (r.errorCategory === 'spelling' || r.errorCategory === 'plural') {
-        const primaryWord = r.acceptedAnswers[0] ?? '';
-        if (primaryWord) {
-          const itemId = `vocab:${slugifyAnswer(primaryWord)}`;
-          const card = createNewCard(itemId, 'listen_spell', {
-            now: nowDate,
-            source: 'listening_trap',
-            unlocked: true,
-          });
-          if (!seenCardIds.has(card.id)) {
-            seenCardIds.add(card.id);
-            updatedCards.push(card);
-          }
-        }
-      } else if (r.errorCategory.startsWith('trap:')) {
-        const itemId = `ltrap:${epSlug}_${r.qid}`;
-        const card = createNewCard(itemId, 'ltrap_replay', {
-          now: nowDate,
-          source: 'listening_trap',
-          unlocked: true,
-        });
-        if (!seenCardIds.has(card.id)) {
-          seenCardIds.add(card.id);
-          updatedCards.push(card);
-        }
-      }
-    }
-  }
 
   const bandEvidence: Array<Omit<BandSnapshotRecord, 'id'>> = [];
   if (
@@ -1703,6 +1672,7 @@ export function buildL1SessionSavePayload(
       items,
     },
     updatedCards,
+    reviews: [],
     bandEvidence: bandEvidence.length > 0 ? bandEvidence : undefined,
   };
 }

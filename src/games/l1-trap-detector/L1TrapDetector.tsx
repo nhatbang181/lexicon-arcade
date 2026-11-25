@@ -462,7 +462,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     const endedAt = Date.now();
     const { state: recapState } = finishDebrief(session, endedAt);
     setSession(recapState);
-    playSfx('sessionDone', { examMode: session.mode === 'exam' });
+    // RecapScreen đã phát 'sessionDone' ở cuối nhịp đếm Balatro khi xpEarned > 0; chỉ phát khi 0 XP và không ở Exam
+    if (recapState.totalXp === 0 && recapState.mode !== 'exam') {
+      playSfx('sessionDone', { examMode: false });
+    }
 
     if (!savedOnceRef.current) {
       savedOnceRef.current = true;
@@ -480,13 +483,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           attemptIdRef.current = saved.attemptId;
         }
 
-        // B6 / PP-11: Producer ghi userItems + thẻ SRS cho các bẫy L1 kèm audioClip chính xác
-        const userItemDrafts = buildL1UserItems(recapState, saveOpts);
-        for (const draft of userItemDrafts) {
-          await userItemRepo.upsertWithCard(draft.item, draft.cardFace, {
-            now: new Date(endedAt),
-            cardSource: 'listening_trap',
-          });
+        // B6 / PP-11 / G4: Producer ghi userItems + thẻ SRS (bảo toàn lịch FSRS cũ; bỏ qua ở phiên Retry)
+        if (!recapState.isRetry) {
+          const userItemDrafts = buildL1UserItems(recapState, saveOpts);
+          for (const draft of userItemDrafts) {
+            await userItemRepo.upsertWithCard(draft.item, draft.cardFace, {
+              now: new Date(endedAt),
+              cardSource: 'listening_trap',
+            });
+          }
         }
 
         // L1-09: đánh dấu episode đã hoàn thành Exam để lần 2 không tính band nữa
@@ -660,7 +665,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               }}
             >
               <img
-                src={resolveAssetUrl('assets/icons/fluent/badges/band-70.webp')}
+                src={resolveAssetUrl('assets/icons/fluent/ui/goal.webp')}
                 alt=""
                 aria-hidden="true"
                 width={32}
@@ -697,10 +702,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           </div>
         </div>
 
-        {/* Hero LiveCard Sảnh Khởi Chạy L1 */}
+        {/* Hero LiveCard Sảnh Khởi Chạy L1 (tắt breathing trên khung chứa nút CTA để nút đứng yên khi bấm) */}
         <LiveCard
           skill={selectedMode === 'exam' ? 'exam' : 'listening'}
-          breathing={allowLobbyMotion}
+          breathing={false}
           tilt={allowLobbyMotion}
           examMode={examModeActive}
           className="p-4 sm:p-6 space-y-3.5 sm:space-y-4"
@@ -750,32 +755,34 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               </div>
 
               {!examModeActive && (
-                <div className="flex items-center gap-2.5 sm:gap-3">
-                  <Mascot state="co-vu" showBubble={false} size={72} examMode={false} />
-                  <div
-                    className="rounded-[var(--radius-md)] border px-3 py-2 text-xs sm:text-sm font-medium leading-snug"
-                    style={{
-                      backgroundColor: 'var(--color-surface-2)',
-                      borderColor: 'var(--color-border)',
-                      color: 'var(--color-text)',
-                    }}
-                  >
-                    Đọc trước, đoán loại đáp án — bắt trọn bẫy tự sửa lời và đổi kế hoạch!
-                  </div>
-                </div>
+                <Mascot
+                  state="co-vu"
+                  showBubble={true}
+                  size={72}
+                  examMode={false}
+                  say="Đọc trước, đoán loại từ — bắt trọn bẫy nghe!"
+                />
               )}
             </div>
 
-            <img
-              src={resolveAssetUrl('assets/illustrations/goals.svg')}
-              alt=""
-              aria-hidden="true"
-              width={180}
-              height={130}
-              loading="eager"
-              decoding="async"
-              className="hidden lg:block w-44 h-32 object-contain shrink-0"
-            />
+            <div
+              className="hidden lg:flex items-center justify-center p-2.5 rounded-[var(--radius-lg)] border shrink-0"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface-2))',
+                borderColor: 'var(--color-border)',
+              }}
+            >
+              <img
+                src={resolveAssetUrl('assets/illustrations/goals.svg')}
+                alt=""
+                aria-hidden="true"
+                width={170}
+                height={122}
+                loading="eager"
+                decoding="async"
+                className="w-40 h-28 object-contain"
+              />
+            </div>
           </div>
 
           {/* Bài nghe đang chọn + 1 nút Primary duy nhất (D6) */}
@@ -799,7 +806,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                     {featuredEpisode.accents.map((a) => a.toUpperCase()).join('/')}
                   </span>
                 </div>
-                <div className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--color-text)' }}>
+                <div className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
                   {featuredEpisode.title}
                 </div>
               </div>
@@ -901,7 +908,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   max={10}
                   value={selectedLevel}
                   onChange={(e) => setSelectedLevel(Number(e.target.value))}
-                  className="w-28 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[var(--color-surface-2)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)]"
+                  className="w-28 min-h-[44px] appearance-none bg-transparent cursor-pointer [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[color-mix(in_srgb,var(--color-text-dim)_45%,var(--color-surface))] [&::-webkit-slider-runnable-track]:border [&::-webkit-slider-runnable-track]:border-[var(--color-border-strong)] [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-[color-mix(in_srgb,var(--color-text-dim)_45%,var(--color-surface))] [&::-moz-range-track]:border [&::-moz-range-track]:border-[var(--color-border-strong)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--color-listening)] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[var(--color-listening)]"
                 />
                 <span
                   className="text-xs font-bold tabular-nums whitespace-nowrap"
@@ -1276,9 +1283,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     if (group.type === 'form_completion' && group.template) {
       const qById = new Map(group.questions.map((q) => [q.qid, q]));
       return (
-        <Card key={group.groupId} padding="md" className="space-y-4">
-          <div className="space-y-1">
-            <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+        <Card key={group.groupId} padding="sm" className="sm:p-5 space-y-2.5 sm:space-y-4">
+          <div className="space-y-0.5">
+            <div className="text-xs sm:text-sm font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
               {group.instructions}
             </div>
           </div>
@@ -1288,7 +1295,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             style={{ borderColor: 'var(--color-border)' }}
           >
             <div
-              className="px-4 py-2.5 border-b text-sm font-bold tracking-wide"
+              className="px-3 py-1.5 sm:px-4 sm:py-2.5 border-b text-xs sm:text-sm font-bold tracking-wide"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -1305,21 +1312,26 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 return (
                   <div
                     key={`${group.groupId}-row-${idx}`}
-                    className="px-4 py-3 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:items-center"
+                    data-testid={q ? `l1-question-row-${q.number}` : undefined}
+                    className={
+                      q
+                        ? 'px-2.5 py-2 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 sm:items-center'
+                        : 'px-2.5 py-1.5 sm:px-4 sm:py-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:grid sm:grid-cols-12 sm:gap-2'
+                    }
                     style={{
                       backgroundColor: isSignpost
                         ? 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface))'
                         : 'var(--color-surface)',
                     }}
                   >
-                    <div className="sm:col-span-4 text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                    <div className="sm:col-span-4 text-xs sm:text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
                       {row.label}
                     </div>
-                    <div className="sm:col-span-8 space-y-2">
+                    <div className="sm:col-span-8 min-w-0 space-y-1.5 sm:space-y-2">
                       {q ? (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <span
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-[var(--radius-sm)] text-xs font-bold tabular-nums shrink-0"
+                            className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-[var(--radius-sm)] text-xs font-bold tabular-nums shrink-0"
                             style={{
                               fontFamily: 'var(--font-mono)',
                               backgroundColor: 'var(--color-surface-2)',
@@ -1333,7 +1345,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                               {row.value}
                             </span>
                           )}
-                          <div className="flex-1 min-w-[160px]">
+                          <div className="flex-1 min-w-0">
                             <AnswerInput
                               value={session.answers[q.qid] ?? ''}
                               disabled={!isEditable}
@@ -1342,7 +1354,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                               aria-label={`Câu ${q.number}: ${row.label}`}
                               placeholder={
                                 session.phase === 'preview'
-                                  ? 'Đọc trước câu hỏi...'
+                                  ? 'Đọc trước...'
                                   : `Đáp án câu ${q.number}...`
                               }
                               onFocus={() =>
@@ -1355,7 +1367,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                             />
                           </div>
                           {row.suffix && (
-                            <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                            <span className="text-xs sm:text-sm shrink-0" style={{ color: 'var(--color-text-dim)' }}>
                               {row.suffix}
                             </span>
                           )}
@@ -1376,16 +1388,22 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                           )}
                         </div>
                       ) : (
-                        <span className="text-sm" style={{ color: 'var(--color-text)' }}>
+                        <span className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
                           {row.value} {row.suffix}
                         </span>
                       )}
 
-                      {/* Training Preview: Prediction chips */}
+                      {/* Training Preview: Prediction chips — 1 hàng cuộn ngang gọn trên mobile để Q1 & Q2 + chip đều nằm trên thanh đáy ở 375x667 (SR-42, B5) */}
                       {q && session.phase === 'preview' && session.config.allowPredictions && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
-                            Đoán loại từ:
+                        <div
+                          className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5"
+                          data-testid={`l1-pred-row-${q.number}`}
+                        >
+                          <span
+                            className="text-xs whitespace-nowrap shrink-0"
+                            style={{ color: 'var(--color-text-faint)' }}
+                          >
+                            Đoán:
                           </span>
                           {PREDICTION_OPTIONS.map((opt) => {
                             const selected = session.predictions[q.qid] === opt.id;
@@ -1401,7 +1419,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                   )
                                 }
                                 data-testid={`l1-pred-${q.number}-${opt.id}`}
-                                className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-full border text-xs font-medium cursor-pointer transition-colors"
+                                className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                                 style={{
                                   backgroundColor: selected
                                     ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
@@ -1665,7 +1683,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     const speakerMap = new Map(session.episode.speakers.map((s) => [s.id, s]));
 
     return (
-      <div className="max-w-6xl mx-auto px-4 py-5 space-y-5" data-testid="l1-debrief">
+      <div
+        className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-hidden"
+        data-testid="l1-debrief"
+      >
         {/* Debrief Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1712,7 +1733,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         </div>
 
         {/* Unlocked TrackPlayer + Interactive Waveform with green evidence & red trap regions */}
-        <Card padding="md" className="space-y-3">
+        <Card padding="md" className="space-y-3 min-w-0 overflow-hidden">
           <TrackPlayer
             status={trackState.status}
             currentTime={trackState.currentTime}
@@ -1752,9 +1773,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         </Card>
 
         {/* Main 2-column Debrief split: Questions on left, Highlighted Transcript on right */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
           {/* Left: Question cards + trap self-labeling */}
-          <div className="lg:col-span-7 space-y-3">
+          <div className="lg:col-span-7 min-w-0 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
@@ -2100,7 +2121,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           </div>
 
           {/* Right: Highlighted Transcript Panel */}
-          <Card padding="md" className="lg:col-span-5 space-y-3 lg:sticky lg:top-4">
+          <Card padding="md" className="lg:col-span-5 min-w-0 space-y-3 lg:sticky lg:top-4">
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
                 Transcript (Highlight Q{focusedResult?.number ?? 1})
@@ -2209,6 +2230,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     >
       {/* Controls Bar: trên mobile (< 768px) neo gọn ở đáy (vùng ngón cái, SR-42/B5) để câu hỏi Q1 luôn mở ngay trên top <= 80px; trên desktop giữ sticky top */}
       <header
+        data-testid="l1-mobile-controls"
         className="order-2 md:order-1 px-3 sm:px-4 py-2 md:py-3 border-t md:border-t-0 md:border-b sticky bottom-0 md:top-0 md:bottom-auto z-20"
         style={{
           backgroundColor: 'var(--color-surface)',

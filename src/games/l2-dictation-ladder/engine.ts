@@ -29,6 +29,8 @@ export const L2_PROMOTION_THRESHOLD_COUNT = 8;
 export const L2_PROMOTION_SCORE_THRESHOLD = 0.9;
 export const L2_SRS_CREATE_THRESHOLD = 0.7;
 export const L2_SPELLING_CARD_THRESHOLD = 2;
+/** G4 (01-GAME.md): phiên ôn câu sai tối đa 5 câu, 0 XP, 0 FSRS. */
+export const L2_RETRY_MAX_ITEMS = 5;
 
 export function getInitialSpeedTierIndex(level: number): number {
   const lvl = clampL2Level(level);
@@ -290,6 +292,10 @@ export interface L2SessionSummary {
   highScoreCount: number;
   totalXp: number;
   baseXpTotal: number;
+  /** XP nền riêng của các câu đạt ≥ 90% (khớp công thức Recap UX-04). */
+  correctBaseXpTotal: number;
+  /** XP riêng của các câu gần đúng 70–89% (tách vào bonusLabel). */
+  partialXpTotal: number;
   comboBonusXp: number;
   maxCombo: number;
   finalSpeedRate: L2SpeedRate;
@@ -932,6 +938,24 @@ export function startL2Session(
   };
 }
 
+export function createL2RetrySession(
+  previous: L2SessionState,
+  now = Date.now(),
+): L2SessionState {
+  const mistakeIds = new Set(
+    previous.results
+      .filter((r) => r.effectiveScore < L2_PROMOTION_SCORE_THRESHOLD)
+      .map((r) => r.itemId),
+  );
+  const retryItems = previous.items
+    .filter((it) => mistakeIds.has(it.id))
+    .slice(0, L2_RETRY_MAX_ITEMS);
+  return startL2Session(
+    createL2Session(retryItems, previous.level, now, { isRetry: true }),
+    now,
+  );
+}
+
 export function setL2SpeedTier(
   state: L2SessionState,
   tierIndex: number,
@@ -1165,12 +1189,29 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
   }
 
   const finalSpeedRate = L2_SPEED_TIERS[state.speedTierIndex] ?? 1;
+  // Tách XP nền câu đúng (>=90%) và câu gần đúng (70-89%) để phép tính Recap khớp 100% totalXp (UX-04)
+  let correctBaseXpTotal = 0;
+  let partialXpTotal = 0;
+  if (!state.isRetry && !state.examMode) {
+    for (const r of results) {
+      if (r.effectiveScore >= L2_PROMOTION_SCORE_THRESHOLD) {
+        correctBaseXpTotal += r.isPerfect
+          ? L2_BASE_CORRECT_XP
+          : Math.round(r.effectiveScore * L2_BASE_CORRECT_XP);
+      } else if (r.effectiveScore >= L2_SRS_CREATE_THRESHOLD) {
+        partialXpTotal += r.xpEarned;
+      }
+    }
+  }
   const bonusParts: string[] = [];
   if (state.comboBonusXp > 0) {
     bonusParts.push(`${state.comboBonusXp} XP thưởng chuỗi (max x${state.maxCombo})`);
   }
+  if (partialXpTotal > 0) {
+    bonusParts.push(`${partialXpTotal} XP gần đúng`);
+  }
   if (state.tierUpsCount > 0) {
-    bonusParts.push(`Lên ${state.tierUpsCount} tầng tốc độ (${finalSpeedRate}×)`);
+    bonusParts.push(`Lên ${state.tierUpsCount} tầng (${finalSpeedRate}×)`);
   }
   const bonusLabel = bonusParts.length > 0 ? bonusParts.join(' · ') : undefined;
 
@@ -1180,7 +1221,7 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
   } else if (state.maxCombo >= 3) {
     mascotSay = `Chuỗi x${state.maxCombo}, chép chuẩn ${perfectCount}/${completedCount} câu (${bandLabel}).`;
   } else if (averageScorePct < 50) {
-    mascotSay = `Đã lưu câu khó vào lịch ôn — nghe chậm 0.75× sẽ lên nhanh!`;
+    mascotSay = `Lưu câu khó để ôn — nghe 0.75× sẽ lên nhanh!`;
   } else {
     mascotSay = `Xong ${completedCount} câu (${bandLabel}), chính xác ${averageScorePct}%.`;
   }
@@ -1194,6 +1235,8 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
     highScoreCount,
     totalXp: state.totalXp,
     baseXpTotal: state.baseXpTotal,
+    correctBaseXpTotal,
+    partialXpTotal,
     comboBonusXp: state.comboBonusXp,
     maxCombo: state.maxCombo,
     finalSpeedRate,
@@ -1230,6 +1273,8 @@ export function buildL2UserItems(
   state: L2SessionState,
   existingCards: ReadonlyMap<string, SRSCard> = new Map(),
 ): L2UserItemDraft[] {
+  // G4: phiên ôn câu sai không tạo / không chấm lặp thẻ FSRS
+  if (state.isRetry) return [];
   const itemById = new Map<string, DictationItem>(state.items.map((it) => [it.id, it]));
   const out: L2UserItemDraft[] = [];
   const seen = new Set<string>();
@@ -1249,7 +1294,7 @@ export function buildL2UserItems(
       item: {
         id: item.id,
         kind: 'dict',
-        front: `Nghe và chép lại câu (Bậc ${item.level})`,
+        front: `Nghe và chép lại câu (${formatBandLabel(item.level)})`,
         back: accepted.join(' | '),
         noteVi: tips || 'Chú ý âm cuối, âm yếu và nối âm trong câu.',
         audioClip: {
@@ -1300,7 +1345,7 @@ export function buildL2SessionSavePayload(
   const updatedCardsMap = new Map<string, SRSCard>();
   const reviews: Array<Omit<ReviewRecord, 'id'>> = [];
   const attemptItems: AttemptItem[] = [];
-  const skipSrs = options.audioMissing === true;
+  const skipSrs = options.audioMissing === true || state.isRetry === true;
 
   for (const r of state.results) {
     attemptItems.push({

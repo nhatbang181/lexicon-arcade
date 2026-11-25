@@ -12,12 +12,14 @@ import {
   canPlaySlow,
   charLevenshtein,
   classifyDictationError,
+  createL2RetrySession,
   createL2Session,
   getMaxPlaysForLevel,
   gradeDictationSentence,
   L2_BASE_CORRECT_XP,
   L2_COMBO_MAX_MULTIPLIER,
   L2_PERFECT_BONUS_XP,
+  L2_RETRY_MAX_ITEMS,
   L2_SPEED_TIERS,
   computeL2ComboMultiplier,
   normalizeDictationText,
@@ -510,18 +512,31 @@ describe('L2 Dictation Ladder engine', () => {
       expect(payload.updatedCards?.some((c) => c.id === 'vocab:accommodation#listen_spell')).toBe(true);
     });
 
-    it('L2-12: phiên ôn câu sai (isRetry=true) thưởng 0 XP nhưng vẫn cập nhật thẻ SRS', () => {
-      const item = L2_FIXTURES[0];
-      let s = startL2Session(createL2Session([item], 1, 1000, { isRetry: true }), 1000);
-      s = setDictationInput(s, 'The library');
-      s = submitCurrentSentence(s, 2000);
-      expect(s.lastGraded?.xpEarned).toBe(0);
-      expect(s.totalXp).toBe(0);
-      s = advanceToNextSentence(s, 2500);
+    it('G4 / L2-12: createL2RetrySession cắt tối đa 5 câu sai, thưởng 0 XP và không tạo/cập nhật thẻ FSRS', () => {
+      const items = L2_FIXTURES.slice(0, 8);
+      let s = startL2Session(createL2Session(items, 1, 1000), 1000);
+      for (let i = 0; i < 8; i++) {
+        s = setDictationInput(s, '');
+        s = submitCurrentSentence(s, 2000 + i * 500);
+        s = advanceToNextSentence(s, 2200 + i * 500);
+      }
 
-      const payload = buildL2SessionSavePayload(s, new Map(), new Date(3000));
+      const retry = createL2RetrySession(s, 9000);
+      expect(retry.isRetry).toBe(true);
+      expect(retry.items.length).toBe(L2_RETRY_MAX_ITEMS);
+      expect(retry.items.length).toBe(5);
+
+      let r = setDictationInput(retry, 'The library');
+      r = submitCurrentSentence(r, 9500);
+      expect(r.lastGraded?.xpEarned).toBe(0);
+      expect(r.totalXp).toBe(0);
+      r = advanceToNextSentence(r, 9800);
+
+      expect(buildL2UserItems(r)).toEqual([]);
+      const payload = buildL2SessionSavePayload(r, new Map(), new Date(10_000));
       expect(payload.attempt.xp).toBe(0);
-      expect(payload.updatedCards?.length).toBe(1);
+      expect(payload.updatedCards).toEqual([]);
+      expect(payload.reviews).toEqual([]);
     });
 
     it('SR-22 & B6: audioMissing phát ra 0 thẻ/review; buildL2UserItems tạo dict:* kèm audioClip và buildL2ProgressPayload hoạt động', () => {
@@ -639,6 +654,40 @@ describe('L2 Dictation Ladder engine', () => {
       const payload = buildL2SessionSavePayload(s, new Map(), new Date(6000));
       expect(payload.attempt.mode).toBe('exam');
       expect(payload.attempt.xp).toBe(0);
+    });
+
+    it('UX-04 & J10: công thức Recap L2 khớp 100% totalXp (correctBase + comboBonus + partial) và mascotSay < 50% ≤ 12 từ', () => {
+      const items = L2_FIXTURES.slice(0, 4);
+      let s = startL2Session(createL2Session(items, 2, 1000), 1000);
+      // 2 câu đúng liên tiếp (15 + 18 = 33 XP: base 30 + comboBonus 3)
+      s = setDictationInput(s, items[0].text);
+      s = submitCurrentSentence(s, 2000);
+      s = advanceToNextSentence(s, 2200);
+      s = setDictationInput(s, items[1].text);
+      s = submitCurrentSentence(s, 3000);
+      s = advanceToNextSentence(s, 3200);
+      // 1 câu gần đúng (~80%)
+      const words = items[2].text.replace(/[.,!?]/g, '').split(/\s+/);
+      s = setDictationInput(s, words.slice(0, Math.round(words.length * 0.8)).join(' '));
+      s = submitCurrentSentence(s, 4000);
+      s = advanceToNextSentence(s, 4200);
+      // 1 câu sai
+      s = setDictationInput(s, '');
+      s = submitCurrentSentence(s, 5000);
+      s = advanceToNextSentence(s, 5200);
+
+      const summary = summarizeL2Session(s);
+      expect(summary.correctBaseXpTotal + summary.comboBonusXp + summary.partialXpTotal).toBe(
+        summary.totalXp,
+      );
+
+      // Kiểm tra nhánh < 50% có mascotSay <= 12 từ
+      let low = startL2Session(createL2Session([items[0]], 2, 1000), 1000);
+      low = setDictationInput(low, '');
+      low = submitCurrentSentence(low, 2000);
+      low = advanceToNextSentence(low, 2200);
+      const lowSummary = summarizeL2Session(low);
+      expect(lowSummary.mascotSay.trim().split(/\s+/).length).toBeLessThanOrEqual(12);
     });
   });
 });

@@ -414,7 +414,7 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     expect(getActiveSignpostQid(exam, 38)).toBeNull();
   });
 
-  it('buildL1SessionSavePayload includes bandEvidence ONLY in Exam mode and creates SRS cards for spelling/plural/traps', () => {
+  it('buildL1SessionSavePayload includes bandEvidence ONLY in Exam mode and defers FSRS card creation to buildL1UserItems (SR-22/B3)', () => {
     // Training session with spelling, plural, and trap misses
     let training = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state;
     training = setAnswer(training, 'fp1_q01', 'Bramwel'); // spelling -> vocab:bramwell#listen_spell
@@ -425,10 +425,12 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     const trainPayload = buildL1SessionSavePayload(training, 500_000);
     expect(trainPayload.attempt.gameId).toBe('l1');
     expect(trainPayload.bandEvidence).toBeUndefined();
-    const cardIds = (trainPayload.updatedCards ?? []).map((c) => c.id);
-    expect(cardIds).toContain('vocab:bramwell#listen_spell');
-    expect(cardIds).toContain('vocab:towels#listen_spell');
-    expect(cardIds).toContain('ltrap:fixture_p1_sports_centre_fp1_q02#ltrap_replay');
+    // Không đẩy createNewCard() vào bulkPut (bảo toàn lịch FSRS đã có); mọi thẻ mới đi qua buildL1UserItems + upsertWithCard
+    expect(trainPayload.updatedCards).toEqual([]);
+    const userItemCardIds = buildL1UserItems(training).map((d) => `${d.item.id}#${d.cardFace}`);
+    expect(userItemCardIds).toContain('vocab:bramwell#listen_spell');
+    expect(userItemCardIds).toContain('vocab:towels#listen_spell');
+    expect(userItemCardIds).toContain('ltrap:fixture_p1_sports_centre_fp1_q02#ltrap_replay');
 
     // Exam session emits bandEvidence
     let exam = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'exam' })).state;
@@ -438,6 +440,31 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     expect(examPayload.bandEvidence).toHaveLength(1);
     expect(examPayload.bandEvidence?.[0].skill).toBe('L');
     expect(examPayload.bandEvidence?.[0].mode).toBe('exam');
+  });
+
+  it('G4 / SR-22: createL1RetrySession chỉ lấy tối đa 5 câu sai, 0 XP và không chạm FSRS', () => {
+    // Để trống toàn bộ 10 câu -> 10 câu sai, Retry phải cắt còn tối đa 5 câu
+    let s = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state;
+    s = setAnswer(s, 'fp1_q01', 'Bramwel');
+    s = setAnswer(s, 'fp1_q02', '84');
+    s = submitAndGrade(s).state;
+    expect(s.results.filter((r) => !r.correct).length).toBe(10);
+
+    const retry = createL1RetrySession(s);
+    expect(retry).not.toBeNull();
+    expect(retry!.isRetry).toBe(true);
+    expect(retry!.totalQuestions).toBe(5);
+
+    let retryActive = startListeningPhase(retry!).state;
+    retryActive = setAnswer(retryActive, 'fp1_q01', 'Bramwell');
+    retryActive = setAnswer(retryActive, 'fp1_q02', '84');
+    const retryGraded = submitAndGrade(retryActive).state;
+    expect(retryGraded.totalXp).toBe(0);
+    expect(buildL1UserItems(retryGraded)).toEqual([]);
+    const retryPayload = buildL1SessionSavePayload(retryGraded, 800_000);
+    expect(retryPayload.attempt.xp).toBe(0);
+    expect(retryPayload.updatedCards).toEqual([]);
+    expect(retryPayload.reviews).toEqual([]);
   });
 
   it('never creates SRS cards for reserved exam episodes ([INV-X1])', () => {

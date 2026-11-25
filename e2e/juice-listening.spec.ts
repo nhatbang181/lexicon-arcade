@@ -16,6 +16,7 @@ import path from 'node:path';
 
 const MODULE_SFX = '/src/core/audio/sfx.ts';
 const MODULE_FX_CANVAS = '/src/design/fx/fxCanvas.ts';
+const MODULE_FX_TIER = '/src/design/fx/fxTier.ts';
 
 interface SpyLog {
   sfx: Array<{ name: string; rate?: number; examMode?: boolean }>;
@@ -92,13 +93,19 @@ async function installRuntimeSpies(page: Page): Promise<void> {
 }
 
 async function resetSpy(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as { __juiceSpy?: SpyLog };
-    if (w.__juiceSpy) {
-      w.__juiceSpy.sfx = [];
-      w.__juiceSpy.vibrates = 0;
-    }
-  });
+  await page.evaluate(
+    async ({ fxTierPath }) => {
+      const w = window as unknown as { __juiceSpy?: SpyLog };
+      if (w.__juiceSpy) {
+        w.__juiceSpy.sfx = [];
+        w.__juiceSpy.vibrates = 0;
+      }
+      // Đặt lại bộ đếm FPS test giữa các bước để tránh nhiễu CPU headless hạ bậc FX xuống 'low' (không ảnh hưởng Exam/Reduced)
+      const { resetFxTierForTest } = await import(/* @vite-ignore */ fxTierPath);
+      resetFxTierForTest('full');
+    },
+    { fxTierPath: MODULE_FX_TIER },
+  );
 }
 
 async function readTelemetry(page: Page) {
@@ -287,10 +294,11 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     await resetSpy(page);
     await page.getByTestId('l2-answer-input').fill(baseItem.text);
     await page.getByTestId('l2-submit-btn').click();
-    await page.waitForTimeout(160);
+    await expect
+      .poll(async () => (await readTelemetry(page)).activeParticles, { timeout: 600, intervals: [40, 80, 120] })
+      .toBeGreaterThan(0);
     const tC1 = await readTelemetry(page);
     expect(tC1.sfx.map((s) => s.name)).toContain('correct');
-    expect(tC1.activeParticles).toBeGreaterThan(0);
     expect(tC1.popTexts.some((t) => t.includes('XP'))).toBe(true);
     expect(tC1.vibrates).toBeGreaterThanOrEqual(1);
     await expect(page.getByTestId('l2-tier-streak')).toContainText('1/3');
@@ -307,7 +315,9 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     await page.getByTestId('l2-answer-input').fill(baseItem.text);
     await page.getByTestId('l2-submit-btn').click();
     await expect(page.getByTestId('l2-tier-up-banner')).toBeVisible();
-    await page.waitForTimeout(260);
+    await expect
+      .poll(async () => (await readTelemetry(page)).sfx.map((s) => s.name), { timeout: 800, intervals: [50, 100] })
+      .toContain('levelUp');
     const tTierUp = await readTelemetry(page);
     const tierSfx = tTierUp.sfx.map((s) => s.name);
     expect(tierSfx).toContain('correct');
@@ -316,17 +326,18 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     expect(tTierUp.popTexts.some((t) => t.includes('LÊN TẦNG'))).toBe(true);
     await page.getByTestId('l2-next-btn').click();
 
-    // Đợi hạt tan hết trước khi test câu sai
+    // Đợi hạt tan hết trước khi test câu gần đúng
     await page.waitForTimeout(1300);
 
     // Câu 4: GẦN ĐÚNG (70–89%) -> ≥ 3 kênh: highlight SFX + hạt spark nhẹ + diff view nhấp nháy từ sai
     await resetSpy(page);
     await page.getByTestId('l2-answer-input').fill(partialText);
     await page.getByTestId('l2-submit-btn').click();
-    await page.waitForTimeout(120);
+    await expect
+      .poll(async () => (await readTelemetry(page)).activeParticles, { timeout: 600, intervals: [40, 80, 120] })
+      .toBeGreaterThan(0);
     const tPartial = await readTelemetry(page);
     expect(tPartial.sfx.map((s) => s.name)).toContain('highlight');
-    expect(tPartial.activeParticles).toBeGreaterThan(0);
     await expect(page.getByTestId('l2-diff-view')).toBeVisible();
     await page.getByTestId('l2-next-btn').click();
 
@@ -379,14 +390,14 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
       await expect(page.getByTestId('l2-play-btn')).toBeVisible();
 
       const metricsL2 = await page.evaluate(() => {
-        const hud = document.querySelector('[data-testid="l2-hud"]');
+        const playCard = document.querySelector('[data-testid="l2-play-card"]');
         const playBtn = document.querySelector('[data-testid="l2-play-btn"]');
         const input = document.querySelector('[data-testid="l2-answer-input"]');
         const submitBtn = document.querySelector('[data-testid="l2-submit-btn"]');
         const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
-          hudTop: hud ? hud.getBoundingClientRect().top : 999,
+          playCardTop: playCard ? playCard.getBoundingClientRect().top : 999,
           playBtnBottom: playBtn ? playBtn.getBoundingClientRect().bottom : 999,
           inputBottom: input ? input.getBoundingClientRect().bottom : 999,
           submitBtnBottom: submitBtn ? submitBtn.getBoundingClientRect().bottom : 999,
@@ -394,13 +405,13 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
         };
       });
       expect(metricsL2.overflow, `L2 playing overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
-      expect(metricsL2.hudTop, `L2 HUD top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
+      expect(metricsL2.playCardTop, `L2 play card top <= 80px @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
       expect(metricsL2.playBtnBottom, `L2 play button in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
       expect(metricsL2.inputBottom, `L2 input in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
       expect(metricsL2.submitBtnBottom, `L2 submit button in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
       expect(metricsL2.lexi, `0 Lexi in L2 question area`).toBe(0);
 
-      // L1 Launch Lobby + Preview & Listening trên iPhone (SR-42: nhóm câu hỏi đầu top <= 80px, Q1 & Q2 trong màn đầu)
+      // L1 Launch Lobby + Preview & Listening trên iPhone (SR-42: nhóm câu hỏi đầu top <= 80px, Q1 & Q2 trọn vẹn trên thanh điều khiển đáy)
       await page.goto('/#/play/l1', { waitUntil: 'networkidle' });
       await expect(page.getByTestId('l1-start-lep:p1_001')).toBeVisible({ timeout: 15_000 });
       const overflowL1Picker = await page.evaluate(
@@ -414,42 +425,57 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
         const firstGroup = document.querySelector('[data-testid="l1-first-question-group"]');
         const q1 = document.querySelector('[data-testid="l1-input-1"]');
         const q2 = document.querySelector('[data-testid="l1-input-2"]');
+        const controls = document.querySelector('[data-testid="l1-mobile-controls"]');
         const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           firstGroupTop: firstGroup ? firstGroup.getBoundingClientRect().top : 999,
           q1Bottom: q1 ? q1.getBoundingClientRect().bottom : 999,
-          q2Top: q2 ? q2.getBoundingClientRect().top : 999,
+          q2Bottom: q2 ? q2.getBoundingClientRect().bottom : 999,
+          controlsTop: controls ? controls.getBoundingClientRect().top : window.innerHeight,
           lexi,
         };
       });
       expect(metricsL1Preview.overflow, `L1 preview overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
       expect(metricsL1Preview.firstGroupTop, `L1 preview first group top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
-      expect(metricsL1Preview.q1Bottom, `L1 preview Q1 in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
-      expect(metricsL1Preview.q2Top, `L1 preview Q2 starts in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL1Preview.q1Bottom, `L1 preview Q1 above bottom bar @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(metricsL1Preview.controlsTop);
+      expect(metricsL1Preview.q2Bottom, `L1 preview Q2 fully above bottom bar @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(metricsL1Preview.controlsTop);
       expect(metricsL1Preview.lexi, `0 Lexi in L1 preview area`).toBe(0);
 
-      // Bắt đầu pha Listening: kiểm tra firstGroupTop vẫn <= 80px và thanh audio đáy gọn
+      // Bắt đầu pha Listening: kiểm tra firstGroupTop vẫn <= 80px và Q1+Q2 nằm trên thanh audio đáy
       await page.getByTestId('l1-start-listening-btn').click();
       await expect(page.getByTestId('l1-mobile-audio-bar')).toBeVisible({ timeout: 10_000 });
       const metricsL1Listen = await page.evaluate(() => {
         const firstGroup = document.querySelector('[data-testid="l1-first-question-group"]');
         const q1 = document.querySelector('[data-testid="l1-input-1"]');
         const q2 = document.querySelector('[data-testid="l1-input-2"]');
+        const audioBar = document.querySelector('[data-testid="l1-mobile-audio-bar"]');
         const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           firstGroupTop: firstGroup ? firstGroup.getBoundingClientRect().top : 999,
           q1Bottom: q1 ? q1.getBoundingClientRect().bottom : 999,
-          q2Top: q2 ? q2.getBoundingClientRect().top : 999,
+          q2Bottom: q2 ? q2.getBoundingClientRect().bottom : 999,
+          audioBarTop: audioBar ? audioBar.getBoundingClientRect().top : window.innerHeight,
           lexi,
         };
       });
       expect(metricsL1Listen.overflow, `L1 listening overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
       expect(metricsL1Listen.firstGroupTop, `L1 listening first group top @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
-      expect(metricsL1Listen.q1Bottom, `L1 listening Q1 in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
-      expect(metricsL1Listen.q2Top, `L1 listening Q2 starts in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
+      expect(metricsL1Listen.q1Bottom, `L1 listening Q1 above audio bar @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(metricsL1Listen.audioBarTop);
+      expect(metricsL1Listen.q2Bottom, `L1 listening Q2 fully above audio bar @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(metricsL1Listen.audioBarTop);
       expect(metricsL1Listen.lexi, `0 Lexi in L1 listening area`).toBe(0);
+
+      // Kiểm tra Debrief trên 390x844 đạt 0 tràn ngang (D5)
+      if (vp.width === 390) {
+        await page.getByTestId('l1-submit-btn').click();
+        await page.getByRole('button', { name: 'Chấm bài ngay' }).click();
+        await expect(page.getByTestId('l1-debrief')).toBeVisible({ timeout: 10_000 });
+        const overflowDebrief = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflowDebrief, 'L1 debrief 0px horizontal overflow @ 390x844').toBeLessThanOrEqual(0);
+      }
     }
 
     expect(consoleErrors).toEqual([]);
