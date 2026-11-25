@@ -11,7 +11,7 @@ import {
   RotateCcw,
   Star,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import type { WritingTask1Prompt, WritingTask2Prompt } from '../../core/content/schemas';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import { isSprintResult } from '../../core/grading';
@@ -1650,12 +1650,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
   return (
     <div
-      className="max-w-4xl mx-auto px-3 pt-1 pb-4 sm:px-6 sm:py-3 space-y-1.5 sm:space-y-3 overflow-x-clip"
+      className="max-w-4xl mx-auto px-3 pt-0 pb-4 sm:px-6 sm:py-3 space-y-0.5 sm:space-y-3 overflow-x-clip"
       data-testid="w2-writing-sprints"
     >
-      {/* Thanh HUD thu gọn ≤ 24 px trên mobile để thẻ câu hỏi bắt đầu top ≤ 80 px (SR-42 / B5) */}
-      <div ref={hudRef} className="space-y-1" data-testid="w2-hud">
-        <div className="flex items-center justify-between gap-2 h-5 sm:h-11">
+      {/* Thanh HUD thu gọn ≤ 22 px trên mobile để thẻ câu hỏi bắt đầu top ≤ 80 px (SR-42 / B5) */}
+      <div ref={hudRef} className="space-y-0.5 sm:space-y-1" data-testid="w2-hud">
+        <div className="flex items-center justify-between gap-2 h-4 sm:h-11 leading-none">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <Button
               variant="ghost"
@@ -1769,7 +1769,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
         {/* Thanh tiến độ thời gian mỏng (scaleX transform-only) */}
         <div
-          className="w-full h-1 rounded-full overflow-hidden"
+          className="w-full h-0.5 sm:h-1 rounded-full overflow-hidden"
           style={{ backgroundColor: 'var(--color-surface-2)' }}
           role="progressbar"
           aria-valuenow={remainingSec}
@@ -1789,40 +1789,38 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
       {/* Thẻ câu hỏi chính (top <= 80px trên iPhone 375×667 & 390×844) */}
       <div ref={questionCardRef} data-testid="w2-question-card">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`${sprintType}-${roundIdx}`}
-            variants={fx.allowE1Slide ? questionSlideVariants : undefined}
-            initial={fx.allowE1Slide ? 'initial' : { opacity: 0 }}
-            animate={
-              roundOutcomeTone === 'correct' && fx.allowE1Slide
-                ? { opacity: 1, x: 0, scale: [1, 1.03, 1] }
-                : fx.allowE1Slide
-                  ? 'animate'
-                  : { opacity: 1 }
-            }
-            exit={fx.allowE1Slide ? 'exit' : { opacity: 0 }}
-            transition={{ duration: dur.fast, ease: ease.out }}
-            className="space-y-2.5 sm:space-y-4"
-          >
-            {/* ================= 1. TỔNG QUAN BIỂU ĐỒ (OVERVIEW SPRINT) ================= */}
-            {sprintType === 'overview' && (
-              <>
-                {task1Loading || !activeTask1 ? (
-                  <Skeleton className="h-56 w-full" />
-                ) : (
-                  <Card
-                    padding="sm"
-                    className="space-y-2.5 sm:p-5"
-                    style={{
-                      borderColor:
-                        roundOutcomeTone === 'wrong'
-                          ? 'var(--color-wrong)'
-                          : roundOutcomeTone === 'correct'
-                            ? 'var(--color-correct)'
-                            : 'var(--color-border)',
-                    }}
-                  >
+        <motion.div
+          key={`${sprintType}-${roundIdx}`}
+          variants={fx.allowE1Slide ? questionSlideVariants : undefined}
+          initial={fx.allowE1Slide ? 'initial' : { opacity: 0 }}
+          animate={
+            roundOutcomeTone === 'correct' && fx.allowE1Slide
+              ? { opacity: 1, x: 0, scale: [1, 1.03, 1] }
+              : fx.allowE1Slide
+                ? 'animate'
+                : { opacity: 1 }
+          }
+          transition={{ duration: dur.fast, ease: ease.out }}
+          className="space-y-2.5 sm:space-y-4"
+        >
+          {/* ================= 1. TỔNG QUAN BIỂU ĐỒ (OVERVIEW SPRINT) ================= */}
+          {sprintType === 'overview' && (
+            <>
+              {task1Loading || !activeTask1 ? (
+                <Skeleton className="h-56 w-full" />
+              ) : (
+                <div
+                  className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor:
+                      roundOutcomeTone === 'wrong'
+                        ? 'var(--color-wrong)'
+                        : roundOutcomeTone === 'correct'
+                          ? 'var(--color-correct)'
+                          : 'var(--color-border)',
+                  }}
+                >
                     <p
                       className="text-sm sm:text-base leading-snug font-semibold"
                       style={{ color: 'var(--color-text)' }}
@@ -2089,17 +2087,17 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         </div>
                       )}
                     </div>
-                  </Card>
+                  </div>
                 )}
               </>
             )}
 
             {/* ================= 2. LẬP DÀN Ý NHANH (IDEA SPRINT) ================= */}
             {sprintType === 'idea' && currentIdeaPrompt && (
-              <Card
-                padding="sm"
-                className="space-y-3 sm:p-5"
+              <div
+                className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-3"
                 style={{
+                  backgroundColor: 'var(--color-surface)',
                   borderColor:
                     roundOutcomeTone === 'wrong'
                       ? 'var(--color-wrong)'
@@ -2375,15 +2373,15 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     )}
                   </div>
                 )}
-              </Card>
+              </div>
             )}
 
             {/* ================= 3. CÂU LUẬN ĐIỂM 60S (THESIS SPRINT) ================= */}
             {sprintType === 'thesis' && currentThesisPrompt && (
-              <Card
-                padding="sm"
-                className="space-y-3 sm:p-5"
+              <div
+                className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-3"
                 style={{
+                  backgroundColor: 'var(--color-surface)',
                   borderColor:
                     roundOutcomeTone === 'wrong'
                       ? 'var(--color-wrong)'
@@ -2524,15 +2522,15 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     </div>
                   )
                 )}
-              </Card>
+              </div>
             )}
 
             {/* ================= 4. SỬA CỤM SÁO RỖNG (CLICHÉ SURGERY) ================= */}
             {sprintType === 'cliche' && currentClicheDrill && (
-              <Card
-                padding="sm"
-                className="space-y-3 sm:p-5"
+              <div
+                className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-3"
                 style={{
+                  backgroundColor: 'var(--color-surface)',
                   borderColor:
                     roundOutcomeTone === 'wrong'
                       ? 'var(--color-wrong)'
@@ -2668,15 +2666,15 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     </div>
                   </div>
                 )}
-              </Card>
+              </div>
             )}
 
             {/* ================= 5. NÂNG CẤP CÂU BAND 8 (HEDGING & COHESION) ================= */}
             {sprintType === 'upgrade' && currentUpgradeDrill && (
-              <Card
-                padding="sm"
-                className="space-y-3 sm:p-5"
+              <div
+                className="rounded-[var(--radius-lg)] border p-3.5 sm:p-5 space-y-3"
                 style={{
+                  backgroundColor: 'var(--color-surface)',
                   borderColor:
                     roundOutcomeTone === 'wrong'
                       ? 'var(--color-wrong)'
@@ -2808,10 +2806,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     </div>
                   </div>
                 )}
-              </Card>
+              </div>
             )}
           </motion.div>
-        </AnimatePresence>
       </div>
 
       {toastMsg && (

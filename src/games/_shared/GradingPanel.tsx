@@ -345,7 +345,9 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
                   className="rounded-[var(--radius-sm)] border p-3 space-y-1"
                   style={{
                     backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-border)',
+                    borderTopColor: 'var(--color-border)',
+                    borderRightColor: 'var(--color-border)',
+                    borderBottomColor: 'var(--color-border)',
                     borderLeftWidth: '3px',
                     borderLeftColor: 'var(--color-correct)',
                   }}
@@ -365,7 +367,9 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
                   className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
                   style={{
                     backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-border)',
+                    borderTopColor: 'var(--color-border)',
+                    borderRightColor: 'var(--color-border)',
+                    borderBottomColor: 'var(--color-border)',
                     borderLeftWidth: '3px',
                     borderLeftColor:
                       iss.severity === 'high' ? 'var(--color-wrong)' : 'var(--color-partial)',
@@ -891,10 +895,13 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: dur.base, ease: ease.out }}
           >
-            <Card
-              padding="md"
-              className="space-y-4"
+            <div
+              className="rounded-[var(--radius-lg)] border p-5 space-y-4"
               style={{
+                backgroundColor: 'var(--color-surface)',
+                borderTopColor: 'var(--color-border)',
+                borderRightColor: 'var(--color-border)',
+                borderBottomColor: 'var(--color-border)',
                 borderLeftWidth: '4px',
                 borderLeftColor: 'var(--color-wrong)',
               }}
@@ -956,7 +963,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                   {copiedRepair ? '✓ Đã sao chép lời nhắc sửa' : 'Sao chép lời nhắc gửi lại Claude'}
                 </Button>
               </div>
-            </Card>
+            </div>
           </motion.div>
         )}
 
@@ -1128,7 +1135,9 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                         className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border p-3 text-xs leading-relaxed"
                         style={{
                           backgroundColor: 'var(--color-surface-2)',
-                          borderColor: 'var(--color-border)',
+                          borderTopColor: 'var(--color-border)',
+                          borderRightColor: 'var(--color-border)',
+                          borderBottomColor: 'var(--color-border)',
                           borderLeftWidth: '3px',
                           borderLeftColor: color,
                           color: 'var(--color-text)',

@@ -408,7 +408,9 @@ const Band8ModelViewer: React.FC<{
                   className="w-full min-h-[44px] text-left p-2.5 rounded-[var(--radius-sm)] border text-xs space-y-1 cursor-pointer"
                   style={{
                     backgroundColor: isSelected ? 'var(--color-surface-2)' : 'var(--color-surface)',
-                    borderColor: isSelected ? color : 'var(--color-border)',
+                    borderTopColor: isSelected ? color : 'var(--color-border)',
+                    borderRightColor: isSelected ? color : 'var(--color-border)',
+                    borderBottomColor: isSelected ? color : 'var(--color-border)',
                     borderLeftWidth: '3px',
                     borderLeftColor: color,
                   }}
@@ -547,6 +549,12 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
   }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = window.setTimeout(() => setToastMsg(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [toastMsg]);
 
   // Load initial data + recoverable draft + practiced collocations + baseline band
   useEffect(() => {
@@ -2238,7 +2246,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
         </Sheet>
 
         {toastMsg && (
-          <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
+          <div className="fixed top-16 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
             <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
           </div>
         )}
@@ -2388,6 +2396,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             {miniGoals.goals.map((g) => (
               <div
                 key={g.id}
+                data-testid={`w1-live-goal-${g.id}`}
                 className="rounded-[var(--radius-sm)] border px-3 py-2 flex items-center justify-between gap-2 text-xs"
                 style={{
                   backgroundColor: g.achieved
@@ -2536,7 +2545,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   spellCheck={false}
                   autoCorrect="off"
                   autoCapitalize="off"
-                  rows={14}
+                  rows={12}
                   data-testid="w1-essay-textarea"
                   aria-label="Khung viết bài luận Task 2"
                   placeholder="Bắt đầu viết bài luận Task 2 tại đây (tối thiểu 250 từ)..."
@@ -2548,52 +2557,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     fontFamily: 'var(--font-ui)',
                   }}
                 />
-
-                <div
-                  className="sticky bottom-0 z-10 rounded-[var(--radius-md)] border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-                  style={{
-                    backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-border)',
-                    paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))',
-                  }}
-                >
-                  <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
-                    {lastSavedTime ? `Đã lưu nháp lúc ${lastSavedTime}` : 'Tự động lưu nháp khi gõ'}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!isExam && (
-                      <>
-                        <Button variant="ghost" size="sm" onClick={() => setShowPlan((v) => !v)}>
-                          {showPlan ? 'Ẩn dàn ý' : 'Khung dàn ý'}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<Lightbulb className="w-4 h-4" />}
-                          onClick={() => setShowHelperBank((v) => !v)}
-                        >
-                          {showHelperBank ? 'Ẩn ngân hàng ý' : 'Ngân hàng ý'}
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      variant="primary"
-                      skill={isExam ? 'exam' : 'writing'}
-                      disabled={!wordEval.canGrade}
-                      onClick={() => void handleSubmitEssay()}
-                      data-testid="w1-submit-essay-btn"
-                    >
-                      {isRevising
-                        ? `Nộp bản sửa v${lifecycle.revisionNumber + 1}`
-                        : 'Nộp bài & Chấm'}
-                    </Button>
-                  </div>
-                </div>
-                {!wordEval.canGrade && (
-                  <p className="text-xs text-right" style={{ color: 'var(--color-text-dim)' }}>
-                    Cần ít nhất {wordEval.minGradingWords} từ để nộp và tạo gói chấm.
-                  </p>
-                )}
               </div>
             )}
           </div>
@@ -2610,7 +2573,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     spellCheck={false}
                     autoCorrect="off"
                     autoCapitalize="off"
-                    rows={13}
+                    rows={12}
                     data-testid="w1-essay-textarea"
                     aria-label="Khung viết báo cáo biểu đồ Task 1"
                     placeholder="Bắt đầu viết báo cáo Task 1 tại đây (Mở bài → Tổng quan → Thân bài 1 & 2, tối thiểu 150 từ)..."
@@ -2622,41 +2585,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
                       fontFamily: 'var(--font-ui)',
                     }}
                   />
-                  <div
-                    className="sticky bottom-0 z-10 rounded-[var(--radius-md)] border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-                    style={{
-                      backgroundColor: 'var(--color-surface)',
-                      borderColor: 'var(--color-border)',
-                      paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))',
-                    }}
-                  >
-                    <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
-                      {lastSavedTime ? `Đã lưu nháp lúc ${lastSavedTime}` : 'Tự động lưu nháp khi gõ'}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!isExam && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<Lightbulb className="w-4 h-4" />}
-                          onClick={() => setShowHelperBank((v) => !v)}
-                        >
-                          {showHelperBank ? 'Ẩn điểm chính' : 'Điểm chính cần nêu'}
-                        </Button>
-                      )}
-                      <Button
-                        variant="primary"
-                        skill={isExam ? 'exam' : 'writing'}
-                        disabled={!wordEval.canGrade}
-                        onClick={() => void handleSubmitEssay()}
-                        data-testid="w1-submit-essay-btn"
-                      >
-                        {isRevising
-                          ? `Nộp bản sửa v${lifecycle.revisionNumber + 1}`
-                          : 'Nộp bài & Chấm'}
-                      </Button>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -2839,6 +2767,58 @@ export const W1EssayLab: React.FC<GameProps> = ({
           )}
         </div>
 
+        {/* Thanh hành động bám đáy toàn màn viết bài (SR-42: luôn thấy nút nộp trên iPhone 375×667) */}
+        <div
+          className="sticky bottom-0 z-10 rounded-[var(--radius-md)] border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm"
+          style={{
+            backgroundColor: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+            paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))',
+          }}
+        >
+          <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
+            {lastSavedTime
+              ? `Đã lưu nháp lúc ${lastSavedTime}`
+              : !wordEval.canGrade
+                ? `Cần tối thiểu ${wordEval.minGradingWords} từ để nộp`
+                : 'Tự động lưu nháp khi gõ'}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isExam && taskType === 'task2' && (
+              <Button variant="ghost" size="sm" onClick={() => setShowPlan((v) => !v)}>
+                {showPlan ? 'Ẩn dàn ý' : 'Khung dàn ý'}
+              </Button>
+            )}
+            {!isExam && (
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Lightbulb className="w-4 h-4" />}
+                onClick={() => setShowHelperBank((v) => !v)}
+              >
+                {taskType === 'task1'
+                  ? showHelperBank
+                    ? 'Ẩn điểm chính'
+                    : 'Điểm chính cần nêu'
+                  : showHelperBank
+                    ? 'Ẩn ngân hàng ý'
+                    : 'Ngân hàng ý'}
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              skill={isExam ? 'exam' : 'writing'}
+              disabled={!wordEval.canGrade}
+              onClick={() => void handleSubmitEssay()}
+              data-testid="w1-submit-essay-btn"
+            >
+              {isRevising
+                ? `Nộp bản sửa v${lifecycle.revisionNumber + 1}`
+                : 'Nộp bài & Chấm'}
+            </Button>
+          </div>
+        </div>
+
         <Modal
           open={showLeaveModal}
           onClose={() => setShowLeaveModal(false)}
@@ -2882,7 +2862,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
         </Modal>
 
         {toastMsg && (
-          <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
+          <div className="fixed top-16 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
             <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
           </div>
         )}
@@ -3054,11 +3034,11 @@ export const W1EssayLab: React.FC<GameProps> = ({
       {/* W1-10: Khung tăng Band động (Bản 1 vs mốc nền, hoặc Bản 1 vs Bản sửa) */}
       <div ref={bandCardRef}>
         {revisionComparison ? (
-          <Card
-            padding="md"
-            className="space-y-3"
+          <div
+            className="rounded-[var(--radius-lg)] border p-5 space-y-3"
             data-testid="w1-band-delta-card"
             style={{
+              backgroundColor: 'var(--color-surface)',
               borderColor:
                 revisionComparison.overallDelta >= 0.5 && !isExam
                   ? 'var(--color-correct)'
@@ -3144,13 +3124,13 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 );
               })}
             </div>
-          </Card>
+          </div>
         ) : v1BaselineDelta ? (
-          <Card
-            padding="md"
-            className="flex flex-wrap items-center justify-between gap-3"
+          <div
+            className="rounded-[var(--radius-lg)] border p-5 flex flex-wrap items-center justify-between gap-3"
             data-testid="w1-band-delta-card"
             style={{
+              backgroundColor: 'var(--color-surface)',
               borderColor:
                 v1BaselineDelta.delta >= 0.5 && !isExam
                   ? 'var(--color-correct)'
@@ -3195,7 +3175,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 {v1BaselineDelta.delta > 0 && <ArrowUpRight className="w-5 h-5" />}
               </motion.span>
             </div>
-          </Card>
+          </div>
         ) : null}
       </div>
 
@@ -3347,7 +3327,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       </div>
 
       {toastMsg && (
-        <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
+        <div className="fixed top-16 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
           <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
         </div>
       )}
