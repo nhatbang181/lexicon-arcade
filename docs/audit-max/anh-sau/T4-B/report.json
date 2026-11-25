@@ -1,6 +1,6 @@
 {
- "at": "2026-11-25T15:15:35.304Z",
- "base": "http://127.0.0.1:5262/#",
+ "at": "2026-11-25T16:51:06.569Z",
+ "base": "http://localhost:5262/#",
  "runs": [
   {
    "vp": "390x844",
@@ -48,7 +48,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 299
+      "w": 231
      }
     ]
    },
@@ -100,7 +100,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 299
+      "w": 231
      }
     ]
    },
@@ -152,7 +152,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 291
+      "w": 231
      }
     ]
    },
@@ -204,6 +204,266 @@
      {
       "state": "co-vu",
       "h": 80,
+      "w": 282
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 330
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 282
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 330
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 266
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 9,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 282
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "light",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 9,
+    "colorIcons": 8,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "light",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 266
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/l1",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 9,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
+      "w": 372
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/l2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 10,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "co-vu",
+      "h": 80,
       "w": 291
      }
     ]
@@ -211,266 +471,6 @@
    "violations": []
   },
   {
-   "vp": "430x932",
-   "theme": "dark",
-   "route": "play/l1",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 8,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 330
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "430x932",
-   "theme": "dark",
-   "route": "play/l2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 9,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 299
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "430x932",
-   "theme": "light",
-   "route": "play/l1",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 8,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 330
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "430x932",
-   "theme": "light",
-   "route": "play/l2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 9,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 299
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "dark",
-   "route": "play/l1",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 9,
-    "colorIcons": 8,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 372
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "dark",
-   "route": "play/l2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 10,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 299
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "light",
-   "route": "play/l1",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 9,
-    "colorIcons": 8,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 372
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "light",
-   "route": "play/l2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 10,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 299
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/l1",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 9,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 372
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/l2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 10,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "co-vu",
-      "h": 80,
-      "w": 299
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
    "vp": "1180x820",
    "theme": "light",
    "route": "play/l1",
@@ -516,7 +516,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 299
+      "w": 291
      }
     ]
    },
@@ -568,7 +568,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 299
+      "w": 295
      }
     ]
    },
@@ -620,7 +620,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 299
+      "w": 187
      }
     ]
    },
