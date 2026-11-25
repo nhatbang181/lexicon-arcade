@@ -33,7 +33,7 @@ import {
   Toast,
   type RecapMistakeItem,
 } from '../../design/components';
-import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { clearFxCanvas, emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
 import { dur, ease, questionSlideVariants, spring } from '../../design/motion';
 import { ChartRenderer, GradingPanel, type GradingPanelGradedPayload } from '../_shared';
 import type { GameProps } from '../registry';
@@ -66,6 +66,7 @@ import {
   IDEA_CHECKLIST_META,
   OVERVIEW_CHECKLIST_META,
   rankIdeaBankBySimilarity,
+  resolveLockedCompletionBonusXp,
   scoreClicheDrill,
   scoreIdeaSelfCheck,
   scoreOverviewSelfCheck,
@@ -75,7 +76,6 @@ import {
   selectIdeaPrompts,
   selectOverviewPrompts,
   SESSION_COMPLETION_BONUS_XP,
-  SESSION_REPEAT_BONUS_XP,
   sliceRetryMistakes,
   splitByKeyPhrases,
   SPRINT_CATALOG,
@@ -257,6 +257,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [savedPhrases, setSavedPhrases] = useState<Set<string>>(() => new Set());
   const [isRetryMode, setIsRetryMode] = useState(false);
+  const [lockedCompletionBonusXp, setLockedCompletionBonusXp] = useState<number>(
+    SESSION_COMPLETION_BONUS_XP,
+  );
 
   // Round-specific queues
   const [overviewQueue, setOverviewQueue] = useState<SprintTask1IndexEntry[]>([]);
@@ -284,6 +287,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
   const savedAttemptIdRef = useRef<number | null>(null);
   const progressAttemptIdRef = useRef<number | null>(null);
   const isRetrySessionRef = useRef(false);
+  const sessionCompletionBonusRef = useRef<number>(SESSION_COMPLETION_BONUS_XP);
   const roundScoredRef = useRef(false);
   const streakRef = useRef({ streak: 0, bestStreak: 0 });
   const sessionCounterRef = useRef(0);
@@ -306,7 +310,24 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     fxTimersRef.current = [];
   }, []);
 
-  useEffect(() => clearFxTimers, [clearFxTimers]);
+  const clearAllSprintFx = useCallback(() => {
+    clearFxTimers();
+    clearFxCanvas();
+    void import('canvas-confetti')
+      .then((mod) => {
+        const fn = mod.default ?? mod;
+        if (typeof fn?.reset === 'function') fn.reset();
+      })
+      .catch(() => {});
+  }, [clearFxTimers]);
+
+  useEffect(() => clearAllSprintFx, [clearAllSprintFx]);
+
+  useEffect(() => {
+    if (phase === 'select') {
+      clearAllSprintFx();
+    }
+  }, [phase, clearAllSprintFx]);
 
   // Load initial content indices + recent 14-day W2 refs + today's completion status
   useEffect(() => {
@@ -575,7 +596,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           ? new Set(sliceRetryMistakes(options.retryRefs))
           : null;
 
-      clearFxTimers();
+      const lockedBonus = resolveLockedCompletionBonusXp(isRetry, completedTodayW2);
+      sessionCompletionBonusRef.current = lockedBonus;
+      setLockedCompletionBonusXp(lockedBonus);
+
+      clearAllSprintFx();
       setSprintType(type);
       setSelectedSprint(type);
       setRoundIdx(0);
@@ -658,7 +683,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       playSfx('tap');
       setPhase('playing');
     },
-    [clearFxTimers, cliches, level, task1Index, task2Prompts],
+    [clearAllSprintFx, cliches, completedTodayW2, level, task1Index, task2Prompts],
   );
 
   // Total rounds in active sprint
@@ -753,16 +778,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     [roundStage, sprintType, currentClicheDrill, currentUpgradeDrill, triggerRoundFeedbackFx],
   );
 
-  const completionBonusXp = useMemo(() => {
-    if (isRetryMode) return 0;
-    return completedTodayW2 ? SESSION_REPEAT_BONUS_XP : SESSION_COMPLETION_BONUS_XP;
-  }, [isRetryMode, completedTodayW2]);
-
   const buildAttemptPayload = useCallback(
     (rounds: readonly CompletedSprintRound[], isClaude: boolean, includeCompletionBonus: boolean) => {
       const summary = computeSessionSummary(rounds, isClaude, {
         isRetry: isRetrySessionRef.current,
-        completionBonusXp: includeCompletionBonus ? completionBonusXp : 0,
+        completionBonusXp: includeCompletionBonus ? sessionCompletionBonusRef.current : 0,
       });
       const endedAt = Date.now();
       return {
@@ -781,7 +801,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         })),
       };
     },
-    [sessionStartedAt, completionBonusXp],
+    [sessionStartedAt],
   );
 
   // Save in-progress attempt after each round / on Esc exit / pagehide (skip in retry G4)
@@ -822,11 +842,16 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       if (isRetrySessionRef.current) return;
       const attempt = buildAttemptPayload(rounds, isClaude, true);
       try {
-        const res =
-          progressAttemptIdRef.current !== null
-            ? await attemptRepo.finalize(progressAttemptIdRef.current, { attempt })
-            : await attemptRepo.saveSession({ attempt });
-        savedAttemptIdRef.current = res.attemptId;
+        let finalizedId: number;
+        if (progressAttemptIdRef.current !== null) {
+          const res = await attemptRepo.finalize(progressAttemptIdRef.current, { attempt });
+          finalizedId = res.attemptId;
+        } else {
+          const prog = await attemptRepo.saveProgress({ attempt: { ...attempt, xp: 0 } });
+          const res = await attemptRepo.finalize(prog.attemptId, { attempt });
+          finalizedId = res.attemptId;
+        }
+        savedAttemptIdRef.current = finalizedId;
         progressAttemptIdRef.current = null;
         setCompletedTodayW2(true);
         for (const r of rounds) {
@@ -1055,10 +1080,74 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     () =>
       computeSessionSummary(completedRounds, claudeGraded, {
         isRetry: isRetryMode,
-        completionBonusXp,
+        completionBonusXp: lockedCompletionBonusXp,
       }),
-    [completedRounds, claudeGraded, isRetryMode, completionBonusXp],
+    [completedRounds, claudeGraded, isRetryMode, lockedCompletionBonusXp],
   );
+
+  // Phím tắt nhanh W2-08 (A #6): 1–4 chọn đáp án MCQ, Ctrl/Cmd+Enter nộp bài viết, Enter sang câu ở review
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isEditable = tag === 'input' || tag === 'textarea' || Boolean(target?.isContentEditable);
+
+      if (roundStage === 'input') {
+        if ((sprintType === 'cliche' || sprintType === 'upgrade') && !isEditable) {
+          if (e.key >= '1' && e.key <= '4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            handleSelectChoice(Number(e.key) - 1);
+            return;
+          }
+        }
+        if (
+          (sprintType === 'overview' || sprintType === 'idea' || sprintType === 'thesis') &&
+          (e.ctrlKey || e.metaKey) &&
+          e.key === 'Enter'
+        ) {
+          const canSubmit =
+            sprintType === 'overview'
+              ? overviewInput.trim().length > 0
+              : sprintType === 'thesis'
+                ? thesisInput.trim().length > 0
+                : Boolean(
+                    ideaOutline.stance.trim() ||
+                      ideaOutline.main1.trim() ||
+                      ideaOutline.main2.trim() ||
+                      ideaOutline.example.trim(),
+                  );
+          if (canSubmit) {
+            e.preventDefault();
+            handleSubmitWritten();
+          }
+        }
+        return;
+      }
+
+      if (roundStage === 'review' && e.key === 'Enter' && !e.shiftKey && !isEditable) {
+        const needsSelfCheck = sprintType === 'overview' || sprintType === 'idea';
+        if (!needsSelfCheck || selfCheckConfirmed) {
+          if (tag === 'button') return;
+          e.preventDefault();
+          handleNextRound();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    phase,
+    roundStage,
+    sprintType,
+    overviewInput,
+    thesisInput,
+    ideaOutline,
+    selfCheckConfirmed,
+    handleSelectChoice,
+    handleSubmitWritten,
+    handleNextRound,
+  ]);
 
   const scrollMobileToHero = useCallback(() => {
     if (typeof window !== 'undefined' && window.scrollY > 240) {
@@ -1127,7 +1216,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
     return (
       <div
-        className="max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6"
+        className="max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-6 space-y-2.5 sm:space-y-6"
         data-testid="w2-writing-sprints"
         data-mascot-ok="true"
       >
@@ -1152,13 +1241,13 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           skill="writing"
           breathing={false}
           tilt={allowLobbyMotion}
-          className="space-y-4"
+          className="p-3 sm:p-5 space-y-2.5 sm:space-y-4"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-3 min-w-0 flex-1">
-              <div className="flex items-start gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-4">
+            <div className="space-y-2 sm:space-y-3 min-w-0 flex-1">
+              <div className="flex items-start gap-2.5 sm:gap-3">
                 <div
-                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border-2 flex items-center justify-center shrink-0 ${
+                  className={`w-12 h-12 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border-2 flex items-center justify-center shrink-0 ${
                     allowLobbyMotion ? 'w2-lobby-emblem' : ''
                   }`}
                   style={{
@@ -1176,11 +1265,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     height={48}
                     loading="eager"
                     decoding="async"
-                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                    className="w-10 h-10 sm:w-12 sm:h-12 object-contain"
                   />
                 </div>
 
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-0.5 sm:space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Pill tone="writing" size="sm">
                       W2 · Luyện Viết Tốc Độ
@@ -1190,7 +1279,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     </Pill>
                   </div>
                   <h1
-                    className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                    className="font-display text-lg sm:text-2xl font-extrabold leading-tight"
                     style={{ color: 'var(--color-text)' }}
                   >
                     Rèn kỹ năng viết Band 8 trong 5 phút
@@ -1201,7 +1290,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
               <Mascot
                 state="vui"
                 showBubble={true}
-                size={76}
+                size={72}
                 say="Săn chuỗi ×2 XP nhé!"
               />
             </div>
@@ -1230,14 +1319,24 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           {/* Bài tập tốc độ đang chọn trên Hero + 1 nút primary duy nhất (D6) */}
           <div
             data-testid="w2-hero-selected"
-            className="p-3.5 sm:p-4 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+            className="p-3 sm:p-4 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3.5"
             style={{
               backgroundColor:
                 'color-mix(in srgb, var(--color-writing) 8%, var(--color-surface-2))',
               borderColor: 'color-mix(in srgb, var(--color-writing) 42%, var(--color-border))',
             }}
           >
-            <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <img
+                src={resolveAssetUrl('assets/icons/fluent/badges/streak-7.webp')}
+                alt=""
+                aria-hidden="true"
+                width={32}
+                height={32}
+                loading="eager"
+                decoding="async"
+                className="w-8 h-8 object-contain shrink-0 mt-0.5"
+              />
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Pill tone="writing" size="sm">
@@ -1275,11 +1374,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           </div>
 
           {/* 3 điểm nổi bật với icon màu Fluent 3D */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2.5">
             {lobbyHighlights.map((item) => (
               <div
                 key={item.title}
-                className="rounded-[var(--radius-md)] border px-3 py-2.5 flex items-center gap-2.5"
+                className="rounded-[var(--radius-md)] border px-2.5 py-1.5 sm:px-3 sm:py-2.5 flex items-center gap-2.5"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -1586,6 +1685,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="whitespace-nowrap"
+                      leftIcon={
+                        savedPhrases.has(round.betterChunk.better) ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )
+                      }
                       disabled={savedPhrases.has(round.betterChunk.better)}
                       onClick={() =>
                         void handleAddPhraseToSrs(
@@ -1594,15 +1701,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         )
                       }
                     >
-                      {savedPhrases.has(round.betterChunk.better) ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 mr-1" /> Đã lưu sổ ôn
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5 mr-1" /> Lưu sổ ôn
-                        </>
-                      )}
+                      {savedPhrases.has(round.betterChunk.better) ? 'Đã lưu sổ ôn' : 'Lưu sổ ôn'}
                     </Button>
                   </div>
                 )}
@@ -1657,15 +1756,17 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       <div ref={hudRef} className="space-y-0.5 sm:space-y-1" data-testid="w2-hud">
         <div className="flex items-center justify-between gap-2 h-4 sm:h-11 leading-none">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="hidden sm:inline-flex"
-              onClick={() => setPhase('select')}
-              aria-label="Đổi bài luyện tốc độ"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
+            <span className="hidden sm:inline-flex shrink-0">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-w-[44px] min-h-[44px]"
+                onClick={() => setPhase('select')}
+                aria-label="Đổi bài luyện tốc độ"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+            </span>
             <span
               className="font-bold text-xs sm:text-sm truncate"
               style={{ color: 'var(--color-text)' }}
@@ -2075,11 +2176,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                                 <Button
                                   variant="primary"
                                   skill="writing"
+                                  className="whitespace-nowrap"
+                                  rightIcon={<ArrowRight className="w-4 h-4" />}
                                   data-testid="w2-next-btn"
                                   onClick={handleNextRound}
                                 >
                                   {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Biểu đồ tiếp theo'}
-                                  <ArrowRight className="w-4 h-4 ml-1.5" />
                                 </Button>
                               </div>
                             </>
@@ -2362,11 +2464,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                           <Button
                             variant="primary"
                             skill="writing"
+                            className="whitespace-nowrap"
+                            rightIcon={<ArrowRight className="w-4 h-4" />}
                             data-testid="w2-next-btn"
                             onClick={handleNextRound}
                           >
                             {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Đề tiếp theo'}
-                            <ArrowRight className="w-4 h-4 ml-1.5" />
                           </Button>
                         </div>
                       </>
@@ -2512,11 +2615,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         <Button
                           variant="primary"
                           skill="writing"
+                          className="whitespace-nowrap"
+                          rightIcon={<ArrowRight className="w-4 h-4" />}
                           data-testid="w2-next-btn"
                           onClick={handleNextRound}
                         >
                           {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Đề tiếp theo'}
-                          <ArrowRight className="w-4 h-4 ml-1.5" />
                         </Button>
                       </div>
                     </div>
@@ -2551,7 +2655,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                   >
                     {currentClicheDrill.sentenceBefore}
                     <mark
-                      className="px-1.5 py-0.5 rounded font-semibold"
+                      className="px-1 py-0.5 rounded font-semibold"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--color-wrong) 18%, transparent)',
                         color: 'var(--color-wrong)',
@@ -2629,6 +2733,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="whitespace-nowrap"
+                        leftIcon={
+                          savedPhrases.has(currentClicheDrill.correctReplacement) ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )
+                        }
                         disabled={savedPhrases.has(currentClicheDrill.correctReplacement)}
                         onClick={() =>
                           void handleAddPhraseToSrs(
@@ -2637,7 +2749,6 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                           )
                         }
                       >
-                        <Plus className="w-3.5 h-3.5 mr-1" />
                         {savedPhrases.has(currentClicheDrill.correctReplacement)
                           ? 'Đã lưu sổ ôn'
                           : 'Lưu cụm vào sổ ôn'}
@@ -2657,11 +2768,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                       <Button
                         variant="primary"
                         skill="writing"
+                        className="whitespace-nowrap"
+                        rightIcon={<ArrowRight className="w-4 h-4" />}
                         data-testid="w2-next-btn"
                         onClick={handleNextRound}
                       >
                         {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Câu tiếp theo'}
-                        <ArrowRight className="w-4 h-4 ml-1.5" />
                       </Button>
                     </div>
                   </div>
@@ -2770,6 +2882,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="whitespace-nowrap"
+                        leftIcon={
+                          savedPhrases.has(currentUpgradeDrill.keyPhrase) ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )
+                        }
                         disabled={savedPhrases.has(currentUpgradeDrill.keyPhrase)}
                         onClick={() =>
                           void handleAddPhraseToSrs(
@@ -2778,7 +2898,6 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                           )
                         }
                       >
-                        <Plus className="w-3.5 h-3.5 mr-1" />
                         {savedPhrases.has(currentUpgradeDrill.keyPhrase)
                           ? 'Đã lưu sổ ôn'
                           : 'Lưu cấu trúc vào sổ ôn'}
@@ -2797,11 +2916,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                       <Button
                         variant="primary"
                         skill="writing"
+                        className="whitespace-nowrap"
+                        rightIcon={<ArrowRight className="w-4 h-4" />}
                         data-testid="w2-next-btn"
                         onClick={handleNextRound}
                       >
                         {roundIdx + 1 >= totalRounds ? 'Xem tổng kết' : 'Câu tiếp theo'}
-                        <ArrowRight className="w-4 h-4 ml-1.5" />
                       </Button>
                     </div>
                   </div>

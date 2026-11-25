@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link } from 'wouter';
 import {
   ArrowLeft,
   ArrowRight,
@@ -102,7 +102,6 @@ const EssayMarkSvg: React.FC<{ isTask1: boolean }> = ({ isTask1 }) => (
 );
 
 export const PortfolioScreen: React.FC = () => {
-  const [, navigate] = useLocation();
   const fx = useFxTier();
   const allowMotion = fx.allowE2Living;
 
@@ -342,6 +341,15 @@ export const PortfolioScreen: React.FC = () => {
     ? applyBiasOffsetToBand(gradedEssays[0].claudeResult.overallBand, activeBiasOffset)
     : null;
 
+  const extractedErrorCount = useMemo(
+    () => writingCards.filter((card) => card.kind === 'error').length,
+    [writingCards],
+  );
+  const extractedCollocationCount = useMemo(
+    () => writingCards.length - extractedErrorCount,
+    [writingCards.length, extractedErrorCount],
+  );
+
   const mascotSay =
     essays.length === 0
       ? 'Viết bài đầu, mở biểu đồ Band!'
@@ -414,29 +422,39 @@ export const PortfolioScreen: React.FC = () => {
                     className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
                   />
                 </div>
-                <img
-                  src={resolveAssetUrl('assets/icons/fluent/ui/check.webp')}
-                  alt=""
-                  aria-hidden="true"
-                  width={32}
-                  height={32}
-                  loading="eager"
-                  decoding="async"
-                  className="w-8 h-8 object-contain shrink-0"
-                />
-                <Pill tone="writing" size="sm" className="truncate">
-                  Kho bài viết
-                </Pill>
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold shrink-0"
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-writing) 40%, var(--color-border))',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <img
+                    src={resolveAssetUrl('assets/icons/fluent/ui/check.webp')}
+                    alt=""
+                    aria-hidden="true"
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                  <span className="truncate">
+                    {gradedEssays.length > 0 ? `${gradedEssays.length} đã chấm` : 'Kho bài viết'}
+                  </span>
+                </span>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                leftIcon={<ArrowLeft className="w-4 h-4" />}
-                onClick={() => navigate('/hub')}
-                className="shrink-0 whitespace-nowrap"
+              <Link
+                href="/hub"
+                className="design-btn min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold shrink-0 whitespace-nowrap"
+                style={{ color: 'var(--color-text-dim)' }}
               >
-                12 chế độ
-              </Button>
+                <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>12 chế độ</span>
+              </Link>
             </div>
 
             <div className="space-y-0.5">
@@ -459,17 +477,20 @@ export const PortfolioScreen: React.FC = () => {
               showBubble={true}
               say={mascotSay}
             />
-            <Button
-              variant="primary"
-              skill="writing"
-              size="md"
-              leftIcon={<PenTool className="w-4 h-4" />}
-              onClick={() => navigate('/play/w1')}
+            <Link
+              href="/play/w1"
               data-testid="portfolio-new-essay-btn"
-              className="w-full sm:w-auto"
+              data-variant="primary"
+              className="design-btn min-h-[44px] px-5 py-2.5 rounded-[var(--radius-md)] inline-flex items-center justify-center gap-2 text-sm font-semibold w-full sm:w-auto whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--color-writing)',
+                color: 'var(--color-on-accent)',
+                boxShadow: '0 2px 10px color-mix(in srgb, var(--color-writing) 30%, transparent)',
+              }}
             >
-              Viết bài mới
-            </Button>
+              <PenTool className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Viết bài mới</span>
+            </Link>
           </div>
         </div>
       </div>
@@ -552,11 +573,23 @@ export const PortfolioScreen: React.FC = () => {
                   />
                 </div>
                 {avgCriteria ? (
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-xs font-mono pt-0.5">
-                    <span style={{ color: 'var(--color-text)' }}>TR/TA: {avgCriteria.TR_TA}</span>
-                    <span style={{ color: 'var(--color-text)' }}>CC: {avgCriteria.CC}</span>
-                    <span style={{ color: 'var(--color-text)' }}>LR: {avgCriteria.LR}</span>
-                    <span style={{ color: 'var(--color-text)' }}>GRA: {avgCriteria.GRA}</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 text-xs font-mono pt-0.5">
+                    <span className="flex items-center justify-between gap-1 whitespace-nowrap" style={{ color: 'var(--color-text)' }}>
+                      <span style={{ color: 'var(--color-text-dim)' }}>TR/TA</span>
+                      <strong>{avgCriteria.TR_TA}</strong>
+                    </span>
+                    <span className="flex items-center justify-between gap-1 whitespace-nowrap" style={{ color: 'var(--color-text)' }}>
+                      <span style={{ color: 'var(--color-text-dim)' }}>CC</span>
+                      <strong>{avgCriteria.CC}</strong>
+                    </span>
+                    <span className="flex items-center justify-between gap-1 whitespace-nowrap" style={{ color: 'var(--color-text)' }}>
+                      <span style={{ color: 'var(--color-text-dim)' }}>LR</span>
+                      <strong>{avgCriteria.LR}</strong>
+                    </span>
+                    <span className="flex items-center justify-between gap-1 whitespace-nowrap" style={{ color: 'var(--color-text)' }}>
+                      <span style={{ color: 'var(--color-text-dim)' }}>GRA</span>
+                      <strong>{avgCriteria.GRA}</strong>
+                    </span>
                   </div>
                 ) : (
                   <>
@@ -590,9 +623,7 @@ export const PortfolioScreen: React.FC = () => {
                   {writingCards.length}
                 </div>
                 <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  {activeBiasOffset !== 0
-                    ? `Hiệu chỉnh ${activeBiasOffset > 0 ? `+${activeBiasOffset.toFixed(1)}` : activeBiasOffset.toFixed(1)}`
-                    : `${calibration.sampleCount} bài có điểm thật`}
+                  {extractedErrorCount} lỗi · {extractedCollocationCount} cụm từ
                 </div>
               </div>
             </LiveCard>
@@ -627,34 +658,41 @@ export const PortfolioScreen: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-end gap-2 h-36 pt-4 px-1">
+              <div className="flex items-end gap-2.5 h-40 pt-2 px-1">
                 {progressionPoints.map((pt) => {
                   const pct = Math.max(14, Math.min(100, ((pt.adjustedBand - 3) / 6) * 100));
                   return (
-                    <div key={pt.id} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                    <div
+                      key={pt.id}
+                      className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-0"
+                    >
                       <span
-                        className="font-mono text-xs font-bold tabular-nums"
+                        className="font-mono text-xs font-bold tabular-nums shrink-0"
                         style={{ color: 'var(--color-writing)' }}
                       >
                         {pt.adjustedBand.toFixed(1)}
                       </span>
-                      <div
-                        className="w-full max-w-[40px] rounded-t-[var(--radius-sm)]"
-                        style={{
-                          height: `${pct}%`,
-                          backgroundColor:
+                      <div className="w-full flex-1 min-h-[88px] flex items-end justify-center">
+                        <div
+                          data-testid={`portfolio-band-bar-${pt.id}`}
+                          className="w-full max-w-[40px] rounded-t-[var(--radius-sm)] transition-all"
+                          style={{
+                            height: `${pct}%`,
+                            minHeight: '10px',
+                            backgroundColor:
+                              pt.officialBand !== undefined
+                                ? 'var(--color-correct)'
+                                : 'var(--color-writing)',
+                          }}
+                          title={`${pt.label}: Band ước lượng ${pt.claudeBand.toFixed(1)}${
                             pt.officialBand !== undefined
-                              ? 'var(--color-correct)'
-                              : 'var(--color-writing)',
-                        }}
-                        title={`${pt.label}: Band ước lượng ${pt.claudeBand.toFixed(1)}${
-                          pt.officialBand !== undefined
-                            ? ` · Điểm thật ${pt.officialBand.toFixed(1)}`
-                            : ''
-                        }`}
-                      />
+                              ? ` · Điểm thật ${pt.officialBand.toFixed(1)}`
+                              : ''
+                          }`}
+                        />
+                      </div>
                       <span
-                        className="text-xs font-mono truncate w-full text-center"
+                        className="text-xs font-mono truncate w-full text-center shrink-0"
                         style={{ color: 'var(--color-text-dim)' }}
                       >
                         {pt.label}
@@ -690,14 +728,18 @@ export const PortfolioScreen: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  rightIcon={<ArrowRight className="w-4 h-4" />}
-                  onClick={() => navigate('/play/v1')}
+                <Link
+                  href="/play/v1"
+                  className="design-btn min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
                 >
-                  Ôn thẻ ngay
-                </Button>
+                  <span>Ôn thẻ ngay</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -823,11 +865,17 @@ export const PortfolioScreen: React.FC = () => {
                 type="button"
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
-                className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                 style={{
-                  backgroundColor: filter === key ? 'var(--color-writing)' : 'var(--color-surface)',
-                  borderColor: filter === key ? 'var(--color-writing)' : 'var(--color-border)',
-                  color: filter === key ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                  backgroundColor:
+                    filter === key
+                      ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                      : 'var(--color-surface)',
+                  border:
+                    filter === key
+                      ? '2px solid var(--color-writing)'
+                      : '1px solid var(--color-border)',
+                  color: filter === key ? 'var(--color-text)' : 'var(--color-text-dim)',
                 }}
               >
                 {label}
@@ -861,17 +909,21 @@ export const PortfolioScreen: React.FC = () => {
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <Button
-                  variant="secondary"
-                  skill="writing"
-                  onClick={() => navigate('/play/w1')}
+                <Link
+                  href="/play/w1"
+                  className="design-btn min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] border inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'color-mix(in srgb, var(--color-writing) 45%, var(--color-border))',
+                    color: 'var(--color-text)',
+                  }}
                 >
                   Mở Phòng luyện viết (W1)
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => navigate('/play/w2')}
-                  className="gap-2"
+                </Link>
+                <Link
+                  href="/play/w2"
+                  className="design-btn min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap"
+                  style={{ color: 'var(--color-text-dim)' }}
                 >
                   <img
                     src={resolveAssetUrl('assets/icons/fluent/games/w2.webp')}
@@ -884,7 +936,7 @@ export const PortfolioScreen: React.FC = () => {
                     className="w-8 h-8 object-contain shrink-0"
                   />
                   <span>Luyện viết tốc độ (W2)</span>
-                </Button>
+                </Link>
               </div>
             </Card>
           ) : (

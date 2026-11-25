@@ -21,6 +21,7 @@ import {
   getTimerTone,
   MAX_RETRY_MISTAKES,
   rankIdeaBankBySimilarity,
+  resolveLockedCompletionBonusXp,
   scoreClicheDrill,
   scoreIdeaSelfCheck,
   scoreOverviewSelfCheck,
@@ -29,6 +30,8 @@ import {
   selectAcademicUpgradeItems,
   selectIdeaPrompts,
   selectOverviewPrompts,
+  SESSION_COMPLETION_BONUS_XP,
+  SESSION_REPEAT_BONUS_XP,
   sliceRetryMistakes,
   splitByKeyPhrases,
   updateSprintStreak,
@@ -416,6 +419,39 @@ describe('W2 Writing Sprints engine — 4. Cliché Surgery', () => {
     expect(wrong.correct).toBe(false);
     expect(wrong.stars).toBe(0);
   });
+
+  it('produces grammatical frames with zero stray space before punctuation (B #7)', () => {
+    const extraCliches: SprintClicheEntry[] = [
+      ...SAMPLE_CLICHES,
+      {
+        id: 'cliche:bone_of_contention',
+        phrase: 'bone of contention',
+        variants: [],
+        category: 'idiom',
+        severity: 'high',
+        betterAlternatives: ['a persistent source of disagreement'],
+        whyAvoidVi: 'Thành ngữ báo chí.',
+      },
+      {
+        id: 'cliche:in_a_nutshell',
+        phrase: 'in a nutshell',
+        variants: [],
+        category: 'idiom',
+        severity: 'high',
+        betterAlternatives: ['in conclusion'],
+        whyAvoidVi: 'Văn nói.',
+      },
+    ];
+    const drills = buildClicheDrillItems(extraCliches, extraCliches.length, 0);
+    for (const d of drills) {
+      const full = `${d.sentenceBefore}${d.entry.phrase}${d.sentenceAfter}`;
+      expect(full).not.toMatch(/\s[,.;:!?]/);
+    }
+    const nounDrill = drills.find((d) => d.entry.phrase === 'bone of contention');
+    expect(nounDrill?.sentenceBefore).toMatch(/\ba\s$/);
+    const openerDrill = drills.find((d) => d.entry.phrase === 'in a nutshell');
+    expect(openerDrill?.sentenceAfter.startsWith(',')).toBe(true);
+  });
 });
 
 describe('W2 Writing Sprints engine — 5. Academic Upgrade (Hedging & Cohesion)', () => {
@@ -497,5 +533,36 @@ describe('W2 Writing Sprints engine — Claude SprintResult mapping & Recap', ()
     });
     expect(retrySummary.totalXp).toBe(0);
     expect(retrySummary.baseXp).toBe(0);
+  });
+
+  it('preserves locked +20 XP first-of-day completion bonus after Claude batch grading (A #1)', () => {
+    const lockedFirst = resolveLockedCompletionBonusXp(false, false);
+    expect(lockedFirst).toBe(SESSION_COMPLETION_BONUS_XP);
+    expect(resolveLockedCompletionBonusXp(false, true)).toBe(SESSION_REPEAT_BONUS_XP);
+    expect(resolveLockedCompletionBonusXp(true, false)).toBe(0);
+
+    const sampleRounds: CompletedSprintRound[] = [
+      {
+        ref: 'w1:001',
+        title: 'Chart 1',
+        promptText: 'Prompt 1',
+        responseText: 'Overall, all regions rose.',
+        durationSec: 65,
+        stars: 3,
+        xpEarned: 17,
+        checks: { overallTrend: true, keyComparison: true, noDetail: true, accurate: true },
+        gradedBy: 'self',
+      },
+    ];
+    const beforeClaude = computeSessionSummary(sampleRounds, false, {
+      isRetry: false,
+      completionBonusXp: lockedFirst,
+    });
+    const afterClaude = computeSessionSummary(sampleRounds, true, {
+      isRetry: false,
+      completionBonusXp: lockedFirst,
+    });
+    expect(beforeClaude.totalXp).toBe(17 + SESSION_COMPLETION_BONUS_XP);
+    expect(afterClaude.totalXp - beforeClaude.totalXp).toBe(CLAUDE_SPRINT_BONUS_XP);
   });
 });

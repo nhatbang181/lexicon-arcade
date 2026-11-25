@@ -1228,7 +1228,7 @@ const MapComparisonView: React.FC<{
   compact: boolean;
 }> = ({ maps, compact }) => (
   <div
-    className="grid grid-cols-1 md:grid-cols-2 gap-4"
+    className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}
     data-testid="chart-map"
   >
     <MapView

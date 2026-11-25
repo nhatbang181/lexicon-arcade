@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link } from 'wouter';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -45,7 +45,7 @@ import {
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
-import type { EssayRecord } from '../../core/storage/db';
+import type { AttemptRecord, EssayRecord } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { bandRepo } from '../../core/storage/repos/bandRepo';
 import { essayRepo, type EssayDraftRecord } from '../../core/storage/repos/essayRepo';
@@ -65,7 +65,7 @@ import {
   Timer,
   Toast,
 } from '../../design/components';
-import { celebrate, emit, haptic, numberPop, useFxTier } from '../../design/fx';
+import { clearFxCanvas, emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { dur, spring } from '../../design/motion';
 import { ChartRenderer, GradingPanel, type GradingPanelGradedPayload } from '../_shared';
 import type { GameProps } from '../registry';
@@ -442,8 +442,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
   nextTask,
   onNextTask,
 }) => {
-  const [, navigate] = useLocation();
-
   // Content state
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -520,6 +518,13 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const sessionStartRef = useRef<number>(Date.now());
   const elapsedSecRef = useRef<number>(0);
   const progressAttemptIdRef = useRef<number | null>(null);
+  const savedAttemptIdRef = useRef<number | null>(null);
+  const savedAttemptBaseRef = useRef<Omit<
+    AttemptRecord,
+    'id' | 'status' | 'reviewsSaved' | 'xpApplied'
+  > | null>(null);
+  const syncedAttemptXpRef = useRef<number>(0);
+  const confettiResetTimerRef = useRef<number | null>(null);
   const firstGradeRecordedRef = useRef(false);
   const v1GradeXpAwardedRef = useRef(false);
   const isRetryPromptRef = useRef(false);
@@ -532,19 +537,78 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const fx = useFxTier({ examMode: isExam });
   const allowLobbyMotion = fx.allowE2Living && !isExam;
 
+  // B #3 & A #5: Xoá sạch hạt fxCanvas & canvas-confetti khi rời màn / bật Exam / quay về pha viết
+  const clearAllWritingFx = useCallback(() => {
+    if (confettiResetTimerRef.current !== null) {
+      window.clearTimeout(confettiResetTimerRef.current);
+      confettiResetTimerRef.current = null;
+    }
+    clearFxCanvas();
+    void import('canvas-confetti')
+      .then((mod) => {
+        const fn = mod.default ?? mod;
+        if (typeof fn?.reset === 'function') fn.reset();
+      })
+      .catch(() => {
+        // Bỏ qua nếu module confetti chưa nạp
+      });
+  }, []);
+
   // Sync mode when PlayScreen passes mode prop
   useEffect(() => {
     setEssayMode(initialMode === 'exam' ? 'exam' : 'training');
   }, [initialMode]);
 
-  // SR-24 / B7: Khóa SFX khi đang ở Exam mode trong phiên làm bài
+  // SR-24 / B7: Khóa SFX khi đang ở Exam mode trong phiên làm bài & dọn hạt cũ
   useEffect(() => {
     const activeExam = isExam && lifecycle.stage !== 'select';
     sfxEngine.setExamMode(activeExam);
+    if (
+      isExam ||
+      lifecycle.stage === 'select' ||
+      lifecycle.stage === 'write' ||
+      lifecycle.stage === 'revise'
+    ) {
+      clearAllWritingFx();
+    }
     return () => {
       sfxEngine.setExamMode(false);
     };
-  }, [isExam, lifecycle.stage]);
+  }, [isExam, lifecycle.stage, clearAllWritingFx]);
+
+  useEffect(() => {
+    if (!showRecap) {
+      clearAllWritingFx();
+    }
+  }, [showRecap, clearAllWritingFx]);
+
+  useEffect(() => {
+    return () => {
+      clearAllWritingFx();
+    };
+  }, [clearAllWritingFx]);
+
+  const addSessionBonusXp = useCallback(async (delta: number) => {
+    if (delta <= 0) return;
+    syncedAttemptXpRef.current += delta;
+    setSessionXpEarned((x) => x + delta);
+    if (savedAttemptIdRef.current !== null && savedAttemptBaseRef.current !== null) {
+      try {
+        await attemptRepo.finalize(savedAttemptIdRef.current, {
+          attempt: {
+            ...savedAttemptBaseRef.current,
+            endedAt: Date.now(),
+            xp: syncedAttemptXpRef.current,
+          },
+        });
+        return;
+      } catch {
+        // Fallback nếu attempt chưa sẵn sàng
+      }
+    }
+    const p = await profileRepo.getOrCreate();
+    await profileRepo.update({ xp: p.xp + delta });
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -840,6 +904,9 @@ export const W1EssayLab: React.FC<GameProps> = ({
     setAttemptId(`att-${promptId.replace(':', '-')}-${Date.now().toString(36)}`);
     sessionStartRef.current = Date.now();
     progressAttemptIdRef.current = null;
+    savedAttemptIdRef.current = null;
+    savedAttemptBaseRef.current = null;
+    syncedAttemptXpRef.current = 0;
     firstGradeRecordedRef.current = false;
     v1GradeXpAwardedRef.current = false;
     examAutoSubmittedRef.current = false;
@@ -957,6 +1024,9 @@ export const W1EssayLab: React.FC<GameProps> = ({
       setAttemptId(`att-${pendingDraft.promptId.replace(':', '-')}-${Date.now().toString(36)}`);
       sessionStartRef.current = Date.now();
       progressAttemptIdRef.current = null;
+      savedAttemptIdRef.current = null;
+      savedAttemptBaseRef.current = null;
+      syncedAttemptXpRef.current = 0;
       firstGradeRecordedRef.current = false;
       v1GradeXpAwardedRef.current = false;
       isRetryPromptRef.current = completedPromptIds.has(pendingDraft.promptId);
@@ -1073,10 +1143,21 @@ export const W1EssayLab: React.FC<GameProps> = ({
             items: [{ itemId: promptId, correct: wordEval.meetsMinimum }],
           };
           if (progressAttemptIdRef.current !== null) {
-            await attemptRepo.finalize(progressAttemptIdRef.current, { attempt: sessionAttempt });
+            const res = await attemptRepo.finalize(progressAttemptIdRef.current, {
+              attempt: sessionAttempt,
+            });
+            savedAttemptIdRef.current = res.attemptId;
           } else {
-            await attemptRepo.saveSession({ attempt: sessionAttempt });
+            const prog = await attemptRepo.saveProgress({
+              attempt: { ...sessionAttempt, xp: 0 },
+            });
+            const res = await attemptRepo.finalize(prog.attemptId, {
+              attempt: sessionAttempt,
+            });
+            savedAttemptIdRef.current = res.attemptId;
           }
+          savedAttemptBaseRef.current = sessionAttempt;
+          syncedAttemptXpRef.current = sessionAttempt.xp;
           progressAttemptIdRef.current = null;
 
           if (essayMode === 'exam') {
@@ -1143,8 +1224,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
     if (manualChecklistDone && !checklistAwarded && lifecycle.stage === 'review') {
       setChecklistAwarded(true);
       if (essayMode !== 'exam' && !isRetryPromptRef.current && !pastedFlag) {
-        void profileRepo.getOrCreate().then((p) => profileRepo.update({ xp: p.xp + 10 }));
-        setSessionXpEarned((x) => x + 10);
+        void addSessionBonusXp(10);
         setBonusXpParts((parts) => [...parts, '+10 tự chấm']);
         playSfx('correct', { examMode: false });
         showToast('Hoàn thành danh mục tự chấm (+10 XP)!');
@@ -1152,7 +1232,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
         showToast('Đã hoàn thành danh mục tự chấm.');
       }
     }
-  }, [manualChecklistDone, checklistAwarded, lifecycle.stage, essayMode, pastedFlag, showToast]);
+  }, [manualChecklistDone, checklistAwarded, lifecycle.stage, essayMode, pastedFlag, addSessionBonusXp, showToast]);
 
   const packetInput = useMemo(() => {
     return createWritingPacketInput({
@@ -1335,30 +1415,59 @@ export const W1EssayLab: React.FC<GameProps> = ({
       }
 
       if (bonusXp > 0) {
-        const profile = await profileRepo.getOrCreate();
-        await profileRepo.update({ xp: profile.xp + bonusXp });
-        setSessionXpEarned((x) => x + bonusXp);
+        await addSessionBonusXp(bonusXp);
         setBonusXpParts((prev) => [...prev, ...newParts]);
       }
 
-      // W1-10: Tăng band động + confetti 80 hạt + levelUp + pop khi overallDelta >= +0.5 (tắt ở Exam / reduced)
+      // W1-10: Tăng band động + confetti gọn mép trên (y ≈ 0.12, ≤ 1.2 s) + levelUp + pop khi overallDelta >= +0.5
       if (essayMode !== 'exam') {
-        const anchorRect = bandCardRef.current?.getBoundingClientRect();
-        const fxX = anchorRect
-          ? Math.max(48, Math.min(window.innerWidth - 48, anchorRect.left + anchorRect.width / 2))
-          : Math.round(window.innerWidth / 2);
-        const fxY = anchorRect
-          ? Math.max(72, Math.min(window.innerHeight - 100, anchorRect.top + 36))
-          : 140;
+        if (bandCardRef.current && typeof bandCardRef.current.scrollIntoView === 'function') {
+          bandCardRef.current.scrollIntoView({
+            behavior: fx.allowE1Slide ? 'smooth' : 'auto',
+            block: 'start',
+          });
+        }
+        const fxX = Math.round(window.innerWidth / 2);
+        const fxY = Math.max(68, Math.min(110, Math.round(window.innerHeight * 0.12)));
 
         if (effectiveDelta >= 0.5) {
           playSfx('levelUp', { examMode: false });
           haptic('celebrate', { examMode: false });
-          void celebrate('bandUp', { examMode: false });
-          emit('confetti', { x: fxX, y: fxY, count: 40, examMode: false });
+          emit('confetti', { x: fxX, y: fxY, count: 36, examMode: false });
+          if (fx.allowE3 && fx.maxConfetti > 0) {
+            void import('canvas-confetti')
+              .then((mod) => {
+                const fn = mod.default ?? mod;
+                if (typeof fn === 'function') {
+                  void fn({
+                    particleCount: Math.min(80, fx.maxConfetti),
+                    spread: 72,
+                    startVelocity: 26,
+                    ticks: 70,
+                    origin: { x: 0.5, y: 0.12 },
+                    disableForReducedMotion: true,
+                  });
+                }
+              })
+              .catch(() => {
+                // Bỏ qua nếu module confetti chưa nạp
+              });
+            if (confettiResetTimerRef.current !== null) {
+              window.clearTimeout(confettiResetTimerRef.current);
+            }
+            confettiResetTimerRef.current = window.setTimeout(() => {
+              confettiResetTimerRef.current = null;
+              void import('canvas-confetti')
+                .then((mod) => {
+                  const fn = mod.default ?? mod;
+                  if (typeof fn?.reset === 'function') fn.reset();
+                })
+                .catch(() => {});
+            }, 1200);
+          }
           numberPop(`+${effectiveDelta.toFixed(1)} Band!`, {
             x: fxX - 36,
-            y: fxY,
+            y: fxY + 12,
             colorVar: 'var(--color-correct)',
             examMode: false,
           });
@@ -1369,7 +1478,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
           if (bonusXp > 0) {
             numberPop(`+${bonusXp} XP`, {
               x: fxX - 24,
-              y: fxY,
+              y: fxY + 12,
               colorVar: 'var(--color-writing)',
               examMode: false,
             });
@@ -1393,6 +1502,10 @@ export const W1EssayLab: React.FC<GameProps> = ({
       v1Criteria,
       initialBaselineBand,
       packetInput.attemptId,
+      addSessionBonusXp,
+      fx.allowE1Slide,
+      fx.allowE3,
+      fx.maxConfetti,
       elapsedSec,
       upsertWritingSrsItem,
       showToast,
@@ -1475,7 +1588,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
 
     return (
       <div
-        className="max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6"
+        className="max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-6 space-y-2.5 sm:space-y-6"
         data-testid="w1-lobby"
         data-mascot-ok="true"
       >
@@ -1495,8 +1608,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
           }
         `}</style>
 
-        {/* Thanh chế độ + lối tắt Kho bài viết */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* Thanh chế độ + lối tắt Kho bài viết (gọn 1 hàng trên 375px) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             className="inline-flex items-center rounded-[var(--radius-md)] border p-1 gap-1"
             style={{
@@ -1511,7 +1624,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
               onClick={() => setEssayMode('training')}
               aria-pressed={essayMode === 'training'}
               data-testid="w1-mode-training"
-              className="min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-2 sm:px-3 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
               style={{
                 backgroundColor:
                   essayMode === 'training'
@@ -1541,7 +1654,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
               onClick={() => setEssayMode('exam')}
               aria-pressed={essayMode === 'exam'}
               data-testid="w1-mode-exam"
-              className="min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-2 sm:px-3 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
               style={{
                 backgroundColor:
                   essayMode === 'exam'
@@ -1568,11 +1681,10 @@ export const W1EssayLab: React.FC<GameProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('/portfolio')}
+          <Link
+            href="/portfolio"
             data-testid="w1-open-portfolio-btn"
-            className="min-h-[44px] px-3 rounded-[var(--radius-md)] border inline-flex flex-row items-center gap-2 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors"
+            className="design-btn min-h-[44px] px-2.5 sm:px-3 rounded-[var(--radius-md)] border inline-flex flex-row items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -1589,8 +1701,9 @@ export const W1EssayLab: React.FC<GameProps> = ({
               decoding="async"
               className="w-8 h-8 object-contain shrink-0"
             />
-            <span>Kho bài viết</span>
-          </button>
+            <span>Kho bài</span>
+            <span className="hidden sm:inline">viết</span>
+          </Link>
         </div>
 
         {/* Bản nháp đang dở (W1-01) — dùng variant="secondary" để giữ đúng 1 nút primary trên Hero (D6) */}
@@ -1639,13 +1752,13 @@ export const W1EssayLab: React.FC<GameProps> = ({
           breathing={false}
           tilt={allowLobbyMotion}
           examMode={isExam}
-          className="space-y-4"
+          className="p-3 sm:p-5 space-y-2.5 sm:space-y-4"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-3 min-w-0 flex-1">
-              <div className="flex items-start gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-4">
+            <div className="space-y-2 sm:space-y-3 min-w-0 flex-1">
+              <div className="flex items-start gap-2.5 sm:gap-3">
                 <div
-                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border-2 flex items-center justify-center shrink-0 ${
+                  className={`w-12 h-12 sm:w-16 sm:h-16 rounded-[var(--radius-lg)] border-2 flex items-center justify-center shrink-0 ${
                     allowLobbyMotion ? 'w1-lobby-emblem' : ''
                   }`}
                   style={{
@@ -1663,11 +1776,11 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     height={48}
                     loading="eager"
                     decoding="async"
-                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain"
+                    className="w-10 h-10 sm:w-12 sm:h-12 object-contain"
                   />
                 </div>
 
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-0.5 sm:space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Pill tone="writing" size="sm">
                       W1 · Phòng Luyện Viết
@@ -1675,12 +1788,12 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     <Pill tone={isExam ? 'exam' : 'info'} size="sm">
                       {isExam ? 'Thi thử (0 XP)' : `Mức luyện: ${formatBandLabel(level)}`}
                     </Pill>
-                    <Pill tone="neutral" size="sm">
+                    <Pill tone="neutral" size="sm" className="hidden sm:inline-flex">
                       {task2Prompts.length} bài luận · {task1Entries.length} biểu đồ
                     </Pill>
                   </div>
                   <h1
-                    className="font-display text-xl sm:text-2xl font-extrabold leading-tight"
+                    className="font-display text-lg sm:text-2xl font-extrabold leading-tight"
                     style={{ color: 'var(--color-text)' }}
                   >
                     Phòng luyện viết học thuật IELTS
@@ -1692,7 +1805,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 <Mascot
                   state="co-vu"
                   showBubble={true}
-                  size={76}
+                  size={72}
                   examMode={false}
                   say={lobbyMascotSay}
                 />
@@ -1724,7 +1837,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
           {(taskType === 'task2' ? featuredTask2 : featuredTask1) && (
             <div
               data-testid="w1-hero-selected-prompt"
-              className="p-3.5 sm:p-4 rounded-[var(--radius-md)] border flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
+              className="p-3 sm:p-4 rounded-[var(--radius-md)] border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3.5"
               style={{
                 backgroundColor:
                   'color-mix(in srgb, var(--color-writing) 8%, var(--color-surface-2))',
@@ -1735,6 +1848,16 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 {taskType === 'task2' && featuredTask2 ? (
                   <>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <img
+                        src={resolveAssetUrl('assets/icons/fluent/badges/band-80.webp')}
+                        alt=""
+                        aria-hidden="true"
+                        width={32}
+                        height={32}
+                        loading="eager"
+                        decoding="async"
+                        className="w-8 h-8 object-contain shrink-0"
+                      />
                       <Pill tone="writing" size="sm">
                         {ESSAY_TYPE_LABELS_VI[featuredTask2.essayType]}
                       </Pill>
@@ -1817,11 +1940,11 @@ export const W1EssayLab: React.FC<GameProps> = ({
           )}
 
           {/* 3 điểm nổi bật với icon màu Fluent 3D */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {lobbyHighlights.map((item) => (
               <div
                 key={item.title}
-                className="rounded-[var(--radius-md)] border px-3 py-2.5 flex items-center gap-2.5"
+                className="rounded-[var(--radius-md)] border px-2.5 py-2 sm:px-3 sm:py-2.5 flex items-center gap-2.5"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -1866,11 +1989,19 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   setTaskType('task2');
                   setTopicFilter('all');
                 }}
+                aria-pressed={taskType === 'task2'}
                 data-testid="w1-tab-task2"
                 className="min-h-[44px] px-4 py-2 rounded-[var(--radius-sm)] text-sm font-semibold cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: taskType === 'task2' ? 'var(--color-writing)' : 'transparent',
-                  color: taskType === 'task2' ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                  backgroundColor:
+                    taskType === 'task2'
+                      ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                      : 'transparent',
+                  border:
+                    taskType === 'task2'
+                      ? '2px solid var(--color-writing)'
+                      : '1px solid transparent',
+                  color: taskType === 'task2' ? 'var(--color-text)' : 'var(--color-text-dim)',
                 }}
               >
                 Bài luận · Task 2 ({task2Prompts.length})
@@ -1881,11 +2012,19 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   setTaskType('task1');
                   setTopicFilter('all');
                 }}
+                aria-pressed={taskType === 'task1'}
                 data-testid="w1-tab-task1"
                 className="min-h-[44px] px-4 py-2 rounded-[var(--radius-sm)] text-sm font-semibold cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: taskType === 'task1' ? 'var(--color-writing)' : 'transparent',
-                  color: taskType === 'task1' ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                  backgroundColor:
+                    taskType === 'task1'
+                      ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                      : 'transparent',
+                  border:
+                    taskType === 'task1'
+                      ? '2px solid var(--color-writing)'
+                      : '1px solid transparent',
+                  color: taskType === 'task1' ? 'var(--color-text)' : 'var(--color-text-dim)',
                 }}
               >
                 Biểu đồ · Task 1 ({task1Entries.length})
@@ -1934,14 +2073,18 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   type="button"
                   onClick={() => setEssayTypeFilter('all')}
                   aria-pressed={essayTypeFilter === 'all'}
-                  className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                   style={{
                     backgroundColor:
-                      essayTypeFilter === 'all' ? 'var(--color-writing)' : 'var(--color-surface-2)',
-                    borderColor:
-                      essayTypeFilter === 'all' ? 'var(--color-writing)' : 'var(--color-border)',
+                      essayTypeFilter === 'all'
+                        ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                        : 'var(--color-surface-2)',
+                    border:
+                      essayTypeFilter === 'all'
+                        ? '2px solid var(--color-writing)'
+                        : '1px solid var(--color-border)',
                     color:
-                      essayTypeFilter === 'all' ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                      essayTypeFilter === 'all' ? 'var(--color-text)' : 'var(--color-text-dim)',
                   }}
                 >
                   Tất cả dạng
@@ -1952,14 +2095,18 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     type="button"
                     onClick={() => setEssayTypeFilter(et)}
                     aria-pressed={essayTypeFilter === et}
-                    className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                     style={{
                       backgroundColor:
-                        essayTypeFilter === et ? 'var(--color-writing)' : 'var(--color-surface-2)',
-                      borderColor:
-                        essayTypeFilter === et ? 'var(--color-writing)' : 'var(--color-border)',
+                        essayTypeFilter === et
+                          ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                          : 'var(--color-surface-2)',
+                      border:
+                        essayTypeFilter === et
+                          ? '2px solid var(--color-writing)'
+                          : '1px solid var(--color-border)',
                       color:
-                        essayTypeFilter === et ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                        essayTypeFilter === et ? 'var(--color-text)' : 'var(--color-text-dim)',
                     }}
                   >
                     {ESSAY_TYPE_LABELS_VI[et]}
@@ -1972,14 +2119,18 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   type="button"
                   onClick={() => setChartKindFilter('all')}
                   aria-pressed={chartKindFilter === 'all'}
-                  className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                   style={{
                     backgroundColor:
-                      chartKindFilter === 'all' ? 'var(--color-writing)' : 'var(--color-surface-2)',
-                    borderColor:
-                      chartKindFilter === 'all' ? 'var(--color-writing)' : 'var(--color-border)',
+                      chartKindFilter === 'all'
+                        ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                        : 'var(--color-surface-2)',
+                    border:
+                      chartKindFilter === 'all'
+                        ? '2px solid var(--color-writing)'
+                        : '1px solid var(--color-border)',
                     color:
-                      chartKindFilter === 'all' ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                      chartKindFilter === 'all' ? 'var(--color-text)' : 'var(--color-text-dim)',
                   }}
                 >
                   Tất cả biểu đồ
@@ -1990,14 +2141,18 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     type="button"
                     onClick={() => setChartKindFilter(ck)}
                     aria-pressed={chartKindFilter === ck}
-                    className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                     style={{
                       backgroundColor:
-                        chartKindFilter === ck ? 'var(--color-writing)' : 'var(--color-surface-2)',
-                      borderColor:
-                        chartKindFilter === ck ? 'var(--color-writing)' : 'var(--color-border)',
+                        chartKindFilter === ck
+                          ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                          : 'var(--color-surface-2)',
+                      border:
+                        chartKindFilter === ck
+                          ? '2px solid var(--color-writing)'
+                          : '1px solid var(--color-border)',
                       color:
-                        chartKindFilter === ck ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+                        chartKindFilter === ck ? 'var(--color-text)' : 'var(--color-text-dim)',
                     }}
                   >
                     {CHART_KIND_LABELS_VI[ck]}
@@ -2215,13 +2370,17 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 setTopicSheetOpen(false);
               }}
               aria-pressed={topicFilter === 'all'}
-              className="min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold border cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold cursor-pointer"
               style={{
                 backgroundColor:
-                  topicFilter === 'all' ? 'var(--color-writing)' : 'var(--color-surface-2)',
-                borderColor:
-                  topicFilter === 'all' ? 'var(--color-writing)' : 'var(--color-border)',
-                color: topicFilter === 'all' ? 'var(--color-on-accent)' : 'var(--color-text)',
+                  topicFilter === 'all'
+                    ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                    : 'var(--color-surface-2)',
+                border:
+                  topicFilter === 'all'
+                    ? '2px solid var(--color-writing)'
+                    : '1px solid var(--color-border)',
+                color: 'var(--color-text)',
               }}
             >
               Tất cả chủ đề
@@ -2235,12 +2394,17 @@ export const W1EssayLab: React.FC<GameProps> = ({
                   setTopicSheetOpen(false);
                 }}
                 aria-pressed={topicFilter === t}
-                className="min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold border cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold cursor-pointer"
                 style={{
                   backgroundColor:
-                    topicFilter === t ? 'var(--color-writing)' : 'var(--color-surface-2)',
-                  borderColor: topicFilter === t ? 'var(--color-writing)' : 'var(--color-border)',
-                  color: topicFilter === t ? 'var(--color-on-accent)' : 'var(--color-text)',
+                    topicFilter === t
+                      ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
+                      : 'var(--color-surface-2)',
+                  border:
+                    topicFilter === t
+                      ? '2px solid var(--color-writing)'
+                      : '1px solid var(--color-border)',
+                  color: 'var(--color-text)',
                 }}
               >
                 {formatTopicVi(t)}
@@ -2250,7 +2414,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
         </Sheet>
 
         {toastMsg && (
-          <div className="fixed top-16 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
+          <div className="fixed bottom-4 right-4 max-w-xs" style={{ zIndex: 'var(--z-toast)' }}>
             <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
           </div>
         )}
@@ -2283,9 +2447,10 @@ export const W1EssayLab: React.FC<GameProps> = ({
 
   if (lifecycle.stage === 'write' || lifecycle.stage === 'revise') {
     const isRevising = lifecycle.stage === 'revise';
+    const isTask1Map = taskType === 'task1' && activeTask1?.kind === 'map';
     return (
       <div
-        className="max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-3.5"
+        className={`${isTask1Map ? 'max-w-7xl' : 'max-w-6xl'} mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-3.5`}
         data-theme={isExam ? 'exam' : undefined}
         data-mode={isExam ? 'exam' : undefined}
         data-testid="w1-writing-workspace"
@@ -2486,11 +2651,13 @@ export const W1EssayLab: React.FC<GameProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div
             className={
-              taskType === 'task1'
-                ? 'lg:col-span-5 space-y-4'
-                : isExam
-                  ? 'lg:col-span-12 space-y-4'
-                  : 'lg:col-span-8 space-y-4'
+              isTask1Map
+                ? 'lg:col-span-6 space-y-4'
+                : taskType === 'task1'
+                  ? 'lg:col-span-5 space-y-4'
+                  : isExam
+                    ? 'lg:col-span-12 space-y-4'
+                    : 'lg:col-span-8 space-y-4'
             }
           >
             <Card padding="md" className="space-y-2">
@@ -2567,7 +2734,15 @@ export const W1EssayLab: React.FC<GameProps> = ({
 
           {/* Cột phải: Ô viết Task 1 HOẶC Trợ lý luyện tập (ẩn hoàn toàn trong Exam Task 2) */}
           {(taskType === 'task1' || !isExam) && (
-            <div className={taskType === 'task1' ? 'lg:col-span-7 space-y-4' : 'lg:col-span-4 space-y-4'}>
+            <div
+              className={
+                isTask1Map
+                  ? 'lg:col-span-6 space-y-4'
+                  : taskType === 'task1'
+                    ? 'lg:col-span-7 space-y-4'
+                    : 'lg:col-span-4 space-y-4'
+              }
+            >
               {taskType === 'task1' && (
                 <div className="space-y-3">
                   <textarea
@@ -2866,7 +3041,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
         </Modal>
 
         {toastMsg && (
-          <div className="fixed top-16 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
+          <div className="fixed bottom-28 right-4 max-w-xs" style={{ zIndex: 'var(--z-toast)' }}>
             <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
           </div>
         )}
@@ -2925,13 +3100,14 @@ export const W1EssayLab: React.FC<GameProps> = ({
           >
             Quay lại xem nhận xét & sửa bài
           </Button>
-          <Button
-            variant="ghost"
-            leftIcon={<FolderKanban className="w-4 h-4" />}
-            onClick={() => navigate('/portfolio')}
+          <Link
+            href="/portfolio"
+            className="design-btn min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap"
+            style={{ color: 'var(--color-text-dim)' }}
           >
-            Mở Kho bài viết
-          </Button>
+            <FolderKanban className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Mở Kho bài viết</span>
+          </Link>
         </div>
       </div>
     );
@@ -3021,14 +3197,14 @@ export const W1EssayLab: React.FC<GameProps> = ({
               Sửa bài (v{lifecycle.revisionNumber + 2}) & Chấm lại
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<FolderKanban className="w-4 h-4" />}
-            onClick={() => navigate('/portfolio')}
+          <Link
+            href="/portfolio"
+            className="design-btn min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap"
+            style={{ color: 'var(--color-text-dim)' }}
           >
-            Kho bài viết
-          </Button>
+            <FolderKanban className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Kho bài viết</span>
+          </Link>
         </div>
       </div>
 
@@ -3331,7 +3507,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       </div>
 
       {toastMsg && (
-        <div className="fixed top-16 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
+        <div className="fixed bottom-4 right-4 max-w-xs" style={{ zIndex: 'var(--z-toast)' }}>
           <Toast title={toastMsg} tone="info" onDismiss={() => setToastMsg(null)} />
         </div>
       )}

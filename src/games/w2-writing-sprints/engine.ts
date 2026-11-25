@@ -174,6 +174,19 @@ export function computeRoundXp(stars: number, combo = 0): number {
   return Math.round(base * mult);
 }
 
+/**
+ * Chốt mức thưởng hoàn thành ngay khi bắt đầu phiên (A #1):
+ * phiên đầu trong ngày = +20 XP, phiên sau = +5 XP, phiên ôn lại = 0 XP.
+ * Dùng giá trị đã chốt cho cả persistSession lẫn handleClaudeGraded để không hụt 15 XP.
+ */
+export function resolveLockedCompletionBonusXp(
+  isRetry: boolean,
+  alreadyCompletedToday: boolean,
+): number {
+  if (isRetry) return 0;
+  return alreadyCompletedToday ? SESSION_REPEAT_BONUS_XP : SESSION_COMPLETION_BONUS_XP;
+}
+
 /** Cắt danh sách câu sai cho phiên Ôn lại tối đa 5 câu (G4). */
 export function sliceRetryMistakes<T>(
   mistakes: readonly T[],
@@ -765,12 +778,112 @@ export interface ClicheDrillItem {
   correctReplacement: string;
 }
 
-const CLICHE_TEMPLATES: ReadonlyArray<{ before: string; after: string }> = [
-  { before: 'Many argue that ', after: ', urban transport policy requires long-term planning.' },
-  { before: 'In academic discussion, ', after: ' when evaluating digital education reforms.' },
-  { before: 'Critics often claim that ', after: ' for developing economies.' },
-  { before: 'Policymakers should recognise that ', after: ' in public healthcare.' },
-];
+const NOUN_CLICHE_PHRASES = new Set([
+  'double-edged sword',
+  'bone of contention',
+  'tip of the iceberg',
+  'silver lining',
+  'couch potato',
+  'hotly debated topic',
+  'brighter future',
+  'a big problem',
+  'pros and cons',
+  'food for thought',
+]);
+
+const QUANTIFIER_CLICHE_PHRASES = new Set([
+  'with the advent of',
+  'a myriad of',
+  'each and every',
+  'a lot of',
+]);
+
+const TRAILING_ADVERBIAL_CLICHES = new Set([
+  'by leaps and bounds',
+  'at an alarming rate',
+  'around the clock',
+]);
+
+const THAT_INTRODUCER_CLICHES = new Set([
+  'it goes without saying that',
+  'it is an undeniable fact that',
+  'no one can deny',
+  'it is high time',
+]);
+
+const FULL_CLAUSE_CLICHES = new Set([
+  'every coin has two sides',
+  'time is money',
+  'this essay will discuss both views and give my opinion',
+]);
+
+const VERB_CLICHE_PHRASES = new Set([
+  'broaden our horizons',
+  'kill two birds with one stone',
+  'put all eggs in one basket',
+  'go hand in hand',
+  'join hands',
+  'take it for granted',
+  'play a vital role in our daily life',
+  'make our lives easier',
+]);
+
+function pickClicheSentenceFrame(
+  entry: SprintClicheEntry,
+  index: number,
+): { before: string; after: string } {
+  const norm = entry.phrase.trim().toLowerCase();
+
+  if (FULL_CLAUSE_CLICHES.has(norm)) {
+    return { before: 'An essay paragraph states: "', after: '."' };
+  }
+  if (norm === 'more and more people') {
+    return { before: 'Over the past decade, ', after: ' have relocated to major cities.' };
+  }
+  if (norm === 'has witnessed tremendous changes') {
+    return { before: 'Public transport ', after: ' over recent decades.' };
+  }
+  if (norm === 'easier said than done') {
+    return { before: 'Balancing urban housing costs and green space is ', after: ' in growing cities.' };
+  }
+  if (NOUN_CLICHE_PHRASES.has(norm)) {
+    const startsWithArticle = /^a\s/i.test(norm) || norm === 'pros and cons' || norm === 'food for thought';
+    const frames = startsWithArticle
+      ? [
+          { before: 'Many argue that rapid urbanisation presents ', after: ' for municipal budgets.' },
+          { before: 'Critics note that remote work involves ', after: ' across modern industries.' },
+        ]
+      : [
+          { before: 'Many writers describe digital automation as a ', after: ' for developing economies.' },
+          { before: 'In policy debates, congestion pricing remains a ', after: ' among urban planners.' },
+        ];
+    return frames[index % frames.length];
+  }
+  if (QUANTIFIER_CLICHE_PHRASES.has(norm)) {
+    return norm === 'with the advent of'
+      ? { before: '', after: ' artificial intelligence, education systems face rapid adjustment.' }
+      : { before: 'Urban policymakers confront ', after: ' transport challenges each year.' };
+  }
+  if (TRAILING_ADVERBIAL_CLICHES.has(norm)) {
+    return { before: 'Urban energy consumption has expanded ', after: ' over the last decade.' };
+  }
+  if (THAT_INTRODUCER_CLICHES.has(norm)) {
+    return norm === 'it is high time'
+      ? { before: 'Many commentators argue ', after: ' governments invested in clean rail transit.' }
+      : { before: 'In climate essays, writers often claim ', after: ' renewable energy lowers emissions.' };
+  }
+  if (VERB_CLICHE_PHRASES.has(norm)) {
+    return { before: 'Many students write that digital tools can ', after: ' in contemporary workplaces.' };
+  }
+
+  // Mặc định cho các cụm mở câu / chuyển ý (opener, filler, in a nutshell, all in all...) — 0 dấu cách trước dấu phẩy
+  const openerFrames = [
+    { before: '', after: ', urban transport policy requires sustained long-term planning.' },
+    { before: '', after: ', digital education reforms demand clear empirical evaluation.' },
+    { before: '', after: ', public healthcare budgets face mounting demographic pressure.' },
+  ];
+  return openerFrames[index % openerFrames.length];
+}
 
 const WEAK_DISTRACTORS: readonly string[] = [
   'nowadays everybody knows that things are very big',
@@ -792,7 +905,7 @@ export function buildClicheDrillItems(
 
   for (let i = 0; i < total; i++) {
     const entry = cliches[(i + offset) % cliches.length];
-    const tpl = CLICHE_TEMPLATES[i % CLICHE_TEMPLATES.length];
+    const tpl = pickClicheSentenceFrame(entry, i);
     const correctReplacement = entry.betterAlternatives[0];
 
     const distractor1 = cliches[(i + offset + 3) % cliches.length].phrase;
@@ -809,7 +922,7 @@ export function buildClicheDrillItems(
       id: `cliche-drill:${entry.id}`,
       entry,
       sentenceBefore: tpl.before,
-      sentenceAfter: tpl.after,
+      sentenceAfter: tpl.after.replace(/^\s+([,.;:!?])/, '$1'),
       options,
       correctIndex,
       correctReplacement,

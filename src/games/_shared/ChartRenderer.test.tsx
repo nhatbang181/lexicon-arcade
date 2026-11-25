@@ -130,6 +130,18 @@ describe('ChartRenderer — props & kind inference', () => {
     expect(container.querySelector('[data-testid="chart-bar"]')).not.toBeNull();
   });
 
+  it('stacks MapComparisonView into a single column when compact=true to avoid SVG label clipping', () => {
+    const mapVisual = ALL_VISUALS.find((v) => v.item.kind === 'map')!.item;
+    const { container: compactContainer } = render(<ChartRenderer visual={mapVisual} compact />);
+    const compactGrid = compactContainer.querySelector('[data-testid="chart-map"]');
+    expect(compactGrid?.className).toContain('grid-cols-1');
+    expect(compactGrid?.className).not.toContain('md:grid-cols-2');
+
+    const { container: fullContainer } = render(<ChartRenderer visual={mapVisual} />);
+    const fullGrid = fullContainer.querySelector('[data-testid="chart-map"]');
+    expect(fullGrid?.className).toContain('md:grid-cols-2');
+  });
+
   it('infers visual kind when plain VisualSpec has no kind field', () => {
     const barOnly = { chart: ALL_VISUALS.find((v) => v.item.kind === 'bar')!.item.chart };
     const lineOnly = { chart: ALL_VISUALS.find((v) => v.item.kind === 'line')!.item.chart };
