@@ -522,10 +522,18 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     setState(next);
     const evt = events[0];
     if (evt && evt.type === 'nung_scored') {
-      playSfx(evt.correct ? 'correct' : 'wrong');
+      if (evt.correct) {
+        playSfx('correct');
+        haptic('correct', { examMode: isExam });
+        triggerSparks();
+      } else {
+        playSfx('wrong');
+        haptic('wrong', { examMode: isExam });
+        triggerAnvilShake();
+      }
     }
     void persistSnapshot(next, false);
-  }, [persistSnapshot]);
+  }, [persistSnapshot, isExam, triggerSparks, triggerAnvilShake]);
 
   const handleAdvanceFromNung = useCallback(() => {
     playSfx('flip');

@@ -631,89 +631,70 @@ test.describe('Juice · V2 Collocation Forge', () => {
     }
   });
 
-  test('chọn đúng (DAP stage): ≥ 3 kênh juice trong 600 ms, 0 hạt khi chọn sai', async ({ page }) => {
+  test('NUNG → kiểm tra nhận diện: ≥ 3 kênh juice & không rung body', async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/play/v2', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2000);
-
-    // Kiểm nếu game load được (không có error/empty)
-    const hasGameContent = await page
-      .getByText(/Lò rèn|Collocation|Chọn câu|Sprint|Dập|Nung/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
-
-    if (!hasGameContent) {
-      test.skip();
-      return;
-    }
+    const toQuizBtn = page.getByRole('button', { name: /Vào kiểm tra nhận diện/i });
+    await expect(toQuizBtn).toBeVisible({ timeout: 15_000 });
+    await toQuizBtn.click();
 
     await installRuntimeSpies(page);
     await resetSpy(page);
 
-    // Tìm nút đáp án đúng (nếu ở giai đoạn Dập/DAP)
-    const correctBtn = page
-      .getByRole('button', { name: /✓|đúng|correct|True sentence/i })
-      .first();
-    const anyChoiceBtn = page.locator('button.design-choice, [class*="choice"], button[data-state]').first();
-    const targetBtn = (await correctBtn.isVisible().catch(() => false)) ? correctBtn : anyChoiceBtn;
+    // Chọn 2 câu đầu trong giai đoạn NUNG bằng phím 1 và 2
+    await page.keyboard.press('1');
+    await page.keyboard.press('2');
+    const checkBtn = page.getByRole('button', { name: /Kiểm tra/i });
+    await expect(checkBtn).toBeEnabled({ timeout: 5000 });
+    await checkBtn.click();
+    await page.waitForTimeout(350);
 
-    if (await targetBtn.isVisible().catch(() => false)) {
-      await targetBtn.click();
-      await page.waitForTimeout(200);
-      const t = await readTelemetry(page);
-      const channels = new Set<string>();
-      if (t.sfx.some((s) => s.name === 'correct' || s.name === 'streak' || s.name === 'tap')) channels.add('sfx');
-      if (t.runningAnims > 0) channels.add('motion');
-      if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
-      if (t.popCount > 0) channels.add('numberPop');
-      if (t.vibrates > 0) channels.add('haptic');
-      test.info().annotations.push({ type: 'v2-juice-channels', description: [...channels].join(', ') });
-      expect(channels.size, `V2 cần ≥ 3 kênh juice, nhận được: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
-    } else {
-      // Game chưa vào giai đoạn chọn — test vẫn pass nhưng skip assertion
-      test.info().annotations.push({ type: 'v2-juice', description: 'Game chưa vào giai đoạn chọn, bỏ qua assertion' });
-    }
+    const t = await readTelemetry(page);
+    const channels = new Set<string>();
+    if (t.sfx.some((s) => ['correct', 'wrong', 'streak', 'tap'].includes(s.name))) channels.add('sfx');
+    if (t.runningAnims > 0) channels.add('motion');
+    if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
+    if (t.popCount > 0) channels.add('numberPop');
+    if (t.vibrates > 0) channels.add('haptic');
+    const bodyAnimated = await page.evaluate(() =>
+      document.getAnimations().some((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return target === document.body || target === document.documentElement;
+      }),
+    );
+    test.info().annotations.push({ type: 'v2-nung-channels', description: [...channels].join(', ') });
+    expect(channels.size, `V2 cần ≥ 3 kênh juice, nhận được: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
+    expect(bodyAnimated, 'V2 không rung toàn bộ body').toBe(false);
   });
 
-  test('chọn sai (DAP stage): 0 hạt particle, không rung body (L-7)', async ({ page }) => {
+  test('chọn sai (Sprint 60s): 0 hạt particle, không rung body (L-7)', async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/play/v2', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2000);
+    const sprintBtn = page.getByRole('button', { name: /Sprint 60s/i });
+    await expect(sprintBtn).toBeVisible({ timeout: 15_000 });
+    await sprintBtn.click();
 
-    const hasGameContent = await page
-      .getByText(/Lò rèn|Collocation|Chọn câu|Sprint|Dập|Nung/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
-    if (!hasGameContent) {
-      test.skip();
-      return;
-    }
+    const input = page.locator('input[type="text"], input:not([type])').first();
+    await expect(input).toBeVisible({ timeout: 10_000 });
 
     await installRuntimeSpies(page);
     await resetSpy(page);
 
-    // Tìm nút đáp án sai
-    const wrongBtn = page.locator('button[data-state="reveal-wrong"], button.design-choice:not([data-state="reveal-correct"])').first();
+    await input.fill('zzzzwrongword');
+    await input.press('Enter');
+    await page.waitForTimeout(350);
 
-    if (await wrongBtn.isVisible().catch(() => false)) {
-      await wrongBtn.click();
-      await page.waitForTimeout(350);
-      const t = await readTelemetry(page);
-      const bodyAnimated = await page.evaluate(() =>
-        document.getAnimations().some((a) => {
-          const target = (a.effect as KeyframeEffect | null)?.target;
-          return target === document.body || target === document.documentElement;
-        }),
-      );
-      expect(t.activeParticles, 'Chọn sai V2: 0 hạt particle (L-7)').toBe(0);
-      expect(bodyAnimated, 'Chọn sai V2: không rung body (L-7)').toBe(false);
-    } else {
-      test.info().annotations.push({ type: 'v2-wrong', description: 'Không tìm thấy nút sai để kiểm' });
-    }
+    const t = await readTelemetry(page);
+    const bodyAnimated = await page.evaluate(() =>
+      document.getAnimations().some((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return target === document.body || target === document.documentElement;
+      }),
+    );
+    expect(t.activeParticles, 'Chọn sai V2: 0 hạt particle (L-7)').toBe(0);
+    expect(bodyAnimated, 'Chọn sai V2: không rung body (L-7)').toBe(false);
   });
 });
 
@@ -728,7 +709,7 @@ test.describe('Juice · V3 Paraphrase Radar', () => {
     ]) {
       await page.setViewportSize(vp);
       await page.goto('/#/play/v3', { waitUntil: 'networkidle' });
-      await page.waitForTimeout(2000);
+      await expect(page.getByText(/TÌM Ý TƯƠNG ĐƯƠNG/i)).toBeVisible({ timeout: 15_000 });
 
       const geom = await page.evaluate(() => {
         const overflowX = document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -748,130 +729,78 @@ test.describe('Juice · V3 Paraphrase Radar', () => {
     }
   });
 
-  test('nút Đặt cược "Chắc" và "Thử" hiện trong chế độ Training (01-GAME §6.3)', async ({ page }) => {
+  test('Đặt cược "Chắc" và "Thử" trong Training + phím 1/2, tắt ở Exam (01-GAME §6.3)', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/play/v3', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2500);
+    await expect(page.getByText(/TÌM Ý TƯƠNG ĐƯƠNG/i)).toBeVisible({ timeout: 15_000 });
 
-    // Kiểm nội dung game load được
-    const hasGameContent = await page
-      .getByText(/TÌM Ý TƯƠNG ĐƯƠNG|Paraphrase|Radar|Khoá mục tiêu/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
-
-    if (!hasGameContent) {
-      test.skip();
-      return;
-    }
-
-    // Nút cược phải hiện khi không phải Exam
-    const sureBtn = page.getByRole('button', { name: /Chắc.*1[,.]5|Chắc/i }).first();
-    const tryBtn = page.getByRole('button', { name: /Thử.*×1|Thử/i }).first();
-
+    const sureBtn = page.getByRole('button', { name: /Chắc/i }).first();
+    const tryBtn = page.getByRole('button', { name: /Thử/i }).first();
     await expect(sureBtn).toBeVisible({ timeout: 5000 });
     await expect(tryBtn).toBeVisible({ timeout: 5000 });
 
-    // Bấm "Chắc" — nút phải toggled (pressed)
+    // Bấm Chắc -> pressed
     await sureBtn.click();
     await expect(sureBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(tryBtn).toHaveAttribute('aria-pressed', 'false');
 
-    // Bấm lại bỏ chọn
+    // Phím 2 -> Thử
+    await page.keyboard.press('2');
+    await expect(tryBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Phím 1 -> Chắc
+    await page.keyboard.press('1');
+    await expect(sureBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Bấm lại Chắc -> bỏ chọn
     await sureBtn.click();
     await expect(sureBtn).toHaveAttribute('aria-pressed', 'false');
-
-    // Bấm "Thử"
-    await tryBtn.click();
-    await expect(tryBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('phím 1/2 chọn cược trong Training mode; không có cược khi Exam', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/#/play/v3', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2500);
-
-    const hasGameContent = await page
-      .getByText(/TÌM Ý TƯƠNG ĐƯƠNG|Khoá mục tiêu/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
-    if (!hasGameContent) {
-      test.skip();
-      return;
-    }
-
-    // Phím '1' chọn Chắc
-    await page.keyboard.press('1');
-    const sureBtn = page.getByRole('button', { name: /Chắc/i }).first();
-    if (await sureBtn.isVisible().catch(() => false)) {
-      await expect(sureBtn).toHaveAttribute('aria-pressed', 'true');
-    }
-
-    // Phím '2' chuyển sang Thử
-    await page.keyboard.press('2');
-    const tryBtn = page.getByRole('button', { name: /Thử/i }).first();
-    if (await tryBtn.isVisible().catch(() => false)) {
-      await expect(tryBtn).toHaveAttribute('aria-pressed', 'true');
-    }
-  });
-
-  test('khoá đáp án đúng với cược "Chắc": ≥ 3 kênh juice, có canvas particles (10 hạt)', async ({
-    page,
-  }) => {
+  test('khoá đáp án với cược "Chắc": ≥ 3 kênh juice, không rung body (L-7)', async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/play/v3', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2500);
-
-    const hasGameContent = await page
-      .getByText(/TÌM Ý TƯƠNG ĐƯƠNG|Khoá mục tiêu/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
-    if (!hasGameContent) {
-      test.skip();
-      return;
-    }
+    await expect(page.getByText(/TÌM Ý TƯƠNG ĐƯƠNG/i)).toBeVisible({ timeout: 15_000 });
 
     await installRuntimeSpies(page);
 
     // Chọn cược Chắc
     const sureBtn = page.getByRole('button', { name: /Chắc/i }).first();
-    if (await sureBtn.isVisible().catch(() => false)) {
-      await sureBtn.click();
-    }
+    await sureBtn.click();
 
-    // Chọn 1 từ trong listbox (bấm vào word span đầu tiên)
-    const listbox = page.getByRole('listbox');
-    if (await listbox.isVisible().catch(() => false)) {
-      const firstWord = listbox.getByRole('option').first();
-      if (await firstWord.isVisible().catch(() => false)) {
-        await firstWord.click();
-        await page.waitForTimeout(100);
-      }
-    }
+    // Chọn từ đầu tiên trong listbox
+    const firstWord = page.getByRole('listbox').getByRole('option').first();
+    await firstWord.click();
+    await page.waitForTimeout(100);
 
-    // Bấm "Khoá mục tiêu"
+    // Khoá mục tiêu
     const lockBtn = page.getByRole('button', { name: /Khoá mục tiêu/i }).first();
-    if (await lockBtn.isVisible().catch(() => false)) {
-      await resetSpy(page);
-      await lockBtn.click();
-      await page.waitForTimeout(300);
+    await expect(lockBtn).toBeEnabled({ timeout: 5000 });
+    await resetSpy(page);
+    await lockBtn.click();
+    await page.waitForTimeout(350);
 
-      const t = await readTelemetry(page);
-      const channels = new Set<string>();
-      if (t.sfx.some((s) => s.name === 'correct' || s.name === 'highlight' || s.name === 'tap')) channels.add('sfx');
-      if (t.runningAnims > 0) channels.add('motion');
-      if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
-      if (t.popCount > 0) channels.add('numberPop');
-      if (t.vibrates > 0) channels.add('haptic');
-      test.info().annotations.push({ type: 'v3-lock-channels', description: [...channels].join(', ') });
-      // Bất kể đúng/sai, phải có ít nhất motion + sfx (B7: ≥ 3 kênh)
-      expect(channels.size, `V3 khoá đáp án cần ≥ 3 kênh, nhận được: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
-    } else {
-      test.info().annotations.push({ type: 'v3-lock', description: 'Nút Khoá chưa có, cần chọn từ trước' });
-    }
+    const t = await readTelemetry(page);
+    const channels = new Set<string>();
+    if (t.sfx.some((s) => ['correct', 'highlight', 'wrong', 'tap'].includes(s.name))) channels.add('sfx');
+    if (t.runningAnims > 0) channels.add('motion');
+    if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
+    if (t.popCount > 0) channels.add('numberPop');
+    if (t.vibrates > 0) channels.add('haptic');
+
+    const bodyAnimated = await page.evaluate(() =>
+      document.getAnimations().some((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return target === document.body || target === document.documentElement;
+      }),
+    );
+
+    test.info().annotations.push({ type: 'v3-lock-channels', description: [...channels].join(', ') });
+    expect(channels.size, `V3 khoá đáp án cần ≥ 3 kênh, nhận được: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
+    expect(bodyAnimated, 'V3 không rung toàn bộ body').toBe(false);
   });
 });
 
@@ -879,7 +808,7 @@ test.describe('Juice · V3 Paraphrase Radar', () => {
 // R1 TFNG Judge — Con dấu Chuẩn, HUD geometry (B5 / SR-42)
 // =============================================================================
 test.describe('Juice · R1 TFNG Judge', () => {
-  test('HUD mobile 390×844 & 375×667: tab Câu hỏi top ≤ 80 px, ≥ 2 verdict buttons, 0 overflow-x (SR-42)', async ({
+  test('HUD mobile 390×844 & 375×667: tab Lời khai có ≥ 2 verdict buttons, 0 overflow-x (SR-42)', async ({
     page,
   }) => {
     for (const vp of [
@@ -888,19 +817,17 @@ test.describe('Juice · R1 TFNG Judge', () => {
     ]) {
       await page.setViewportSize(vp);
       await page.goto('/#/play/r1', { waitUntil: 'networkidle' });
-      await page.waitForTimeout(1500);
+      const loiKhaiTab = page.getByRole('tab', { name: /Lời khai/i }).first();
+      await expect(loiKhaiTab).toBeVisible({ timeout: 15_000 });
+      await loiKhaiTab.click();
+      await expect(page.getByTestId('r1-judge-statement')).toBeVisible({ timeout: 10_000 });
 
       const geom = await page.evaluate(() => {
-        const header = document.querySelector('.sticky.top-0') as HTMLElement | null;
-        const judgeCard = document.querySelector('[data-testid="r1-judge-statement"]') as HTMLElement | null;
-        const verdictBtns = [...document.querySelectorAll('[data-testid^="r1-verdict-"]')];
         const overflowX = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        return {
-          headerBottom: header ? Math.round(header.getBoundingClientRect().bottom) : 0,
-          judgeCardTop: judgeCard ? Math.round(judgeCard.getBoundingClientRect().top) : 999,
-          verdictBtnCount: verdictBtns.length,
-          overflowX,
-        };
+        const verdictBtns = [...document.querySelectorAll('button')].filter((b) =>
+          /^(TRUE|FALSE|NOT GIVEN|YES|NO)/i.test((b.textContent || '').trim()),
+        );
+        return { verdictBtnCount: verdictBtns.length, overflowX };
       });
 
       test.info().annotations.push({
@@ -908,131 +835,45 @@ test.describe('Juice · R1 TFNG Judge', () => {
         description: JSON.stringify(geom),
       });
       expect(geom.overflowX, `0 px cuộn ngang R1 ở ${vp.width}×${vp.height}`).toBe(0);
-      // Có ≥ 2 verdict buttons (TRUE, FALSE, NOT GIVEN)
-      if (geom.verdictBtnCount > 0) {
-        expect(geom.verdictBtnCount, `R1 cần ≥ 2 verdict buttons`).toBeGreaterThanOrEqual(2);
-      }
+      expect(geom.verdictBtnCount, `R1 cần ≥ 2 verdict buttons`).toBeGreaterThanOrEqual(2);
     }
   });
 
-  test('phán quyết đúng: feedback panel hiện, ≥ 3 kênh juice, con dấu 🔏 sau verdict đúng', async ({
-    page,
-  }) => {
+  test('phán quyết R1: feedback panel hiện, ≥ 3 kênh juice, 0 rung body (L-7)', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/#/play/r1', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2000);
-
-    // R1 phải hiện giao diện Judge mode
-    const judgeUI = page.getByTestId('r1-judge-statement');
-    const hasJudgeUI = await judgeUI.isVisible({ timeout: 10_000 }).catch(() => false);
-    if (!hasJudgeUI) {
-      test.skip();
-      return;
-    }
+    await expect(page.getByTestId('r1-judge-statement')).toBeVisible({ timeout: 15_000 });
 
     await installRuntimeSpies(page);
     await resetSpy(page);
 
-    // Bấm TRUE
-    const trueBtn = page.getByTestId('r1-verdict-TRUE');
-    if (await trueBtn.isVisible().catch(() => false)) {
-      await trueBtn.click();
-      await page.waitForTimeout(400);
+    // Chọn "Không tìm thấy thông tin trực tiếp" để mở khoá FALSE/NO & NOT GIVEN
+    await page.getByTestId('r1-no-direct-info-btn').click();
+    const falseBtn = page.getByRole('button', { name: /^(FALSE|NO)/i }).first();
+    await expect(falseBtn).toBeEnabled({ timeout: 5000 });
+    await falseBtn.click();
+    await page.waitForTimeout(400);
 
-      const t = await readTelemetry(page);
-      const channels = new Set<string>();
-      if (t.sfx.some((s) => ['correct', 'highlight', 'wrong', 'tap'].includes(s.name))) channels.add('sfx');
-      if (t.runningAnims > 0) channels.add('motion');
-      if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
-      if (t.popCount > 0) channels.add('numberPop');
-      if (t.vibrates > 0) channels.add('haptic');
+    await expect(page.getByTestId('r1-feedback-panel')).toBeVisible({ timeout: 5000 });
+    const t = await readTelemetry(page);
+    const channels = new Set<string>();
+    if (t.sfx.some((s) => ['correct', 'highlight', 'wrong', 'tap'].includes(s.name))) channels.add('sfx');
+    if (t.runningAnims > 0) channels.add('motion');
+    if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
+    if (t.popCount > 0) channels.add('numberPop');
+    if (t.vibrates > 0) channels.add('haptic');
 
-      // Feedback panel phải hiện
-      await expect(page.getByTestId('r1-feedback-panel')).toBeVisible({ timeout: 5000 });
+    const bodyAnimated = await page.evaluate(() =>
+      document.getAnimations().some((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return target === document.body || target === document.documentElement;
+      }),
+    );
 
-      test.info().annotations.push({ type: 'r1-verdict-channels', description: [...channels].join(', ') });
-      expect(channels.size, `R1 verdict cần ≥ 3 kênh juice, nhận được: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
-    }
-  });
-
-  test('Con dấu 🔏 hiện trong feedback panel sau verdict Chuẩn (R1 §Con dấu)', async ({ page }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/#/play/r1', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2000);
-
-    const judgeUI = page.getByTestId('r1-judge-statement');
-    const hasJudgeUI = await judgeUI.isVisible({ timeout: 10_000 }).catch(() => false);
-    if (!hasJudgeUI) {
-      test.skip();
-      return;
-    }
-
-    // Click verdict TRUE và chờ feedback
-    for (let round = 0; round < 3; round++) {
-      if (!(await page.getByTestId('r1-verdict-TRUE').isVisible().catch(() => false))) break;
-      await page.getByTestId('r1-verdict-TRUE').click();
-      await page.waitForTimeout(500);
-
-      // Kiểm feedback panel
-      const feedbackPanel = page.getByTestId('r1-feedback-panel');
-      if (await feedbackPanel.isVisible().catch(() => false)) {
-        // Con dấu 🔏 icon phải xuất hiện nếu đây là verdict đúng Chuẩn
-        const stampIcon = feedbackPanel.getByText('🔏');
-        if (await stampIcon.isVisible().catch(() => false)) {
-          test.info().annotations.push({ type: 'r1-con-dau', description: 'Con dấu 🔏 hiện thành công' });
-          expect(true).toBe(true); // Con dấu tìm thấy
-          return;
-        }
-        // Tiến câu
-        const nextBtn = page.getByRole('button', { name: /tiếp|Next|Câu tiếp/i }).first();
-        if (await nextBtn.isVisible().catch(() => false)) {
-          await nextBtn.click();
-          await page.waitForTimeout(500);
-        } else {
-          await page.keyboard.press('Enter');
-          await page.waitForTimeout(500);
-        }
-      }
-    }
-    // Con dấu chỉ xuất hiện khi verdict đúng VÀ có evidence — test sẽ pass nếu không có evidence
-    test.info().annotations.push({ type: 'r1-con-dau', description: 'Không tìm thấy con dấu trong 3 vòng (cần bằng chứng Chuẩn)' });
-  });
-
-  test('verdict sai: 0 hạt particle (L-7), feedback panel hiện verdict đúng', async ({ page }) => {
-    test.setTimeout(60_000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/#/play/r1', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(2000);
-
-    const hasJudgeUI = await page.getByTestId('r1-judge-statement').isVisible({ timeout: 10_000 }).catch(() => false);
-    if (!hasJudgeUI) {
-      test.skip();
-      return;
-    }
-
-    await installRuntimeSpies(page);
-    await resetSpy(page);
-
-    // Bấm FALSE — dù đúng hay sai, kiểm L-7
-    const falseBtn = page.getByTestId('r1-verdict-FALSE');
-    if (await falseBtn.isVisible().catch(() => false)) {
-      await falseBtn.click();
-      await page.waitForTimeout(400);
-      const t = await readTelemetry(page);
-      const bodyAnimated = await page.evaluate(() =>
-        document.getAnimations().some((a) => {
-          const target = (a.effect as KeyframeEffect | null)?.target;
-          return target === document.body || target === document.documentElement;
-        }),
-      );
-      // Nếu chọn sai: 0 hạt, không rung body
-      // Nếu chọn đúng: có hạt → test vẫn pass (L-7 chỉ áp dụng khi sai)
-      test.info().annotations.push({ type: 'r1-wrong-particles', description: `particles=${t.activeParticles} bodyAnim=${bodyAnimated}` });
-      expect(bodyAnimated, 'R1 verdict không rung cả body').toBe(false);
-      await expect(page.getByTestId('r1-feedback-panel')).toBeVisible({ timeout: 5000 });
-    }
+    test.info().annotations.push({ type: 'r1-verdict-channels', description: [...channels].join(', ') });
+    expect(channels.size, `R1 verdict cần ≥ 3 kênh juice, nhận được: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
+    expect(bodyAnimated, 'R1 verdict không rung cả body').toBe(false);
   });
 });
 
@@ -1040,140 +881,76 @@ test.describe('Juice · R1 TFNG Judge', () => {
 // R2 Headline Editor — Tít bay (layoutId), lật nhịp 120ms, HUD geometry (SR-42)
 // =============================================================================
 test.describe('Juice · R2 Headline Editor', () => {
-  test('HUD mobile 390×844 & 375×667: 0 overflow-x, game load (SR-42)', async ({ page }) => {
+  test('HUD mobile 390×844 & 375×667 & 360×800: 0 overflow-x, game load (SR-42)', async ({
+    page,
+  }) => {
     for (const vp of [
       { width: 390, height: 844 },
       { width: 375, height: 667 },
+      { width: 360, height: 800 },
     ]) {
       await page.setViewportSize(vp);
       await page.goto('/#/play/r2', { waitUntil: 'networkidle' });
-      await page.waitForTimeout(1500);
+      await expect(page.getByTestId('r2-headline-editor')).toBeVisible({ timeout: 15_000 });
 
-      const geom = await page.evaluate(() => {
-        const overflowX = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        const editorEl = document.querySelector('[data-testid="r2-headline-editor"]') as HTMLElement | null;
-        const editorTop = editorEl ? Math.round(editorEl.getBoundingClientRect().top) : 999;
-        return { overflowX, editorTop };
-      });
-
-      test.info().annotations.push({
-        type: `r2-hud-${vp.width}x${vp.height}`,
-        description: JSON.stringify(geom),
-      });
-      expect(geom.overflowX, `0 px cuộn ngang R2 ở ${vp.width}×${vp.height}`).toBe(0);
+      const overflowX = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflowX, `0 px cuộn ngang R2 ở ${vp.width}×${vp.height}`).toBe(0);
     }
   });
 
-  test('kho tít (r2-heading-bank) hiện; chọn tít gắn vào đoạn — Tít bay layoutId (SR-44)', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/#/play/r2', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('r2-headline-editor')).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(500);
-
-    const headingBank = page.getByTestId('r2-heading-bank');
-    await expect(headingBank).toBeVisible({ timeout: 10_000 });
-
-    // Bấm vào heading đầu tiên trong kho
-    const firstHeading = headingBank.locator('[data-testid^="r2-heading-"]').first();
-    const firstHeadingKey = (await firstHeading.getAttribute('data-testid'))?.replace('r2-heading-', '') ?? '';
-    if (!(await firstHeading.isVisible().catch(() => false))) {
-      test.skip();
-      return;
-    }
-
-    // Lấy vị trí heading trong kho trước khi click
-    const bankRect = await firstHeading.boundingBox();
-
-    await firstHeading.click();
-    await page.waitForTimeout(200);
-
-    // Sau khi chọn, nếu game ở per-paragraph mode, nút "Đặt tít" xuất hiện
-    const placeBtn = page.getByTestId('r2-place-heading-btn');
-    if (await placeBtn.isVisible().catch(() => false)) {
-      await placeBtn.click();
-      await page.waitForTimeout(400);
-    }
-
-    // Printed heading (trong đoạn báo) phải xuất hiện với layoutId khớp
-    if (firstHeadingKey) {
-      const printedHeading = page.getByTestId(`r2-printed-heading-${firstHeadingKey.toUpperCase()}`).first();
-      const altPrintedHeading = page.locator(`[data-testid^="r2-printed-heading-"]`).first();
-      const targetPrinted = (await printedHeading.isVisible().catch(() => false)) ? printedHeading : altPrintedHeading;
-
-      if (await targetPrinted.isVisible().catch(() => false)) {
-        const printedRect = await targetPrinted.boundingBox();
-        // Heading đã di chuyển từ kho sang đoạn — vị trí thay đổi (Tít bay)
-        test.info().annotations.push({
-          type: 'r2-tit-bay',
-          description: JSON.stringify({ bankRect, printedRect }),
-        });
-        expect(printedRect).not.toBeNull();
-        // Nếu bankRect và printedRect có (tít đã di chuyển)
-        if (bankRect && printedRect) {
-          const moved = Math.abs(bankRect.y - printedRect.y) > 10;
-          expect(moved, 'Tít phải di chuyển từ kho sang vị trí đoạn (layoutId bay)').toBe(true);
-        }
-      }
-    }
-  });
-
-  test('nộp cả bài — lật nhịp 120ms Balatro: đoạn kết quả hiện từng cái (R2 §lật nhịp)', async ({
+  test('Tít bay layoutId (SR-44) & Nộp cả bài lật nhịp 120ms Balatro (01-GAME §6.3)', async ({
     page,
   }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/#/play/r2', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('r2-headline-editor')).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(500);
 
-    // Bấm vào nút Submit passage (nếu ở end-of-passage mode)
-    const submitPassageBtn = page.getByTestId('r2-submit-passage-btn');
-    // Thử chuyển sang end-of-passage mode
-    const endModeBtn = page.getByTestId('r2-mode-end-passage');
-    if (await endModeBtn.isVisible().catch(() => false)) {
-      await endModeBtn.click();
-      await page.waitForTimeout(300);
-    }
+    // Chuyển sang chế độ Chấm cả bài để gắn tít từng đoạn rồi nộp 1 lần
+    await page.getByTestId('r2-mode-end-passage').click();
+    const submitBtn = page.getByTestId('r2-submit-passage-btn');
+    await expect(submitBtn).toBeVisible({ timeout: 5000 });
 
-    if (await submitPassageBtn.isVisible().catch(() => false)) {
-      const t0 = Date.now();
-      await submitPassageBtn.click();
-      await page.waitForTimeout(1000);
+    const headingBank = page.getByTestId('r2-heading-bank');
+    await expect(headingBank).toBeVisible({ timeout: 5000 });
 
-      // Sau khi submit, newspaper page phải hiện
-      const newspaper = page.getByTestId('r2-newspaper-page');
-      if (await newspaper.isVisible().catch(() => false)) {
-        const elapsed = Date.now() - t0;
-        test.info().annotations.push({
-          type: 'r2-lat-nhip',
-          description: `newspaper visible after ${elapsed}ms`,
-        });
-        // Newspaper với kết quả lật theo nhịp 120ms
-        await expect(newspaper).toBeVisible({ timeout: 5000 });
-      } else {
-        // Có thể vào Recap trực tiếp
-        const recap = page.getByTestId('r2-recap');
-        if (await recap.isVisible().catch(() => false)) {
-          await expect(recap).toBeVisible({ timeout: 5000 });
-          test.info().annotations.push({ type: 'r2-recap', description: 'Recap hiện ngay' });
-        }
+    // Đo vị trí tít đầu tiên trong kho trước khi gắn
+    const firstHeading = headingBank.locator('[data-testid^="r2-heading-"]').first();
+    const bankRect = await firstHeading.boundingBox();
+
+    // Gắn tít cho tất cả đoạn có thể chỉnh sửa cho đến khi nút Nộp cả bài được mở khoá
+    const paras = page.locator('[data-testid^="r2-paragraph-"]');
+    const paraCount = await paras.count();
+    let headingIdx = 0;
+    for (let i = 0; i < paraCount; i++) {
+      if (await submitBtn.isEnabled()) break;
+      await paras.nth(i).click();
+      await page.waitForTimeout(100);
+      const headingBtn = headingBank.locator('[data-testid^="r2-heading-"]:not([disabled])').nth(0);
+      if (await headingBtn.isVisible().catch(() => false)) {
+        await headingBtn.click();
+        headingIdx++;
+        await page.waitForTimeout(120);
       }
-    } else {
-      // Per-paragraph mode — dùng nút Đặt tít + tiếp theo
-      test.info().annotations.push({ type: 'r2-submit', description: 'Chưa vào chế độ nộp cả bài' });
     }
-  });
 
-  test('360px: 0 overflow-x (tràn ngang tối thiểu)', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('/#/play/r2', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(1500);
-    const overflowX = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflowX, 'R2: 0 px cuộn ngang ở 360×800').toBe(0);
+    // Kiểm Tít bay: printed heading xuất hiện trong bản thảo tại vị trí khác kho tít
+    const printedHeading = page.locator('[data-testid^="r2-printed-heading-"]').first();
+    await expect(printedHeading).toBeVisible({ timeout: 5000 });
+    const printedRect = await printedHeading.boundingBox();
+    expect(printedRect).not.toBeNull();
+    if (bankRect && printedRect) {
+      const moved = Math.abs(bankRect.x - printedRect.x) > 50 || Math.abs(bankRect.y - printedRect.y) > 10;
+      expect(moved, 'Tít phải bay từ kho sang vị trí đoạn').toBe(true);
+    }
+
+    // Nộp cả bài -> hiện trang báo hoàn chỉnh (lật kết quả từng đoạn 120ms)
+    expect(headingIdx).toBeGreaterThan(0);
+    await expect(submitBtn).toBeEnabled({ timeout: 5000 });
+    await submitBtn.click();
+    await expect(page.getByTestId('r2-newspaper-page')).toBeVisible({ timeout: 10_000 });
   });
 });
 
