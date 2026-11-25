@@ -10,7 +10,7 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import type { ParaphraseItem } from '../../core/content/schemas';
 import { playSfx, computeComboRate } from '../../core/audio/sfx';
 import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
@@ -34,6 +34,7 @@ import {
   feedbackSlideVariants,
   questionSlideVariants,
   reducedRouteVariants,
+  wrongShakeVariants,
 } from '../../design/motion';
 import type { GameProps } from '../registry';
 import { getV3Kv, loadV3Paraphrases, setV3Kv } from './loader';
@@ -169,10 +170,12 @@ function buildInteractivePieces(context: string): InteractivePiece[] {
 }
 
 const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
-  const prefersReduced = useReducedMotion();
   const isExam = mode === 'exam';
   const fx = useFxTier({ examMode: isExam });
+  const prefersReduced = fx.tier === 'reduced' || fx.tier === 'exam' || isExam;
   const initialMode: 'training' | 'sprint' = mode === 'sprint' ? 'sprint' : 'training';
+  const cardControls = useAnimationControls();
+  const [wrongDim, setWrongDim] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -350,23 +353,29 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             const rect = contextRef.current.getBoundingClientRect();
             emit('spark', { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, count: Math.min(fx.maxParticles, 10), examMode: isExam });
           }
-          playSfx('highlight');
-          // numberPop +XP (03§3 #15) lệch 80ms
+          // highlight SFX & numberPop +XP lệch 80ms sau correct (03§3 #11, #15)
           const xp = scored.xpEarned ?? 0;
-          if (xp > 0 && contextRef.current) {
-            const rect = contextRef.current.getBoundingClientRect();
-            window.setTimeout(() => {
+          const rect = contextRef.current?.getBoundingClientRect() ?? null;
+          window.setTimeout(() => {
+            if (!isExam) playSfx('highlight');
+            if (fx.allowE1Slide && xp > 0 && rect) {
               numberPop(`+${xp} XP`, { x: rect.left + rect.width / 2, y: rect.top + 20, colorVar: '--color-correct', examMode: isExam });
-            }, 80);
-          }
+            }
+          }, 80);
         } else {
           playSfx('wrong');
           haptic('wrong', { examMode: isExam });
+          // Sai: lắc thẻ ±6px × 3 / 300ms + dịu sáng 150ms, 0 hạt, không rung màn hình (L-7)
+          if (!isExam && fx.allowShake) {
+            void cardControls.start('wrong');
+            setWrongDim(true);
+            window.setTimeout(() => setWrongDim(false), 150);
+          }
         }
       }
       void persistSnapshot(next, false);
     },
-    [persistSnapshot, betChoice, isExam, fx.allowParticles, fx.maxParticles],
+    [persistSnapshot, betChoice, isExam, fx.allowParticles, fx.maxParticles, fx.allowE1Slide, fx.allowShake, cardControls],
   );
 
   const handleNextRound = useCallback(() => {
@@ -670,20 +679,22 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
       peakCombo >= 5  ? `Combo ×1,5 ⚡ ${peakCombo} đúng liền` :
       undefined;
     const mascotSay =
-      accuracyPercent >= 90 ? 'Radar sắc bén! Phát hiện 100% cụm paraphrase.' :
-      accuracyPercent >= 70 ? 'Khá tốt! Luyện thêm để loại bỏ bẫy từ khoá.' :
+      accuracyPercent === 100 ? 'Radar sắc bén! Phát hiện 100% cụm paraphrase.' :
+      accuracyPercent >= 80 ? `Radar nhạy! Bắt chuẩn ${accuracyPercent}% cụm paraphrase.` :
+      accuracyPercent >= 60 ? 'Khá ổn! Luyện thêm để loại bỏ bẫy từ khoá.' :
       'Tiếp tục ôn — radar cần thêm thời gian tinh chỉnh.';
 
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6">
         <RecapScreen
           scoreLabel={`${state.correctCount}/${state.items.length}`}
-          xpEarned={state.xp}
+          xpEarned={isExam ? 0 : state.xp}
+          examMode={isExam}
           winStatement={formatV3WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={state.correctCount}
-          bonusLabel={bonusLabel}
+          bonusLabel={isExam ? undefined : bonusLabel}
           mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
@@ -694,7 +705,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             onExit({
               gameId: 'v3',
               mode: state.mode,
-              xp: state.xp,
+              xp: isExam ? 0 : state.xp,
               score: state.correctCount,
               total: state.items.length,
             })
@@ -716,7 +727,8 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     wordPieces.length > 0 ? `v3-word-${state.currentIndex}-${safeActiveWordIdx}` : undefined;
 
   return (
-    <div className="max-w-3xl mx-auto px-3 py-2 sm:p-6 space-y-2.5 sm:space-y-5">
+    <div className="max-w-3xl mx-auto px-3 py-2 sm:p-6 space-y-2.5 sm:space-y-4">
+      <style>{'@keyframes v3-radar-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'}</style>
       {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
       <div
         className="flex flex-wrap items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-[var(--radius-lg)] border"
@@ -728,7 +740,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         }}
       >
         <div className="flex items-center gap-2 flex-wrap">
-          <motion.img
+          <img
             src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/v3.webp`}
             alt=""
             aria-hidden="true"
@@ -736,12 +748,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             width={32}
             height={32}
             className="w-8 h-8 shrink-0 object-contain"
-            animate={
-              !isExam && !prefersReduced
-                ? { y: [0, -2, 0], scale: [1, 1.06, 1] }
-                : undefined
-            }
-            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            style={{
+              animation: !isExam && !prefersReduced ? 'v3-radar-float 2.6s ease-in-out infinite' : 'none',
+            }}
           />
           <span
             className="text-xs font-semibold px-2 py-1 rounded-[var(--radius-sm)] border tabular-nums"
@@ -781,25 +790,27 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             </Pill>
           )}
 
-          <span
-            className="inline-flex items-center gap-1 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
-              color: 'var(--color-correct)',
-            }}
-          >
-            <img
-              src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
-              alt=""
-              aria-hidden="true"
-              loading="eager"
-              width={32}
-              height={32}
-              className="w-8 h-8 -my-1.5 shrink-0 object-contain"
-            />
-            +{state.xp}
-          </span>
+          {!isExam && (
+            <span
+              className="inline-flex items-center gap-1 font-bold tabular-nums px-2 py-1 rounded-[var(--radius-sm)] text-xs"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                backgroundColor: 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))',
+                color: 'var(--color-correct)',
+              }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/xp.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={32}
+                height={32}
+                className="w-8 h-8 -my-1.5 shrink-0 object-contain"
+              />
+              +{state.xp}
+            </span>
+          )}
         </div>
       </div>
 
@@ -813,8 +824,16 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           exit="exit"
           className="space-y-3 sm:space-y-4"
         >
+          <motion.div
+            variants={prefersReduced ? undefined : wrongShakeVariants}
+            animate={cardControls}
+            style={{
+              filter: wrongDim ? 'brightness(0.85)' : undefined,
+              transition: 'filter 150ms ease',
+            }}
+          >
           <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
-          <div className="p-3 sm:p-6 space-y-2.5 sm:space-y-5">
+          <div className="space-y-2.5 sm:space-y-4">
             {/* Prominent Question Phrase — V3-1: ẩn Level trước khi trả lời */}
             <div
               className="p-2.5 sm:p-4 rounded-[var(--radius-md)] border flex items-center gap-2.5 sm:gap-3"
@@ -905,7 +924,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   aria-multiselectable="true"
                   aria-activedescendant={activeOptionId}
                   onKeyDown={handleListboxKeyDown}
-                  className="reading-prose select-none text-[15px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[205px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1 rounded-[var(--radius-sm)] focus:outline-none focus-visible:ring-2"
+                  className="reading-prose select-none text-[15px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[215px] min-[390px]:max-h-[270px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1 rounded-[var(--radius-sm)] focus:outline-none focus-visible:ring-2"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {(() => {
@@ -978,7 +997,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
               ) : (
                 /* Post-answer annotated view: green target with 4 lock-on brackets + dashed amber decoys ①② */
                 <div
-                  className="reading-prose leading-relaxed"
+                  tabIndex={0}
+                  aria-label="Đoạn văn đã đánh dấu cụm paraphrase"
+                  className="reading-prose text-[15px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[115px] min-[390px]:max-h-[155px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {annotatedSegments.map((seg, idx) => {
@@ -996,11 +1017,22 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                             borderColor: isNotEq
                               ? 'var(--color-info)'
                               : 'var(--color-correct)',
-                            backgroundColor: isNotEq
-                              ? 'color-mix(in srgb, var(--color-info) 12%, transparent)'
-                              : 'color-mix(in srgb, var(--color-correct) 14%, transparent)',
                           }}
                         >
+                          {/* Nền mở vùng paraphrase 350ms tách khỏi chữ (03§3 #11, SR-45) */}
+                          <motion.span
+                            aria-hidden="true"
+                            initial={prefersReduced ? false : { scaleX: 0 }}
+                            animate={{ scaleX: 1 }}
+                            transition={{ duration: prefersReduced ? 0 : 0.35, ease: ease.out }}
+                            className="pointer-events-none absolute inset-0 rounded-[var(--radius-sm)]"
+                            style={{
+                              transformOrigin: 'center',
+                              backgroundColor: isNotEq
+                                ? 'color-mix(in srgb, var(--color-info) 12%, transparent)'
+                                : 'color-mix(in srgb, var(--color-correct) 16%, transparent)',
+                            }}
+                          />
                           {/* 4 corner brackets lock-on animation (0.25s, transform + opacity only) */}
                           {isTargetLockedCorrect && !isNotEq && !prefersReduced && (
                             <>
@@ -1038,7 +1070,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                               />
                             </>
                           )}
-                          {seg.text}
+                          <span className="relative z-10">{seg.text}</span>
                         </span>
                       );
                     }
@@ -1198,7 +1230,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   initial="hidden"
                   animate="visible"
                   exit="exit"
-                  className="rounded-[var(--radius-md)] border-2 p-4 space-y-3"
+                  className="rounded-[var(--radius-md)] border-2 p-3 sm:p-4 space-y-2 sm:space-y-3"
                   style={{
                     backgroundColor:
                       state.lastResult.outcome === 'correct'
@@ -1245,24 +1277,33 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                     )}
                   </div>
 
-                  <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                  <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
                     {state.lastResult.explanationVi}
                   </p>
+
+                  {state.lastResult.outcome !== 'correct' && (
+                    <p
+                      className="text-xs leading-snug font-medium"
+                      style={{ color: 'var(--color-info)' }}
+                    >
+                      Lần sau để ý: đối chiếu nghĩa cả cụm câu hỏi với mạch đoạn văn, tránh chọn cụm chỉ lặp lại từ khoá bề mặt.
+                    </p>
+                  )}
 
                   {/* Numbered Decoy Explanations ① ② */}
                   {currentItem.decoys.length > 0 && (
                     <div
-                      className="pt-2 border-t space-y-1.5"
+                      className="pt-2 border-t space-y-1"
                       style={{ borderColor: 'var(--color-border)' }}
                     >
                       <div
                         className="text-xs font-semibold uppercase tracking-wider"
                         style={{ color: 'var(--color-writing)' }}
                       >
-                        Bẫy trong đoạn (Decoys)
+                        Bẫy trong đoạn
                       </div>
                       {currentItem.decoys.map((decoy, idx) => (
-                        <div key={idx} className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                        <div key={idx} className="text-xs leading-snug sm:leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                           <span className="font-bold mr-1" style={{ color: 'var(--color-writing)' }}>
                             {CIRCLED_NUMS[idx] ?? `(${idx + 1})`} “{decoy.text}”:
                           </span>
@@ -1272,7 +1313,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                     </div>
                   )}
 
-                  <div className="flex justify-end pt-1">
+                  <div className="flex justify-end pt-0.5">
                     <Button
                       variant="primary"
                       skill="vocab"
@@ -1289,6 +1330,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             </AnimatePresence>
           </div>
           </LiveCard>
+          </motion.div>
         </motion.div>
       </AnimatePresence>
     </div>

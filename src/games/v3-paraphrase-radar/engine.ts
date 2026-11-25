@@ -23,10 +23,10 @@ export const V3_TARGET_PASS_IOU = 0.5;
 export const V3_TARGET_PARTIAL_IOU = 0.2;
 export const V3_DECOY_HIT_IOU = 0.35;
 
-/** Hệ số combo chung (×1 / ×2 từ 5 đúng liền / ×3 từ 10 đúng liền, V3-7). */
-export function getV3ComboMultiplier(combo: number): 1 | 2 | 3 {
-  if (combo >= 10) return 3;
-  if (combo >= 5) return 2;
+/** Hệ số combo chung (×1 / ×1,5 từ 5 đúng liền / ×2 từ 10 đúng liền, trần ×2 theo 01-GAME §5). */
+export function getV3ComboMultiplier(combo: number): 1 | 1.5 | 2 {
+  if (combo >= 10) return 2;
+  if (combo >= 5) return 1.5;
   return 1;
 }
 
@@ -436,7 +436,7 @@ export function scoreParaphraseSelection(
         iou: 1,
         speedMultiplier,
         xpEarned: Math.round(V3_BASE_XP * speedMultiplier),
-        headlineVi: `✓ Chính xác! Không có ý tương đương trong đoạn (L4 · x${speedMultiplier})`,
+        headlineVi: `✓ Chính xác! Không có ý tương đương trong đoạn (x${speedMultiplier})`,
         explanationVi: item.explanationVi,
       };
     }
@@ -519,7 +519,7 @@ export function scoreParaphraseSelection(
       iou: targetIoU,
       speedMultiplier,
       xpEarned: Math.round(V3_BASE_XP * speedMultiplier),
-      headlineVi: `✓ “${item.questionPhrase}” ↔ “${item.target.text}” (L${item.level})`,
+      headlineVi: `✓ “${item.questionPhrase}” ↔ “${item.target.text}”`,
       explanationVi: item.explanationVi,
     };
   }

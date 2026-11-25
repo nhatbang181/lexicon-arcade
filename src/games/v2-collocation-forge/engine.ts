@@ -22,7 +22,7 @@ export const V2_XP = {
   DAP_CORRECT: 12,
   TOI_SPOT_CORRECT: 10,
   TOI_FIX_CORRECT: 8,
-  FORGE_COMPLETE_BONUS: 40,
+  FORGE_COMPLETE_BONUS: 20,
   SPRINT_BASE: 10,
 } as const;
 
@@ -328,12 +328,17 @@ export function buildAlternativeExample(col: CollocationItem, headword: string):
 // Headword Forge Discovery & Selection (§4, §9, §11)
 // ---------------------------------------------------------------------------
 
+export type V2VocabLite = Pick<
+  VocabItem,
+  'id' | 'headword' | 'pos' | 'ipa' | 'meaningVi' | 'topics' | 'audio'
+>;
+
 export function buildHeadwordForges(
   collocations: readonly CollocationItem[],
-  vocabItems: readonly VocabItem[],
+  vocabItems: readonly V2VocabLite[],
   existingCards: readonly SRSCard[] = [],
 ): HeadwordForge[] {
-  const vocabById = new Map<string, VocabItem>();
+  const vocabById = new Map<string, V2VocabLite>();
   for (const v of vocabItems) {
     vocabById.set(v.id, v);
   }
