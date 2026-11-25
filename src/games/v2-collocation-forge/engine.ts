@@ -26,10 +26,10 @@ export const V2_XP = {
   SPRINT_BASE: 10,
 } as const;
 
-/** Bậc ×1/×2/×3 theo combo (5/10 đúng liền), cùng bảng với V1 (V2-3). */
-export function getComboMultiplier(combo: number): 1 | 2 | 3 {
-  if (combo >= 10) return 3;
-  if (combo >= 5) return 2;
+/** Bậc ×1/×1,5/×2 theo combo (5/10 đúng liền), trần ×2 theo 01-GAME §5. */
+export function getComboMultiplier(combo: number): 1 | 1.5 | 2 {
+  if (combo >= 10) return 2;
+  if (combo >= 5) return 1.5;
   return 1;
 }
 

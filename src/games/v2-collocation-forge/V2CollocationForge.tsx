@@ -42,6 +42,8 @@ import {
   reducedRouteVariants,
   wrongShakeVariants,
 } from '../../design/motion';
+import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { computeComboRate } from '../../core/audio/sfx';
 import type { GameProps } from '../registry';
 import {
   getV2Kv,
@@ -179,8 +181,10 @@ function getStageMeta(stage: V2Stage): {
   }
 }
 
-const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
+const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
   const prefersReduced = useReducedMotion();
+  const isExam = mode === 'exam';
+  const fx = useFxTier({ examMode: isExam });
   const initialMode: 'training' | 'sprint' = mode === 'sprint' ? 'sprint' : 'training';
 
   // Loaded data & metadata
@@ -358,25 +362,43 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     };
   }, [initialMode, startNewSession]);
 
-  // Trigger sparks helper
-  const triggerSparks = useCallback(() => {
-    if (prefersReduced) return;
+  // Trigger sparks helper — dùng canvas fx nếu được phép, fallback về CSS sparks
+  const triggerSparks = useCallback((sourceEl?: HTMLElement | null, combo = 0, xpAmount = 0) => {
+    if (!fx.allowParticles) {
+      // CSS-only visual (anvilControls spark burst)
+      setSparkKey((k) => k + 1);
+      setShowSparks(true);
+      window.setTimeout(() => { setShowSparks(false); }, 380);
+      return;
+    }
+    // Canvas particles (03 §3 dòng 3: 12–18 tia sáng)
+    const rect = (sourceEl ?? anvilCardRef.current)?.getBoundingClientRect();
+    const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const cy = rect ? rect.top + rect.height / 3 : window.innerHeight / 3;
+    const count = Math.min(fx.maxParticles, combo >= 10 ? 18 : combo >= 5 ? 14 : 12);
+    emit('spark', { x: cx, y: cy, count, examMode: isExam });
+    // numberPop +XP (03 §3 dòng 15)
+    if (xpAmount > 0) {
+      numberPop(`+${xpAmount} XP`, { x: cx, y: cy - 20, colorVar: '--color-correct', examMode: isExam });
+    }
+    // CSS sparks vẫn hiện thêm
     setSparkKey((k) => k + 1);
     setShowSparks(true);
-    window.setTimeout(() => {
-      setShowSparks(false);
-    }, 380);
-  }, [prefersReduced]);
+    window.setTimeout(() => { setShowSparks(false); }, 380);
+  }, [fx.allowParticles, fx.maxParticles, isExam]);
 
-  const triggerAnvilShake = useCallback(() => {
-    if (prefersReduced) return;
+  const triggerAnvilShake = useCallback((sourceEl?: HTMLElement | null) => {
+    if (!fx.allowShake) return;
+    // Lắc thẻ ±6px × 3 / 300ms, không rung màn hình (L-7)
     void anvilControls.start('wrong');
-  }, [prefersReduced, anvilControls]);
+    screenPunch(sourceEl ?? anvilCardRef.current, { examMode: isExam });
+    haptic('wrong', { examMode: isExam });
+  }, [fx.allowShake, isExam, anvilControls]);
 
   useBreath(
     anvilCardRef,
     Boolean(state && (state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi')),
-    prefersReduced,
+    !fx.allowE2Living,
   );
 
   // Stage 1 Nung preview: 3 thẻ × 8s (V2-1), người học có thể bấm bỏ qua bất cứ lúc nào
@@ -528,15 +550,19 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        playSfx(next.combo >= 3 ? 'streak' : 'correct');
-        triggerSparks();
+        const rate = computeComboRate(next.combo);
+        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate });
+        haptic('correct', { examMode: isExam });
+        const xp = scored.xpEarned ?? 0;
+        triggerSparks(dapWrapRef.current?.querySelector('button') as HTMLElement | null, next.combo, xp);
       } else {
         playSfx('wrong');
-        triggerAnvilShake();
+        haptic('wrong', { examMode: isExam });
+        triggerAnvilShake(dapWrapRef.current?.querySelector('button') as HTMLElement | null);
       }
     }
     void persistSnapshot(next, false);
-  }, [state, dapInput, triggerSparks, triggerAnvilShake, persistSnapshot]);
+  }, [state, dapInput, isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   const handleNextDap = useCallback(() => {
     playSfx('flip');
@@ -786,6 +812,17 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
       state.mode === 'sprint'
         ? `${state.sprintCorrectCount} cụm`
         : `${state.correctCount}/${state.totalQuestions}`;
+    // bonusLabel: combo đạt được
+    const peakCombo = state.combo;
+    const bonusLabel =
+      peakCombo >= 10 ? `Combo ×2 🔥 ${peakCombo} đúng liền` :
+      peakCombo >= 5  ? `Combo ×1,5 ⚡ ${peakCombo} đúng liền` :
+      undefined;
+    // mascotSay: nhận xét theo accuracy
+    const mascotSay =
+      accuracyPercent >= 90 ? 'Lò rèn hoạt động trơn tru! Tất cả cụm đã vào khuôn.' :
+      accuracyPercent >= 70 ? 'Khá tốt! Vài cụm cần thêm luyện tập.' :
+      'Tiếp tục ôn — cụm khó cần thêm thời gian trên đe.';
 
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
@@ -795,8 +832,14 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit }) => {
           winStatement={formatV2WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
+          correctCount={state.correctCount}
+          bonusLabel={bonusLabel}
+          mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
+          nextTask={nextTask}
+          onNextTask={onNextTask}
+          autoCelebrate={!isExam && accuracyPercent >= 80}
           onGoToday={() =>
             onExit({
               gameId: 'v2',
