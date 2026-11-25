@@ -1,5 +1,5 @@
 {
- "at": "2026-11-25T16:52:56.861Z",
+ "at": "2026-11-25T19:06:41.335Z",
  "base": "http://127.0.0.1:5261/#",
  "runs": [
   {
@@ -81,8 +81,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 5,
+    "colorIcons": 2,
     "bigPictures": 0,
     "mascots": []
    },
@@ -101,8 +101,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 3,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -187,8 +187,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 5,
+    "colorIcons": 2,
     "bigPictures": 0,
     "mascots": []
    },
@@ -207,8 +207,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 3,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -293,8 +293,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 5,
+    "colorIcons": 2,
     "bigPictures": 0,
     "mascots": []
    },
@@ -313,8 +313,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 3,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -399,8 +399,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 5,
+    "colorIcons": 2,
     "bigPictures": 0,
     "mascots": []
    },
@@ -419,8 +419,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 3,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -505,8 +505,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 5,
+    "colorIcons": 2,
     "bigPictures": 0,
     "mascots": []
    },
@@ -525,8 +525,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 3,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -611,8 +611,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 5,
+    "colorIcons": 2,
     "bigPictures": 0,
     "mascots": []
    },
@@ -631,8 +631,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 6,
+    "monoIcons": 3,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -717,7 +717,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 9,
+    "monoIcons": 10,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
@@ -738,7 +738,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 7,
+    "colorIcons": 5,
     "bigPictures": 0,
     "mascots": []
    },
@@ -784,7 +784,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
-    "colorIcons": 7,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -804,7 +804,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 5,
-    "colorIcons": 8,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -823,8 +823,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 9,
-    "colorIcons": 7,
+    "monoIcons": 10,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -844,7 +844,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 7,
+    "colorIcons": 5,
     "bigPictures": 0,
     "mascots": []
    },
@@ -889,8 +889,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 7,
+    "monoIcons": 6,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -941,7 +941,7 @@
    "theme": "dark",
    "route": "play/r2",
    "metrics": {
-    "anims": 2,
+    "anims": 3,
     "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
@@ -950,7 +950,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 7,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -995,7 +995,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 6,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
@@ -1016,7 +1016,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 5,
-    "colorIcons": 8,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1047,7 +1047,7 @@
    "theme": "light",
    "route": "play/r2",
    "metrics": {
-    "anims": 2,
+    "anims": 3,
     "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
@@ -1101,7 +1101,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 6,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
@@ -1153,7 +1153,7 @@
    "theme": "dark",
    "route": "play/r2",
    "metrics": {
-    "anims": 2,
+    "anims": 3,
     "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
@@ -1162,7 +1162,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 7,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1207,8 +1207,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
-    "colorIcons": 7,
+    "monoIcons": 6,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1228,7 +1228,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 5,
-    "colorIcons": 8,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1259,7 +1259,7 @@
    "theme": "light",
    "route": "play/r2",
    "metrics": {
-    "anims": 2,
+    "anims": 3,
     "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
@@ -1313,7 +1313,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 6,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
@@ -1334,7 +1334,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 5,
-    "colorIcons": 7,
+    "colorIcons": 8,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1365,7 +1365,7 @@
    "theme": "dark",
    "route": "play/r2",
    "metrics": {
-    "anims": 2,
+    "anims": 3,
     "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
@@ -1419,7 +1419,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 6,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
@@ -1471,7 +1471,7 @@
    "theme": "light",
    "route": "play/r2",
    "metrics": {
-    "anims": 2,
+    "anims": 3,
     "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
@@ -1480,7 +1480,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 7,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
