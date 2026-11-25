@@ -1,4 +1,4 @@
-# 01 · TRẠNG THÁI HIỆN TẠI (cập nhật 25/11/2026)
+# 01 · TRẠNG THÁI HIỆN TẠI (cập nhật 26/11/2026 03:25)
 
 > Đầu mỗi phiên, điều phối **phải tự đối chiếu lại** bằng các lệnh ở §5 trước khi tin file này.
 > File `docs/audit-max/DIEU-PHOI-TRANG-THAI.md` cũ trỏ về đây. Mọi cập nhật tiến độ ghi vào **file này** (§6 nhật ký).
@@ -11,42 +11,36 @@
 | Đợt 2 (T2-A, T2-B, T2-C, FX-0/FX-2) | **XONG ✅ (M-Đ2 ĐẠT, tag `milestone-dot-2`).** Đều qua review khác model/khác hãng và merge `master` |
 | Đợt 3 (T3-A, T3-B, T3-C) | **XONG ✅ (M-Đ3 ĐẠT, tag `milestone-dot-3`).** T3-B ✅ (`validate:data` exit 0, audio 86,91 MB), T3-A ✅ (G1 + G2: 8.80 & 8.88), T3-C ✅ (8.90 & 8.70, 70/70 `audit-ui` 0/0/0) |
 | Cổng G3 (`T4-A` Chặng 1: V1 + Recap V1 + 4 màn mẫu) | **XONG ✅ (`audit-max-G3`, commit `88bc15a` trên `origin/master`).** 2 reviewer độc lập ĐẠT (`rv-g3-a` 9.03/10, chấm mù +3.46 & `rv-g3-b` 9.07/10, chấm mù +4.82; 42/42 `audit-ui` 0/0/0; 616/616 vitest; 7/7 `e2e/juice` V1) |
-| CI & Production | Run `45586621890` (`88bc15a`): `verify` ✅, `audit-ui` ✅, `deploy` ✅. Production: https://nhatbang181.github.io/lexicon-arcade/ (`<title>Lexicon Arcade V3 · Lộ trình IELTS 8.0</title>`). `master` local đang **ahead `origin/master` các commit docs kiểm định Pha 2** (chưa push theo lệnh Pha 2) |
-| Kiểm định tài liệu & gói ngữ cảnh (Pha 1–2) | **XONG ✅ (`18-KIEM-DINH-TAI-LIEU.md`).** Đã vá gói ngữ cảnh, port reviewer (`+40/+70` + `PW_PREVIEW_PORT`), `prompt-fixer.txt`, phân quyền `e2e/juice-*.spec.ts`, rào chống lộ điểm trên `swarm` board, rào cô lập `docs/nang-cap-max/**`, đồng bộ 2 bản skill `dieu-phoi` |
-| Đợt 4 còn lại → Cổng G4 → Đợt PB | **ĐANG CHẠY ĐỢT 4:** (1) Nối dứt điểm `T4-B` (L1, L2 — đang dở 7 file code) → (2) `T4-A` Chặng 2 (V2, V3, R1, R2) song song → (3) `T4-C` Chặng 1 (W1, W2 juice) → (4) sau khi 9 game đạt E0–E1 và `T4-A`/`T4-B` đã merge: `T4-C` Chặng 2 (`useCharms()` + gắn Bùa vào 9 game, `SR-92`) → **Cổng G4** → **Đợt PB** |
-| Model & Quota hiện tại (25/11 17:20) | Tầng Mạnh = **`Gemini 4 Carbon`** (`Argon` gỡ 30/11/2026) + **`Claude Opus 4.6`**. Quota thật (`swarm models`): **Claude 4.6 = 100%**, **Gemini 4 = 98%**; RAM `15.9 GB`, ổ `D:` trống `37.4 GB` |
+| `T4-A` Chặng 2 (V2, V3, R1, R2 + hồi quy V1) | **XONG ✅ (đã merge `master` tại `cb5f372`, tổng hợp 8.70/10).** `rv4-t4-a-a` (`Carbon High` 8.78, chấm mù +4.44/+3.97) & `rv4-t4-a-b` (`Hydrogen High` 8.78, chấm mù +3.72/+3.18); 70/70 `audit-ui` 0/0/0; 22/22 E2E |
+| `T4-B` (L1 Trap Detector & L2 Dictation Ladder) | **XONG ✅ (đã merge `master` tại `6f81ee1`, tổng hợp 8.74/10).** `rv7-t4-b-a` (`Carbon High` 8.89, chấm mù +4.66 & +5.56/+4.75) & `rv6-t4-b-b` (`Hydrogen High` 8.80, chấm mù +4.14); 28/28 `audit-ui` 0/0/0; 7/7 E2E |
+| CI & Production | Run `45586621890` (`88bc15a`): `verify` ✅, `audit-ui` ✅, `deploy` ✅. Production: https://nhatbang181.github.io/lexicon-arcade/. Sẽ push đồng bộ sau khi chốt Cổng G4 |
+| Kiểm định tài liệu & gói ngữ cảnh (Pha 1–2) | **XONG ✅ (`18-KIEM-DINH-TAI-LIEU.md`).** Đã vá gói ngữ cảnh, port reviewer (`+40/+70` + `PW_PREVIEW_PORT`), `prompt-fixer.txt`, phân quyền `e2e/juice-*.spec.ts`, rào chống lộ điểm trên `swarm` board, rào cô lập `docs/nang-cap-max/**` |
+| Đợt 4 còn lại → Đợt PB → Cổng G4 | **ĐANG MỞ `T4-C` CHẶNG 1:** (1) `T4-C` Chặng 1 (W1, W2, Portfolio, `_shared`, `e2e/juice-writing.spec.ts` + đóng nợ `HANDOFF`) → (2) `T4-C` Chặng 2 (hệ Bùa `useCharms()` cho 9 game, `SR-92`) → (3) **Đợt PB** (`15-PRODUCTION-BO-SUNG.md` P0/P1 & đủ 25/25 `KIEM-THU.md` §2) → (4) **Cổng G4 + Push Production** |
+| Model & Quota hiện tại (26/11 03:20) | Tầng Mạnh = **`Gemini 4 Carbon`**. Quota thật (`swarm models`): **Gemini 4 = 92%** (reset `07:27` sáng VN), **Claude 4.6 = 0%** (reset `02/12/2026`); RAM `15.9 GB` |
 
 ## 2. Worktree, nhánh và bảng port hiện hành
 
 | Worktree | Nhánh | Trạng thái git | Port Builder (`vite / PW / preview`) | Port Reviewer A (`+40`) / B (`+70`) | Ghi chú |
 |---|---|---|---|---|---|
 | `D:\English` | `master` | `docs/nang-cap-max/**` của phiên khác chưa commit (**KHÔNG ĐỤNG, KHÔNG COMMIT HỘ**) | – | – | Chỉ điều phối merge/sửa tài liệu điều phối ở đây |
-| `D:\English-wt\T4-A` | `audit-max/T4-A` | `HEAD = c2f0b65` (đã merge vào `master` ở `aed2ed4`); untracked `REVIEW-G3-A.md`, `REVIEW-G3-B.md` (đã có trên `master`) | `5261 / 5271 / 4201` | A: `5301 / 5311 / 4241`<br>B: `5331 / 5341 / 4271` | Chặng 1 (V1 + G3) đã xong. Dùng tiếp cho **Chặng 2 (V2, V3, R1, R2 + `e2e/juice.spec.ts`)** sau khi `git merge master` |
-| `D:\English-wt\T4-B` | `audit-max/T4-B` | `HEAD = 88bc15a` (0 commit riêng); **7 file code đang sửa dở** + untracked `KE-HOACH-T4-B.md`, `anh-sau/T4-B/` | `5262 / 5272 / 4202` | A: `5302 / 5312 / 4242`<br>B: `5332 / 5342 / 4272` | **ĐANG DỞ — CẤM RESET/XOÁ.** Nối lại bằng prompt `06` §4 + gói `T4-B-builder.md` (thêm `e2e/juice-listening.spec.ts`) |
-| `D:\English-wt\T4-C` *(chưa tạo)* | `audit-max/T4-C` | Chưa tạo worktree | `5263 / 5273 / 4203` | A: `5303 / 5313 / 4243`<br>B: `5333 / 5343 / 4273` | Tạo từ `master` khi mở `T4-C` Chặng 1 (W1, W2 juice + `e2e/juice-writing.spec.ts`; Bùa làm ở Chặng 2 sau khi 9 game đạt E0–E1) |
+| `D:\English-wt\T4-C` | `audit-max/T4-C` | Đang tạo từ `master` mới nhất (gồm cả `T4-A` + `T4-B`) | `5263 / 5273 / 4203` | A: `5303 / 5313 / 4243`<br>B: `5333 / 5343 / 4273` | Chặng 1: W1, W2, Portfolio, `_shared` + `e2e/juice-writing.spec.ts` → Chặng 2: hệ Bùa `useCharms()` cho 9 game (`SR-92`) |
+| `D:\English-wt\PB` *(sắp mở sau `T4-C`)* | `audit-max/PB` | Chưa tạo worktree | `5264 / 5274 / 4204` | A: `5304 / 5314 / 4244`<br>B: `5334 / 5344 / 4274` | Đợt PB (`15-PRODUCTION-BO-SUNG.md` P0/P1 + đóng 25/25 `KIEM-THU` §2) |
 | `C:\Users\nhatb\.gemini\antigravity\worktrees\…\swarm-r-audio-speaking-*`, `swarm-r-game-s1-*` | `swarm-*` | – | – | – | **Việc M5, CẤM ĐỤNG** (`SR-05` / `LUAT.md` A3) |
 
-*(Tất cả worktree Đợt 1–3 `T1-A..C`, `T2-A..C`, `FX-0`, `T3-A..C` đã merge `master` và đã dọn khỏi `D:\English-wt\`).*
+*(Tất cả worktree Đợt 1–3 và `T4-A`, `T4-B` đã merge `master` và đã dọn khỏi `D:\English-wt\`).*
 
-## 3. Việc dở cụ thể để nối ngay ở Pha 3 (Đợt 4)
+## 3. Việc đang chạy tiếp (Đợt 4 → Đợt PB → Cổng G4)
 
-### 3.1 `T4-B` (L1 Trap Detector & L2 Dictation Ladder — **ưu tiên nối đầu tiên**)
-- **Hiện trạng trên đĩa (`D:\English-wt\T4-B`, 0 commit riêng từ `88bc15a`):**
-  - Đã có `docs/audit-max/KE-HOACH-T4-B.md`.
-  - Đã sửa 7 file (+1.000 / −79 dòng): `src/core/audio/trackPlayer.ts`, `src/games/l1-trap-detector/{L1TrapDetector.tsx,engine.ts,engine.test.ts}`, `src/games/l2-dictation-ladder/{L2DictationLadder.tsx,engine.ts,engine.test.ts}`.
-  - Đã chụp một phần ảnh trong `docs/audit-max/anh-sau/T4-B/` (tới khung `1280x800`, thiếu `1366x768`, chưa có `BAO-CAO-T4-B.md`, còn `dist/` và `test-results/` local không được commit theo `SR-07`).
-- **Việc cần làm khi nối lại (`06-PROMPT-MAU.md` §4 + `D:\English\docs\audit-max\goi\T4-B-builder.md`):**
-  1. Kiểm `git diff`, merge `master` mới nhất (nếu vướng file dở thì commit WIP trên nhánh `audit-max/T4-B` trước rồi merge), chạy `npx tsc --noEmit -p .` + unit test L1/L2/audio/scoring.
-  2. Đối chiếu đủ yêu cầu gói `T4-B`: L1-07 (+2 XP dự đoán đúng, Debrief ✓/✗), thang leo L2 (đúng 3 câu liền mở tầng nhanh hơn, `01` §6.3), kinh tế XP trần ×2 (`01` §5), sai lắc `±6 px` 0 hạt (`L-7`), im lặng tuyệt đối khi phát audio (`J3, J7, J10`), viết E2E juice cho L1/L2 vào `e2e/juice-listening.spec.ts`.
-  3. Chạy đủ `e2e/m3.spec.ts`, `e2e/juice-listening.spec.ts`, `audit-ui.mjs` 7 khung × 2 theme (`play/l1,play/l2`), chụp ảnh sau tương tác + video 3–5 s, ghi `BAO-CAO-T4-B.md`, dọn sạch untracked build/test artifacts (không commit rác `SR-07`), rồi giao 2 reviewer độc lập (`Claude` + `Gemini` khác dòng).
+### 3.1 `T4-C` Chặng 1 (W1 Essay Lab, W2 Writing Sprints & Portfolio)
+- **Phạm vi file độc quyền Chặng 1:** `src/games/w1-essay-lab/**`, `src/games/w2-writing-sprints/**`, `src/games/_shared/{GradingPanel.tsx,ChartRenderer.tsx,ChartRenderer.test.tsx,vocabLoaders.ts,index.ts,ExamFrame.tsx}`, `src/core/grading/**`, `src/core/storage/repos/essayRepo.ts`, `src/features/portfolio/**`, `src/test/fixtures/grading/**`, `e2e/m4.spec.ts`, `e2e/juice-writing.spec.ts`, `docs/audit-max/{KE-HOACH,BAO-CAO}-T4-C.md`, `docs/audit-max/HANDOFF.md`, `docs/audit-max/anh-sau/T4-C/**`.
+- **Việc cần làm:** Bảng `03` §3 cho W1, W2 (không động lúc viết `J3`, `0` mascot vùng viết `J10`, tắt Exam `B7`); W1 Δ band động + confetti ≥ +0,5 (`W1-10`) + 3 mục tiêu nhỏ hiện 3 ngôi sao ở Recap (`01` §6.3); W2 combo pop + cao độ (`W2-09`, trần `×2`); nâng cấp Sảnh W1/W2 & `PortfolioScreen` chuẩn `<LiveCard>` + ≥ 6 Fluent 3D + Lexi; đóng nợ `HANDOFF` (`#0f172a` ở W1/Portfolio và `v2v3_fixtures` ở `_shared/vocabLoaders.ts`); viết `e2e/juice-writing.spec.ts` → 2 reviewer độc lập chấm mù (`play/w1,play/w2,portfolio`).
 
-### 3.2 `T4-A` Chặng 2 (V2, V3, R1, R2 — chạy song song cùng `T4-B`, tối đa 2 làn nặng)
-- **Hiện trạng (`D:\English-wt\T4-A`):** Chặng 1 (V1 + Recap V1) đã merge `master` và đạt G3 (`9.03` & `9.07`). Còn 2 file untracked `REVIEW-G3-A.md`, `REVIEW-G3-B.md` trùng bản trên `master` → sau khi `git merge master` sẽ khớp sạch.
-- **Việc cần làm:** Bổ sung kế hoạch Chặng 2 vào `KE-HOACH-T4-A.md`; làm tuần tự V2 → V3 (đặt cược Chắc/Thử) → R1 (con dấu Chuẩn) → R2 (tít bay `layoutId` + lật kết quả 120 ms), đổi hex cứng trong 4 game sang token, mở rộng `e2e/juice.spec.ts` cho V2–R2, đo 7 khung × 2 theme → giao 2 reviewer độc lập.
+### 3.2 `T4-C` Chặng 2 (Hệ Bùa `useCharms()` cho 9 game — `SR-92`)
+- Mở ngay sau khi `T4-C` Chặng 1 đạt kiểm chéo và merge `master` (lúc đó cả 9 game V1–W2 đều đã đạt E0–E3 trên `master`): viết `src/games/_shared/charms/**` + `useCharms()`, gắn gọn vào 9 game + màn chọn Bùa + cờ tắt Bùa (`PB-16`), đóng 3 dòng `test.fixme` cuối của `e2e/juice.spec.ts` → 2 reviewer độc lập → merge `master`.
 
-### 3.3 `T4-C` (Chặng 1: W1, W2 juice → Chặng 2: hệ Bùa `useCharms()`)
-- Mở ngay khi 1 trong 2 làn nặng (`T4-B` hoặc `T4-A`) trống: tạo worktree `D:\English-wt\T4-C` từ `master`, làm Chặng 1 (W1 Δ band + confetti ≥ +0,5 + 3 mục tiêu nhỏ; W2 combo; đóng nợ HANDOFF `#0f172a` ở W1/Portfolio và `v2v3_fixtures` ở `_shared/vocabLoaders.ts`; viết `e2e/juice-writing.spec.ts`).
-- Chặng 2 (`src/games/_shared/charms/**` + gắn `useCharms()` vào 9 game): **chỉ làm sau khi cả 9 game đạt E0–E1 và `T4-A`, `T4-B` đã merge vào `master`** (`SR-92`).
+### 3.3 Đợt PB & Cổng G4 Toàn Sản Phẩm
+- Mở `D:\English-wt\PB` đóng các mục P0/P1 của `15-PRODUCTION-BO-SUNG.md` và hoàn thiện đủ 25/25 cổng `KIEM-THU.md` §2 (`fold.mjs`, `assets_credits.mjs`, `licenses.mjs`, `A11Y_STRICT=1 PERF_STRICT=1 MOTION_STRICT=1`, `noUnusedLocals`/`noUnusedParameters`).
+- Chạy Cổng G4 trên `master` (280 lượt `audit-ui` 20 route × 7 khung × 2 theme + 25/25 cổng), tổng hợp `BAO-CAO.md`, gắn tag `audit-max-G4` (+ `audit-max-G0`), push `origin/master`, xác nhận CI xanh & smoke test production.
 
 ## 4. Nợ còn mở cho Cổng G4 & Đợt PB (tổng hợp từ `HANDOFF.md` & `18-KIEM-DINH-TAI-LIEU.md`)
 
@@ -79,6 +73,7 @@ Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
 
 ## 6. Nhật ký điều phối (mới nhất ở trên; mỗi dòng ≤ 2 câu)
 
+- 26/11 03:26 · Antigravity (Gemini 4 Carbon High) · **HOÀN TẤT & MERGE `T4-A` CHẶNG 2 (`cb5f372`, 8.70/10) + `T4-B` (`6f81ee1`, 8.74/10) VÀO `master`:** cả 2 làn đều qua 2 reviewer độc lập khác model (`Carbon High` + `Hydrogen High`), 0 CHẶN, 98/98 lượt `audit-ui` 0/0/0, `tsc` 0 lỗi, `628/628` vitest trên `master`. Đã dọn 2 worktree `T4-A`, `T4-B` và mở ngay `D:\English-wt\T4-C` Chặng 1 (W1, W2, Portfolio, `_shared`, `e2e/juice-writing.spec.ts` + đóng nợ `HANDOFF`, port `5263/5273/4203`) → Chặng 2 Bùa `useCharms()` (`SR-92`) → Đợt PB → Cổng G4.
 - 25/11 17:34 · Antigravity (Gemini 4 Carbon High) · **ĐIỂM CHUYỂN PHIÊN — Hoàn tất Pha 0–2 Kiểm định & Điều chỉnh tài liệu (`18-KIEM-DINH-TAI-LIEU.md`):** đối chiếu thực tế repo/worktree/code, test mù gói ngữ cảnh bằng `Flash` và chạy thử lại flow qua các vòng độc lập khác model (`Claude Sonnet 4.6`, `Gemini 4 Hydrogen`, `Gemini 4 Neon`, `Claude Opus 4.6`) đạt **0 CHẶN, 0 NẶNG**; đã vá `prompt-fixer.txt`, `prompt-reviewer.txt` (20 mã route ngắn + port riêng reviewer `+40/+70` + `PW_PREVIEW_PORT`), `goi-ngu-canh.mjs` + `them.json` (`01-GAME` §5/§6.3, `07` §3 `L-1..L-12`, dòng phân quyền file `SR-01`, `PP-19`, `UX-01..12`), phân quyền `e2e/juice-*.spec.ts`, rào chống lộ điểm trên `swarm` board (`workspace:"inherit"`) & cô lập `docs/nang-cap-max/**`, đồng bộ 2 bản skill `dieu-phoi`, chuyển tầng Mạnh sang `Gemini 4 Carbon`. **Phiên Pha 3 mở tại `D:\English` làm tiếp ngay:** nối `D:\English-wt\T4-B` (prompt `06` §4, port `5262/5272/4202`) song song mở `T4-A` Chặng 2 V2–R2 (`5261/5271/4201`) → `T4-C` W1/W2 → Bùa (`SR-92`) → G4 → Đợt PB.
 - 25/11 16:49 · Antigravity (Gemini 4 Neon High) · **Tạm dừng theo lệnh Bang (Gemini còn 3%, reset `19:19` giờ VN):** CI **`45586621890`** (`88bc15a`, tag `audit-max-G3`) **XANH 100% & đã deploy production**. Đã dừng sạch toàn bộ worker (`r-t4-a`, `r-t4-b`), 0 port treo; `D:\English-wt\T4-B` giữ nguyên 7 file code dở (`trackPlayer.ts`, L1, L2 + tests) + `KE-HOACH-T4-B.md` + `anh-sau/T4-B/` trên đĩa để nối tiếp kiểm thử/review ngay khi mở lại (cùng `T4-A` Chặng 2 V2–R2 và `T4-C` W1/W2 → Bùa → G4 → Đợt PB).
 - 25/11 16:30 · Antigravity (Gemini 4 Neon High) · **CỔNG G3 ĐẠT ✅ (`audit-max-G3`):** `T4-A` Chặng 1 (V1 + Recap V1: HUD mobile 78 px, juice High ≥ 3 kênh, Ngã ba run, 3 Luật Boss, `words.core.json`, Sảnh Khởi Chạy V1) + vá vỏ 4 màn mẫu (`RecapScreen`, `Today`, `Hub`, `vite.config.ts`) đạt **9.03/10** (`rv-g3-a` Opus→Hydrogen, chấm mù +3.46) & **9.07/10** (`rv-g3-b` Argon High, chấm mù +4.82), **42/42 `audit-ui` 0/0/0**, 616/616 vitest, 7/7 `e2e/juice` V1. Đã gộp `master`, gắn tag `audit-max-G3`, đẩy CI và mở khoá Đợt 4 (`T4-B` L1/L2, `T4-A` V2–R2, `T4-C` W1/W2 + Bùa).
