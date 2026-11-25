@@ -328,7 +328,26 @@ export const Highlighter: React.FC<HighlighterProps> = ({
             offset = getOffsetFromNode(containerRef.current, range.startContainer, range.startOffset);
           }
         }
-        // Fallback cho cảm ứng mobile khi tap không tạo selection range (R1-5)
+        // Fallback cho cảm ứng mobile / click trực tiếp khi tap không tạo selection range (R1-5):
+        // dùng caretPositionFromPoint / caretRangeFromPoint để bôi đúng câu chạm vào thay vì đầu đoạn
+        if (offset === null && e && 'clientX' in e && 'clientY' in e) {
+          const me = e as unknown as { clientX: number; clientY: number };
+          const doc = document as Document & {
+            caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+            caretRangeFromPoint?: (x: number, y: number) => Range | null;
+          };
+          if (typeof doc.caretPositionFromPoint === 'function') {
+            const pos = doc.caretPositionFromPoint(me.clientX, me.clientY);
+            if (pos && containerRef.current.contains(pos.offsetNode)) {
+              offset = getOffsetFromNode(containerRef.current, pos.offsetNode, pos.offset);
+            }
+          } else if (typeof doc.caretRangeFromPoint === 'function') {
+            const range = doc.caretRangeFromPoint(me.clientX, me.clientY);
+            if (range && containerRef.current.contains(range.startContainer)) {
+              offset = getOffsetFromNode(containerRef.current, range.startContainer, range.startOffset);
+            }
+          }
+        }
         if (offset === null && e?.target instanceof Node) {
           offset = getOffsetFromNode(containerRef.current, e.target, 0);
         }

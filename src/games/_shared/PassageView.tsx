@@ -208,7 +208,7 @@ export const PassageView: React.FC<PassageViewProps> = ({
                 height={32}
                 className="w-8 h-8 -my-1.5 shrink-0 object-contain"
               />
-              <span>Glossary ({passage.glossary?.length ?? 0})</span>
+              <span>Từ vựng ({passage.glossary?.length ?? 0})</span>
             </button>
           )}
 
