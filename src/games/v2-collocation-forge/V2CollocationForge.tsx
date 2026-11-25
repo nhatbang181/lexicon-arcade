@@ -396,11 +396,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     haptic('wrong', { examMode: isExam });
   }, [fx.allowShake, isExam, anvilControls]);
 
-  useBreath(
-    anvilCardRef,
-    Boolean(state && (state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi')),
-    !fx.allowE2Living,
-  );
+  // Tín hiệu sống J9 đặt trên huy hiệu v2.webp (transform-only) — không làm rung nút bấm (Đổi lò/Sprint/Nghe)
+  useBreath(anvilCardRef, false, true);
 
   // Stage 1 Nung preview: 3 thẻ × 8s (V2-1), người học có thể bấm bỏ qua bất cứ lúc nào
   useEffect(() => {
