@@ -17,6 +17,7 @@ import {
   createEmptyConfusionMatrix,
   createJudgeSession,
   createParaphraseSrsCard,
+  createPassageRetrySession,
   createPassageSession,
   createTfngRetryCardIfNeeded,
   evaluateJudgeEvidence,
@@ -446,10 +447,23 @@ describe('R1 · Passage Mode (Training & Exam) — All ReadingQTypes', () => {
     expect(state.summary?.score).toBe(13);
     expect(state.summary?.total).toBe(13);
     expect(state.summary?.estimatedBand).toBe(9.0);
+    // B7 / SR-24: Exam mode ALWAYS 0 XP and 0 retryCards
+    expect(state.summary?.xp).toBe(0);
     expect(state.summary?.retryCards).toHaveLength(0);
+    expect(state.summary?.producedItems).toHaveLength(0);
   });
 
-  it('tracks optional evidence in Passage training mode and creates retry cards for missed TFNG/YNNG', () => {
+  it('never awards XP or generates retryCards/userItems on wrong Exam answers (B7 / G1)', () => {
+    let state = createPassageSession(R1_FIXTURE_P3, { mode: 'exam', durationSec: 1200 });
+    // Intentionally wrong YNNG answer
+    state = setPassageAnswer(state, 'p3-q6', 'YES');
+    state = submitPassageSession(state, 'manual');
+    expect(state.summary?.xp).toBe(0);
+    expect(state.summary?.retryCards).toHaveLength(0);
+    expect(state.summary?.producedItems).toHaveLength(0);
+  });
+
+  it('tracks optional evidence in Passage training mode, creates paired retryCards + userItems (0 orphans), and caps Retry to <= 5 items with 0 XP (G1/G4)', () => {
     let state = createPassageSession(R1_FIXTURE_P3, {
       mode: 'training',
       requireEvidence: true,
@@ -467,8 +481,25 @@ describe('R1 · Passage Mode (Training & Exam) — All ReadingQTypes', () => {
     expect(q1Grade.scoreResult.correct).toBe(true);
     expect(q1Grade.evidencePassed).toBe(true);
 
-    // Missed YNNG questions should generate tfng_retry SRS cards
+    // Missed YNNG questions should generate tfng_retry SRS cards AND paired UserItemInput (0 orphans)
     expect(state.summary!.retryCards.some((c) => c.itemId === 'tfng:p3-q6')).toBe(true);
+    expect(state.summary!.producedItems.some((u) => u.id === 'tfng:p3-q6' && u.kind === 'tfng')).toBe(true);
+    expect(state.summary!.producedItems.length).toBe(state.summary!.retryCards.length);
+
+    // Passage Training retry caps to <= 5 missed items, gives 0 XP, creates 0 retry cards
+    const retry = createPassageRetrySession(state);
+    expect(retry).not.toBeNull();
+    expect(retry!.isRetry).toBe(true);
+    expect(retry!.questions.length).toBeLessThanOrEqual(5);
+    let retryDone = retry!;
+    for (const item of retryDone.questions) {
+      const expected = item.question.answer.key ?? item.question.answer.accepted?.[0] ?? '';
+      retryDone = setPassageAnswer(retryDone, item.qid, expected);
+    }
+    retryDone = submitPassageSession(retryDone, 'manual');
+    expect(retryDone.summary!.xp).toBe(0);
+    expect(retryDone.summary!.retryCards).toHaveLength(0);
+    expect(retryDone.summary!.producedItems).toHaveLength(0);
   });
 });
 

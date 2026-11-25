@@ -3014,7 +3014,7 @@ export function submitNodeAnswer(
     charDiff: outcome.charDiff,
     wrongCharNotice: outcome.wrongCharNotice,
     spellingAnalysis: outcome.spellingAnalysis,
-    autoAdvanceMs: outcome.status === 'correct' ? 800 : undefined,
+    autoAdvanceMs: outcome.status === 'correct' ? 550 : undefined,
   };
 
   return {

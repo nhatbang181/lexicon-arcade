@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import type { ParaphraseItem } from '../../core/content/schemas';
-import { playSfx, computeComboRate } from '../../core/audio/sfx';
+import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
 import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
@@ -169,10 +169,20 @@ function buildInteractivePieces(context: string): InteractivePiece[] {
   return pieces;
 }
 
+function formatParaphraseBand(itemLevel: number): string {
+  const band = Math.min(8.5, Math.max(4.5, 4.0 + Math.round(itemLevel)));
+  return `Band ≈ ${band.toFixed(1)}`;
+}
+
 const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
   const isExam = mode === 'exam';
   const fx = useFxTier({ examMode: isExam });
   const prefersReduced = fx.tier === 'reduced' || fx.tier === 'exam' || isExam;
+
+  useEffect(() => {
+    sfxEngine.setExamMode(isExam);
+    return () => sfxEngine.setExamMode(false);
+  }, [isExam]);
   const initialMode: 'training' | 'sprint' = mode === 'sprint' ? 'sprint' : 'training';
   const cardControls = useAnimationControls();
   const [wrongDim, setWrongDim] = useState(false);
@@ -332,6 +342,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           timedOut: options.timedOut,
           elapsedMs,
           betMultiplier,
+          betChoice: activeBet,
         },
         Date.now(),
       );
@@ -343,10 +354,10 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
       const scored = events.find((e) => e.type === 'round_scored');
       if (scored && scored.type === 'round_scored') {
         if (scored.outcome === 'timeout') {
-          playSfx('countdownEnd');
+          playSfx('countdownEnd', { examMode: isExam });
         } else if (scored.correct) {
           const rate = computeComboRate(next.combo);
-          playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate });
+          playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
           haptic('correct', { examMode: isExam });
           // Hiệu ứng mở vùng paraphrase: 10 hạt tại vùng chữ (03§3 #11)
           if (fx.allowParticles && contextRef.current) {
@@ -357,13 +368,13 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           const xp = scored.xpEarned ?? 0;
           const rect = contextRef.current?.getBoundingClientRect() ?? null;
           window.setTimeout(() => {
-            if (!isExam) playSfx('highlight');
+            if (!isExam) playSfx('highlight', { examMode: isExam });
             if (fx.allowE1Slide && xp > 0 && rect) {
               numberPop(`+${xp} XP`, { x: rect.left + rect.width / 2, y: rect.top + 20, colorVar: '--color-correct', examMode: isExam });
             }
           }, 80);
         } else {
-          playSfx('wrong');
+          playSfx('wrong', { examMode: isExam });
           haptic('wrong', { examMode: isExam });
           // Sai: lắc thẻ ±6px × 3 / 300ms + dịu sáng 150ms, 0 hạt, không rung màn hình (L-7)
           if (!isExam && fx.allowShake) {
@@ -381,7 +392,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   const handleNextRound = useCallback(() => {
     const prev = stateRef.current;
     if (!prev || prev.stage !== 'playing' || !prev.answered) return;
-    playSfx('flip');
+    playSfx('flip', { examMode: isExam });
     const { state: next } = nextV3Round(prev, Date.now());
     stateRef.current = next;
     setState(next);
@@ -392,7 +403,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
       setKbRangeAnchor(null);
       roundStartRef.current = Date.now();
     }
-  }, []);
+  }, [isExam]);
 
   // Per-round countdown timer (C7: không gọi playSfx trong updater)
   useEffect(() => {
@@ -411,9 +422,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   // V3-8: SFX tick ở 10 giây cuối
   useEffect(() => {
     if (state?.stage === 'playing' && !state.answered && remainingSec > 0 && remainingSec <= 10) {
-      playSfx('tick');
+      playSfx('tick', { examMode: isExam });
     }
-  }, [state?.stage, state?.answered, remainingSec]);
+  }, [state?.stage, state?.answered, remainingSec, isExam]);
 
   // Release pointer drag globally if mouseup happens outside text
   useEffect(() => {
@@ -474,7 +485,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   useEffect(() => {
     if (!state || state.stage !== 'recap' || sessionSavedRef.current) return;
     sessionSavedRef.current = true;
-    playSfx('sessionDone');
+    playSfx('sessionDone', { examMode: isExam });
 
     const now = Date.now();
     const avgSec = computeAvgResponseSec(state.responseTimesMs);
@@ -557,7 +568,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           const to = wordPieces[Math.max(anchor, nextIdx)];
           const snapped = snapSpanToWords(currentItem.context, from.start, to.end);
           if (snapped) {
-            playSfx('tap');
+            playSfx('tap', { examMode: isExam });
             setState((prev) => (prev ? { ...prev, selectedSpan: snapped } : prev));
           }
         } else {
@@ -572,7 +583,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         const idx = Math.max(0, Math.min(wordPieces.length - 1, activeWordIdx));
         const word = wordPieces[idx];
         if (!word) return;
-        playSfx('tap');
+        playSfx('tap', { examMode: isExam });
         const chunk = expandClickToChunk(currentItem, word.start);
         const span: CharSpan = chunk
           ? { start: chunk.start, end: chunk.end, text: chunk.text }
@@ -581,7 +592,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         setState((prev) => (prev ? setV3Selection(prev, span) : prev));
       }
     },
-    [state, currentItem, wordPieces, activeWordIdx, kbRangeAnchor],
+    [state, currentItem, wordPieces, activeWordIdx, kbRangeAnchor, isExam],
   );
 
   const handlePiecePointerDown = useCallback(
@@ -630,14 +641,14 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         didDragMoveRef.current = false;
         return;
       }
-      playSfx('tap');
+      playSfx('tap', { examMode: isExam });
       const chunk = expandClickToChunk(currentItem, piece.start);
       const span: CharSpan = chunk
         ? { start: chunk.start, end: chunk.end, text: chunk.text }
         : { start: piece.start, end: piece.end, text: piece.text };
       setState((prev) => (prev ? setV3Selection(prev, span) : prev));
     },
-    [state, currentItem],
+    [state, currentItem, isExam],
   );
 
   if (loading) {
@@ -675,10 +686,11 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     const accuracyPercent = Math.round((state.correctCount / total) * 100);
     const peakCombo = state.maxCombo;
     const comboMultiplier = peakCombo >= 10 ? 2 : peakCombo >= 5 ? 1.5 : undefined;
+    // Tránh lặp đôi chữ "Combo" vì RecapScreen đã hiển thị "Thưởng chuỗi ×..." từ comboMultiplier
     const bonusLabel =
-      peakCombo >= 10 ? `Combo ×2 🔥 ${peakCombo} đúng liền` :
-      peakCombo >= 5  ? `Combo ×1,5 ⚡ ${peakCombo} đúng liền` :
-      undefined;
+      state.decoysAvoided > 0
+        ? `Né ${state.decoysAvoided}/${state.totalDecoyRounds} bẫy`
+        : undefined;
     const mascotSay =
       accuracyPercent === 100 ? 'Radar sắc bén! Phát hiện 100% cụm paraphrase.' :
       accuracyPercent >= 80 ? `Radar nhạy! Bắt chuẩn ${accuracyPercent}% cụm paraphrase.` :
@@ -766,33 +778,56 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             {state.currentIndex + 1}/{state.items.length}
           </span>
           {state.isRetry && <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>}
+          {/* Thanh tín hiệu tiến độ vòng (chỉ desktop sm+ để không chật mobile) */}
+          <div className="hidden sm:flex items-center gap-1" aria-hidden="true">
+            {state.items.map((it, idx) => (
+              <span
+                key={it.id}
+                className="h-2 rounded-full transition-all"
+                style={{
+                  width: idx === state.currentIndex ? '16px' : '6px',
+                  backgroundColor:
+                    idx < state.currentIndex
+                      ? 'var(--color-correct)'
+                      : idx === state.currentIndex
+                        ? 'var(--color-vocab)'
+                        : 'var(--color-border)',
+                }}
+              />
+            ))}
+          </div>
         </div>
 
-        {/* V3 Radar SVG — Màn Hình Vòm Radar (R4 minh hoạ) */}
+        {/* V3 Radar SVG — Màn Hình Vòm Radar Quét Toạ Độ (R4 minh hoạ, căn chỉnh không cắt biên) */}
         <svg
           aria-hidden="true"
           className="hidden sm:block shrink-0"
-          width="80" height="68"
-          viewBox="0 0 80 68"
+          width="116" height="58"
+          viewBox="0 0 116 58"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           style={{ opacity: isExam ? 0.4 : 1 }}
         >
-          {/* Vòng đồng tâm */}
-          <circle cx="40" cy="40" r="30" stroke="var(--color-vocab)" strokeWidth="1" strokeOpacity="0.3" />
-          <circle cx="40" cy="40" r="20" stroke="var(--color-vocab)" strokeWidth="1" strokeOpacity="0.5" />
-          <circle cx="40" cy="40" r="10" stroke="var(--color-vocab)" strokeWidth="1.5" strokeOpacity="0.7" />
+          {/* Khung màn hình radar */}
+          <rect x="2" y="3" width="112" height="52" rx="8" fill="color-mix(in srgb, var(--color-vocab) 8%, var(--color-surface-2))" stroke="color-mix(in srgb, var(--color-vocab) 35%, var(--color-border))" strokeWidth="1.2" />
+          {/* Vòm đồng tâm */}
+          <circle cx="58" cy="29" r="22" stroke="var(--color-vocab)" strokeWidth="1" strokeOpacity="0.3" />
+          <circle cx="58" cy="29" r="14" stroke="var(--color-vocab)" strokeWidth="1" strokeOpacity="0.5" />
+          <circle cx="58" cy="29" r="6" stroke="var(--color-vocab)" strokeWidth="1.2" strokeOpacity="0.7" />
           {/* Lưới toạ độ */}
-          <line x1="40" y1="10" x2="40" y2="70" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.3" />
-          <line x1="10" y1="40" x2="70" y2="40" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.3" />
-          <line x1="19" y1="19" x2="61" y2="61" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.2" />
-          <line x1="61" y1="19" x2="19" y2="61" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.2" />
-          {/* Chấm mục tiêu sáng */}
-          <circle cx="52" cy="28" r="4" fill="var(--color-vocab)" />
-          <circle cx="52" cy="28" r="8" stroke="var(--color-vocab)" strokeWidth="1.5" strokeOpacity="0.5" fill="none" />
-          {/* Tia quét */}
-          <line x1="40" y1="40" x2="52" y2="28" stroke="var(--color-vocab)" strokeWidth="2" />
-        </svg>        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <line x1="58" y1="6" x2="58" y2="52" stroke="var(--color-vocab)" strokeWidth="0.75" strokeOpacity="0.25" />
+          <line x1="20" y1="29" x2="96" y2="29" stroke="var(--color-vocab)" strokeWidth="0.75" strokeOpacity="0.25" />
+          {/* Hình quạt quét radar */}
+          <path d="M58 29 L58 7 A22 22 0 0 1 77 18 Z" fill="color-mix(in srgb, var(--color-vocab) 24%, transparent)" />
+          <line x1="58" y1="29" x2="77" y2="18" stroke="var(--color-vocab)" strokeWidth="1.8" strokeLinecap="round" />
+          {/* Chấm mục tiêu khoá */}
+          <circle cx="71" cy="20" r="3" fill="var(--color-correct)" />
+          <circle cx="71" cy="20" r="6" stroke="var(--color-correct)" strokeWidth="1.2" strokeOpacity="0.6" />
+          <circle cx="42" cy="36" r="2" fill="var(--color-writing)" fillOpacity="0.85" />
+          <circle cx="58" cy="29" r="2.2" fill="var(--color-vocab)" />
+        </svg>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1">
             <img
               src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
@@ -860,13 +895,14 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           >
           <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
           <div className="space-y-2.5 sm:space-y-4">
-            {/* Prominent Question Phrase — V3-1: ẩn Level trước khi trả lời */}
+            {/* Prominent Question Phrase — V3-1: ẩn Band trước khi trả lời; gọn lại trên mobile khi đã khoá để nút Lượt tiếp nằm gọn 375×667 */}
             <div
-              className="p-2.5 sm:p-4 rounded-[var(--radius-md)] border flex items-center gap-2.5 sm:gap-3"
+              className={`${state.answered ? 'p-2 sm:p-4' : 'p-2.5 sm:p-4'} rounded-[var(--radius-md)] border-l-4 border flex items-center gap-2.5 sm:gap-3`}
               style={{
                 background:
-                  'linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 14%, var(--color-surface-2)), var(--color-surface-2))',
+                  'linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2)), var(--color-surface-2))',
                 borderColor: 'color-mix(in srgb, var(--color-vocab) 45%, var(--color-border))',
+                borderLeftColor: 'var(--color-vocab)',
               }}
             >
               <img
@@ -876,7 +912,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 loading="eager"
                 width={32}
                 height={32}
-                className="w-8 h-8 shrink-0 object-contain"
+                className={`${state.answered ? 'w-6 h-6 sm:w-8 sm:h-8' : 'w-8 h-8'} shrink-0 object-contain`}
               />
               <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -888,29 +924,33 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 </span>
                 {state.answered && (
                   <Pill tone={currentItem.level === 4 ? 'speaking' : 'vocab'}>
-                    Bậc {currentItem.level}
+                    {formatParaphraseBand(currentItem.level)}
                   </Pill>
                 )}
               </div>
               <p
-                className="text-base sm:text-xl font-extrabold leading-snug"
+                className={`${state.answered ? 'text-sm sm:text-xl' : 'text-[17px] sm:text-xl'} font-extrabold leading-snug`}
                 style={{ color: 'var(--color-text)' }}
               >
                 « {currentItem.questionPhrase} »
               </p>
               </div>
-              {/* Radar Rings SVG Emblem (ngoài vùng chữ đọc, J3 sạch) */}
+              {/* Radar Rings SVG Emblem (ngoài vùng chữ đọc, J3 sạch, R4 sắc nét) */}
               <svg
-                width="36"
-                height="36"
-                viewBox="0 0 36 36"
+                width="48"
+                height="48"
+                viewBox="0 0 48 48"
                 aria-hidden="true"
-                className="w-9 h-9 shrink-0 hidden min-[370px]:block"
+                className={`${state.answered ? 'hidden sm:block' : 'hidden min-[360px]:block'} w-11 h-11 sm:w-12 sm:h-12 shrink-0`}
               >
-                <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-vocab)" strokeOpacity="0.25" strokeWidth="1.5" />
-                <circle cx="18" cy="18" r="9.5" fill="none" stroke="var(--color-vocab)" strokeOpacity="0.45" strokeWidth="1.5" />
-                <circle cx="18" cy="18" r="3" fill="var(--color-vocab)" />
-                <line x1="18" y1="18" x2="29" y2="9" stroke="var(--color-vocab)" strokeWidth="1.75" strokeLinecap="round" />
+                <circle cx="24" cy="24" r="20" fill="color-mix(in srgb, var(--color-vocab) 8%, transparent)" stroke="var(--color-vocab)" strokeOpacity="0.3" strokeWidth="1.5" />
+                <circle cx="24" cy="24" r="13" fill="none" stroke="var(--color-vocab)" strokeOpacity="0.5" strokeWidth="1.5" />
+                <circle cx="24" cy="24" r="6" fill="none" stroke="var(--color-vocab)" strokeOpacity="0.65" strokeWidth="1.2" />
+                <line x1="24" y1="4" x2="24" y2="44" stroke="var(--color-vocab)" strokeOpacity="0.2" strokeWidth="1" />
+                <line x1="4" y1="24" x2="44" y2="24" stroke="var(--color-vocab)" strokeOpacity="0.2" strokeWidth="1" />
+                <line x1="24" y1="24" x2="38" y2="12" stroke="var(--color-vocab)" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="34" cy="15" r="3" fill="var(--color-vocab)" />
+                <circle cx="24" cy="24" r="2.5" fill="var(--color-vocab)" />
               </svg>
             </div>
 
@@ -940,7 +980,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 )}
               </div>
 
-              {/* Serif Context Text — V3-5: 1 vùng role="listbox" điều hướng bàn phím */}
+              {/* Serif Context Text — V3-5: 1 vùng role="listbox", D4 ≥ 17px */}
               {!state.answered ? (
                 <div
                   ref={contextRef}
@@ -950,7 +990,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   aria-multiselectable="true"
                   aria-activedescendant={activeOptionId}
                   onKeyDown={handleListboxKeyDown}
-                  className="reading-prose select-none text-[15px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[215px] min-[390px]:max-h-[270px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1 rounded-[var(--radius-sm)] focus:outline-none focus-visible:ring-2"
+                  className="reading-prose select-none text-[17px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[195px] min-[390px]:max-h-[255px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1 rounded-[var(--radius-sm)] focus:outline-none focus-visible:ring-2"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {(() => {
@@ -1025,7 +1065,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 <div
                   tabIndex={0}
                   aria-label="Đoạn văn đã đánh dấu cụm paraphrase"
-                  className="reading-prose text-[15px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[115px] min-[390px]:max-h-[155px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1"
+                  className="reading-prose text-[17px] sm:text-[18px] leading-snug sm:leading-relaxed max-h-[96px] min-[390px]:max-h-[145px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-1"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {annotatedSegments.map((seg, idx) => {
@@ -1183,7 +1223,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                         color: betChoice === 'sure' ? 'var(--color-on-accent)' : 'var(--color-text)',
                       }}
                       aria-pressed={betChoice === 'sure'}
-                      title="Phím 1"
+                      title="Phím 1 · Đúng ×1,5 XP, sai mất chuỗi combo"
                     >
                       <img
                         src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/shield.webp`}
@@ -1206,7 +1246,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                         color: betChoice === 'try' ? 'var(--color-on-accent)' : 'var(--color-text)',
                       }}
                       aria-pressed={betChoice === 'try'}
-                      title="Phím 2"
+                      title="Phím 2 · Đúng ×1 XP, sai giữ ½ chuỗi combo"
                     >
                       <img
                         src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/rocket.webp`}
@@ -1217,7 +1257,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                         height={32}
                         className="w-8 h-8 -my-1.5 shrink-0 object-contain"
                       />
-                      <span>Thử ×1 (2)</span>
+                      <span className="whitespace-nowrap">Thử ×1 (2)</span>
                     </button>
                   </div>
                 )}
@@ -1240,6 +1280,16 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                     leftIcon={<Crosshair className="w-4 h-4 shrink-0" />}
                     disabled={!state.selectedSpan}
                     onClick={() => handleLockAnswer()}
+                    style={
+                      !state.selectedSpan
+                        ? {
+                            backgroundColor: 'var(--color-surface-2)',
+                            color: 'var(--color-text-dim)',
+                            borderColor: 'var(--color-border)',
+                            opacity: 1,
+                          }
+                        : undefined
+                    }
                   >
                     <span className="sm:hidden">Khoá mục tiêu</span>
                     <span className="hidden sm:inline">Khoá mục tiêu (Enter)</span>
@@ -1248,7 +1298,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
               </div>
             )}
 
-            {/* Post-Answer Feedback & Decoy Legend */}
+            {/* Post-Answer Feedback & Decoy Legend — cuộn gọn phần thân giải thích trên <640px để nút Lượt tiếp luôn bottom ≤ 655px < 667px */}
             <AnimatePresence>
               {state.answered && state.lastResult && (
                 <motion.div
@@ -1256,7 +1306,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   initial="hidden"
                   animate="visible"
                   exit="exit"
-                  className="rounded-[var(--radius-md)] border-2 p-3 sm:p-4 flex flex-col gap-2 sm:gap-3"
+                  className="rounded-[var(--radius-md)] border-2 p-2.5 sm:p-4 flex flex-col gap-2 sm:gap-3"
                   style={{
                     backgroundColor:
                       state.lastResult.outcome === 'correct'
@@ -1274,7 +1324,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   role="region"
                   aria-live="polite"
                 >
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                  <div className="flex items-start justify-between gap-2 flex-wrap shrink-0">
                     <div
                       className="flex items-center gap-2 font-bold text-sm"
                       style={{
@@ -1296,55 +1346,59 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                       <span>{state.lastResult.headlineVi}</span>
                     </div>
 
-                    {state.lastResult.xpEarned > 0 && (
+                    {state.lastResult.xpEarned > 0 && !isExam && (
                       <Pill tone="correct">
                         +{state.lastResult.xpEarned} XP (x{state.lastResult.speedMultiplier})
                       </Pill>
                     )}
                   </div>
 
-                  <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
-                    {state.lastResult.explanationVi}
-                  </p>
-
-                  {state.lastResult.outcome !== 'correct' && (
-                    <p
-                      className="text-xs leading-snug font-medium"
-                      style={{ color: 'var(--color-info)' }}
-                    >
-                      Lần sau để ý: đối chiếu nghĩa cả cụm câu hỏi với mạch đoạn văn, tránh chọn cụm chỉ lặp lại từ khoá bề mặt.
+                  {/* Thân giải thích + bẫy cuộn độc lập trên mobile để ghim nút Lượt tiếp trọn trong 375×667 */}
+                  <div className="space-y-1.5 sm:space-y-2.5 max-h-[145px] min-[390px]:max-h-[215px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5">
+                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                      {state.lastResult.explanationVi}
                     </p>
-                  )}
 
-                  {/* Numbered Decoy Explanations ① ② */}
-                  {currentItem.decoys.length > 0 && (
-                    <div
-                      className="pt-2 border-t space-y-1"
-                      style={{ borderColor: 'var(--color-border)' }}
-                    >
-                      <div
-                        className="text-xs font-semibold uppercase tracking-wider"
-                        style={{ color: 'var(--color-writing)' }}
+                    {state.lastResult.outcome !== 'correct' && (
+                      <p
+                        className="text-xs leading-snug font-medium"
+                        style={{ color: 'var(--color-info)' }}
                       >
-                        Bẫy trong đoạn
-                      </div>
-                      {currentItem.decoys.map((decoy, idx) => (
-                        <div key={idx} className="text-xs leading-snug sm:leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                          <span className="font-bold mr-1" style={{ color: 'var(--color-writing)' }}>
-                            {CIRCLED_NUMS[idx] ?? `(${idx + 1})`} “{decoy.text}”:
-                          </span>
-                          {decoy.whyVi}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        Lần sau để ý: đối chiếu nghĩa cả cụm câu hỏi với mạch đoạn văn, tránh chọn cụm chỉ lặp lại từ khoá bề mặt.
+                      </p>
+                    )}
 
-                  <div className="flex justify-end pt-0.5 shrink-0">
+                    {/* Numbered Decoy Explanations ① ② */}
+                    {currentItem.decoys.length > 0 && (
+                      <div
+                        className="pt-1.5 border-t space-y-1"
+                        style={{ borderColor: 'var(--color-border)' }}
+                      >
+                        <div
+                          className="text-xs font-semibold uppercase tracking-wider"
+                          style={{ color: 'var(--color-writing)' }}
+                        >
+                          Bẫy trong đoạn
+                        </div>
+                        {currentItem.decoys.map((decoy, idx) => (
+                          <div key={idx} className="text-xs leading-snug sm:leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                            <span className="font-bold mr-1" style={{ color: 'var(--color-writing)' }}>
+                              {CIRCLED_NUMS[idx] ?? `(${idx + 1})`} “{decoy.text}”:
+                            </span>
+                            {decoy.whyVi}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end pt-1 border-t sm:border-t-0 sm:pt-0.5 shrink-0" style={{ borderColor: 'var(--color-border)' }}>
                     <Button
                       variant="primary"
                       skill="vocab"
                       rightIcon={<ArrowRight className="w-4 h-4" />}
                       onClick={handleNextRound}
+                      data-testid="v3-next-round-btn"
                     >
                       {state.currentIndex + 1 < state.items.length
                         ? 'Lượt tiếp (Enter)'

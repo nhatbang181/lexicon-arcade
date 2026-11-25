@@ -129,22 +129,22 @@ export const PassageView: React.FC<PassageViewProps> = ({
     >
       {/* Passage toolbar */}
       <div
-        className="px-3 sm:px-4 py-2 sm:py-2.5 border-b flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0"
+        className="px-3 sm:px-4 py-1.5 sm:py-2.5 border-b flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0"
         style={{
           borderColor: 'var(--color-border)',
           background:
             'linear-gradient(90deg, color-mix(in srgb, var(--color-reading) 8%, var(--color-surface)), var(--color-surface))',
         }}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <img
             src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/bookmark.webp`}
             alt=""
             aria-hidden="true"
             loading="eager"
-            width={32}
-            height={32}
-            className="w-8 h-8 shrink-0 object-contain"
+            width={28}
+            height={28}
+            className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 object-contain"
           />
           <span
             className="text-xs font-semibold uppercase tracking-wider truncate"
@@ -280,7 +280,7 @@ export const PassageView: React.FC<PassageViewProps> = ({
       <div
         tabIndex={0}
         aria-label="Nội dung bài đọc"
-        className="p-5 sm:p-6 space-y-5 overflow-y-auto min-[900px]:max-h-[calc(100vh-190px)] focus:outline-none focus-visible:ring-2"
+        className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto min-[900px]:max-h-[calc(100vh-190px)] focus:outline-none focus-visible:ring-2"
       >
         <header className="space-y-1.5 pb-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <h2
