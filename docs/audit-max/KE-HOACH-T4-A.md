@@ -1,52 +1,29 @@
-# KẾ HOẠCH · T4-A (Chặng 1 ĐÃ XONG G3 · Chặng 2: V2 → V3 → R1 → R2)
+# KẾ HOẠCH · T4-A (Chặng 1 G3 ĐẠT · Chặng 2: V2 → V3 → R1 → R2)
 
-- **Nhánh / worktree:** `audit-max/T4-A` (`D:\English-wt\T4-A`), cổng riêng `vite 5261`, `PW_PORT 5271`, `preview 4201`.
-- **Chặng 1 (G3 ĐẠT):** V1 Daily Run + Recap V1 — 616/616 test, 0 CHẶN/NẶNG audit-ui, 7/7 juice.spec.ts V1 xanh.
+- **Worktree / cổng:** `D:\English-wt\T4-A` (`audit-max/T4-A`) · `vite 5261`, `PW_PORT 5271`, `preview 4201`.
+- **Chặng 1 (G3 ĐẠT):** V1 Daily Run + Recap V1 — 616/616 unit test, 0 CHẶN/NẶNG, 7/7 E2E V1 xanh.
 
 ## 1. Chức năng hiện có phải bảo toàn 100% (SR-80/SR-90)
+- **V2 (`/play/v2`):** Chọn lò (3 lò gợi ý + Sheet Đổi lò) · Nung (3 mẫu + chọn 2 câu đúng, phím 1–3/Enter) · Đập (cloze + Gợi ý H + Nộp Enter + Kệ đã rèn) · Tôi (chọn 1 hoặc nhiều cụm bẫy 1–4 + Xác nhận + Gõ sửa) · Tự viết Lv7+ (checklist) · Sprint 60s (Kết thúc sớm, kỷ lục) · Nghe phát âm · Recap + Ôn lại sai (≤ 5) + Về Hôm nay.
+- **V3 (`/play/v3`):** Đoạn văn listbox (chạm/kéo chọn cụm, phím mũi tên/Shift+mũi tên/Space) · Cược Chắc/Thử (phím 1/2, tắt Exam) · Không có trong đoạn (N) · Khoá mục tiêu (Enter) · Giải thích + chú giải bẫy · Recap + Ôn sai + Về Hôm nay.
+- **R1 (`/play/r1`):** 3 chế độ (Phán quyết / Bài luyện / Thi 20p ExamFrame) · Tab Bài đọc (PassageView + Highlighter Chọn câu/Từ vựng) & Lời khai · TRUE/FALSE/NOT GIVEN (1/2/3, T/F/N) · Không tìm thấy thông tin trực tiếp · Con dấu CHUẨN + Phán quyết sắc bén · Chọn bài đọc · Recap + Ôn sai.
+- **R2 (`/play/r2`):** Chấm từng đoạn / Chấm cả bài / Thi 20p (`ExamFrame`) · Bôi ý chính (`Highlighter`) · Kho tít + gắn/kéo/phím 1–9/0 · Thu gọn/mở đoạn mở đầu · Nộp đoạn / Nộp cả bài + Trang báo hoàn chỉnh (lật nhịp 120ms) · Chọn bài · Recap + Ôn sai.
 
-### V2 Collocation Forge (`/play/v2`)
-- Lò Nung (nung): xem 3 mẫu, chọn đúng/sai, chọn nhiều cụm sai (tôi).
-- Đặt (dap): điền cloze có gợi ý, nút Gợi ý (H), Nộp (Enter), phím 1–4 nếu có.
-- Phát hiện (toi): highlight từ sai trong câu, nút Xác nhận, Sửa.
-- Tự viết (write): gõ câu ví dụ, checklist.
-- Sprint (sprint): 60 s điền nhanh, nút Kết thúc sớm, kỷ lục cá nhân.
-- Recap: xem thống kê, Ôn lại sai (≤ 5), Về Hôm nay.
-- Chọn Headword Sheet: danh sách lò với chủ đề, chọn trước phiên.
-
-### V3 Paraphrase Radar (`/play/v3`)
-- Vùng bài đọc + câu hỏi paraphrase nhiều lựa chọn (chunk từ).
-- Chọn từng từ trong câu (highlight chunk), nút Khoá đáp án.
-- Phím mũi tên + Enter điều hướng từ.
-- Recap: thống kê, Ôn lại sai, Về Hôm nay.
-
-### R1 TFNG Judge (`/play/r1`)
-- Tab bài đọc (PassageView) / tab câu hỏi; chuyển tab bằng phím.
-- Nút TRUE / FALSE / NOT GIVEN (phím 1/2/3 / T/F/N).
-- Highlight bằng chứng trên bài đọc; sau submit hiện giải thích.
-- Chọn passage (select), nút Tiếp (Enter), Ôn lại sai. Recap chuẩn.
-
-### R2 Headline Editor (`/play/r2`)
-- Kho tít + các đoạn bài; click/kéo gán tít cho đoạn.
-- Nút Nộp bài, hiện kết quả từng đoạn.
-- Chọn passage, Ôn lại sai, Recap chuẩn.
-
-## 2. Hạng mục nâng cấp Chặng 2
-
-| Game | Hạng mục | Mã |
+## 2. Hạng mục Chặng 2 & Fixer Vòng 1
+| Game | Hạng mục chính | Mã |
 |---|---|---|
-| V2 | `useFxTier` juice E0→E3; đúng spark+SFX, sai lắc±6px 0 hạt; XP trần ×2 (không ×3); J9 LiveCard; HUD mobile; Recap nextTask/bonusLabel/mascotSay | J1,J9,L-7,SR-42 |
-| V3 | `useFxTier` juice E0→E3; vùng paraphrase mở 350ms+10hạt; Đặt cược Chắc/Thử phím 1/2 (tắt Exam); J9; HUD; Recap | J1,J9,03§3#11 |
-| R1 | `useFxTier` juice E0→E3 (Exam tắt B7); PassageView sạch J3,J10; highlight quét vàng 400ms+4lấp lánh; Con dấu "Chuẩn" rotate-8° + badge "Phán quyết sắc bén" ở 5 liên tiếp; J9 vùng nút; tab iPhone top≤80px ≥2 nút; Recap | B7,J3,J10,SR-42 |
-| R2 | `useFxTier` E0→E3 (Exam tắt); Tít bay layoutId transform-only; lật nhịp 120ms+tick; 0px tràn 360/375/390; Recap | SR-44,SR-43 |
-| HEX | đổi màu cứng → token trong file T4-A | SR-43 |
-| E2E | mở rộng juice.spec.ts V2-R2 | KIEM-THU §2 #9 |
+| V2 | `useFxTier` E0→E3, spark+SFX+`numberPop` mọi chặng, sai lắc ±6px 0 hạt; trần combo ×2, thưởng lò 20 XP, `maxCombo` Recap; nạp nhanh `words.core.json`; 3 lò gợi ý; HUD không cắt chữ/wrap Sprint; `J9` CSS keyframes | J1,J9,L-7,SR-42 |
+| V3 | `useFxTier` E0→E3, mở nền paraphrase 350ms + `highlight` lệch 80ms + 10 hạt; sai lắc thẻ ±6px; cược Chắc/Thử phím 1/2 (tắt Exam); trần combo ×2; feedback + nút Lượt tiếp gọn trong 667/844; `Lần sau để ý` | J1,J9,PP-03 |
+| R1 | `useFxTier` E0→E3 (tắt Exam kể cả `passage_exam`); PassageView sạch (`J3/J10`), `Từ vựng`; con dấu đỏ `CHUẨN` (`-8°`) + 5 liên tiếp; 4 tia + `highlight` 80ms + sai lắc thẻ; `caretPositionFromPoint`; 3 nút phán quyết trọn trong `375/390` | B7,J3,SR-42 |
+| R2 | `ExamFrame` cho `mode=exam` (0 XP/0 Lexi); lật nhịp 120ms đủ 100% đoạn (`opacity:1`); banner feedback mobile nội tuyến dưới đoạn đang làm; thu gọn đoạn mở đầu để đoạn B vào màn đầu; thuần Việt nhãn bẫy | B7,D7,SR-42 |
+| QA | 0 HEX cứng trong scope T4-A (`SR-43`); mở rộng `e2e/juice.spec.ts` kiểm `boundingBox`, Exam, `opacity:1` | SR-43,KIEM-THU |
 
-## 3. Lệnh kiểm (port T4-A)
-```
+## 3. Lệnh kiểm chứng
+```powershell
 npx tsc --noEmit -p .
 npm test
-$env:PW_PORT="5271"; $env:PW_PREVIEW_PORT="4201"; $env:PW_CHANNEL="chrome"; npx playwright test e2e/juice.spec.ts e2e/m1.spec.ts e2e/m2.spec.ts --project=chromium
+npm run validate:data
 node scripts/qa/hardcoded-colors.mjs
+$env:PW_PORT="5271"; $env:PW_PREVIEW_PORT="4201"; $env:PW_CHANNEL="chrome"; npx playwright test e2e/m1.spec.ts e2e/m2.spec.ts e2e/juice.spec.ts --project=chromium
 npx vite build && node scripts/qa/size-budget.mjs
 ```

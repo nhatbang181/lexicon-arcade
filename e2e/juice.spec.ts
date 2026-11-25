@@ -591,7 +591,7 @@ test.describe('Juice ≥ 3 kênh · V1 Daily Run & Recap (Cổng G3)', () => {
 // V2 Collocation Forge — Juice ≥ 3 kênh, HUD geometry (B5 / SR-42)
 // =============================================================================
 test.describe('Juice · V2 Collocation Forge', () => {
-  test('HUD mobile 390×844 & 375×667: HUD top ≤ 80 px, ≥ 2 items visible, 0 overflow-x (SR-42)', async ({
+  test('HUD mobile 390×844 & 375×667: HUD top ≤ 80 px, CTA nằm trong màn đầu, 0 overflow-x (SR-42)', async ({
     page,
   }) => {
     for (const vp of [
@@ -600,34 +600,34 @@ test.describe('Juice · V2 Collocation Forge', () => {
     ]) {
       await page.setViewportSize(vp);
       await page.goto('/#/play/v2', { waitUntil: 'networkidle' });
-      // Wait for game to load — either game state or error/empty
-      await page.waitForTimeout(2500);
+      const ctaBtn = page.getByRole('button', { name: /Vào kiểm tra nhận diện/i });
+      await expect(ctaBtn).toBeVisible({ timeout: 15_000 });
+      const ctaBox = await ctaBtn.boundingBox();
 
       const geom = await page.evaluate(() => {
         const header = document.querySelector('.sticky.top-0, [class*="sticky"]') as HTMLElement | null;
-        // Tìm phần tử heading/pill đầu tiên — HUD header
         const hudEl =
           header ??
           (document.querySelector('[class*="flex"][class*="items-center"]') as HTMLElement | null);
         const hudRect = hudEl?.getBoundingClientRect();
-        // Tìm nội dung game: thẻ hoặc danh sách lò hoặc nút đầu tiên
-        const firstCard = document.querySelector('[class*="rounded"], .card, main > div') as HTMLElement | null;
-        const firstCardRect = firstCard?.getBoundingClientRect();
         const overflowX = document.documentElement.scrollWidth - document.documentElement.clientWidth;
         return {
           hudBottom: hudRect ? Math.round(hudRect.bottom) : 999,
-          firstCardTop: firstCardRect ? Math.round(firstCardRect.top) : 999,
           overflowX,
         };
       });
 
       test.info().annotations.push({
         type: `v2-hud-${vp.width}x${vp.height}`,
-        description: JSON.stringify(geom),
+        description: JSON.stringify({ ...geom, ctaBottom: ctaBox ? Math.round(ctaBox.y + ctaBox.height) : 999 }),
       });
       expect(geom.overflowX, `0 px cuộn ngang ở ${vp.width}×${vp.height}`).toBe(0);
-      // Header/HUD nằm trong 80px đầu
       expect(geom.hudBottom, `HUD bottom ở ${vp.width}×${vp.height} phải ≤ 80 px`).toBeLessThanOrEqual(80);
+      expect(ctaBox, `CTA V2 phải có boundingBox ở ${vp.width}×${vp.height}`).not.toBeNull();
+      expect(
+        Math.round(ctaBox!.y + ctaBox!.height),
+        `CTA V2 phải nằm gọn trong màn đầu ${vp.width}×${vp.height}`,
+      ).toBeLessThanOrEqual(vp.height);
     }
   });
 
@@ -702,7 +702,7 @@ test.describe('Juice · V2 Collocation Forge', () => {
 // V3 Paraphrase Radar — Đặt cược, HUD geometry (B5 / SR-42)
 // =============================================================================
 test.describe('Juice · V3 Paraphrase Radar', () => {
-  test('HUD mobile 390×844 & 375×667: 0 overflow-x, game load (SR-42)', async ({ page }) => {
+  test('HUD mobile 390×844 & 375×667: 0 overflow-x, nút Khoá nằm trong màn đầu (SR-42)', async ({ page }) => {
     for (const vp of [
       { width: 390, height: 844 },
       { width: 375, height: 667 },
@@ -711,6 +711,8 @@ test.describe('Juice · V3 Paraphrase Radar', () => {
       await page.goto('/#/play/v3', { waitUntil: 'networkidle' });
       await expect(page.getByText(/TÌM Ý TƯƠNG ĐƯƠNG/i)).toBeVisible({ timeout: 15_000 });
 
+      const lockBtn = page.getByRole('button', { name: /Khoá mục tiêu/i }).first();
+      const lockBox = await lockBtn.boundingBox();
       const geom = await page.evaluate(() => {
         const overflowX = document.documentElement.scrollWidth - document.documentElement.clientWidth;
         const header = document.querySelector('.sticky.top-0') as HTMLElement | null;
@@ -723,9 +725,14 @@ test.describe('Juice · V3 Paraphrase Radar', () => {
 
       test.info().annotations.push({
         type: `v3-hud-${vp.width}x${vp.height}`,
-        description: JSON.stringify(geom),
+        description: JSON.stringify({ ...geom, lockBottom: lockBox ? Math.round(lockBox.y + lockBox.height) : 999 }),
       });
       expect(geom.overflowX, `0 px cuộn ngang V3 ở ${vp.width}×${vp.height}`).toBe(0);
+      expect(lockBox, `Nút Khoá mục tiêu V3 phải có boundingBox ở ${vp.width}×${vp.height}`).not.toBeNull();
+      expect(
+        Math.round(lockBox!.y + lockBox!.height),
+        `Nút Khoá mục tiêu V3 phải nằm gọn trong màn đầu ${vp.width}×${vp.height}`,
+      ).toBeLessThanOrEqual(vp.height);
     }
   });
 
@@ -808,7 +815,7 @@ test.describe('Juice · V3 Paraphrase Radar', () => {
 // R1 TFNG Judge — Con dấu Chuẩn, HUD geometry (B5 / SR-42)
 // =============================================================================
 test.describe('Juice · R1 TFNG Judge', () => {
-  test('HUD mobile 390×844 & 375×667: tab Lời khai có ≥ 2 verdict buttons, 0 overflow-x (SR-42)', async ({
+  test('HUD mobile 390×844 & 375×667: tab Lời khai có ≥ 2 verdict buttons nằm trọn trong màn đầu, 0 overflow-x (SR-42)', async ({
     page,
   }) => {
     for (const vp of [
@@ -827,7 +834,13 @@ test.describe('Juice · R1 TFNG Judge', () => {
         const verdictBtns = [...document.querySelectorAll('button')].filter((b) =>
           /^(TRUE|FALSE|NOT GIVEN|YES|NO)/i.test((b.textContent || '').trim()),
         );
-        return { verdictBtnCount: verdictBtns.length, overflowX };
+        const bottoms = verdictBtns.map((b) => Math.round(b.getBoundingClientRect().bottom));
+        return {
+          verdictBtnCount: verdictBtns.length,
+          inViewportCount: bottoms.filter((y) => y > 0 && y <= window.innerHeight).length,
+          maxBottom: bottoms.length ? Math.max(...bottoms) : 999,
+          overflowX,
+        };
       });
 
       test.info().annotations.push({
@@ -836,6 +849,10 @@ test.describe('Juice · R1 TFNG Judge', () => {
       });
       expect(geom.overflowX, `0 px cuộn ngang R1 ở ${vp.width}×${vp.height}`).toBe(0);
       expect(geom.verdictBtnCount, `R1 cần ≥ 2 verdict buttons`).toBeGreaterThanOrEqual(2);
+      expect(
+        geom.inViewportCount,
+        `R1 ở ${vp.width}×${vp.height} cần ≥ 2 nút phán quyết nằm gọn trong màn đầu (${JSON.stringify(geom)})`,
+      ).toBeGreaterThanOrEqual(2);
     }
   });
 
@@ -946,11 +963,39 @@ test.describe('Juice · R2 Headline Editor', () => {
       expect(moved, 'Tít phải bay từ kho sang vị trí đoạn').toBe(true);
     }
 
-    // Nộp cả bài -> hiện trang báo hoàn chỉnh (lật kết quả từng đoạn 120ms)
+    // Nộp cả bài -> hiện trang báo hoàn chỉnh (lật kết quả từng đoạn 120ms, mọi đoạn đều opacity = 1)
     expect(headingIdx).toBeGreaterThan(0);
     await expect(submitBtn).toBeEnabled({ timeout: 5000 });
     await submitBtn.click();
-    await expect(page.getByTestId('r2-newspaper-page')).toBeVisible({ timeout: 10_000 });
+    const newspaper = page.getByTestId('r2-newspaper-page');
+    await expect(newspaper).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1400);
+
+    const articleOpacities = await newspaper.locator('article').evaluateAll((els) =>
+      els.map((el) => Number(getComputedStyle(el).opacity)),
+    );
+    expect(articleOpacities.length).toBeGreaterThanOrEqual(5);
+    for (const op of articleOpacities) {
+      expect(op, `Mọi đoạn trong trang báo phải hiện đủ (opacity = 1), nhận ${JSON.stringify(articleOpacities)}`).toBe(1);
+    }
+  });
+
+  test('R2 Exam mode (?mode=exam): dùng ExamFrame, 0 Lexi, 0 nhãn +XP (B7 / SR-24)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#/play/r2?mode=exam', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('r2-headline-editor')).toBeVisible({ timeout: 15_000 });
+
+    const examCheck = await page.evaluate(() => {
+      const text = document.body.innerText || '';
+      return {
+        mascots: document.querySelectorAll('[data-mascot]').length,
+        hasXpPill: /\+\d+\s*XP/i.test(text),
+        hasExamTimer: /\d{1,2}:\d{2}/.test(text),
+      };
+    });
+    expect(examCheck.mascots, 'R2 Exam không hiện Lexi').toBe(0);
+    expect(examCheck.hasXpPill, 'R2 Exam không hiện +XP').toBe(false);
+    expect(examCheck.hasExamTimer, 'R2 Exam phải có đồng hồ ExamFrame').toBe(true);
   });
 });
 
