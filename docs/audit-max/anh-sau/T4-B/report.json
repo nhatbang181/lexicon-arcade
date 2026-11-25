@@ -1,6 +1,6 @@
 {
- "at": "2026-11-25T16:51:06.569Z",
- "base": "http://localhost:5262/#",
+ "at": "2026-11-25T18:30:36.729Z",
+ "base": "http://127.0.0.1:5262/#",
  "runs": [
   {
    "vp": "390x844",
@@ -15,14 +15,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 290
+      "w": 298
      }
     ]
    },
@@ -41,14 +41,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 231
+      "w": 299
      }
     ]
    },
@@ -67,14 +67,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 290
+      "w": 298
      }
     ]
    },
@@ -93,14 +93,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 231
+      "w": 299
      }
     ]
    },
@@ -119,14 +119,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 275
+      "w": 283
      }
     ]
    },
@@ -145,14 +145,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 231
+      "w": 291
      }
     ]
    },
@@ -171,14 +171,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 7,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 275
+      "w": 283
      }
     ]
    },
@@ -197,14 +197,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 282
+      "w": 291
      }
     ]
    },
@@ -223,14 +223,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 330
+      "w": 338
      }
     ]
    },
@@ -249,14 +249,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 282
+      "w": 299
      }
     ]
    },
@@ -275,14 +275,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 330
+      "w": 338
      }
     ]
    },
@@ -301,14 +301,14 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 5,
+    "monoIcons": 4,
     "colorIcons": 9,
     "bigPictures": 0,
     "mascots": [
      {
       "state": "co-vu",
       "h": 80,
-      "w": 266
+      "w": 299
      }
     ]
    },
@@ -360,7 +360,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 282
+      "w": 299
      }
     ]
    },
@@ -412,7 +412,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 266
+      "w": 299
      }
     ]
    },
@@ -464,7 +464,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 291
+      "w": 299
      }
     ]
    },
@@ -516,7 +516,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 291
+      "w": 299
      }
     ]
    },
@@ -568,7 +568,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 295
+      "w": 299
      }
     ]
    },
@@ -620,7 +620,7 @@
      {
       "state": "co-vu",
       "h": 80,
-      "w": 187
+      "w": 299
      }
     ]
    },
