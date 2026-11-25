@@ -455,7 +455,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     const endedAt = Date.now();
     const { state: recapState } = finishDebrief(session, endedAt);
     setSession(recapState);
-    playSfx('sessionDone');
+    playSfx('sessionDone', { examMode: session.mode === 'exam' });
 
     if (!savedOnceRef.current) {
       savedOnceRef.current = true;
@@ -587,7 +587,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               Quay lại
             </Button>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
                   L1 · Trap Detector
                 </Pill>
@@ -645,7 +645,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2.5 text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
               <span
-                className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 motion-safe:animate-pulse"
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0${
+                  !examModeActive && fx.allowE1Slide ? ' motion-safe:animate-pulse' : ''
+                }`}
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))',
                   color: 'var(--color-listening)',
@@ -973,7 +975,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 interactive={isEditable}
                 onSelectSlot={(slotKey) => {
                   if (!isEditable || !activeQuestion) return;
-                  playSfx('tap');
+                  if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
+                    playSfx('tap', { examMode: false });
+                  }
                   setSession((prev) => (prev ? setAnswer(prev, activeQuestion.qid, slotKey) : prev));
                 }}
               />
@@ -1231,7 +1235,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   state={isSelected ? 'selected' : 'idle'}
                   onClick={() => {
                     if (!isEditable) return;
-                    playSfx('tap');
+                    if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
+                      playSfx('tap', { examMode: false });
+                    }
                     setSession((prev) =>
                       prev ? toggleMcqMultiChoice(prev, group.groupId, firstQ.qid, keyUpper) : prev,
                     );
@@ -1301,7 +1307,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                           state={chosen ? 'selected' : 'idle'}
                           onClick={() => {
                             if (!isEditable) return;
-                            playSfx('tap');
+                            if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
+                              playSfx('tap', { examMode: false });
+                            }
                             setSession((prev) => {
                               if (!prev) return prev;
                               const focused = setCurrentQid(prev, q.qid);
@@ -1387,6 +1395,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                               prev ? setPrediction(prev, q.qid, selected ? null : opt.id) : prev,
                             )
                           }
+                          data-testid={`l1-pred-${q.number}-${opt.id}`}
                           className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-full border text-xs font-medium cursor-pointer"
                           style={{
                             backgroundColor: selected
@@ -1658,7 +1667,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                           </span>
                         ) : (
                           <span>
-                            · Đáp án thuộc:{' '}
+                            ✗ Chưa khớp · Đáp án thuộc:{' '}
                             {predRecord.expectedTypes
                               .map((t) => PREDICTION_OPTIONS.find((p) => p.id === t)?.labelVi ?? t)
                               .join(' / ')}
@@ -1803,10 +1812,12 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                         </div>
                         {selfLabel && (
                           <motion.div
-                            initial={fx.allowE1Slide ? { opacity: 0, height: 0 } : false}
-                            animate={{ opacity: 1, height: 'auto' }}
+                            initial={fx.allowE1Slide ? { opacity: 0, scaleX: 0.72 } : false}
+                            animate={{ opacity: 1, scaleX: 1 }}
                             transition={{ duration: fx.allowE1Slide ? 0.35 : 0, ease: [0.2, 0.8, 0.2, 1] }}
+                            style={{ transformOrigin: 'center' }}
                             className="overflow-hidden"
+                            data-testid={`debrief-trap-result-${r.number}`}
                           >
                             <p
                               className="text-xs font-medium pt-1"

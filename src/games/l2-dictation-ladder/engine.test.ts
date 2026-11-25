@@ -614,11 +614,28 @@ describe('L2 Dictation Ladder engine', () => {
       expect(s.maxCombo).toBe(7);
       expect(s.comboBonusXp).toBeGreaterThan(0);
 
-      // Câu thứ 8 sai -> vỡ chuỗi combo 7, ghi nhận prevComboBeforeBreak = 7
+      // Câu thứ 8 sai -> vỡ chuỗi combo 7, ghi nhận prevComboBeforeBreak = 7, 0 XP (PP-C2)
       s = setDictationInput(s, '');
       s = submitCurrentSentence(s, 10000);
       expect(s.combo).toBe(0);
       expect(s.prevComboBeforeBreak).toBe(7);
+      expect(s.lastGraded?.xpEarned).toBe(0);
+    });
+
+    it('SR-24/B7 & J10: Exam mode 0 XP / 0 combo / không tự lên tầng; mascotSay ≤ 12 từ', () => {
+      const items = L2_FIXTURES.slice(0, 4);
+      let s = startL2Session(createL2Session(items, 2, 1000, { examMode: true }), 1000);
+      for (let i = 0; i < 4; i++) {
+        s = setDictationInput(s, items[i].text);
+        s = submitCurrentSentence(s, 2000 + i * 1000);
+        expect(s.totalXp).toBe(0);
+        expect(s.combo).toBe(0);
+        expect(s.justLeveledUpTier).toBe(false);
+        s = advanceToNextSentence(s, 2500 + i * 1000);
+      }
+      const summary = summarizeL2Session(s);
+      expect(summary.totalXp).toBe(0);
+      expect(summary.mascotSay.trim().split(/\s+/).length).toBeLessThanOrEqual(12);
     });
   });
 });

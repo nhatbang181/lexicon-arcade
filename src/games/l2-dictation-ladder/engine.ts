@@ -997,15 +997,16 @@ export function submitCurrentSentence(
   });
 
   const isCorrect = rawGraded.effectiveScore >= L2_PROMOTION_SCORE_THRESHOLD;
-  const nextCombo = isCorrect ? state.combo + 1 : 0;
-  const prevComboBeforeBreak = !isCorrect && state.combo >= 3 ? state.combo : 0;
+  const nextCombo = !state.examMode && isCorrect ? state.combo + 1 : 0;
+  const prevComboBeforeBreak =
+    !state.examMode && !isCorrect && state.combo >= 3 ? state.combo : 0;
   const nextMaxCombo = Math.max(state.maxCombo, nextCombo);
 
-  // Kinh tế XP thống nhất (01-GAME.md §5): 15 XP × combo (trần ×2), 0 XP ở retry
+  // Kinh tế XP thống nhất (01-GAME.md §5): 15 XP × combo (trần ×2), 0 XP ở retry / Exam / câu sai (< 70%, PP-C2)
   let sentenceBaseXp = 0;
   let sentenceXp = 0;
   let sentenceComboBonus = 0;
-  if (!state.isRetry) {
+  if (!state.isRetry && !state.examMode) {
     if (isCorrect) {
       sentenceBaseXp = rawGraded.isPerfect
         ? L2_BASE_CORRECT_XP
@@ -1013,7 +1014,7 @@ export function submitCurrentSentence(
       const mult = computeL2ComboMultiplier(nextCombo);
       sentenceXp = Math.round(sentenceBaseXp * mult);
       sentenceComboBonus = Math.max(0, sentenceXp - sentenceBaseXp);
-    } else {
+    } else if (rawGraded.effectiveScore >= 0.7) {
       sentenceBaseXp = rawGraded.xpEarned;
       sentenceXp = rawGraded.xpEarned;
     }
@@ -1055,9 +1056,9 @@ export function submitCurrentSentence(
     phase: 'graded',
     lastGraded: graded,
     results: [...state.results, graded],
-    totalXp: state.isRetry ? 0 : state.totalXp + sentenceXp,
-    baseXpTotal: state.isRetry ? 0 : state.baseXpTotal + sentenceBaseXp,
-    comboBonusXp: state.isRetry ? 0 : state.comboBonusXp + sentenceComboBonus,
+    totalXp: state.isRetry || state.examMode ? 0 : state.totalXp + sentenceXp,
+    baseXpTotal: state.isRetry || state.examMode ? 0 : state.baseXpTotal + sentenceBaseXp,
+    comboBonusXp: state.isRetry || state.examMode ? 0 : state.comboBonusXp + sentenceComboBonus,
     combo: nextCombo,
     maxCombo: nextMaxCombo,
     prevComboBeforeBreak,
@@ -1172,11 +1173,11 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
 
   let mascotSay: string;
   if (state.tierUpsCount > 0) {
-    mascotSay = `Leo lên tốc độ ${finalSpeedRate}× ngay trong phiên (${state.tierUpsCount} lần lên tầng), đạt ${highScoreCount}/${completedCount} câu ≥ 90%!`;
+    mascotSay = `Lên tốc độ ${finalSpeedRate}× (${state.tierUpsCount} tầng), đúng ${highScoreCount}/${completedCount} câu.`;
   } else if (state.maxCombo >= 3) {
-    mascotSay = `Giữ được chuỗi x${state.maxCombo} và chép hoàn hảo ${perfectCount}/${completedCount} câu ở Level ${state.level}!`;
+    mascotSay = `Chuỗi x${state.maxCombo}, chép chuẩn ${perfectCount}/${completedCount} câu bậc ${state.level}.`;
   } else {
-    mascotSay = `Hoàn thành ${completedCount} câu Level ${state.level} với độ chính xác trung bình ${averageScorePct}%.`;
+    mascotSay = `Xong ${completedCount} câu bậc ${state.level}, chính xác ${averageScorePct}%.`;
   }
 
   return {

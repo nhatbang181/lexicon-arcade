@@ -1464,19 +1464,19 @@ export function buildL1BonusLabel(state: L1SessionState): string | undefined {
 export function buildL1MascotSay(state: L1SessionState): string {
   const trappedQs = state.results.filter((r) => r.trapTypes.length > 0);
   const trapsDodged = trappedQs.filter((r) => r.correct).length;
-  const predPart =
-    state.predictionTotalCount > 0
-      ? ` Dự đoán chuẩn ${state.predictionMatchedCount}/${state.predictionTotalCount} câu (+${state.predictionXp} XP).`
-      : '';
   if (state.totalQuestions > 0 && state.correctCount === state.totalQuestions) {
-    return `Đỉnh quá! Né trọn ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}.${predPart}`;
+    if (state.predictionTotalCount > 0) {
+      return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy, đoán đúng ${state.predictionMatchedCount}/${state.predictionTotalCount} câu.`;
+    }
+    return `Né trọn ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}.`;
   }
   if (trappedQs.length > 0) {
-    const firstTrap = trappedQs[0].trapTypes[0];
-    const label = LISTENING_TRAP_LABELS_VI[firstTrap] ?? firstTrap;
-    return `Bắt được ${trapsDodged}/${trappedQs.length} bẫy (nổi bật: ${label}).${predPart}`;
+    if (state.predictionTotalCount > 0) {
+      return `Bắt ${trapsDodged}/${trappedQs.length} bẫy, đoán đúng ${state.predictionMatchedCount}/${state.predictionTotalCount} câu.`;
+    }
+    return `Bắt được ${trapsDodged}/${trappedQs.length} bẫy Part ${state.episode.part}.`;
   }
-  return `Hoàn thành ${state.correctCount}/${state.totalQuestions} câu Part ${state.episode.part}.${predPart}`;
+  return `Xong ${state.correctCount}/${state.totalQuestions} câu Part ${state.episode.part}.`;
 }
 
 function slugifyAnswer(text: string): string {
