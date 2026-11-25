@@ -1456,17 +1456,11 @@ export const L2DictationLadder: React.FC<GameProps> = ({
       <Card
         skillAccent="listening"
         padding="md"
-        className="space-y-4 sm:space-y-5"
-        style={
+        className={`space-y-4 sm:space-y-5 ${
           session.phase === 'graded' && graded && graded.effectiveScore < 0.7
-            ? {
-                borderTopColor: 'var(--color-wrong)',
-                borderRightColor: 'var(--color-wrong)',
-                borderBottomColor: 'var(--color-wrong)',
-                borderLeftColor: 'var(--color-wrong)',
-              }
-            : undefined
-        }
+            ? 'ring-2 ring-[var(--color-wrong)]'
+            : ''
+        }`}
       >
         {currentItem && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

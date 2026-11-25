@@ -1598,17 +1598,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   >
                   <Card
                     padding="md"
-                    className="space-y-3 cursor-pointer"
-                    style={{
-                      borderColor:
-                        selfLabel && !selfLabel.matched
-                          ? 'var(--color-wrong)'
-                          : isFocused
-                            ? 'var(--color-listening)'
-                            : r.correct
-                              ? 'color-mix(in srgb, var(--color-correct) 40%, var(--color-border))'
-                              : 'color-mix(in srgb, var(--color-wrong) 40%, var(--color-border))',
-                    }}
+                    className={`space-y-3 cursor-pointer ${
+                      selfLabel && !selfLabel.matched
+                        ? 'ring-2 ring-[var(--color-wrong)]'
+                        : isFocused
+                          ? 'ring-2 ring-[var(--color-listening)]'
+                          : r.correct
+                            ? 'ring-1 ring-[var(--color-correct)]'
+                            : 'ring-1 ring-[var(--color-wrong)]'
+                    }`}
                     onClick={() => setActiveDebriefQid(r.qid)}
                     data-testid={`debrief-card-${r.number}`}
                   >
