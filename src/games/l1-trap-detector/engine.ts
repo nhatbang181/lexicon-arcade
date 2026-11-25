@@ -1052,13 +1052,16 @@ export function inferExpectedPredictionTypes(
       types.add('adjective');
     }
 
-    // Danh từ: bất kỳ đáp án nào có từ chữ cái không thuần số/ngày
+    // Danh từ: chỉ cộng thêm khi đáp án không thuần số, ngày/giờ, tính từ đơn hay tên riêng thuần
     const hasAlphaWord = /[a-z]{2,}/i.test(text);
     const isPureNumber = /^[\d.,:\s£$€¥%-]+$/.test(text);
-    if (hasAlphaWord && !isPureNumber) {
-      if (!types.has('date') || words.length >= 2) {
-        types.add('noun');
-      }
+    const isAlreadyTypedNonNoun =
+      (words.length <= 1 &&
+        (types.has('number') || types.has('date') || types.has('adjective') || hasProperCase)) ||
+      (types.has('date') && !types.has('plural')) ||
+      (words.length <= 2 && hasProperCase && !types.has('plural'));
+    if (hasAlphaWord && !isPureNumber && !isAlreadyTypedNonNoun) {
+      types.add('noun');
     }
   }
 
@@ -1469,9 +1472,9 @@ export function buildL1MascotSay(state: L1SessionState): string {
   }
   if (acc < 0.5) {
     if (state.predictionMatchedCount > 0) {
-      return `Đoán chuẩn ${state.predictionMatchedCount}/${state.predictionTotalCount} câu — nghe lại đoạn bẫy để bứt lên!`;
+      return `Đoán chuẩn ${state.predictionMatchedCount}/${state.predictionTotalCount} — nghe lại đoạn bẫy nhé!`;
     }
-    return `Đã nhận diện xong bẫy — nghe lại đoạn bẫy để lên tay!`;
+    return `Nhận diện xong bẫy — nghe lại đoạn bẫy nhé!`;
   }
   if (trappedQs.length > 0) {
     if (state.predictionTotalCount > 0) {

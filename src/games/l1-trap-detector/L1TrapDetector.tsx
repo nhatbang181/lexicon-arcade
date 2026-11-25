@@ -309,6 +309,13 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     return () => window.clearTimeout(timer);
   }, [session?.answers, session?.results, session?.selfTrapLabels, session?.phase, flushProgress]);
 
+  // SR-42 / B5: đặt lại cuộn đầu trang khi chuyển bài hoặc chuyển pha (picker -> preview -> listening -> review -> debrief -> recap)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
+  }, [session?.episode.id, session?.phase]);
+
   const startEpisode = useCallback(
     async (item: EpisodeCatalogItem) => {
       // Mở khoá audio theo thao tác chạm (TU-03 Safari iOS)
@@ -1073,7 +1080,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                       }}
                       data-testid={isFeatured ? undefined : `l1-start-${item.id}`}
                     >
-                      {isFeatured ? 'Vào ngay' : `Nghe Part ${item.part}`}
+                      {isFeatured ? 'Vào ngay' : 'Chọn bài'}
                     </Button>
                   </div>
                 </Card>
@@ -1500,12 +1507,12 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       group.type === 'diagram_labelling';
 
     return (
-      <Card key={group.groupId} padding="md" className="space-y-4">
-        <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+      <Card key={group.groupId} padding="sm" className="sm:p-5 space-y-2.5 sm:space-y-4">
+        <div className="text-xs sm:text-sm font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
           {group.instructions}
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-2 sm:space-y-4">
           {group.questions.map((q) => {
             const isSignpost = activeSignpostQid === q.qid;
 
@@ -1571,7 +1578,8 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             return (
               <div
                 key={q.qid}
-                className="p-3.5 rounded-[var(--radius-md)] border space-y-2"
+                className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border space-y-1.5 sm:space-y-2"
+                data-testid={`l1-question-row-${q.number}`}
                 style={{
                   backgroundColor: isSignpost
                     ? 'color-mix(in srgb, var(--color-listening) 8%, var(--color-surface))'
@@ -1579,9 +1587,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   borderColor: isSignpost ? 'var(--color-listening)' : 'var(--color-border)',
                 }}
               >
-                <div className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+                <div className="text-xs sm:text-sm font-medium leading-snug" style={{ color: 'var(--color-text)' }}>
                   <span
-                    className="mr-2 font-bold tabular-nums"
+                    className="mr-1.5 font-bold tabular-nums"
                     style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
                   >
                     Q{q.number}.
@@ -1595,7 +1603,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   hideWordCount={isExamSurface}
                   aria-label={`Câu ${q.number}: ${q.prompt}`}
                   placeholder={
-                    session.phase === 'preview' ? 'Đọc trước câu hỏi...' : `Nhập đáp án câu ${q.number}...`
+                    session.phase === 'preview' ? 'Đọc trước...' : `Câu ${q.number}...`
                   }
                   onFocus={() => setSession((prev) => (prev ? setCurrentQid(prev, q.qid) : prev))}
                   onChange={(val) =>
@@ -1621,9 +1629,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   </div>
                 )}
                 {session.phase === 'preview' && session.config.allowPredictions && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
-                      Đoán loại từ:
+                  <div
+                    className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5"
+                    data-testid={`l1-pred-row-${q.number}`}
+                  >
+                    <span
+                      className="text-xs whitespace-nowrap shrink-0"
+                      style={{ color: 'var(--color-text-faint)' }}
+                    >
+                      Đoán:
                     </span>
                     {PREDICTION_OPTIONS.map((opt) => {
                       const selected = session.predictions[q.qid] === opt.id;
@@ -1637,7 +1651,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                             )
                           }
                           data-testid={`l1-pred-${q.number}-${opt.id}`}
-                          className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-full border text-xs font-medium cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           style={{
                             backgroundColor: selected
                               ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'

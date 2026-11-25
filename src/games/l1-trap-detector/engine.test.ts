@@ -15,6 +15,7 @@ import {
   loadListeningEpisode,
 } from './listeningLoader';
 import {
+  buildL1MascotSay,
   buildL1ProgressPayload,
   buildL1SessionSavePayload,
   buildL1UserItems,
@@ -28,6 +29,7 @@ import {
   getActiveSignpostQid,
   getL1DifficultyConfig,
   getSelectedMultiKeys,
+  inferExpectedPredictionTypes,
   resolveScriptTimings,
   setAnswer,
   setPrediction,
@@ -817,6 +819,61 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
       const examGraded = submitAndGrade(examListening).state;
       expect(examGraded.predictionXp).toBe(0);
       expect(examGraded.predictionResults['fp1_q01']?.xpAwarded).toBe(0);
+    });
+
+    it('J10 & L1-07: mọi nhánh buildL1MascotSay ≤ 12 token; inferExpectedPredictionTypes không cộng thừa noun cho tên/số/ngày/tính từ', () => {
+      // Kiểm tra inferExpectedPredictionTypes không gán 'noun' tràn lan
+      const mkQ = (prompt: string, accepted: string[]) => ({
+        qid: 'q_test',
+        number: 1,
+        prompt,
+        answer: { accepted },
+        evidence: { lineId: 'l1', start: 0, end: 5 },
+        traps: [],
+      });
+      const g0 = L1_FIXTURE_P1.questionGroups[0];
+      expect(inferExpectedPredictionTypes(mkQ('Surname', ['Bramwell']), g0)).toEqual(['name']);
+      expect(inferExpectedPredictionTypes(mkQ('Number of sessions', ['six']), g0)).toEqual(['number']);
+      expect(inferExpectedPredictionTypes(mkQ('Start date', ['12 October']), g0)).not.toContain('noun');
+      expect(inferExpectedPredictionTypes(mkQ('Membership type', ['off-peak']), g0)).toEqual(['adjective']);
+      expect(inferExpectedPredictionTypes(mkQ('Items included', ['towels']), g0)).toContain('plural');
+
+      // Kiểm tra mọi nhánh buildL1MascotSay <= 12 token khoảng trắng
+      const countTokens = (s: string) => s.trim().split(/\s+/).length;
+
+      // Nhánh < 50% không dự đoán
+      const lowNoPred = submitAndGrade(
+        startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state,
+      ).state;
+      expect(countTokens(buildL1MascotSay(lowNoPred))).toBeLessThanOrEqual(12);
+
+      // Nhánh < 50% có dự đoán khớp
+      let lowWithPred = createL1Session(L1_FIXTURE_P1, { mode: 'training' });
+      lowWithPred = setPrediction(lowWithPred, 'fp1_q01', 'name');
+      lowWithPred = submitAndGrade(startListeningPhase(lowWithPred).state).state;
+      expect(countTokens(buildL1MascotSay(lowWithPred))).toBeLessThanOrEqual(12);
+
+      // Nhánh 50–99% (có & không dự đoán)
+      let mid = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'training' })).state;
+      for (const g of L1_FIXTURE_P1.questionGroups) {
+        for (const q of g.questions.slice(0, 6)) {
+          mid = setAnswer(mid, q.qid, q.answer.accepted[0]);
+        }
+      }
+      mid = submitAndGrade(mid).state;
+      expect(countTokens(buildL1MascotSay(mid))).toBeLessThanOrEqual(12);
+
+      // Nhánh 100% có dự đoán
+      let full = createL1Session(L1_FIXTURE_P1, { mode: 'training' });
+      full = setPrediction(full, 'fp1_q01', 'name');
+      full = startListeningPhase(full).state;
+      for (const g of L1_FIXTURE_P1.questionGroups) {
+        for (const q of g.questions) {
+          full = setAnswer(full, q.qid, q.answer.accepted[0]);
+        }
+      }
+      full = submitAndGrade(full).state;
+      expect(countTokens(buildL1MascotSay(full))).toBeLessThanOrEqual(12);
     });
   });
 });

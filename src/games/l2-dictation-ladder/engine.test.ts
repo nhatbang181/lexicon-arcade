@@ -689,5 +689,26 @@ describe('L2 Dictation Ladder engine', () => {
       const lowSummary = summarizeL2Session(low);
       expect(lowSummary.mascotSay.trim().split(/\s+/).length).toBeLessThanOrEqual(12);
     });
+
+    it('L2-02: chọn câu cho bậc tiếp theo sau thăng bậc luôn lấy câu đúng bậc mới và tránh lặp câu đã làm', () => {
+      const lv1Items = Array.from({ length: 12 }, (_, i) =>
+        makeItem({ id: `dict:lv1_${i}`, level: 1 }),
+      );
+      const lv2Items = Array.from({ length: 12 }, (_, i) =>
+        makeItem({ id: `dict:lv2_${i}`, level: 2 }),
+      );
+      const fullPool = [...lv1Items, ...lv2Items];
+      const session1 = selectL2SessionItems(fullPool, 1, 10, { seed: '2026-11-25|1' });
+      expect(session1.every((it) => it.level === 1)).toBe(true);
+
+      const session2Promoted = selectL2SessionItems(fullPool, 2, 10, {
+        seed: '2026-11-25|2',
+        recentItemIds: session1.map((it) => it.id),
+      });
+      expect(session2Promoted).toHaveLength(10);
+      expect(session2Promoted.every((it) => it.level === 2)).toBe(true);
+      const s1Set = new Set(session1.map((it) => it.id));
+      expect(session2Promoted.some((it) => s1Set.has(it.id))).toBe(false);
+    });
   });
 });

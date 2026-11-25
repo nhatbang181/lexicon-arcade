@@ -21,6 +21,7 @@ const MODULE_FX_TIER = '/src/design/fx/fxTier.ts';
 interface SpyLog {
   sfx: Array<{ name: string; rate?: number; examMode?: boolean }>;
   vibrates: number;
+  peakParticles: number;
 }
 
 interface DictationEntry {
@@ -40,16 +41,25 @@ const LEVEL1_SAMPLE = ALL_DICTATION.filter((d) => d.level === 1).slice(0, 5);
 
 async function installRuntimeSpies(page: Page): Promise<void> {
   await page.evaluate(
-    async ({ sfxPath }) => {
+    async ({ sfxPath, fxPath }) => {
       const w = window as unknown as {
         __juiceSpy?: SpyLog;
         __sfxWrapped?: boolean;
         __sfxBlocked?: boolean;
         __sfxExam?: boolean;
+        __particlePollTimer?: number;
       };
-      w.__juiceSpy = { sfx: [], vibrates: 0 };
+      w.__juiceSpy = { sfx: [], vibrates: 0, peakParticles: 0 };
       w.__sfxBlocked = false;
       w.__sfxExam = false;
+
+      const { getActiveParticleCount } = await import(/* @vite-ignore */ fxPath);
+      if (w.__particlePollTimer) window.clearInterval(w.__particlePollTimer);
+      w.__particlePollTimer = window.setInterval(() => {
+        if (!w.__juiceSpy) return;
+        const cur = getActiveParticleCount();
+        if (cur > w.__juiceSpy.peakParticles) w.__juiceSpy.peakParticles = cur;
+      }, 20);
 
       const { sfxEngine } = await import(/* @vite-ignore */ sfxPath);
       if (!w.__sfxWrapped) {
@@ -88,7 +98,7 @@ async function installRuntimeSpies(page: Page): Promise<void> {
         }
       }
     },
-    { sfxPath: MODULE_SFX },
+    { sfxPath: MODULE_SFX, fxPath: MODULE_FX_CANVAS },
   );
 }
 
@@ -99,6 +109,7 @@ async function resetSpy(page: Page): Promise<void> {
       if (w.__juiceSpy) {
         w.__juiceSpy.sfx = [];
         w.__juiceSpy.vibrates = 0;
+        w.__juiceSpy.peakParticles = 0;
       }
       // Đặt lại bộ đếm FPS test giữa các bước để tránh nhiễu CPU headless hạ bậc FX xuống 'low' (không ảnh hưởng Exam/Reduced)
       const { resetFxTierForTest } = await import(/* @vite-ignore */ fxTierPath);
@@ -113,6 +124,10 @@ async function readTelemetry(page: Page) {
     async ({ fxPath }) => {
       const w = window as unknown as { __juiceSpy?: SpyLog };
       const { getActiveParticleCount } = await import(/* @vite-ignore */ fxPath);
+      const curParticles = getActiveParticleCount();
+      if (w.__juiceSpy && curParticles > w.__juiceSpy.peakParticles) {
+        w.__juiceSpy.peakParticles = curParticles;
+      }
       const runningAnims = document
         .getAnimations()
         .filter((a) => a.playState === 'running').length;
@@ -123,7 +138,8 @@ async function readTelemetry(page: Page) {
       return {
         sfx: w.__juiceSpy?.sfx ?? [],
         vibrates: w.__juiceSpy?.vibrates ?? 0,
-        activeParticles: getActiveParticleCount(),
+        activeParticles: curParticles,
+        peakParticles: w.__juiceSpy?.peakParticles ?? curParticles,
         runningAnims,
         popTexts,
         bodyTransform,
@@ -295,7 +311,7 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     await page.getByTestId('l2-answer-input').fill(baseItem.text);
     await page.getByTestId('l2-submit-btn').click();
     await expect
-      .poll(async () => (await readTelemetry(page)).activeParticles, { timeout: 600, intervals: [40, 80, 120] })
+      .poll(async () => (await readTelemetry(page)).peakParticles, { timeout: 600, intervals: [40, 80, 120] })
       .toBeGreaterThan(0);
     const tC1 = await readTelemetry(page);
     expect(tC1.sfx.map((s) => s.name)).toContain('correct');
@@ -304,7 +320,8 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     await expect(page.getByTestId('l2-tier-streak')).toContainText('1/3');
     await page.getByTestId('l2-next-btn').click();
 
-    // Câu 2: ĐÚNG -> streak 2/3
+    // Câu 2: ĐÚNG -> streak 2/3 (resetSpy chống hạ bậc FX do tải CPU headless giữa các câu)
+    await resetSpy(page);
     await page.getByTestId('l2-answer-input').fill(baseItem.text);
     await page.getByTestId('l2-submit-btn').click();
     await expect(page.getByTestId('l2-tier-streak')).toContainText('2/3');
@@ -322,7 +339,7 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     const tierSfx = tTierUp.sfx.map((s) => s.name);
     expect(tierSfx).toContain('correct');
     expect(tierSfx).toContain('levelUp');
-    expect(tTierUp.activeParticles).toBeGreaterThan(0);
+    expect(tTierUp.peakParticles).toBeGreaterThan(0);
     expect(tTierUp.popTexts.some((t) => t.includes('LÊN TẦNG'))).toBe(true);
     await page.getByTestId('l2-next-btn').click();
 
@@ -334,7 +351,7 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     await page.getByTestId('l2-answer-input').fill(partialText);
     await page.getByTestId('l2-submit-btn').click();
     await expect
-      .poll(async () => (await readTelemetry(page)).activeParticles, { timeout: 600, intervals: [40, 80, 120] })
+      .poll(async () => (await readTelemetry(page)).peakParticles, { timeout: 600, intervals: [40, 80, 120] })
       .toBeGreaterThan(0);
     const tPartial = await readTelemetry(page);
     expect(tPartial.sfx.map((s) => s.name)).toContain('highlight');
@@ -343,7 +360,7 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
 
     await page.waitForTimeout(1300);
 
-    // Câu 5: SAI (< 70%) -> wrong SFX, 0 hạt, không rung body (L-7)
+    // Câu 5: SAI (< 70%) -> wrong SFX, 0 hạt (kể cả peakParticles), không rung body (L-7)
     await resetSpy(page);
     await page.getByTestId('l2-answer-input').fill('wrong answer completely');
     await page.getByTestId('l2-submit-btn').click();
@@ -351,6 +368,7 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
     const tWrong = await readTelemetry(page);
     expect(tWrong.sfx.map((s) => s.name)).toContain('wrong');
     expect(tWrong.activeParticles).toBe(0);
+    expect(tWrong.peakParticles).toBe(0);
     expect(tWrong.bodyTransform === 'none' || tWrong.bodyTransform === 'matrix(1, 0, 0, 1, 0, 0)').toBe(true);
 
     // Sang Recap -> đếm điểm động
@@ -391,21 +409,30 @@ test.describe('T4-B · Juice & Silence Rules (L1 Trap Detector & L2 Dictation La
 
       const metricsL2 = await page.evaluate(() => {
         const playCard = document.querySelector('[data-testid="l2-play-card"]');
+        const xpCounter = document.querySelector('[data-testid="l2-xp-counter"]');
         const playBtn = document.querySelector('[data-testid="l2-play-btn"]');
         const input = document.querySelector('[data-testid="l2-answer-input"]');
         const submitBtn = document.querySelector('[data-testid="l2-submit-btn"]');
+        const tierFontSizes = [1, 2, 3, 4].map((n) => {
+          const el = document.querySelector(`[data-testid="l2-speed-tier-${n}"]`);
+          return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        });
         const lexi = document.querySelectorAll('[data-testid="lexi-mascot"], img[alt*="Lexi"]').length;
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           playCardTop: playCard ? playCard.getBoundingClientRect().top : 999,
+          xpTop: xpCounter ? xpCounter.getBoundingClientRect().top : 999,
           playBtnBottom: playBtn ? playBtn.getBoundingClientRect().bottom : 999,
           inputBottom: input ? input.getBoundingClientRect().bottom : 999,
           submitBtnBottom: submitBtn ? submitBtn.getBoundingClientRect().bottom : 999,
+          minTierFontSize: Math.min(...tierFontSizes),
           lexi,
         };
       });
       expect(metricsL2.overflow, `L2 playing overflow @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
       expect(metricsL2.playCardTop, `L2 play card top <= 80px @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
+      expect(metricsL2.xpTop, `L2 HUD xpBadge stays in top band (J3) @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(80);
+      expect(metricsL2.minTierFontSize, `L2 speed tier buttons >= 12px (D4) @ ${vp.width}x${vp.height}`).toBeGreaterThanOrEqual(12);
       expect(metricsL2.playBtnBottom, `L2 play button in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
       expect(metricsL2.inputBottom, `L2 input in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
       expect(metricsL2.submitBtnBottom, `L2 submit button in fold @ ${vp.width}x${vp.height}`).toBeLessThanOrEqual(vp.height);
