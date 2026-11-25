@@ -82,7 +82,7 @@ Vì vậy T3-A **không được đụng 5 file đó** cho tới khi T2-A, T2-B 
 | S5 | **T3-A bước 3–5** (fx, Mascot, LiveCard, Recap, Button/Modal…) | **T3-C** phần dữ liệu/logic | T3-B | T3-A merge **sớm** phần `fx/` + `LiveCard` + `Mascot` (merge giữa task được phép, xem `03-CAC-BUOC.md` §7.4) |
 | S6 | review 2 người T3-A (G2) | T3-C gắn hiệu ứng | T3-B kết thúc → review | G2 ĐẠT, T3-C ĐẠT, `validate:data:release` exit 0 |
 | S7 | **T4-A chỉ V1 + Recap V1** | việc dữ liệu/sư phạm còn lại (T3-B, PP gắn vào V1) | – | G3: Hôm nay, Hub, V1, Recap V1 ≥ 9,0 từ 2 reviewer, hơn ảnh gốc ≥ 3 |
-| S8 | **T4-A** V2→V3→R1→R2 | **T4-B** L1, L2 | T4-C W1, W2 (juice); **Bùa chỉ sau khi 9 game đạt E0–E1** (SR-92) | – |
+| S8 | **T4-A** V2→V3→R1→R2 (`e2e/juice.spec.ts`) | **T4-B** L1, L2 (`e2e/juice-listening.spec.ts` mới) | **T4-C** Chặng 1: chỉ W1, W2 juice (`e2e/juice-writing.spec.ts` mới). **Bùa chỉ mở sau khi cả 9 game đã đạt E0–E1 và `T4-A`, `T4-B` đã merge** (`SR-92`, thắng dòng cũ ở `TASKS.md:126`; lúc đó `T4-C` Chặng 2 được cấp quyền gắn `useCharms()` vào 9 game mà không chồng file) | 9 game đạt E0–E1, merge master |
 | S9 | review 2 người từng task | fixer | – | **G4**: mọi màn ≥ 8,5 (không tiêu chí < 7), toàn sản phẩm ≥ 8,7, `KIEM-THU` §2 25/25 |
 | S10 | **Đợt bổ sung PB** (`15-PRODUCTION-BO-SUNG.md`): các việc P0/P1 chưa gắn được vào task nào | | | Báo cáo cuối cho Bang |
 
@@ -97,13 +97,13 @@ Tầng model trong Antigravity (kiểm lại tên đúng trong danh sách model 
 
 | Task | Builder | Reviewer A | Reviewer B (đợt 3–4) |
 |---|---|---|---|
-| T2-A, T2-B, T2-C | Vừa (high effort) | Mạnh, **khác hãng** builder nếu được | – |
+| T2-A, T2-B, T2-C | Vừa (KE-HOACH: high; thực thi: medium) | Mạnh, **khác hãng** builder nếu được | – |
 | FX-0 | Vừa | Mạnh (soi diff + test là đủ) | – |
 | T3-A | **Mạnh** (thiết kế hệ thống, ảnh hưởng mọi màn) | Mạnh khác hãng | Vừa khác hãng với A |
 | T3-B | Vừa; phần blind-solve và soi mẫu **phải khác model sinh** (C4) | Mạnh | – (dữ liệu: 1 reviewer + soi mẫu) |
 | T3-C | Vừa | Mạnh | Vừa khác hãng |
 | T4-A V1 (G3) | **Mạnh** | Mạnh khác hãng | Mạnh khác hãng với A |
-| T4-A V2–R2, T4-B, T4-C | Vừa (high) | Mạnh | Vừa khác hãng |
+| T4-A V2–R2, T4-B, T4-C | Vừa (KE-HOACH: high; thực thi: medium) | Mạnh | Vừa khác hãng |
 | Script, đo, chụp ảnh, dọn dẹp | Rẻ | – | – |
 
 **Effort theo bước** (Bang, 25/11/2026). Bảng trên chọn **model**. Effort chọn theo **bước**, không theo task. Chọn model quan trọng hơn chọn effort.
@@ -120,8 +120,8 @@ Tầng model trong Antigravity (kiểm lại tên đúng trong danh sách model 
 Lý do: kế hoạch, luật và gói ngữ cảnh đã viết sẵn. Effort cao lúc thực thi chỉ khiến agent nghĩ lại kế hoạch hoặc thêm việc ngoài phạm vi (trái "không thêm tính năng"), và tốn thời gian. Với Antigravity, "effort" là biến thể model (vd `Gemini 4 Argon (Medium)` so với `(High)`). Nếu builder phải chạy một phiên liền cả KE-HOACH lẫn thực thi thì chọn **medium** và yêu cầu KE-HOACH kỹ.
 
 **Luật quota:**
-- Bể của một hãng còn < 25% thì chỉ chạy 1 worker hãng đó. Còn < 10% thì dừng ở cổng gần nhất, ghi `01-TRANG-THAI.md` §6, chuyển việc sang hãng còn lại (vẫn giữ luật reviewer khác model với builder).
-- Lúc bàn giao, bể Claude trong Antigravity báo 0% tới 27/11. Vì vậy Gemini làm builder, còn reviewer chọn Gemini khác dòng hoặc chờ Claude.
+- Đầu mỗi phiên kiểm quota thực tế bằng `swarm(action="models", all=true)`. Bể của một hãng còn < 25% thì chỉ chạy 1 worker hãng đó. Còn < 10% thì dừng ở cổng gần nhất, ghi `01-TRANG-THAI.md` §6, chuyển việc sang hãng còn lại (vẫn giữ luật reviewer khác model với builder).
+- Khi cả hai hãng đều đủ quota: ưu tiên builder khác hãng với Reviewer A (vd Gemini làm builder → Claude làm Reviewer A + Gemini dòng khác làm Reviewer B). Khi một hãng về 0%: dùng Gemini khác dòng cho builder và reviewer, ghi 1 dòng `DECISIONS.md`.
 
 ## 4. Việc chen thêm (không có trong TASKS.md, AD đã quyết)
 
@@ -152,7 +152,7 @@ Sau mỗi mốc: push master (CI xanh), kiểm production, ghi một dòng vào 
 1. G0–G4 đều ĐẠT theo số đo. Mỗi cổng có REVIEW tương ứng nằm trong `docs/audit-max/`.
 2. `KIEM-THU.md` §2: 25/25. `audit-ui.mjs` mọi route × 7 khung (`390x844, 375x667, 430x932, 820x1180, 1180x820, 1280x800, 1366x768`) × 2 theme: 0 CHẶN, ≤ 2 NẶNG mỗi màn.
 3. Rubric: toàn sản phẩm ≥ 8,7, mọi màn ≥ 8,5, hơn ảnh gốc ≥ 3 khi chấm mù.
-4. `validate:data:release` exit 0; `RELEASE_GATE=1` trên CI.
+4. `validate:data:release` 0 lỗi ở mọi mảng thuộc phạm vi `audit-max` (riêng 841 lỗi `INV-S4` của Speaking M5 bị khoá theo `SR-05` giữ nguyên tới khi M5 xong audio, đúng `DECISIONS.md` mục D ngày 25/11; bật `RELEASE_GATE=1` ngay sau khi M5 đóng `INV-S4`).
 5. `master` = `origin/master`, CI xanh, production cập nhật.
 6. Các mục P0/P1 trong `15-PRODUCTION-BO-SUNG.md` xong.
 7. `BAO-CAO.md` cuối có bảng `task | model | cổng | kết quả` và ghi rõ phần chỉ soi mẫu, chưa kiểm.

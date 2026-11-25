@@ -35,8 +35,8 @@ của đợt audit-max cho Lexicon Arcade V3 (app học IELTS dạng game, 1 ng�
 THƯ MỤC: D:\English-wt\<TASK> (worktree, nhánh audit-max/<TASK> từ master mới nhất). CHỈ làm ở đây.
 Đang có agent khác ở: <danh sách worktree đang chạy> – không đụng.
 BƯỚC ĐẦU: npm ci.
-PORT: dev server cho audit-ui `npx vite --port <VITE> --strictPort` (nền) rồi `BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs ...`;
-      E2E `PW_PORT=<PW> PW_CHANNEL=chrome npx playwright test <spec>`; preview `npx vite preview --port <PREVIEW> --strictPort`.
+PORT: dev server cho audit-ui `npx vite --port <VITE> --strictPort` (nền) rồi `BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <today,play/l1,...> ...` (lưu ý: route gốc viết `today`, game viết `play/<id>` không có `/` đầu, không viết `play_<id>`);
+      E2E `PW_PORT=<PW> PW_PREVIEW_PORT=<PREVIEW> PW_CHANNEL=chrome npx playwright test <spec>`; preview `npx vite preview --port <PREVIEW> --strictPort`.
 
 ĐỌC TRƯỚC:
   AGENTS.md
@@ -80,7 +80,7 @@ Không tự kết luận ĐẠT.
 Bạn là Reviewer độc lập (rv-<TASK>) cho task <TASK> (audit-max, Lexicon Arcade V3). Builder là <model builder>; bạn là model khác.
 THƯ MỤC: D:\English-wt\<TASK>. CHỈ ĐỌC và CHẠY KIỂM. Không commit, không sửa code.
 Chỉ tạo: docs/audit-max/REVIEW-<TASK>-A.md và thư mục out/.
-PORT: vite <VITE+5>, PW <PW+5>, preview <PREVIEW+5>. Tắt server khi xong.
+PORT: vite <VITE+40>, PW <PW+40>, preview <PREVIEW+40>. Tắt server khi xong.
 
 Chấm dễ là thất bại (dự án anh em builder tự chấm 9,5 khi thực tế ~4); nhưng không bịa lỗi.
 
@@ -108,17 +108,16 @@ BÁO LẠI ≤ 10 dòng: phán quyết; mỗi lỗi CHẶN/NẶNG 1 dòng; số 
 ## §3 · Reviewer A/B (Đợt 3–4: chấm mù, 2 người song song, không đọc review của nhau)
 
 ```
-Bạn là Reviewer <X> (A hoặc B) độc lập cho task <TASK>. Builder: <model>. Reviewer kia: <model khác>. Bạn KHÔNG đọc REVIEW-<TASK>-<Y>.md.
+Bạn là Reviewer <X> (A hoặc B) độc lập cho task <TASK>. Builder: <model>. Reviewer kia: <model khác>. Bạn KHÔNG đọc REVIEW-<TASK>-<Y>.md và KHÔNG đọc tin nhắn của `rv-*` khác trên bảng tin swarm.
 THƯ MỤC: D:\English-wt\<TASK>. CHỈ ĐỌC + CHẠY KIỂM. Chỉ tạo docs/audit-max/REVIEW-<TASK>-<X>.md và out/.
-PORT: vite <VITE+5 (A) | VITE+6 (B)>, PW <…>. Tắt server khi xong.
+PORT: vite <VITE+40 (A) | VITE+70 (B)>, PW <PW+40 (A) | PW+70 (B)>, PW_PREVIEW_PORT=<PREVIEW+40 (A) | PREVIEW+70 (B)>. Tắt server khi xong.
 
 ĐỌC: D:\English\docs\audit-max\goi\<TASK>-reviewer.md (cả 2 reviewer dùng cùng 1 gói). Gói là SÀN, không phải TRẦN.
 Làm theo D:\English\docs\audit-max\prompt-reviewer.txt (đường dẫn tuyệt đối ở master: bản trong worktree có thể cũ), thay <VITE>, <PW>
 bằng port ở trên. Bổ sung:
- - ẢNH: chấm mù mở mọi ảnh shuffle-* (chấm R2, R4, R5, R6). Soi lỗi ở thư mục -loi riêng: đọc report.json trước, mở ảnh -loi.png iPhone;
-   khung khác chỉ mở khi report.json báo lỗi ở đó.
+ - ẢNH: chấm mù mở mọi ảnh shuffle-* (chấm R2, R4, R5, R6). Lưu ý `anh-goc/` chỉ có 20 route tĩnh (`today`, `hub`, `play/v1`… ở `390` dark/light, `820` dark, `1280` dark/light), KHÔNG có màn Recap hay trạng thái sau tương tác → `tron-anh.mjs` chỉ trộn các route có sẵn trong `anh-goc/`; màn Recap và ảnh sau tương tác chấm trực tiếp (không chấm mù). Soi lỗi ở thư mục -loi riêng: đọc report.json trước, mở ảnh -loi.png iPhone; khung khác chỉ mở khi report.json báo lỗi ở đó.
  - REVIEW mục tiêu ≤ 20 KB, dạng bảng theo mẫu 07 §4; bảng điểm từng ảnh shuffle để ở PHIEU-CHAM.md.
- - BƯỚC 0 chấm mù TRƯỚC TIÊN: audit-ui --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 → tron-anh.mjs → chấm R2,R4,R5,R6
+ - BƯỚC 0 chấm mù TRƯỚC TIÊN: audit-ui --route <route có trong anh-goc, viết today hoặc play/<id> không có / đầu> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 → tron-anh.mjs → chấm R2,R4,R5,R6
    trên ảnh shuffle-* → rồi mới mở key.json.
  - Khung đo đầy đủ: 390x844, 375x667, 430x932, 820x1180, 1180x820, 1280x800, 1366x768 × dark/light. iPhone là ưu tiên 1:
    lỗi ở iPhone tính đủ mức, không "giảm nhẹ vì là điện thoại".
@@ -128,7 +127,10 @@ bằng port ở trên. Bổ sung:
  - Hiệu năng: perf.spec ở 390×844 CPU ×4 → LCP, INP, frame > 32 ms.
  - ≥ 5 lỗi cụ thể có tọa độ; rubric 10 tiêu chí mốc 4/7/10, mỗi điểm dẫn tên ảnh; phán quyết theo KIEM-THU §3.
 
-BÁO LẠI ≤ 10 dòng: phán quyết, tổng rubric có trọng số, tiêu chí thấp nhất, chênh lệch chấm mù (mới − gốc), lỗi CHẶN/NẶNG, đường dẫn.
+CHỐNG LỘ ĐIỂM TRÊN SWARM BOARD (BẮT BUỘC TRONG ANTIGRAVITY):
+ - Mọi điểm số, chênh lệch chấm mù, phán quyết ĐẠT/TRẢ VỀ và danh sách lỗi CHỈ ghi trong file `docs/audit-max/REVIEW-<TASK>-<X>.md` (và `PHIEU-CHAM.md`).
+ - Khi báo cáo lại trên bảng tin swarm công khai, CHỈ viết đúng 1 dòng: `Đã ghi xong docs/audit-max/REVIEW-<TASK>-<X>.md và tắt hết server port <VITE>/<PW>.` TUYỆT ĐỐI KHÔNG đăng điểm số hay kết luận lên bảng tin chung (để không làm neo điểm reviewer song song).
+ - Nếu chạy trong phiên subagent riêng biệt không chung bảng tin thì báo ≤ 10 dòng cho điều phối như thường.
 ```
 
 ## §4 · Nối lại việc dở (agent trước bị dừng)

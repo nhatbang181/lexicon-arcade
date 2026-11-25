@@ -4,9 +4,9 @@
 > **Nguyên tắc của Bang (25/11/2026):** giảm bớt hiệu ứng theo **mức ưu tiên** nếu có nguy cơ lag. Không để lỗi hình ảnh: chữ lật ngược khi mở lá bài, phần tử "lớn lên" giật hay vượt khung, ảnh bị cắt lung tung.
 > Animation **phục vụ** việc học: báo đúng/sai rõ hơn, thưởng nỗ lực, dẫn mắt. Không có hiệu ứng nào được che chữ học, làm chậm nhịp học, hay thưởng câu sai.
 
-> **Cập nhật 25/11 sau nghiên cứu** (plan UX-06..UX-10):
+> **Cập nhật 25/11 sau nghiên cứu** (plan UX-06..UX-10; ghi chú khởi điểm từ nghiên cứu — **thông số áp dụng chính thức lấy theo §0–§4 bên dưới và `DECISIONS.md` L-7**):
 > - Juice dừng ở mức **High, không Extreme**. Nghiên cứu Kao 2020 (N = 3 018): cả không có hiệu ứng lẫn hiệu ứng cực mạnh đều làm hiệu suất và động lực kém hơn mức vừa/cao.
-> - Thông số khởi điểm:
+> - Thông số khởi điểm trong tài liệu nghiên cứu (đã chuẩn hoá vào §0–§4 thành `scale .97` nhấn, `1.06` đúng + `12–18` tia, sai lắc `±6 px × 3 / 300 ms` 0 hạt theo `L-7`):
 >   - nhấn: `scale .96` / 80 ms, nhả bằng spring ≤ 1.03;
 >   - đúng: pop 1 → 1.08 → 1 trong 220 ms + 8–12 hạt / 500 ms + SFX;
 >   - boss/lên bậc: rung ≤ 8 px, ≤ 300 ms, hit-stop 50 ms;
@@ -65,7 +65,7 @@ Không dùng số rời trong component.
 | **Vừa** | thiết bị `hardwareConcurrency ≤ 4` **hoặc** `deviceMemory ≤ 4` **hoặc** đang dùng pin yếu (nếu API có) **hoặc** đo FPS trung bình < 50 trong 3 s gần nhất | E0, E1, E2 rút gọn (không nghiêng/specular, hạt ≤ 16, `devicePixelRatio` canvas ≤ 1.5), E3 rút gọn (confetti ≤ 40) |
 | **Thấp** | FPS < 40 trong 3 s **hoặc** có ≥ 3 frame > 50 ms trong 5 s **hoặc** Cài đặt "Tắt hạt" | E0, E1 dạng fade; không canvas hạt; Lexi tĩnh |
 | **Giảm chuyển động** | `prefers-reduced-motion` **hoặc** Cài đặt "Giảm chuyển động" | E0 (không rung, chỉ màu/icon), E1 = fade 100 ms; âm thanh giữ |
-| **Exam** | `mode === 'exam'` | chỉ đổi màu timer + `timeup` (B7) |
+| **Exam** | `mode === 'exam'` | chỉ đổi màu timer + `timeup` (alias của `countdownEnd` trong `src/core/audio/sfx.ts`, luật B7) |
 
 - Đo FPS bằng 1 vòng rAF nhẹ chỉ chạy khi đang có animation (không chạy nền mãi). Hạ bậc ngay; nâng bậc lại chỉ sau 30 s ổn định (tránh nhảy qua lại).
 - iPhone ở chế độ Nguồn điện thấp sẽ giới hạn 30 fps → tự vào bậc "Vừa"/"Thấp" nhờ đo FPS; không cần nhận diện riêng.

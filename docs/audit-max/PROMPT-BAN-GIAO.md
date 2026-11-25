@@ -8,7 +8,9 @@ Bốn prompt:
 
 Nếu chỉ có 1 agent: dán Prompt 2 lần lượt theo `TASKS.md`; reviewer vẫn phải là **phiên mới, khác model** (`LUAT.md` Q2).
 
-> **Từ 25/11/2026:** prompt cho builder/reviewer/fixer dùng bản mới ở `docs/audit-max/antigravity/06-PROMPT-MAU.md` (đọc gói ngữ cảnh, tạo bằng `node docs/audit-max/cong-cu/goi-ngu-canh.mjs <TASK> <vai>`). Prompt 2 và khối ĐỌC dưới đây giữ để tham khảo lịch sử; danh sách ĐỌC dài của nó **không dùng nữa**.
+> **Từ 25/11/2026 (QUAN TRỌNG):** Cả **Prompt 1 (Điều phối)** lẫn **Prompt 2 (Builder)** dưới đây đã được thay thế về mặt vận hành bởi bộ hồ sơ `docs/audit-max/antigravity/`:
+> - Điều phối đọc `docs/audit-max/antigravity/00-DOC-DAU-TIEN.md` + `PROMPT-AGENT-MOI.md` (**chạy liên tục qua các cổng, không dừng chờ duyệt tay ở cổng**).
+> - Builder / Reviewer / Fixer dùng `docs/audit-max/antigravity/06-PROMPT-MAU.md` (làm việc tại `D:\English-wt\<TASK>`, port riêng theo `03-CAC-BUOC.md` §3, đọc 1 gói ngữ cảnh do `node docs/audit-max/cong-cu/goi-ngu-canh.mjs <TASK> <vai>` tạo). Nội dung dưới đây chỉ giữ để tra cứu lịch sử.
 
 ## Prompt 1 · Điều phối
 

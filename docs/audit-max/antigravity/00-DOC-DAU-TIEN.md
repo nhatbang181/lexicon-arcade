@@ -29,7 +29,9 @@ Bộ tài liệu audit-max gốc (`docs/audit-max/*.md`) đã mô tả **cái g�
 Thư mục này **không thay thế** tài liệu gốc. Khi mâu thuẫn, thứ tự ưu tiên vẫn là:
 `DECISIONS.md` > `docs/audit-max/LUAT.md` > `docs/audit-max/01…08`, `TASKS.md`, `KIEM-THU.md` > **thư mục này** > `docs/games/*.md`, `docs/01…13` > `docs/00-SPEC.md` > code.
 
-Ngoại lệ duy nhất là phần **quy trình vận hành**: cổng chạy liên tục, cổng thay cho duyệt tay, port, worktree, model. Ở phần này, thư mục này thắng `PROMPT-BAN-GIAO.md`, vì Bang đã đổi yêu cầu sau khi prompt đó được viết: không dừng ở cổng.
+Ngoại lệ duy nhất là phần **quy trình vận hành**: cổng chạy liên tục (tương đương Bang đã ghi `"chạy luôn"` trong skill `dieu-phoi`, không dừng trình flow chờ duyệt), cổng thay cho duyệt tay, port, worktree, model. Ở phần này, thư mục này thắng `PROMPT-BAN-GIAO.md` và dòng cũ ở `TASKS.md:126` (thứ tự hệ Bùa theo `SR-92`), vì Bang đã chốt yêu cầu sau khi các file đó được viết.
+
+> **Ranh giới với `docs/nang-cap-max/**`:** Thư mục `docs/nang-cap-max/` là kế hoạch giai đoạn tiếp theo **chạy SAU khi `audit-max` đạt Cổng G4**. Trong suốt đợt `audit-max`, điều phối và mọi agent con (`T4-*`, `PB-*`) **không đọc và không áp dụng** `docs/nang-cap-max/**` (kể cả file ghi "thắng khi lệch" bên trong đó), trừ mục nào được Bang ghi tường minh vào `DECISIONS.md`.
 
 ## 2. Danh sách file
 

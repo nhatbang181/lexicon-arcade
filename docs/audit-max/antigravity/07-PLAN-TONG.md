@@ -45,7 +45,7 @@
 | PP-09, PP-10 | Four Strands, Coverage Meter | T3-C (Thống kê, kế hoạch ngày) + T3-B (validator độ phủ) + T2-A/T4-A (R1, R2, V3 hiện coverage) | |
 | PP-11 | sổ lỗi → SRS | T2-C (W1, W2), T2-B (L2), T2-A (V2) | P0 phần sổ lỗi → thẻ |
 | PP-12 | minimal pairs nhiều giọng | T4-B (L2 mode mới) + T3-B (audio ≥ 4 giọng) | |
-| PP-13, PP-17, PP-18, PP-19 | quyết định thật, thua có lãi, cược độ tự tin, ghost run | T4-A, T4-C (Bùa = joker gắn điều kiện ngôn ngữ) | làm sau cùng (SR-92) |
+| PP-13, PP-17, PP-18, PP-19 | quyết định thật, thua có lãi, cược độ tự tin, ghost run | T4-A (cơ chế riêng từng game), T4-C (hệ Bùa `_shared/charms/**` = joker gắn điều kiện ngôn ngữ) | Bùa làm sau cùng sau khi 9 game đạt E0–E1 (SR-92) |
 | PP-14 | streak có freeze (1/7 ngày, giữ tối đa 2), tối đa 1 nhắc/ngày | T3-C (gamification) | |
 | PP-15 | không phạt việc học | luật toàn app → `04-LUAT-CUNG.md` SR-87 | |
 | PP-16 | chấm minh bạch, "ước lượng", chỉ tính lần chấm đầu | T2-C | |
@@ -78,7 +78,7 @@ Plan đề xuất 6 đợt: lõi học + an toàn dữ liệu → dữ liệu h�
 
 | Đợt plan | Tương ứng trong audit-max | Việc thêm do plan |
 |---|---|---|
-| 1. Lõi học + an toàn dữ liệu | Đợt 1 (xong) + **Đợt 2 (đang dở)** + FX-0 | Thêm vào Đợt 2: PP-16 (T2-C), TU-02 lưu từng lượt cho mọi game, TU-03 (T2-B), PP-11 sổ lỗi → SRS. Thêm **FX-2**: van tải thẻ mới + vòng phục hồi (PP-02) vào V1, chen sau FX-0 |
+| 1. Lõi học + an toàn dữ liệu | Đợt 1 (xong) + Đợt 2 (xong, M-Đ2) + FX-0/FX-2 (xong) | Đã gộp vào Đợt 2: PP-16 (T2-C), TU-02 lưu từng lượt cho mọi game, TU-03 (T2-B), PP-11 sổ lỗi → SRS, **FX-2** van tải thẻ mới + vòng phục hồi (PP-02) vào V1 |
 | 2. Dữ liệu hợp pháp | **T3-B** (chạy liên tục) | DL-01, 03, 04, 09, 12 trước; rồi DL-02, 05, 06, 07, 08, 10 |
 | 3. Trải nghiệm iPhone | T3-A + T3-C | UX-01, 02, TU-05 (P0) trước; PB-05, PB-09 nâng P0 |
 | 4. Phương pháp nâng cao + vỏ game | T3-C (PP-07, 09, 10, 14) + Đợt 4 | joker gắn điều kiện ngôn ngữ (Bùa) làm sau cùng |

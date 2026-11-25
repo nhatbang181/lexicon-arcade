@@ -53,7 +53,7 @@ Model chỉ đọc chữ (không xem được ảnh) **không** được làm re
 ```markdown
 # REVIEW <task> – Reviewer <A|B> – model <tên>
 ## 0. Chấm mù (làm ĐẦU TIÊN)
-(bảng điểm R1–R10 cho từng ảnh shuffle-*, TRƯỚC khi mở key.json; sau đó giải mã: điểm gốc vs mới, chênh lệch)
+(bảng điểm trung bình R2, R4, R5, R6 cho ảnh gốc vs ảnh mới theo KIEM-THU §3.2 — chi tiết từng ảnh shuffle-* ghi ở PHIEU-CHAM.md TRƯỚC khi mở key.json; màn không có trong anh-goc/ như Recap thì chấm trực tiếp)
 ## 1. Kết quả tự chạy lại
 (tóm tắt audit-ui.mjs: CHẶN/NẶNG theo mã và theo màn; KIEM-THU §2 các dòng liên quan với số đo thật)
 ## 2. Lỗi tìm thấy (≥ 5, xếp nặng → nhẹ)

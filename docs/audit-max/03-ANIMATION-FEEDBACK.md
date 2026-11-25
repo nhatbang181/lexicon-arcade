@@ -42,7 +42,7 @@ Ký hiệu cue SFX là tên trong `src/core/audio/sfx.ts`. "Hạt" dùng hệ `s
 | 1 | Hover/focus nút, thẻ | nâng `y:-2px`, `scale 1.02`, `spring.snappy`; viền sáng `--color-skill` | không (tránh ồn) | bóng đổ tách xa thêm 4 px (transform của lớp bóng) | – |
 | 2 | Chọn đáp án (tap) | ấn xuống `scale .97` 80 ms rồi trả `spring.snappy` | `tap` (rate 1.0) | gợn tròn (ripple) từ điểm chạm, 240 ms, opacity .25→0 | 8 ms |
 | 3 | **Đúng** | hit-stop 60 ms → `scale 1→1.06→1` `spring.bouncy`; ✓ vẽ nét `pathLength 0→1` 220 ms | `correct`, rate tăng theo combo: 1.00 / 1.06 / 1.12 / 1.19 / 1.26 | 12–18 tia sáng bắn từ nút (màu `--color-correct` + `--color-skill`), số `+10 XP` bay lên 32 px trong 600 ms | 15 ms |
-| 4 | **Sai** | rung ngang `x:[0,-8,8,-5,5,0]` 300 ms **chỉ trên thẻ câu**, viền `--color-wrong`; sau 200 ms đáp án đúng hiện viền nét đứt | `wrong` (−4 dB) | thẻ tối đi `brightness(.85)` 150 ms rồi trả; **không** hạt (không thưởng cái sai) | 30-40-30 ms |
+| 4 | **Sai** | lắc ngang `±6 px × 3` (`x:[0,-6,6,-4,4,0]`, cập nhật theo `DECISIONS.md` L-7) 300 ms **chỉ trên thẻ câu**, viền `--color-wrong`; sau 200 ms đáp án đúng hiện viền nét đứt | `wrong` (−4 dB) | thẻ tối đi `brightness(.85)` 150 ms rồi trả; **không** hạt (không thưởng cái sai) | 30-40-30 ms |
 | 5 | Gần đúng (dictation, chính tả) | ký tự sai gạch chân nhấp nháy 2 lần, 400 ms | `highlight` rate 0.9 | ký tự đúng loé xanh nhạt lần lượt 30 ms/ký tự | – |
 | 6 | Combo lên bậc x3 / x5 / x10 | số combo pop `scale 1.4→1` 220 ms; HUD "đấm" `scale 1.06` 120 ms | `streak` rate 1.0/1.12/1.25 | lửa quanh số combo lớn dần theo bậc (3 cỡ sprite/hạt), tia sáng 24 hạt ở x10 | 20 ms |
 | 7 | Combo vỡ | số combo rơi `y:+12`, mờ 300 ms | không (tránh phạt hai lần) | khói xám 6 hạt | – |
@@ -52,7 +52,7 @@ Ký hiệu cue SFX là tên trong `src/core/audio/sfx.ts`. "Hạt" dùng hệ `s
 | 11 | Tìm thấy bẫy (L1) / paraphrase (V3) | vùng đỏ/vàng trên waveform/văn bản "mở" từ giữa 350 ms | `correct` + `highlight` lệch 80 ms | 10 hạt từ vị trí tìm thấy | 15 ms |
 | 12 | Mở giải thích sai (FeedbackPanel) | panel trượt lên `spring.soft`; câu giải thích hiện **từng chữ** 18 ms/ký tự (bấm/Space để hiện hết) | `reveal` + "blip" rất nhỏ mỗi 3 ký tự (âm lượng 15%) | quote bằng chứng highlight dần trái→phải | – |
 | 13 | Timer còn 10% | chữ đỏ, `scale 1↔1.04` mỗi giây | `tick` 40% mỗi giây (10 giây cuối) | viền khung game chuyển đỏ mờ (vignette đỏ 0→12%) | – |
-| 14 | Hết giờ | khung game rung 1 lần 200 ms | `countdownEnd` | flash trắng 8% 120 ms | 60 ms |
+| 14 | Hết giờ | khung game rung 1 lần 200 ms | `countdownEnd` (alias `timeup`) | flash trắng 8% 120 ms | 60 ms |
 | 15 | +XP gộp | các số `+10` gần nhau trong 1 s gộp thành 1 số lớn hơn, bay tới ô XP trên HUD theo đường cong 500 ms | `tap` rate 1.4 nhỏ khi số chạm ô | ô XP loé sáng | – |
 | 16 | Xong phiên → Recap | tiêu đề rơi xuống `spring.bouncy`; 3 ô thống kê vào lần lượt 60 ms; **đếm kiểu Balatro**: "Đúng 18" × "Combo ×1.5" = "27 XP", mỗi nhịp đếm 1 tick | `tick` rate tăng 1.0→1.6 theo nhịp đếm, kết thúc `sessionDone` | confetti nhẹ 60 hạt **chỉ khi** độ chính xác ≥ 80% | 20 ms |
 | 17 | Xong mục tiêu ngày | vòng ProgressRing chạy tới 100% → loé → ✓ | `sessionDone` (jingle ngắn) | confetti 120 hạt 2 màu kỹ năng | 50 ms |
@@ -120,7 +120,7 @@ Tiêu chí ĐẠT: ở 390×844, `getBoundingClientRect().top` của câu hỏi 
 | Interstitial giữa chặng V1 | giữa màn, 1,2 s | 120 / 160 px | "Nửa đường rồi – combo dài nhất 9!" |
 | Onboarding | mỗi bước, bên trái nội dung | 120 / 180 px | "Chào bạn! Mỗi ngày 30 phút là đủ bắt đầu." |
 | Empty state | thay/ cạnh minh họa | 120 / 160 px | "Chưa có bài viết nào – viết bài đầu tiên nhé?" |
-| **Không xuất hiện** | màn chơi khi đang làm câu, vùng chữ học, Exam, lúc audio học phát/ghi âm, Cài đặt | – | – (`LUAT.md` J10) |
+| **Không xuất hiện** | màn chơi khi đang làm câu, vùng chữ học, Exam, lúc audio học phát/ghi âm (riêng Cài đặt chỉ được hiện Lexi tĩnh ở khối hướng dẫn cài PWA theo `PB-09`) | – | – (`LUAT.md` J10) |
 
 ### Tương tác và luật
 - Bấm vào Lexi: đổi sang biểu cảm ngẫu nhiên phù hợp + 1 mẹo học ngắn + `blip` + 4 tia sáng (≥ 3 kênh); tối đa 1 lần / 2 s; không bao giờ chặn thao tác.

@@ -56,7 +56,7 @@ D:\English\
 File sẽ được tạo khi làm: `KE-HOACH-<task>.md`, `BAO-CAO-<task>.md`, `REVIEW-<task>-A|B.md`, `HANDOFF.md`, `BAO-CAO.md` (tổng theo đợt), `anh-sau\<task>\`, `bang-asset\`.
 
 ## 3. Thứ tự ưu tiên khi mâu thuẫn
-`DECISIONS.md` > `docs/audit-max/LUAT.md` > các file `docs/audit-max/01…08`, `TASKS.md`, `KIEM-THU.md` > `docs/games/*.md`, `docs/01…13` > `docs/00-SPEC.md` > code hiện có. `docs/archive/**` là lịch sử, **không làm theo**.
+`DECISIONS.md` > `docs/audit-max/LUAT.md` > các file `docs/audit-max/01…08`, `TASKS.md`, `KIEM-THU.md` > `docs/audit-max/antigravity/` (ngoại lệ phần vận hành/port/worktree/gói ngữ cảnh: `antigravity/` thắng) > `docs/games/*.md`, `docs/01…13` > `docs/00-SPEC.md` > code hiện có. `docs/archive/**` là lịch sử, **không làm theo**; `docs/nang-cap-max/**` là kế hoạch sau Cổng G4, **không áp dụng trong đợt `audit-max`**.
 
 ## 4. Quyết định đã chốt (không hỏi lại)
 | Ngày | Quyết định | Ở đâu |
@@ -98,9 +98,9 @@ B1  Đọc: BAN-GIAO-AGENT.md → 00 → LUAT → 07 → mục task trong TASKS 
 B2  Tạo nhánh audit-max/<task> từ master mới nhất (song song → git worktree riêng).
 B3  Ghi KE-HOACH-<task>.md (≤ 40 dòng): route, thành phần, asset, rủi ro, DANH SÁCH MỌI NÚT/CHỨC NĂNG của màn bị đụng,
     cách vào trạng thái khó (seed, modal, Recap).
-B4  Làm. Viết test trước khi sửa nếu được. Sau mỗi màn:
-      npx vite --port 5199 --strictPort                      (cửa sổ riêng)
-      node docs/audit-max/cong-cu/audit-ui.mjs --route <route> --vp 390x844,1280x800 --out out/audit-ui
+B4  Làm. Viết test trước khi sửa nếu được. Sau mỗi màn (dùng port riêng `<VITE>` của worktree theo `antigravity/03-CAC-BUOC.md` §3; chỉ dùng `5199` khi có 1 nhánh duy nhất):
+      npx vite --port <VITE> --strictPort                    (cửa sổ riêng)
+      BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route> --vp 390x844,1280x800 --out out/audit-ui
     MỞ XEM ảnh *-loi.png và ảnh thường bằng mắt; so cạnh ảnh cùng tên trong anh-goc\. Sửa tới 0 CHẶN, ≤ 2 NẶNG/màn.
 B5  Chạy đủ: npx tsc --noEmit -p . · npm test · npm run validate:data · lệnh riêng của task · audit-ui 3 khung
     → docs/audit-max/anh-sau/<task>/ · 1 ảnh sau tương tác · 1 video 3–5 s (Playwright recordVideo).

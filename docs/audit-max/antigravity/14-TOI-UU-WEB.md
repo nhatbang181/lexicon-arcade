@@ -1,7 +1,7 @@
 # 14 · TỐI ƯU WEB (ưu tiên số 4)
 
 > Nguồn: `docs/audit-max/06-PRODUCTION.md` (X1–X20, ngân sách §3), `KIEM-THU.md` §2 #11–#14. Luật: `LUAT.md` P1–P8, `04-LUAT-CUNG.md` SR-49.
-> Hiện trạng sau Đợt 1: JS ở `#/` ≈ 136 KB gzip, CSS 126 KB, precache 1 436 KiB, LCP Hôm nay ≈ 1,9–2,2 s, INP ≈ 72–104 ms (đo trên máy dev). **Phải giữ được các số này khi thêm asset và juice ở Đợt 3–4.**
+> Hiện trạng sau Cổng G3 (`88bc15a`): JS ở `#/` ≈ 215 KB gzip (≤ 250 KB), CSS chính ≈ 70 KB raw (≤ 130 KB), precache ≈ 1 312 KiB (≤ 1 500 KiB), LCP Hôm nay ≈ 1,9–2,2 s. **Phải giữ trong ngân sách khi thêm juice cho V2–W2 và Bùa ở Đợt 4.**
 
 ## 0. Tóm tắt 10 dòng
 1. Ngân sách là luật: JS `#/` ≤ 250 KB gzip, CSS ≤ 130 KB, mỗi game ≤ 120 KB gzip, precache ≤ 1 500 KiB, LCP ≤ 2,5 s, INP ≤ 200 ms, 0 frame > 32 ms.
@@ -111,5 +111,5 @@
 npx vite build && node scripts/qa/size-budget.mjs
 npx vite preview --port <preview> --strictPort &
 PW_PORT=<pw> PW_CHANNEL=chrome npx playwright test e2e/perf.spec.ts e2e/offline.spec.ts
-grep -l "Thư viện component\|v1_fixtures\|r1_fixtures\|TASK2_CLAUDE_RESPONSE\|pixelated" dist/assets/*   # rỗng
+grep -l "Thư viện component\|v1_fixtures\|v2v3_fixtures\|r1_fixtures\|TASK2_CLAUDE_RESPONSE\|pixelated" dist/assets/*   # rỗng
 ```

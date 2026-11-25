@@ -10,8 +10,9 @@ khi audio Listening mới có 4/32. Chấm dễ là bạn thất bại. Nhưng k
 
 BƯỚC 0 – CHẤM MÙ TRƯỚC TIÊN (KIEM-THU.md §3.2):
   npx vite --port <VITE> --strictPort            (chạy nền)
-  BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 --out out/review-<TASK>-<X>
+  BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task, viết today hoặc play/<id> không có / đầu> --vp 390x844,1280x800 --theme dark,light --fmt jpg --no-loi 1 --out out/review-<TASK>-<X>
   node docs/audit-max/cong-cu/tron-anh.mjs docs/audit-max/anh-goc out/review-<TASK>-<X> out/cham-mu-<TASK>-<X>
+  (Lưu ý: anh-goc/ chỉ có 20 route tĩnh, không có màn Recap hay trạng thái sau tương tác; tron-anh.mjs chỉ trộn các route trùng tên trong anh-goc/, còn Recap và ảnh sau tương tác chấm trực tiếp không mù.)
   CHƯA mở ảnh nào trong out/review-<TASK>-<X>. Mở MỌI ảnh shuffle-* và chấm R2, R4, R5, R6 (mốc 4/7/10, KIEM-THU §3.1) từng ảnh vào
   out/cham-mu-<TASK>-<X>/PHIEU-CHAM.md, RỒI mới mở key.json. (KIEM-THU §3.2 quyết định tiêu chí chấm mù: R2, R4, R5, R6.)
   Các tiêu chí còn lại chấm sau khi chơi thật và xem video.
@@ -24,7 +25,7 @@ BƯỚC 0 – CHẤM MÙ TRƯỚC TIÊN (KIEM-THU.md §3.2):
      Mã trùng tên (vd D5 có trong LUAT.md và 04-DATA): gói ghi file nguồn từng dòng; task giao diện dùng nghĩa LUAT.md, task dữ liệu dùng nghĩa 04-DATA.
 
 LÀM:
-  1. Tự chạy lại: npx tsc --noEmit -p . ; npm test ; npm run validate:data ; lệnh kiểm riêng của <TASK> (E2E: PW_PORT=<PW> PW_CHANNEL=chrome npx playwright test <spec>) ;
+  1. Tự chạy lại: npx tsc --noEmit -p . ; npm test ; npm run validate:data ; lệnh kiểm riêng của <TASK> (E2E: PW_PORT=<PW> PW_PREVIEW_PORT=<PREVIEW> PW_CHANNEL=chrome npx playwright test <spec>) ;
      BASE_URL=http://localhost:<VITE> node docs/audit-max/cong-cu/audit-ui.mjs --route <route của task> --vp <khung điều phối ghi trong prompt; mặc định
      390x844,375x667,430x932,820x1180,1180x820,1280x800,1366x768> --theme dark,light --out out/review-<TASK>-<X>-loi
      Ảnh soi lỗi (thư mục -loi, KHÁC thư mục chấm mù): đọc report.json trước; mở MỌI ảnh -loi.png của 390/375/430 (iPhone ưu tiên 1),
@@ -40,4 +41,4 @@ LÀM:
        - Rubric KIEM-THU §3: điểm từng tiêu chí + 1 câu lý do dẫn TÊN ẢNH, dùng mốc mô tả 4/7/10, không cảm tính.
        - Phán quyết ĐẠT / TRẢ VỀ theo ngưỡng KIEM-THU §3 (0 CHẶN; ≤ 2 NẶNG mỗi màn; ngưỡng rubric; hơn ảnh gốc ≥ 3 điểm chấm mù
          với màn có đổi giao diện).
-  7. Tắt vite/playwright bạn đã mở; kiểm port <VITE>, <PW> đã trống.
+  7. Tắt vite/playwright bạn đã mở; kiểm port <VITE>, <PW> đã trống. Nếu chạy trên bảng tin chung của Antigravity swarm: KHÔNG đăng điểm số/phán quyết/chi tiết lỗi lên board (chỉ ghi vào REVIEW-<TASK>-<X>.md và báo trên board 1 câu đã ghi xong file).

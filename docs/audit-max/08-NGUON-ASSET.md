@@ -65,7 +65,7 @@ Danh sách đầy đủ (GDC juicing cameras, NN/g gamification, Refactoring UI�
 1. Tải vào `scripts/assets/_downloads/<nhóm>/<gói>/` (gitignore), mỗi gói một thư mục trống riêng; không chạy file thực thi trong gói (`LUAT.md` K4). Repo lớn (Fluent Animated ~5 GB, Git LFS): **không clone**, tải lẻ qua `https://media.githubusercontent.com/media/microsoft/fluentui-emoji-animated/main/assets/<Tên>/animated/<tên>_animated.png`.
 2. Xem bằng mắt, chọn, rồi xử lý cục bộ:
    - Ảnh: `sharp` → WebP/AVIF (icon ≤ 20 KB, ảnh ≤ 200 KB, mascot động ≤ 300 KB); PNG `oxipng -o 4 --strip safe`; SVG `npx svgo --multipass`.
-   - Âm: `ffmpeg … loudnorm=I=-14:TP=-1.5` cho SFX, `I=-16` cho nhạc; xuất `.webm` (opus) + `.mp3`; lệnh mẫu ở phụ lục F §6.
+   - Âm: `ffmpeg … loudnorm=I=-20:TP=-1.5` cho SFX (khớp `DECISIONS.md` & `06`/`11`), `I=-16` cho nhạc/audio học; xuất `.webm` (opus) + `.mp3`; lệnh mẫu ở phụ lục F §6.
    - Lottie: đóng `.lottie` bằng `@dotlottie/dotlottie-js`.
    - Font: `@fontsource/baloo-2` chỉ import subset `vietnamese` + `latin`.
    - Tách nền (nếu cần): `rembg` chạy cục bộ, không upload ảnh lên dịch vụ online.

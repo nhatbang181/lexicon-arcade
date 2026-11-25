@@ -1,8 +1,10 @@
-Thư mục làm việc: D:\English (nhánh audit-max/<TASK>). Bạn là Builder của task <TASK>, vòng sửa số <N>.
-Đọc docs\audit-max\REVIEW-<TASK>-A.md và REVIEW-<TASK>-B.md. Gộp danh sách lỗi (trùng thì gộp, lấy mức nặng hơn).
-Sửa ĐÚNG các lỗi đó theo thứ tự CHẶN → NẶNG → NHẸ. Không thêm tính năng, không đổi phần đã được khen.
-Không đồng ý lỗi nào → ghi docs\audit-max\HANDOFF.md mục "Tranh chấp" (mã lỗi, review nào, lý do, ảnh), vẫn sửa các lỗi còn lại.
-Luật vẫn như Prompt 2 trong PROMPT-BAN-GIAO.md và LUAT.md. Không sửa docs\audit-max\cong-cu\**, LUAT.md, KIEM-THU.md hay ngưỡng.
-Xong: chạy lại KIEM-THU.md §2 các dòng liên quan + audit-ui.mjs cho route của task, cập nhật ảnh docs\audit-max\anh-sau\<TASK>\,
-thêm mục "Vòng <N>" vào BAO-CAO-<TASK>.md: bảng "mã lỗi → đã sửa thế nào → file → số đo sau". Không tự chấm điểm.
-Commit tiếng Việt "fix(<task>): vòng <N> – …".
+Thư mục làm việc: D:\English-wt\<TASK> (worktree của nhánh audit-max/<TASK>; CHỈ làm ở đây, tuyệt đối không sửa ở D:\English).
+Port: dùng ĐÚNG port của builder <TASK> theo 03-CAC-BUOC.md §3 (<VITE>, <PW>, PW_PREVIEW_PORT=<PREVIEW>); KHÔNG dùng 5173/5199 mặc định (bẫy N-01).
+Bạn là Fixer (cùng vai Builder) của task <TASK>, vòng sửa số <N>.
+Bước 0: `git merge --no-edit master` nếu master đã đi tiếp (xung đột HANDOFF.md / BAO-CAO.md → ghép cả hai, không bỏ mục nào).
+Đọc: D:\English\docs\audit-max\goi\<TASK>-fixer.md (GÓI NGỮ CẢNH nguyên văn: luật cứng, phạm vi, mã lỗi), cộng docs\audit-max\REVIEW-<TASK>-A.md (và REVIEW-<TASK>-B.md nếu có), BAO-CAO-<TASK>.md trong worktree.
+Gộp danh sách lỗi của các review (trùng thì lấy mức nặng hơn). Sửa ĐÚNG các lỗi đó theo thứ tự CHẶN → NẶNG → NHẸ; mỗi lỗi có test chứng minh. Không thêm tính năng, không đổi phần đã được khen.
+Lỗi nằm ở file ngoài danh sách độc quyền của <TASK> → ghi docs\audit-max\HANDOFF.md mục "Cần chủ sở hữu file khác", không tự sửa. Không đồng ý lỗi nào → ghi HANDOFF.md mục "Tranh chấp" (mã lỗi, review nào, lý do, ảnh), vẫn sửa các lỗi còn lại.
+Không sửa docs\audit-max\cong-cu\**, LUAT.md, KIEM-THU.md, DECISIONS.md hay ngưỡng trong scripts/qa|validate.
+Xong: chạy lại các lệnh kiểm của <TASK> (với đúng port riêng) + audit-ui.mjs cho route của task, cập nhật ảnh docs\audit-max\anh-sau\<TASK>\, thêm mục "Vòng <N>" vào BAO-CAO-<TASK>.md: bảng "mã lỗi → đã sửa thế nào → file → số đo sau". Không tự chấm điểm.
+Commit nhỏ tiếng Việt `fix(<task>): vòng <N> – …`. Tắt mọi server/process bạn mở trước khi kết thúc.

@@ -83,16 +83,22 @@ Chia nhỏ để có checkpoint commit, để nối lại dễ khi bị dừng, 
 ### T4-A
 | Bước | Việc |
 |---|---|
-| V1 | Bảng 03 §3 cho V1 + HUD mobile (U1, B5) + Recap V1 + ngã ba run + luật boss → **G3** |
-| V2 → V3 → R1 → R2 | Lần lượt, mỗi game 1 commit lớn có test `juice.spec`; đặt cược V3, con dấu R1, tít bay R2 (01 §6.3) |
+| V1 | Bảng 03 §3 cho V1 + HUD mobile (U1, B5) + Recap V1 + ngã ba run + luật boss → **G3** (**ĐÃ XONG**) |
+| V2 → V3 → R1 → R2 | Lần lượt, mỗi game 1 commit lớn kèm test trong `e2e/juice.spec.ts` (AD cấp quyền `e2e/juice.spec.ts` cho `T4-A`); đặt cược V3, con dấu R1, tít bay R2 (01 §6.3) |
 | HEX | Hex cứng trong game → token (HANDOFF từ T3-A) |
+
+### T4-B
+| Bước | Việc |
+|---|---|
+| L1 | L1-07 chấm dự đoán loại đáp án (+2 XP/đúng, hiện ✓/✗ ở Debrief); juice Debrief & gắn nhãn bẫy (03 §3 dòng 11, sai lắc ±6 px 0 hạt theo L-7); Recap L1 động; pha nghe im lặng tuyệt đối (J3, J7, J10) |
+| L2 | Thang leo tốc độ thật trong phiên (01 §6.3: đúng 3 câu liền mở tầng nhanh hơn); combo & XP trần ×2 (01 §5); phản hồi Đúng/Gần đúng/Sai (03 §3 dòng 3–6) + Recap L2 động |
+| TEST | Unit test + `e2e/m3.spec.ts` + viết test juice L1/L2 riêng vào `e2e/juice-listening.spec.ts` (AD cấp thêm để không chồng `e2e/juice.spec.ts` của `T4-A`) |
 
 ### T4-C
 | Bước | Việc |
 |---|---|
-| C-W | W1, W2 juice: Δ band động, confetti khi ≥ +0,5, combo W2, 3 mục tiêu nhỏ W1 (làm **trước** Bùa) |
-| C-API | `src/games/_shared/charms/**` + `useCharms()` + test → merge sau khi 9 game đạt E0–E1 (SR-92); làn A, B gọi API sau đó |
-| C-Bùa | Bùa (01 §6.2) gắn vào 9 game qua API; Bùa không bao giờ đổi đáp án/giảm yêu cầu học |
+| C-W | W1, W2 juice: Δ band động, confetti khi ≥ +0,5 (W1-10), combo W2 (W2-09), 3 mục tiêu nhỏ W1 (01 §6.3); đóng hex fallback `#0f172a` ở W1/Portfolio và `vocabLoaders.ts` (HANDOFF); viết test juice vào `e2e/juice-writing.spec.ts` (làm **trước** Bùa) |
+| C-API & C-Bùa | **Chỉ mở sau khi 9 game đạt E0–E1 và `T4-A`, `T4-B` đã merge vào `master` (SR-92):** viết `src/games/_shared/charms/**` + `useCharms()` + test, rồi AD cấp quyền gắn `useCharms()` vào 9 game trên nhánh sạch từ `master`; Bùa không bao giờ đổi đáp án/giảm yêu cầu học |
 
 ## 3. Dấu hiệu cần nâng model hoặc đổi cách
 - Builder báo "xong" nhưng AD kiểm (`03` §5) thấy test đỏ hoặc file ngoài phạm vi **2 lần** → nâng lên tầng Mạnh.
