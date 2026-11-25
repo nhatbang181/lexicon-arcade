@@ -420,8 +420,7 @@ test.describe('Juice ≥ 3 kênh · V1 Daily Run & Recap (Cổng G3)', () => {
 
     await expect(page.getByTestId('recap-xp-counter')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('[data-mascot-ok="true"] [data-mascot]')).toBeVisible();
-    const t = await readTelemetry(page);
-    expect(t.sfx.some((s) => s.name === 'tick' || s.name === 'sessionDone')).toBe(true);
+    await expect.poll(async () => (await readTelemetry(page)).sfx.some((s) => s.name === 'tick' || s.name === 'sessionDone'), { timeout: 3000 }).toBe(true);
     await expect(page.getByText(/Đúng \d+ câu/)).toBeVisible();
   });
 

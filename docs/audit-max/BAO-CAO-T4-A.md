@@ -48,7 +48,36 @@
 - Tín hiệu sống `J9` cho V2, V3, R1, R2 dùng CSS `@keyframes` trên huy hiệu game Fluent 3D (`32×32 px`, transform-only, ngoài vùng chữ `J3`, tắt khi Exam/`reduced`).
 - 3 dòng `test.fixme` cuối `e2e/juice.spec.ts` (`lên cấp`, `nhận huy hiệu`, `xong việc trong ngày`) thuộc màn Hôm nay / Thống kê ngoài quyền `T4-A`, ghi sang `HANDOFF.md` cho `T4-C`.
 
-## 5. Bằng chứng ảnh & video (`docs/audit-max/anh-sau/T4-A/`)
+## 5. Vòng Fixer 2 (Reviewer A + B → đóng thêm 5 CHẶN, 4 NẶNG)
+
+| Lỗi | Mã | Mức | Hành động |
+|---|---|---|---|
+| R2 `375×667` Đoạn B ngoài fold | REVIEW-B #1 | CHẶN | `hidden sm:block` trên đoạn mở đầu mobile |
+| V3 `375×667` nút "Lượt tiếp" ngoài fold | REVIEW-B #2 | CHẶN | Flex-col + `shrink-0` trên nút |
+| V2 `375×667` nút "Kiểm tra" ngoài fold | REVIEW-B #3 | CHẶN | Flex-col + `max-h-[42vh] overflow-y-auto` trên choices |
+| D3 `×` Bỏ chọn tít R2 `< 44 px` | REVIEW-B #5 | CHẶN | `min-w-[44px] min-h-[44px]` |
+| D3 `×` Xoá vật chứng R1 `< 44 px` | REVIEW-B #4 | CHẶN | `min-w-[44px] min-h-[44px]` |
+| D7 R2 thuật ngữ `FSRS` | REVIEW-B #6 | NẶNG | Đổi thành "Đã lưu câu này vào lịch ôn tập hằng ngày." |
+| D7 R1 loại câu hỏi tiếng Anh thô | REVIEW-B #7 | NẶNG | Ánh xạ `tfng`/`ynng`/… → nhãn thuần Việt |
+| Bo góc `overflow-hidden` PassageView | REVIEW-B #9 | NẶNG | `overflow-hidden` ở `<section>` PassageView |
+| `onExit` R1 XP truyền khi Exam | REVIEW-B NHẸ | NẶNG→NHẸ | `xp: isExam ? 0 : judgeState.totalXp` |
+| E2E `juice.spec.ts:423` SFX flake | REVIEW-A #1 | NẶNG | `expect.poll` 3 000 ms |
+| `comboMultiplier` thiếu ở V2/V3 Recap | REVIEW-B NHẸ | NHẸ | Thêm `comboMultiplier` vào RecapScreen call |
+| `whitespace-nowrap` nhãn cược V3 | REVIEW-A #5 | NHẸ | `<span className="whitespace-nowrap">` |
+
+**Số đo cổng kiểm chứng (Fixer Vòng 2):**
+
+| Cổng | Kết quả |
+|---|---|
+| `npx tsc --noEmit -p .` | **0 lỗi** |
+| `npm test` | **57/57 file · 616/616 PASS** |
+| `validate:data` | **PASS (dev)** |
+| `hardcoded-colors.mjs` | **0 màu cứng trong phạm vi T4-A** |
+| `audit-ui.mjs` (70 lượt, `--force`) | **0 CHẶN · 0 NẶNG · 0 NHẸ** |
+| E2E (`PW_PORT=5271 PW_PREVIEW_PORT=4201`) | **22/22 PASS** · 3 fixme giữ nguyên |
+| `vite build && size-budget.mjs` | **JS 214,91 KB gzip · CSS 73,51 KB · Precache 1 363,2 KiB · 0 vượt · 0 rò** |
+
+## 6. Bằng chứng ảnh & video (`docs/audit-max/anh-sau/T4-A/`)
 - 70 ảnh `audit-ui` (`play/v1..play/r2` × 7 khung × 2 theme) + `report.json` + `BAO-CAO.md`.
 - Ảnh xác minh Fixer Vòng 1: `fix1-v2-390-{nung,sprint}.png`, `fix1-v3-390-locked.png`, `fix1-r1-375-loikhai.png`, `fix1-r1-390-feedback.png`, `fix1-r2-390-{initial,inline-fb}.png`, `fix1-r2-1280-{newspaper,exam}.png`.
 - Ảnh & video demo Chặng 1–2: `390x844-v1-demo.webm`, `390x844-t4a-v2r2-demo.webm`.

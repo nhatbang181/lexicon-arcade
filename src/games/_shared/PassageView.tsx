@@ -120,7 +120,7 @@ export const PassageView: React.FC<PassageViewProps> = ({
   const passagePane = (
     <section
       aria-label="Bài đọc"
-      className="rounded-[var(--radius-lg)] border flex flex-col min-h-0"
+      className="rounded-[var(--radius-lg)] border flex flex-col min-h-0 overflow-hidden"
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',

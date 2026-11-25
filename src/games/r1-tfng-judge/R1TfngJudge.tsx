@@ -1379,6 +1379,29 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           </span>
         </div>
       )}
+        {/* R1 Scales SVG — Can Can Cong Ly & Bua Tham Phan (R4 minh hoa) */}
+        <svg
+          aria-hidden="true"
+          className="hidden sm:block shrink-0 ml-auto"
+          width="120" height="60"
+          viewBox="0 0 120 60"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ opacity: isExam ? 0.4 : 1 }}
+        >
+          <line x1="60" y1="10" x2="60" y2="52" stroke="var(--color-text-dim)" strokeWidth="2" />
+          <line x1="20" y1="22" x2="100" y2="22" stroke="var(--color-text)" strokeWidth="2" strokeLinecap="round" />
+          <line x1="28" y1="22" x2="28" y2="38" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <line x1="36" y1="22" x2="36" y2="34" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <ellipse cx="32" cy="40" rx="12" ry="4" fill="color-mix(in srgb, var(--color-reading) 30%, transparent)" stroke="var(--color-reading)" strokeWidth="1.5" />
+          <line x1="84" y1="22" x2="84" y2="30" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <line x1="92" y1="22" x2="92" y2="34" stroke="var(--color-text-dim)" strokeWidth="1.5" />
+          <ellipse cx="88" cy="36" rx="12" ry="4" fill="color-mix(in srgb, var(--color-wrong) 20%, transparent)" stroke="var(--color-wrong)" strokeWidth="1.5" />
+          <ellipse cx="60" cy="54" rx="14" ry="4" fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth="1" />
+          <rect x="96" y="6" width="4" height="10" rx="1" fill="var(--color-text)" />
+          <rect x="94" y="4" width="8" height="5" rx="1" fill="var(--color-text)" />
+          <line x1="98" y1="16" x2="98" y2="22" stroke="var(--color-text-dim)" strokeWidth="2" />
+        </svg>
     </div>
   );
 
@@ -1522,7 +1545,17 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                     <Pill tone="reading">
                       Câu {activeQuestion.number}/{passageState.questions.length}
                     </Pill>
-                    <Pill tone="neutral">{activeQuestion.group.type}</Pill>
+                    <Pill tone="neutral">
+                      {activeQuestion.group.type === 'tfng'
+                        ? 'Đúng / Sai / Không nêu'
+                        : activeQuestion.group.type === 'ynng'
+                          ? 'Có / Không / Không nêu'
+                          : activeQuestion.group.type === 'matching_features'
+                            ? 'Nối đặc điểm'
+                            : activeQuestion.group.type === 'mcq_single'
+                              ? 'Trắc nghiệm'
+                              : activeQuestion.group.type}
+                    </Pill>
                   </div>
                   <p className="text-xs italic" style={{ color: 'var(--color-text-dim)' }}>
                     {activeQuestion.group.instructions}
@@ -1644,7 +1677,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 mode: 'training',
                 score: correctCount,
                 total,
-                xp: judgeState.totalXp,
+                xp: isExam ? 0 : judgeState.totalXp,
               })
             }
           />
@@ -1778,7 +1811,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               </div>
 
               <blockquote
-                className="text-sm sm:text-xl font-medium leading-snug p-2.5 sm:p-4 rounded-[var(--radius-md)] border"
+                className={`text-sm font-medium leading-snug p-2.5 rounded-[var(--radius-md)] border sm:text-xl sm:p-4 ${lastResult ? 'line-clamp-2 sm:line-clamp-none' : ''}`}
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -1790,7 +1823,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               </blockquote>
 
               {/* STEP ①: PRESENT EVIDENCE */}
-              <div className="space-y-1.5 sm:space-y-2.5">
+              <div className={`space-y-1.5 sm:space-y-2.5 ${lastResult ? 'hidden sm:block' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
@@ -1840,7 +1873,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                       <button
                         type="button"
                         onClick={() => setJudgeState((prev) => (prev ? selectJudgeEvidence(prev, null) : prev))}
-                        className="p-1 rounded cursor-pointer shrink-0"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded cursor-pointer shrink-0"
                         style={{ color: 'var(--color-text-dim)' }}
                         aria-label="Xoá vật chứng đã chọn"
                       >

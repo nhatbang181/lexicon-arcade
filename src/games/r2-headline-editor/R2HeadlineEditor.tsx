@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -877,7 +877,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     >
       {/* Newsroom Masthead R2 (không lặp nút thoát ✕ của PlayScreen - U3; chống tràn ngang - U7) */}
       <div
-        className="px-3 sm:px-4 py-2 sm:py-3 rounded-[var(--radius-lg)] border flex flex-wrap items-center justify-between gap-2 min-w-0"
+        className="px-3 sm:px-4 py-1.5 sm:py-3 rounded-[var(--radius-lg)] border flex flex-wrap items-center justify-between gap-2 min-w-0"
         style={{
           background:
             'linear-gradient(135deg, color-mix(in srgb, var(--color-reading) 12%, var(--color-surface)), var(--color-surface))',
@@ -1091,14 +1091,43 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             </span>
           )}
         </div>
-      </div>
+              {/* R2 Press SVG — Ban In Toa Soan (R4 minh hoa) */}
+        <svg
+          aria-hidden="true"
+          className="hidden sm:block shrink-0 ml-auto"
+          width="130" height="62"
+          viewBox="0 0 130 62"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ opacity: isExam ? 0.4 : 1 }}
+        >
+          {/* Cuon giay */}
+          <rect x="8" y="18" width="34" height="38" rx="3" fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth="1.5" />
+          <line x1="14" y1="26" x2="36" y2="26" stroke="var(--color-reading)" strokeWidth="2" strokeLinecap="round" />
+          <line x1="14" y1="32" x2="36" y2="32" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="14" y1="38" x2="36" y2="38" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="14" y1="44" x2="28" y2="44" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          {/* May in - truc dung */}
+          <rect x="50" y="8" width="72" height="46" rx="4" fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth="1.5" />
+          {/* Cot tit bao - 3 hang nhu mat bao in */}
+          <rect x="56" y="14" width="60" height="8" rx="2" fill="color-mix(in srgb, var(--color-reading) 25%, transparent)" stroke="var(--color-reading)" strokeWidth="1" />
+          <line x1="56" y1="26" x2="80" y2="26" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="56" y1="31" x2="80" y2="31" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="84" y1="26" x2="110" y2="26" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="84" y1="31" x2="110" y2="31" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="56" y1="38" x2="110" y2="38" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="56" y1="43" x2="88" y2="43" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" />
+          {/* De may in */}
+          <rect x="50" y="54" width="72" height="8" rx="2" fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth="1" />
+        </svg>
+</div>
 
       {/* Main 2-column Newsroom Layout: Left Bản thảo | Right Kho tít */}
       <div className="min-[900px]:grid min-[900px]:grid-cols-12 min-[900px]:gap-5 items-start">
         {/* LEFT COLUMN: BẢN THẢO (MANUSCRIPT) */}
         <section
           aria-label="Bản thảo bài báo"
-          className="min-[900px]:col-span-7 rounded-[var(--radius-lg)] border flex flex-col"
+          className="min-[900px]:col-span-7 rounded-[var(--radius-lg)] border flex flex-col overflow-hidden"
           style={{
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
@@ -1276,7 +1305,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                               e.stopPropagation();
                               setSession(clearHeadingChoice(session, para.label));
                             }}
-                            className="p-1 rounded hover:opacity-80 cursor-pointer"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded hover:opacity-80 cursor-pointer"
                             style={{ color: 'var(--color-text-dim)' }}
                             aria-label={`Bỏ chọn tít đoạn ${para.label}`}
                             title="Bỏ chọn tít"
@@ -1326,10 +1355,10 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     )}
                   </AnimatePresence>
 
-                  {/* Paragraph text with Highlighter (thu gọn 2 dòng cho đoạn mở đầu để Đoạn B hiện ngay trong fold) */}
+                  {/* Paragraph text with Highlighter (thu gọn hoàn toàn trên mobile để Đoạn B hiện trong fold - REVIEW-B #1) */}
                   {isCollapsedIntro ? (
                     <p
-                      className="text-sm leading-snug line-clamp-2"
+                      className="hidden sm:block text-sm leading-snug line-clamp-2"
                       style={{ fontFamily: 'var(--font-reading)', color: 'var(--color-text-dim)' }}
                     >
                       {para.text}
@@ -1516,7 +1545,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       style={{ color: 'var(--color-text-dim)' }}
                     >
                       <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--color-vocab)' }} />
-                      <span>Đã thêm thẻ ôn tập head:{activeResult.qid} vào hàng đợi FSRS.</span>
+                      <span>Đã lưu câu này vào lịch ôn tập hằng ngày.</span>
                     </div>
                   )}
                 </Card>

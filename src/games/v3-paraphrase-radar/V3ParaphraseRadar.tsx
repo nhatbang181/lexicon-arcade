@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -674,6 +674,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     const total = Math.max(1, state.items.length);
     const accuracyPercent = Math.round((state.correctCount / total) * 100);
     const peakCombo = state.maxCombo;
+    const comboMultiplier = peakCombo >= 10 ? 2 : peakCombo >= 5 ? 1.5 : undefined;
     const bonusLabel =
       peakCombo >= 10 ? `Combo ×2 🔥 ${peakCombo} đúng liền` :
       peakCombo >= 5  ? `Combo ×1,5 ⚡ ${peakCombo} đúng liền` :
@@ -695,6 +696,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           durationSec={durationSec}
           correctCount={state.correctCount}
           bonusLabel={isExam ? undefined : bonusLabel}
+          comboMultiplier={isExam ? undefined : comboMultiplier}
           mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
@@ -766,7 +768,31 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           {state.isRetry && <Pill tone="neutral">Ôn câu sai · 0 XP</Pill>}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        {/* V3 Radar SVG — Màn Hình Vòm Radar (R4 minh hoạ) */}
+        <svg
+          aria-hidden="true"
+          className="hidden sm:block shrink-0"
+          width="80" height="68"
+          viewBox="0 0 80 68"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ opacity: isExam ? 0.4 : 1 }}
+        >
+          {/* Vòng đồng tâm */}
+          <circle cx="40" cy="40" r="30" stroke="var(--color-vocab)" strokeWidth="1" strokeOpacity="0.3" />
+          <circle cx="40" cy="40" r="20" stroke="var(--color-vocab)" strokeWidth="1" strokeOpacity="0.5" />
+          <circle cx="40" cy="40" r="10" stroke="var(--color-vocab)" strokeWidth="1.5" strokeOpacity="0.7" />
+          {/* Lưới toạ độ */}
+          <line x1="40" y1="10" x2="40" y2="70" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.3" />
+          <line x1="10" y1="40" x2="70" y2="40" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.3" />
+          <line x1="19" y1="19" x2="61" y2="61" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.2" />
+          <line x1="61" y1="19" x2="19" y2="61" stroke="var(--color-vocab)" strokeWidth="0.5" strokeOpacity="0.2" />
+          {/* Chấm mục tiêu sáng */}
+          <circle cx="52" cy="28" r="4" fill="var(--color-vocab)" />
+          <circle cx="52" cy="28" r="8" stroke="var(--color-vocab)" strokeWidth="1.5" strokeOpacity="0.5" fill="none" />
+          {/* Tia quét */}
+          <line x1="40" y1="40" x2="52" y2="28" stroke="var(--color-vocab)" strokeWidth="2" />
+        </svg>        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1">
             <img
               src={`${import.meta.env.BASE_URL}assets/icons/fluent/ui/clock.webp`}
@@ -1168,7 +1194,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                         height={32}
                         className="w-8 h-8 -my-1.5 shrink-0 object-contain"
                       />
-                      <span>Chắc ×1,5 (1)</span>
+                      <span className="whitespace-nowrap">Chắc ×1,5 (1)</span>
                     </button>
                     <button
                       type="button"
@@ -1230,7 +1256,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                   initial="hidden"
                   animate="visible"
                   exit="exit"
-                  className="rounded-[var(--radius-md)] border-2 p-3 sm:p-4 space-y-2 sm:space-y-3"
+                  className="rounded-[var(--radius-md)] border-2 p-3 sm:p-4 flex flex-col gap-2 sm:gap-3"
                   style={{
                     backgroundColor:
                       state.lastResult.outcome === 'correct'
@@ -1313,7 +1339,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                     </div>
                   )}
 
-                  <div className="flex justify-end pt-0.5">
+                  <div className="flex justify-end pt-0.5 shrink-0">
                     <Button
                       variant="primary"
                       skill="vocab"

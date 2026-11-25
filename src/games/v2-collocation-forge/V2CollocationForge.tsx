@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -830,8 +830,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       state.mode === 'sprint'
         ? `${state.sprintCorrectCount} cụm`
         : `${state.correctCount}/${state.totalQuestions}`;
-    // bonusLabel: combo đỉnh đạt được trong phiên
+    // bonusLabel + comboMultiplier: combo đỉnh đạt được trong phiên
     const peakCombo = state.maxCombo;
+    const comboMultiplier = peakCombo >= 10 ? 2 : peakCombo >= 5 ? 1.5 : undefined;
     const bonusLabel =
       peakCombo >= 10 ? `Combo ×2 🔥 ${peakCombo} đúng liền` :
       peakCombo >= 5  ? `Combo ×1,5 ⚡ ${peakCombo} đúng liền` :
@@ -854,7 +855,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           durationSec={durationSec}
           correctCount={state.correctCount}
           bonusLabel={isExam ? undefined : bonusLabel}
-          mascotSay={mascotSay}
+            comboMultiplier={isExam ? undefined : comboMultiplier}
+            mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
           nextTask={nextTask}
@@ -964,7 +966,34 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               </span>
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+            {/* V2 Forge SVG — Đe Rèn & Lửa Hổ Phách (R4 minh hoạ) */}
+            <svg
+              aria-hidden="true"
+              className="hidden sm:block shrink-0"
+              width="140" height="68"
+              viewBox="0 0 140 68"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              style={{ opacity: isExam ? 0.4 : 1 }}
+            >
+              {/* Lửa hổ phách */}
+              <ellipse cx="70" cy="58" rx="24" ry="6" fill="color-mix(in srgb, var(--color-writing) 25%, transparent)" />
+              <path d="M60 58 Q63 42 70 36 Q68 48 74 44 Q76 34 82 28 Q80 46 86 42 Q84 54 80 58Z" fill="var(--color-writing)" />
+              <path d="M64 58 Q67 48 70 44 Q70 52 74 50 Q73 44 76 40 Q76 50 80 48 Q78 56 76 58Z" fill="color-mix(in srgb, var(--color-partial) 80%, var(--color-writing))" />
+              {/* Đe rèn */}
+              <rect x="40" y="56" width="60" height="10" rx="3" fill="var(--color-text-dim)" />
+              <rect x="34" y="52" width="72" height="8" rx="2" fill="var(--color-border)" />
+              <rect x="50" y="44" width="40" height="12" rx="3" fill="var(--color-text-dim)" />
+              {/* Búa */}
+              <rect x="85" y="22" width="8" height="22" rx="2" fill="var(--color-text)" style={{ transform: 'rotate(-20deg)', transformOrigin: '89px 32px' }} />
+              <rect x="82" y="16" width="14" height="10" rx="2" fill="var(--color-text)" style={{ transform: 'rotate(-20deg)', transformOrigin: '89px 21px' }} />
+              {/* 3 bậc nhiệt: Nung/Đập/Tôi */}
+              <circle cx="20" cy="52" r="5" fill="color-mix(in srgb, var(--color-wrong) 70%, transparent)" />
+              <circle cx="20" cy="38" r="5" fill="color-mix(in srgb, var(--color-writing) 70%, transparent)" />
+              <circle cx="20" cy="24" r="5" fill="color-mix(in srgb, var(--color-info) 70%, transparent)" />
+              <line x1="20" y1="47" x2="20" y2="43" stroke="var(--color-border)" strokeWidth="1.5" />
+              <line x1="20" y1="33" x2="20" y2="29" stroke="var(--color-border)" strokeWidth="1.5" />
+            </svg>            <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
               {state.stage === 'sprint' && (
                 <Timer
                   remainingSec={sprintRemaining}
@@ -1257,7 +1286,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               </div>
             </>
           ) : (
-            <>
+            <div className="flex flex-col gap-3">
               <div>
                 <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
                   Chọn 2 câu dùng collocation ĐÚNG chuẩn học thuật
@@ -1267,7 +1296,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 </p>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-[42vh] sm:max-h-none overflow-y-auto sm:overflow-visible">
                 {state.nungChoices.map((choice) => {
                   const selected = state.nungSelected.includes(choice.index);
                   let borderColor = selected ? 'var(--color-writing)' : 'var(--color-border)';
@@ -1359,7 +1388,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                   </Button>
                 )}
               </div>
-            </>
+            </div>
           )}
         </div>
         </LiveCard>
