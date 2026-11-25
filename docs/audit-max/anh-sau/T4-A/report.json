@@ -1,5 +1,5 @@
 {
- "at": "2026-11-25T12:32:29.592Z",
+ "at": "2026-11-25T13:17:46.442Z",
  "base": "http://127.0.0.1:5261/#",
  "runs": [
   {
@@ -33,16 +33,16 @@
    "theme": "dark",
    "route": "play/v2",
    "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
+    "anims": 5,
+    "infiniteAnims": 5,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 2,
+    "colorIcons": 0,
     "bigPictures": 0,
     "mascots": []
    },
@@ -62,7 +62,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 5,
-    "colorIcons": 2,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -81,8 +81,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -93,16 +93,16 @@
    "theme": "dark",
    "route": "play/r2",
    "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
+    "anims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 1,
-    "colorIcons": 1,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -147,8 +147,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 6,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -168,7 +168,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 5,
-    "colorIcons": 2,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -187,8 +187,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -199,74 +199,8 @@
    "theme": "light",
    "route": "play/r2",
    "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 1,
-    "colorIcons": 1,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "dark",
-   "route": "play/v1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 3,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "chao",
-      "h": 80,
-      "w": 80
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "dark",
-   "route": "play/v2",
-   "metrics": {
     "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "dark",
-   "route": "play/v3",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
@@ -274,7 +208,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 2,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -283,46 +217,6 @@
   {
    "vp": "375x667",
    "theme": "dark",
-   "route": "play/r1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "dark",
-   "route": "play/r2",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 1,
-    "colorIcons": 1,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "light",
    "route": "play/v1",
    "metrics": {
     "anims": 1,
@@ -348,136 +242,10 @@
   },
   {
    "vp": "375x667",
-   "theme": "light",
-   "route": "play/v2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "light",
-   "route": "play/v3",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "light",
-   "route": "play/r1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "375x667",
-   "theme": "light",
-   "route": "play/r2",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 1,
-    "colorIcons": 1,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "430x932",
-   "theme": "dark",
-   "route": "play/v1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 3,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "chao",
-      "h": 80,
-      "w": 80
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "430x932",
    "theme": "dark",
    "route": "play/v2",
    "metrics": {
     "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "430x932",
-   "theme": "dark",
-   "route": "play/v3",
-   "metrics": {
-    "anims": 1,
     "infiniteAnims": 2,
     "escapes": 0,
     "overflowX": 0,
@@ -486,7 +254,239 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "dark",
+   "route": "play/v3",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "dark",
+   "route": "play/r1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "dark",
+   "route": "play/r2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 3,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/v1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 3,
     "colorIcons": 2,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "chao",
+      "h": 80,
+      "w": 80
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/v2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/v3",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/r1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "375x667",
+   "theme": "light",
+   "route": "play/r2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 3,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/v1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 3,
+    "colorIcons": 2,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "chao",
+      "h": 80,
+      "w": 80
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/v2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "430x932",
+   "theme": "dark",
+   "route": "play/v3",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -505,8 +505,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -517,16 +517,16 @@
    "theme": "dark",
    "route": "play/r2",
    "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
+    "anims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 1,
-    "colorIcons": 1,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -571,8 +571,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 6,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -591,8 +591,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -611,8 +611,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -623,16 +623,16 @@
    "theme": "light",
    "route": "play/r2",
    "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
+    "anims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 1,
-    "colorIcons": 1,
+    "monoIcons": 4,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -671,6 +671,46 @@
    "metrics": {
     "anims": 2,
     "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "dark",
+   "route": "play/v3",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "dark",
+   "route": "play/r1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
@@ -678,47 +718,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 9,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "dark",
-   "route": "play/v3",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "dark",
-   "route": "play/r1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 13,
-    "colorIcons": 2,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -729,8 +729,8 @@
    "theme": "dark",
    "route": "play/r2",
    "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
+    "anims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
@@ -738,7 +738,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 4,
-    "colorIcons": 2,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -777,6 +777,46 @@
    "metrics": {
     "anims": 2,
     "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "light",
+   "route": "play/v3",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "820x1180",
+   "theme": "light",
+   "route": "play/r1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
@@ -784,7 +824,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 9,
-    "colorIcons": 2,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -792,6 +832,178 @@
   },
   {
    "vp": "820x1180",
+   "theme": "light",
+   "route": "play/r2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 3,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 4,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/v1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 3,
+    "colorIcons": 2,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "chao",
+      "h": 80,
+      "w": 80
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/v2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/v3",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 5,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/r1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 13,
+    "colorIcons": 7,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "dark",
+   "route": "play/r2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 3,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 3,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "light",
+   "route": "play/v1",
+   "metrics": {
+    "anims": 1,
+    "infiniteAnims": 1,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 3,
+    "colorIcons": 2,
+    "bigPictures": 0,
+    "mascots": [
+     {
+      "state": "chao",
+      "h": 80,
+      "w": 80
+     }
+    ]
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
+   "theme": "light",
+   "route": "play/v2",
+   "metrics": {
+    "anims": 2,
+    "infiniteAnims": 2,
+    "escapes": 0,
+    "overflowX": 0,
+    "smallTargets": 0,
+    "nativeControls": 0,
+    "tinyText": 0,
+    "jargon": 0,
+    "monoIcons": 6,
+    "colorIcons": 6,
+    "bigPictures": 0,
+    "mascots": []
+   },
+   "violations": []
+  },
+  {
+   "vp": "1180x820",
    "theme": "light",
    "route": "play/v3",
    "metrics": {
@@ -803,15 +1015,15 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
    "violations": []
   },
   {
-   "vp": "820x1180",
+   "vp": "1180x820",
    "theme": "light",
    "route": "play/r1",
    "metrics": {
@@ -824,27 +1036,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 13,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "820x1180",
-   "theme": "light",
-   "route": "play/r2",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 4,
-    "colorIcons": 2,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -852,11 +1044,11 @@
   },
   {
    "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/v1",
+   "theme": "light",
+   "route": "play/r2",
    "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
+    "anims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
@@ -864,199 +1056,7 @@
     "tinyText": 0,
     "jargon": 0,
     "monoIcons": 3,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "chao",
-      "h": 80,
-      "w": 80
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/v2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 2,
-    "colorIcons": 0,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/v3",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/r1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 17,
-    "colorIcons": 3,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "dark",
-   "route": "play/r2",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "light",
-   "route": "play/v1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 3,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": [
-     {
-      "state": "chao",
-      "h": 80,
-      "w": 80
-     }
-    ]
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "light",
-   "route": "play/v2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 2,
-    "colorIcons": 0,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "light",
-   "route": "play/v3",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "light",
-   "route": "play/r1",
-   "metrics": {
-    "anims": 1,
-    "infiniteAnims": 1,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 17,
-    "colorIcons": 3,
-    "bigPictures": 0,
-    "mascots": []
-   },
-   "violations": []
-  },
-  {
-   "vp": "1180x820",
-   "theme": "light",
-   "route": "play/r2",
-   "metrics": {
-    "anims": 2,
-    "infiniteAnims": 2,
-    "escapes": 0,
-    "overflowX": 0,
-    "smallTargets": 0,
-    "nativeControls": 0,
-    "tinyText": 0,
-    "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 3,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1101,8 +1101,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 6,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1121,8 +1121,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1141,8 +1141,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 17,
-    "colorIcons": 3,
+    "monoIcons": 13,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1154,15 +1154,15 @@
    "route": "play/r2",
    "metrics": {
     "anims": 2,
-    "infiniteAnims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 3,
+    "monoIcons": 3,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1207,8 +1207,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 6,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1227,8 +1227,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1247,8 +1247,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 17,
-    "colorIcons": 3,
+    "monoIcons": 13,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1260,15 +1260,15 @@
    "route": "play/r2",
    "metrics": {
     "anims": 2,
-    "infiniteAnims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 3,
+    "monoIcons": 3,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1313,8 +1313,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1333,8 +1333,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1353,8 +1353,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 17,
-    "colorIcons": 3,
+    "monoIcons": 13,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1366,15 +1366,15 @@
    "route": "play/r2",
    "metrics": {
     "anims": 2,
-    "infiniteAnims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 3,
+    "monoIcons": 3,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1419,8 +1419,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 8,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1439,8 +1439,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 2,
+    "monoIcons": 5,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1459,8 +1459,8 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 17,
-    "colorIcons": 3,
+    "monoIcons": 13,
+    "colorIcons": 7,
     "bigPictures": 0,
     "mascots": []
    },
@@ -1472,15 +1472,15 @@
    "route": "play/r2",
    "metrics": {
     "anims": 2,
-    "infiniteAnims": 2,
+    "infiniteAnims": 3,
     "escapes": 0,
     "overflowX": 0,
     "smallTargets": 0,
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 6,
-    "colorIcons": 3,
+    "monoIcons": 3,
+    "colorIcons": 6,
     "bigPictures": 0,
     "mascots": []
    },
