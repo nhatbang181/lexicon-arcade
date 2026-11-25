@@ -1,5 +1,5 @@
 {
- "at": "2026-11-25T18:30:36.729Z",
+ "at": "2026-11-25T19:48:24.181Z",
  "base": "http://127.0.0.1:5262/#",
  "runs": [
   {
@@ -327,7 +327,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 9,
+    "monoIcons": 5,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
@@ -379,7 +379,7 @@
     "nativeControls": 0,
     "tinyText": 0,
     "jargon": 0,
-    "monoIcons": 9,
+    "monoIcons": 5,
     "colorIcons": 8,
     "bigPictures": 0,
     "mascots": [
