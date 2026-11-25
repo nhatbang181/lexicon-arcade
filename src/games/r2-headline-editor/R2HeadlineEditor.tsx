@@ -1216,6 +1216,16 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--color-text)' }}>
                   Kho tít ({session.headings.length})
                 </h2>
+                {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
+                {!isExam && !prefersReduced && (
+                  <motion.span
+                    aria-hidden
+                    animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
+                    transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                    className="inline-block w-4 h-4 rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--color-reading)' }}
+                  />
+                )}
               </div>
               <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                 Phím 1–9 chọn nhanh

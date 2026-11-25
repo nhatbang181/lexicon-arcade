@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -1734,9 +1734,21 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               {/* STEP ①: PRESENT EVIDENCE */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
-                    ① Trình vật chứng (Bắt buộc)
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {/* Tín hiệu sống ngoài vùng chữ — J9 (transform only, Exam tắt per B7) */}
+                    {!isExam && !lastResult && !prefersReduced && (
+                      <motion.span
+                        aria-hidden="true"
+                        animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
+                        transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                        className="inline-block w-4 h-4 rounded-full shrink-0"
+                        style={{ backgroundColor: 'var(--color-reading)' }}
+                      />
+                    )}
+                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
+                      ① Trình vật chứng (Bắt buộc)
+                    </span>
+                  </div>
                   {judgeState.difficulty.allowParagraphHint && !lastResult && !judgeState.hintUsedForCurrent && (
                     <button
                       type="button"

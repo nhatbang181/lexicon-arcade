@@ -801,11 +801,11 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             </div>
 
             {/* Context Passage with left-margin radar sweep line (never overlaps text) */}
-            <div className="relative pl-5 sm:pl-6">
-              {/* Left-margin radar track & subtle sweep beam (opacity 0.08, 2.5s, transform only) */}
+            <div className="relative pl-6 sm:pl-7">
+              {/* Left-margin radar track & subtle sweep beam (opacity 0.08, 2.5s, transform only) — w-4 ≥ 16px for J9 */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 top-1 bottom-1 w-2.5 rounded-full overflow-hidden"
+                className="pointer-events-none absolute left-0 top-1 bottom-1 w-4 rounded-full overflow-hidden"
                 style={{ backgroundColor: 'var(--color-surface-2)' }}
               >
                 {!prefersReduced && !state.answered && (
@@ -1051,7 +1051,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                       <button
                         type="button"
                         onClick={() => setBetChoice(betChoice === 'sure' ? null : 'sure')}
-                        className="text-xs px-2.5 py-1 rounded-[var(--radius-sm)] border font-medium transition-colors"
+                        className="text-xs px-2.5 py-2.5 min-h-[44px] rounded-[var(--radius-sm)] border font-medium transition-colors"
                         style={{
                           backgroundColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-surface-2)',
                           borderColor: betChoice === 'sure' ? 'var(--color-vocab)' : 'var(--color-border)',
@@ -1065,7 +1065,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                       <button
                         type="button"
                         onClick={() => setBetChoice(betChoice === 'try' ? null : 'try')}
-                        className="text-xs px-2.5 py-1 rounded-[var(--radius-sm)] border font-medium transition-colors"
+                        className="text-xs px-2.5 py-2.5 min-h-[44px] rounded-[var(--radius-sm)] border font-medium transition-colors"
                         style={{
                           backgroundColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-surface-2)',
                           borderColor: betChoice === 'try' ? 'var(--color-info)' : 'var(--color-border)',
