@@ -269,7 +269,7 @@ const BarChartView: React.FC<{
                   y={0}
                   textAnchor="end"
                   dominantBaseline="central"
-                  fontSize={11}
+                  fontSize={12}
                   style={{
                     fill: 'var(--color-text-dim)',
                     fontFamily: 'var(--font-mono)',
@@ -297,7 +297,7 @@ const BarChartView: React.FC<{
             <text
               transform={`translate(-44, ${innerH / 2}) rotate(-90)`}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -335,7 +335,7 @@ const BarChartView: React.FC<{
                           x={bx + bw / 2}
                           y={Math.max(8, by - 5)}
                           textAnchor="middle"
-                          fontSize={10}
+                          fontSize={12}
                           fontWeight={600}
                           style={{
                             fill: 'var(--color-text)',
@@ -355,7 +355,7 @@ const BarChartView: React.FC<{
                   x={x0.bandwidth() / 2}
                   y={innerH + 16}
                   textAnchor="middle"
-                  fontSize={11}
+                  fontSize={12}
                   fontWeight={500}
                   style={{ fill: 'var(--color-text)', fontFamily: 'var(--font-ui)' }}
                 >
@@ -375,7 +375,7 @@ const BarChartView: React.FC<{
               x={innerW / 2}
               y={innerH + 54}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -557,7 +557,7 @@ const LineChartView: React.FC<{
                   y={0}
                   textAnchor="end"
                   dominantBaseline="central"
-                  fontSize={11}
+                  fontSize={12}
                   style={{
                     fill: 'var(--color-text-dim)',
                     fontFamily: 'var(--font-mono)',
@@ -578,7 +578,7 @@ const LineChartView: React.FC<{
             <text
               transform={`translate(-44, ${innerH / 2}) rotate(-90)`}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -600,7 +600,7 @@ const LineChartView: React.FC<{
                     y={manyCategories ? 14 : 18}
                     textAnchor={manyCategories ? 'end' : 'middle'}
                     transform={manyCategories ? 'rotate(-30 0 14)' : undefined}
-                    fontSize={11}
+                    fontSize={12}
                     fontWeight={500}
                     style={{
                       fill: 'var(--color-text)',
@@ -621,7 +621,7 @@ const LineChartView: React.FC<{
               x={innerW / 2}
               y={innerH + (manyCategories ? 60 : 48)}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -803,7 +803,7 @@ const SinglePieSvg: React.FC<{
                       y={0.5}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize={10.5}
+                      fontSize={12}
                       fontWeight={700}
                       style={{
                         fill: 'var(--color-text)',
@@ -833,7 +833,7 @@ const SinglePieSvg: React.FC<{
                 y={lbl.ly}
                 textAnchor={lbl.side === 'right' ? 'start' : 'end'}
                 dominantBaseline="central"
-                fontSize={10.5}
+                fontSize={12}
                 fontWeight={700}
                 style={{
                   fill: 'var(--color-text)',
@@ -1103,7 +1103,7 @@ const ProcessView: React.FC<{
           {process.title}
         </h4>
         <span
-          className="text-[11px] font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+          className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -1185,7 +1185,7 @@ const ProcessView: React.FC<{
                 y={node.y + 12.5}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={10}
+                fontSize={12}
                 fontWeight={700}
                 style={{
                   fill: 'var(--color-surface)',
@@ -1201,7 +1201,7 @@ const ProcessView: React.FC<{
                 x={node.x + node.w / 2 + 4}
                 y={startY}
                 textAnchor="middle"
-                fontSize={11.5}
+                fontSize={12}
                 fontWeight={500}
                 style={{ fill: 'var(--color-text)', fontFamily: 'var(--font-ui)' }}
               >
