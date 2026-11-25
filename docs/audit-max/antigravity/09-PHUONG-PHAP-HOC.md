@@ -50,6 +50,9 @@
 | PP-16 | **Mastery learning** (Bloom) | Chỉ tiến khi nắm vững | Item "Mastered" = FSRS stability ≥ 21 ngày **và** 3 lần gần nhất đúng; band chỉ tăng khi đủ dữ liệu (≥ 40 lượt của kỹ năng đó) | Thống kê, V1 | Unit |
 | PP-17 | **Dual coding** (Paivio) | Lời + hình nhớ tốt hơn | Từ cụ thể (danh từ vật thể) có icon/ảnh khi có sẵn; **không** đặt hình trong vùng chữ bài đọc | V1 thẻ từ | Reviewer |
 | PP-18 | **Metacognition / calibration** | Người học biết mình biết gì | V1 trước khi lật hỏi "chắc chắn?" (tuỳ chọn) để chấm Hard/Good; Thống kê hiện "dự đoán vs thực tế" | V1, Thống kê | Unit |
+| PP-19 | **Đua với chính mình (self-competition)** (plan nghiên cứu §PP-19) | So tiến bộ với kỷ lục bản thân thay vì bảng xếp hạng ngoại lai | Ghost run / kỷ lục cá nhân theo dạng câu hỏi; thống kê tuần tính theo số item đạt mức vững (Mastered), trần XP với nội dung đã thuộc để tránh cày câu dễ | Hôm nay, Thống kê, Bùa (`T4-C`) | Unit / Reviewer |
+
+> **Lưu ý đối chiếu mã `PP-*`:** Bảng §1 đánh số `PP-01..18` theo nhóm phương pháp sư phạm của file này (`PP-19` lấy từ báo cáo nghiên cứu). Trong `07-PLAN-TONG.md` §2 có một số mã `PP-02..18` đánh số theo thứ tự của báo cáo nghiên cứu (vd báo cáo gọi van thẻ mới là `PP-02`, sổ lỗi→SRS là `PP-11`, chấm minh bạch là `PP-16`); khi tra cứu hãy đọc kèm **tên cơ chế** cạnh mã. Các ngưỡng cứng đã chốt với `LUAT.md` nằm ở `DECISIONS.md` mục D (`L-1..L-12`).
 
 ## 2. Luật sư phạm cứng (CHẶN)
 - **PP-C1** Không chấm FSRS cho lượt mà người học **không thể** làm đúng: thiếu audio, thiếu nội dung, lỗi tải, hết giờ do lỗi app (SR-22).

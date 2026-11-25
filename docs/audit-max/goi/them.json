@@ -20,6 +20,7 @@
       ["../../DECISIONS.md", "B"],
       ["antigravity/00-DOC-DAU-TIEN.md", "0"],
       ["antigravity/04-LUAT-CUNG.md", "*"],
+      ["antigravity/07-PLAN-TONG.md", "3"],
       ["07-QUY-TRINH-KIEM-CHEO.md", "2"],
       ["antigravity/09-PHUONG-PHAP-HOC.md", "2"],
       ["antigravity/16-GHI-CHU-BAY.md", "*"]
@@ -76,6 +77,8 @@
     },
     "T4-": {
       "sections": [
+        ["01-GAME.md", "5"],
+        ["01-GAME.md", "6.3"],
         ["antigravity/13-ANIMATION.md", "0"],
         ["antigravity/13-ANIMATION.md", "1"],
         ["antigravity/13-ANIMATION.md", "3"],
@@ -89,6 +92,7 @@
   },
   "bo_qua": {
     "P0": "mức ưu tiên (P0/P1/P2), không phải mã luật",
+    "P1": "mức ưu tiên (tránh kéo nhầm bullet P1 trong phu-luc/C; luật CI P1 nằm trong LUAT.md)",
     "P2": "mức ưu tiên",
     "P3": "mức ưu tiên",
     "L7": "cấp độ dictation (\"400 dictation L7–10\"), không phải mã lỗi",
