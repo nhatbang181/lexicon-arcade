@@ -1,4 +1,4 @@
-# 01 · TRẠNG THÁI HIỆN TẠI (cập nhật 26/11/2026 07:20 — TẠM DỪNG THEO LỆNH BANG)
+# 01 · TRẠNG THÁI HIỆN TẠI (cập nhật 26/11/2026 08:48)
 
 > Đầu mỗi phiên, điều phối **phải tự đối chiếu lại** bằng các lệnh ở §5 trước khi tin file này.
 > File `docs/audit-max/DIEU-PHOI-TRANG-THAI.md` cũ trỏ về đây. Mọi cập nhật tiến độ ghi vào **file này** (§6 nhật ký).
@@ -10,14 +10,13 @@
 | Đợt 1 (T1-A, T1-B, T1-C) | **XONG ✅ (G0 ĐẠT).** Đã merge `master`, đã push |
 | Đợt 2 (T2-A, T2-B, T2-C, FX-0/FX-2) | **XONG ✅ (M-Đ2 ĐẠT, tag `milestone-dot-2`).** Đều qua review khác model/khác hãng và merge `master` |
 | Đợt 3 (T3-A, T3-B, T3-C) | **XONG ✅ (M-Đ3 ĐẠT, tag `milestone-dot-3`).** T3-B ✅ (`validate:data` exit 0, audio 86,91 MB), T3-A ✅ (G1 + G2: 8.80 & 8.88), T3-C ✅ (8.90 & 8.70, 70/70 `audit-ui` 0/0/0) |
-| Cổng G3 (`T4-A` Chặng 1: V1 + Recap V1 + 4 màn mẫu) | **XONG ✅ (`audit-max-G3`, commit `88bc15a` trên `origin/master`).** 2 reviewer độc lập ĐẠT (`rv-g3-a` 9.03/10, chấm mù +3.46 & `rv-g3-b` 9.07/10, chấm mù +4.82; 42/42 `audit-ui` 0/0/0; 616/616 vitest; 7/7 `e2e/juice` V1) |
-| `T4-A` Chặng 2 (V2, V3, R1, R2 + hồi quy V1) | **XONG ✅ (đã merge `master` tại `cb5f372`, tổng hợp 8.70/10).** `rv4-t4-a-a` (`Carbon High` 8.78, chấm mù +4.44/+3.97) & `rv4-t4-a-b` (`Hydrogen High` 8.78, chấm mù +3.72/+3.18); 70/70 `audit-ui` 0/0/0; 22/22 E2E |
-| `T4-B` (L1 Trap Detector & L2 Dictation Ladder) | **XONG ✅ (đã merge `master` tại `6f81ee1`, tổng hợp 8.74/10).** `rv7-t4-b-a` (`Carbon High` 8.89, chấm mù +4.66 & +5.56/+4.75) & `rv6-t4-b-b` (`Hydrogen High` 8.80, chấm mù +4.14); 28/28 `audit-ui` 0/0/0; 7/7 E2E |
-| `T4-C` Chặng 1 (W1, W2, Portfolio, `_shared` + đóng nợ `HANDOFF`) | **ĐÃ XONG CODE + FIXER VÒNG 2 (`d342d15`) & ĐẠT 1/2 REVIEWER (`REVIEW-T4-C-B.md` = 8.78/10, `0 CHẶN · 0 NẶNG`).** `hardcoded-colors.mjs` = `0/198` file; `size-budget --strict-leaks` = `0` rò `v2v3_fixtures`; `42/42 audit-ui` = `0/0/0`; `633/633` vitest; `6/6` E2E `m4+juice-writing`. Đang tạm dừng theo lệnh Bang lúc chờ nốt phiếu Reviewer A Vòng 3 (`REVIEW-T4-C-A.md`)! |
-| CI & Production | Run `45586621890` (`88bc15a`): `verify` ✅, `audit-ui` ✅, `deploy` ✅. Production: https://nhatbang181.github.io/lexicon-arcade/. Sẽ push đồng bộ sau khi chốt Cổng G4 |
-| Kiểm định tài liệu & gói ngữ cảnh (Pha 1–2) | **XONG ✅ (`18-KIEM-DINH-TAI-LIEU.md`).** Đã vá gói ngữ cảnh, port reviewer (`+40/+70` + `PW_PREVIEW_PORT`), `prompt-fixer.txt`, phân quyền `e2e/juice-*.spec.ts`, rào chống lộ điểm trên `swarm` board, rào cô lập `docs/nang-cap-max/**` |
-| Việc còn lại khi chạy tiếp | **(1)** Chạy nốt `Reviewer A` (`Carbon High`, port `5303/5313/4243`) cho `D:\English-wt\T4-C` (`d342d15`) → merge `T4-C` Chặng 1 vào `master` → **(2)** `T4-C` Chặng 2 (hệ Bùa `useCharms()` cho 9 game + 3 dòng `fixme` cuối `e2e/juice.spec.ts`, `SR-92`) → **(3)** **Đợt PB** (`15-PRODUCTION-BO-SUNG.md` P0/P1 & đủ 25/25 `KIEM-THU.md` §2) → **(4)** **Cổng G4 + Push Production** |
-| Model & Quota hiện tại (26/11 07:20) | Tầng Mạnh = **`Gemini 4 Carbon`**. Bể **Gemini 4** chuẩn bị reset về **100%** lúc `07:27` sáng VN (`2026-11-26T00:27:21Z`); **Claude 4.6 = 0%** (reset `02/12/2026`); `0` worker chạy nền, `0` port mở |
+| Cổng G3 (`T4-A` Chặng 1: V1 + Recap V1 + 4 màn mẫu) | **XONG ✅ (`audit-max-G3`, commit `88bc15a` trên `origin/master`).** 2 reviewer độc lập ĐẠT (`rv-g3-a` 9.03/10 & `rv-g3-b` 9.07/10) |
+| `T4-A` Chặng 2 (V2, V3, R1, R2 + hồi quy V1) | **XONG ✅ (đã merge `master` tại `cb5f372`, tổng hợp 8.70/10).** 70/70 `audit-ui` 0/0/0; 22/22 E2E |
+| `T4-B` (L1 Trap Detector & L2 Dictation Ladder) | **XONG ✅ (đã merge `master` tại `6f81ee1`, tổng hợp 8.74/10).** 28/28 `audit-ui` 0/0/0; 7/7 E2E |
+| `T4-C` Chặng 1 (W1, W2, Portfolio, `_shared` + đóng nợ `HANDOFF`) | **XONG ✅ (đã merge `master` tại `7b326c3`, tổng hợp 8.65/10).** `rv3-t4-c-a3` (`Carbon High` 8.65, chấm mù +5.63/+4.94, +4.72, +4.88) & `rv3-t4-c-b` (`Hydrogen High` 8.78, chấm mù +5.25/+4.43, +4.15, +4.06); `0/198` màu cứng; `0` rò `v2v3_fixtures`; 42/42 `audit-ui` 0/0/0; 633/633 vitest; 6/6 E2E |
+| CI & Production | Run `45586621890` (`88bc15a`): `verify` ✅, `audit-ui` ✅, `deploy` ✅. Sẽ push đồng bộ sau khi chốt Cổng G4 |
+| Đợt 4 còn lại → Đợt PB → Cổng G4 | **ĐANG CHẠY `T4-C` CHẶNG 2 (`SR-92`):** (1) Hệ Bùa `useCharms()` cho 9 game + đóng 3 dòng `test.fixme` cuối `e2e/juice.spec.ts` → 2 reviewer độc lập → merge `master` → (2) **Đợt PB** (`15-PRODUCTION-BO-SUNG.md` P0/P1 & đủ 25/25 `KIEM-THU.md` §2) → (3) **Cổng G4 + Push Production** |
+| Model & Quota hiện tại (26/11 08:48) | Tầng Mạnh = **`Gemini 4 Carbon`**. **Gemini 4 = 100%** (reset tiếp lúc `12:27` trưa VN); **Claude 4.6 = 0%** (reset `02/12/2026`) |
 
 ## 2. Worktree, nhánh và bảng port hiện hành
 
