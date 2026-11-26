@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, HelpCircle, Minus, Plus } from 'lucide-react';
 import type { ReadingPassage, Span } from '../../core/content/schemas';
 import {
@@ -8,6 +8,94 @@ import {
 } from '../../design/components';
 
 export type PassageMobileTab = 'passage' | 'question';
+
+export type ReadingPaperMode = 'default' | 'atelier' | 'sepia' | 'exam_white';
+
+const PAPER_MODE_STORAGE_KEY = 'lexicon_reading_paper_mode_v1';
+
+interface PaperThemeSpec {
+  id: ReadingPaperMode;
+  labelVi: string;
+  shortLabelVi: string;
+  swatchStyle: React.CSSProperties;
+  surfaceStyle?: React.CSSProperties;
+}
+
+/**
+ * 4 Chế độ Giấy Đọc (02-CO-CHE §3.1) dùng CSS custom properties & oklch() (0 màu hex/rgb cứng).
+ */
+const READING_PAPER_MODES: readonly PaperThemeSpec[] = [
+  {
+    id: 'default',
+    labelVi: 'Mặc định theo giao diện',
+    shortLabelVi: 'Mặc định',
+    swatchStyle: {
+      backgroundColor: 'var(--color-surface-2)',
+      borderColor: 'var(--color-border)',
+    },
+  },
+  {
+    id: 'atelier',
+    labelVi: 'Kem ấm Atelier',
+    shortLabelVi: 'Kem ấm',
+    swatchStyle: {
+      backgroundColor: 'oklch(0.976 0.009 80)',
+      borderColor: 'oklch(0.78 0.02 80)',
+    },
+    surfaceStyle: {
+      ['--color-surface' as string]: 'oklch(0.976 0.009 80)',
+      ['--color-surface-2' as string]: 'oklch(0.948 0.012 80)',
+      ['--color-text' as string]: 'oklch(0.255 0.015 245)',
+      ['--color-text-dim' as string]: 'oklch(0.45 0.015 245)',
+      ['--color-border' as string]: 'oklch(0.84 0.018 80)',
+    },
+  },
+  {
+    id: 'sepia',
+    labelVi: 'Sepia dịu mắt',
+    shortLabelVi: 'Sepia',
+    swatchStyle: {
+      backgroundColor: 'oklch(0.942 0.028 84)',
+      borderColor: 'oklch(0.76 0.038 80)',
+    },
+    surfaceStyle: {
+      ['--color-surface' as string]: 'oklch(0.942 0.028 84)',
+      ['--color-surface-2' as string]: 'oklch(0.905 0.032 82)',
+      ['--color-text' as string]: 'oklch(0.27 0.025 65)',
+      ['--color-text-dim' as string]: 'oklch(0.45 0.025 65)',
+      ['--color-border' as string]: 'oklch(0.81 0.035 80)',
+    },
+  },
+  {
+    id: 'exam_white',
+    labelVi: 'Trắng chuẩn thi máy',
+    shortLabelVi: 'Thi máy',
+    swatchStyle: {
+      backgroundColor: 'oklch(1 0 0)',
+      borderColor: 'oklch(0.76 0 0)',
+    },
+    surfaceStyle: {
+      ['--color-surface' as string]: 'oklch(1 0 0)',
+      ['--color-surface-2' as string]: 'oklch(0.96 0 0)',
+      ['--color-text' as string]: 'oklch(0.178 0 0)',
+      ['--color-text-dim' as string]: 'oklch(0.42 0 0)',
+      ['--color-border' as string]: 'oklch(0.82 0 0)',
+    },
+  },
+];
+
+function readInitialPaperMode(): ReadingPaperMode {
+  if (typeof window === 'undefined') return 'default';
+  try {
+    const raw = window.localStorage.getItem(PAPER_MODE_STORAGE_KEY);
+    if (raw === 'default' || raw === 'atelier' || raw === 'sepia' || raw === 'exam_white') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  return 'default';
+}
 
 export interface PassageViewProps {
   passage: Pick<
@@ -32,6 +120,11 @@ export interface PassageViewProps {
   defaultShowGlossary?: boolean;
   /** Highlight a specific paragraph label as a hint (Level 1-4) */
   hintedParagraph?: string | null;
+  /** Optional paragraph label to scroll into view (e.g. jump from ExplanationV2Card) */
+  jumpToParagraph?: { label: string; nonce: number } | null;
+  /** Optional controlled paper mode */
+  paperMode?: ReadingPaperMode;
+  onPaperModeChange?: (mode: ReadingPaperMode) => void;
   /** Controlled or uncontrolled "click a sentence to select it" helper */
   clickSelectsSentence?: boolean;
   onToggleClickSelectsSentence?: (next: boolean) => void;
@@ -65,6 +158,9 @@ export const PassageView: React.FC<PassageViewProps> = ({
   allowGlossary = false,
   defaultShowGlossary = false,
   hintedParagraph = null,
+  jumpToParagraph = null,
+  paperMode: controlledPaperMode,
+  onPaperModeChange,
   clickSelectsSentence,
   onToggleClickSelectsSentence,
   activeMobileTab,
@@ -77,11 +173,40 @@ export const PassageView: React.FC<PassageViewProps> = ({
 }) => {
   const [internalTab, setInternalTab] = useState<PassageMobileTab>('passage');
   const [internalSentenceClick, setInternalSentenceClick] = useState(false);
+  const [internalPaperMode, setInternalPaperMode] = useState<ReadingPaperMode>(readInitialPaperMode);
+  const paraRefs = useRef<Record<string, HTMLDivElement | null>>({});
   // Mặc định đóng gọn Glossary trên mobile < 768px để tiêu đề & đoạn A hiện ngay khung đầu (SR-42)
   const [showGlossary, setShowGlossary] = useState(
     () => defaultShowGlossary && (typeof window === 'undefined' ? true : window.innerWidth >= 768),
   );
   const [fontSizePx, setFontSizePx] = useState(18);
+
+  const isExamPaperLocked = highlighterMode === 'exam';
+  const activePaperMode: ReadingPaperMode = isExamPaperLocked
+    ? 'exam_white'
+    : (controlledPaperMode ?? internalPaperMode);
+
+  const handleSelectPaperMode = (nextMode: ReadingPaperMode) => {
+    if (isExamPaperLocked) return;
+    if (onPaperModeChange) onPaperModeChange(nextMode);
+    else setInternalPaperMode(nextMode);
+    try {
+      window.localStorage.setItem(PAPER_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const activePaperSpec =
+    READING_PAPER_MODES.find((m) => m.id === activePaperMode) ?? READING_PAPER_MODES[0];
+
+  useEffect(() => {
+    if (!jumpToParagraph) return;
+    const el = paraRefs.current[jumpToParagraph.label];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [jumpToParagraph]);
 
   const currentTab = activeMobileTab ?? internalTab;
   const setTab = (tab: PassageMobileTab) => {
@@ -212,6 +337,49 @@ export const PassageView: React.FC<PassageViewProps> = ({
             </button>
           )}
 
+          {/* 4 Chế độ Giấy Đọc (khóa cứng về trắng chuẩn thi máy khi highlighterMode === 'exam') */}
+          {!isExamPaperLocked && (
+            <div
+              className="inline-flex items-center gap-1 p-0.5 rounded-[var(--radius-sm)] border"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+              }}
+              role="group"
+              aria-label="Chế độ giấy đọc"
+              data-testid="passage-paper-mode-group"
+            >
+              {READING_PAPER_MODES.map((pm) => {
+                const active = activePaperMode === pm.id;
+                return (
+                  <button
+                    key={pm.id}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`Giấy đọc: ${pm.labelVi}`}
+                    title={pm.labelVi}
+                    data-testid={`paper-mode-${pm.id}`}
+                    onClick={() => handleSelectPaperMode(pm.id)}
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:min-w-0 px-2 py-1 rounded-[var(--radius-sm)] text-xs font-medium cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? 'color-mix(in srgb, var(--color-reading) 16%, var(--color-surface))'
+                        : 'transparent',
+                      color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 rounded-full border shrink-0"
+                      style={pm.swatchStyle}
+                    />
+                    <span className="hidden md:inline whitespace-nowrap">{pm.shortLabelVi}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Font size adjuster 16..22px — never shifts char offsets (ẩn trên mobile < 640px để tiêu đề hiện cao, luôn có trên sm+) */}
           <div
             className="hidden sm:inline-flex items-center rounded-[var(--radius-sm)] border overflow-hidden"
@@ -280,7 +448,13 @@ export const PassageView: React.FC<PassageViewProps> = ({
       <div
         tabIndex={0}
         aria-label="Nội dung bài đọc"
-        className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto min-[900px]:max-h-[calc(100vh-190px)] focus:outline-none focus-visible:ring-2"
+        data-paper-mode={activePaperMode}
+        className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto min-[900px]:max-h-[calc(100vh-190px)] focus:outline-none focus-visible:ring-2 transition-colors"
+        style={{
+          ...activePaperSpec.surfaceStyle,
+          backgroundColor: 'var(--color-surface)',
+          color: 'var(--color-text)',
+        }}
       >
         <header className="space-y-1.5 pb-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <h2
@@ -300,7 +474,13 @@ export const PassageView: React.FC<PassageViewProps> = ({
           {passage.paragraphs.map((para) => {
             const isHinted = hintedParagraph === para.label;
             return (
-              <div key={para.label} className="flex items-start gap-3 sm:gap-4">
+              <div
+                key={para.label}
+                ref={(el) => {
+                  paraRefs.current[para.label] = el;
+                }}
+                className="flex items-start gap-3 sm:gap-4"
+              >
                 <div className="sticky top-2 shrink-0 pt-1">
                   <span
                     className="inline-flex items-center justify-center w-7 h-7 rounded-[var(--radius-sm)] border text-xs font-bold"

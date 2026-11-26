@@ -2,6 +2,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowRightLeft,
   Check,
   CheckCircle2,
   ListChecks,
@@ -41,6 +42,18 @@ import {
   wrongShakeVariants,
 } from '../../design/motion';
 import { ExamFrame } from '../_shared/ExamFrame';
+import {
+  ExplanationV2Card,
+  buildFallbackExplanationV2,
+} from '../_shared/ExplanationV2Card';
+import { PostMortem, type PostMortemItem } from '../_shared/PostMortem';
+import { SafeRedo, type SafeRedoItem } from '../_shared/SafeRedo';
+import {
+  SyntacticCardList,
+  buildFallbackSyntacticCards,
+  type SyntacticSentenceCard,
+} from '../_shared/SyntacticCardList';
+import { ReverseReadingFlow, buildReverseReadingItems } from '../_shared/reverse';
 import { emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import { createProgressSaver } from './progressSaver';
@@ -139,6 +152,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   const [clickSelectsSentence, setClickSelectsSentence] = useState(true);
   const [mobileBankOpen, setMobileBankOpen] = useState(false);
   const [passageSheetOpen, setPassageSheetOpen] = useState(false);
+  const [reverseMode, setReverseMode] = useState(false);
+  const [safeRedoOpen, setSafeRedoOpen] = useState(false);
 
   // Elapsed seconds on current paragraph
   const [paraElapsedSec, setParaElapsedSec] = useState(0);
@@ -583,6 +598,33 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     );
   }
 
+  // Reverse Reading Mode for R2
+  if (reverseMode) {
+    const revRaw = session.tasks
+      .filter((t) => !t.isExample)
+      .map((t) => ({
+        qid: t.qid,
+        number: t.number,
+        prompt: `Chọn tiêu đề ý chính cho Đoạn ${t.paragraphLabel}`,
+        correctAnswer: `${t.correctHeadingKey}. ${headingByKey[t.correctHeadingKey] ?? ''}`,
+        evidence: t.mainIdeaSpan ? [t.mainIdeaSpan] : [],
+        distractorReasonVi: t.distractors[0]?.whyVi ?? t.explanationVi,
+      }));
+    return (
+      <ReverseReadingFlow
+        passage={passage}
+        items={buildReverseReadingItems(passage, revRaw)}
+        sourceTag="r2_reverse_reading"
+        onExitReverse={() => setReverseMode(false)}
+      />
+    );
+  }
+
+  const passageSyntacticCards: SyntacticSentenceCard[] =
+    ((passage as unknown as { syntacticCards?: SyntacticSentenceCard[] }).syntacticCards?.length
+      ? (passage as unknown as { syntacticCards: SyntacticSentenceCard[] }).syntacticCards
+      : buildFallbackSyntacticCards(passage));
+
   // -------------------------------------------------------------------------
   // RECAP VIEW: Metrics + "Trang báo hoàn chỉnh" (Complete Newspaper Page)
   // -------------------------------------------------------------------------
@@ -611,6 +653,31 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
     const r2CharmEval = evaluateR2Charms(session);
     const totalR2Xp = (isExam || session.isRetry ? 0 : session.totalXp) + r2CharmEval.bonusXp;
+
+    const r2SafeRedoItems: SafeRedoItem[] = results
+      .filter((r) => !r.headingCorrect)
+      .map((r) => ({
+        id: r.qid,
+        prompt: `Chọn tiêu đề đúng cho Đoạn ${r.paragraphLabel}`,
+        inputKind: 'choice',
+        choices: session.headings.map((h) => ({ key: h.key, label: h.text })),
+        expectedDisplay: `${r.correctHeadingKey} · ${headingByKey[r.correctHeadingKey] ?? ''}`,
+        explanationVi: r.feedbackVi,
+        checkAnswer: (raw) => ({
+          correct: raw.trim().toLowerCase() === r.correctHeadingKey.trim().toLowerCase(),
+          feedbackVi: r.feedbackVi,
+        }),
+      }));
+
+    const r2PostMortemItems: PostMortemItem[] = results
+      .filter((r) => !r.headingCorrect || !r.mainIdeaCorrect)
+      .map((r) => ({
+        id: r.qid,
+        label: `Đoạn ${r.paragraphLabel}`,
+        status: r.headingCorrect ? 'lucky' : 'wrong',
+        userAnswer: r.chosenHeadingKey,
+        correctAnswer: r.correctHeadingKey,
+      }));
 
     return (
       <div className="max-w-4xl mx-auto space-y-6 pb-12" data-testid="r2-recap">
@@ -651,6 +718,50 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             })
           }
           className="max-w-none"
+        />
+
+        {/* Lớp Sư Phạm: Làm lại an toàn 0 XP · Đọc ngược đề vừa làm */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {r2SafeRedoItems.length > 0 && !safeRedoOpen && (
+            <Button
+              variant="secondary"
+              leftIcon={<RotateCcw className="w-4 h-4" />}
+              onClick={() => setSafeRedoOpen(true)}
+              data-testid="r2-open-safe-redo"
+            >
+              Làm lại {r2SafeRedoItems.length} đoạn sai (An toàn · 0 XP)
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            leftIcon={<ArrowRightLeft className="w-4 h-4" />}
+            onClick={() => setReverseMode(true)}
+            data-testid="r2-open-reverse-recap"
+          >
+            Học ngược đề vừa làm
+          </Button>
+        </div>
+
+        {safeRedoOpen && (
+          <SafeRedo
+            items={r2SafeRedoItems}
+            onClose={() => setSafeRedoOpen(false)}
+            title="Làm lại đoạn sai R2 (An toàn · 0 XP)"
+          />
+        )}
+
+        {r2PostMortemItems.length > 0 && (
+          <PostMortem
+            gameId="r2"
+            passageId={passage.id}
+            items={r2PostMortemItems}
+          />
+        )}
+
+        <SyntacticCardList
+          cards={passageSyntacticCards}
+          passageId={passage.id}
+          defaultExpanded={false}
         />
 
         {/* Trang báo hoàn chỉnh */}
@@ -1124,6 +1235,25 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                   Chấm cả bài
                 </button>
               </div>
+            )}
+
+            {/* Công tắc Đọc ngược */}
+            {!isExam && (
+              <button
+                type="button"
+                onClick={() => setReverseMode(true)}
+                data-testid="r2-reverse-toggle"
+                className="min-h-[44px] inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--color-vocab) 12%, var(--color-surface-2))',
+                  borderColor: 'color-mix(in srgb, var(--color-vocab) 40%, var(--color-border))',
+                  color: 'var(--color-vocab)',
+                }}
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Đọc ngược</span>
+                <span className="sm:hidden">Ngược</span>
+              </button>
             )}
 
             {/* Passage picker button + Sheet (thay <select> gốc để đạt D10 & U7) */}
@@ -1707,6 +1837,20 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                   <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text)' }}>
                     {activeResult.feedbackVi}
                   </p>
+
+                  {currentTask && (
+                    <ExplanationV2Card
+                      explanation={buildFallbackExplanationV2({
+                        explanationVi: activeResult.feedbackVi,
+                        evidence: currentTask.mainIdeaSpan ? [currentTask.mainIdeaSpan] : [],
+                        distractors: currentTask.distractors,
+                        preScanHintVi: `Đọc câu chủ đề và ý xuyên suốt Đoạn ${currentTask.paragraphLabel} thay vì bám từ khóa lẻ.`,
+                      })}
+                      questionId={activeResult.qid}
+                      sourceTag="r2_headline_editor"
+                      compact={true}
+                    />
+                  )}
 
                   {!activeResult.headingCorrect && !session.reserved && (
                     <div
