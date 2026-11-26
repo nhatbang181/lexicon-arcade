@@ -125,8 +125,8 @@ export const CHARM_CATALOG: readonly CharmDefinition[] = [
     applicableGames: ['w1'],
     scopeLabelVi: 'W1',
     unlockLevel: 3,
-    unlockBadgeIds: ['essay_reviser', 'first-essay'],
-    unlockHintVi: 'Mở ở Cấp 3 hoặc huy hiệu Bài luận đầu tiên',
+    unlockBadgeIds: ['essay_reviser'],
+    unlockHintVi: 'Mở ở Cấp 3 hoặc huy hiệu Sửa bài lên band',
     effectShortVi: '+20 XP khi W1 đạt đủ 3/3 ngôi sao mục tiêu nhỏ',
     descriptionVi:
       'W1 hoàn thành bài viết đạt trọn 3/3 ngôi sao mục tiêu nhỏ (không sáo rỗng, đủ cụm học thuật, đủ từ đúng giờ) → +20 XP.',

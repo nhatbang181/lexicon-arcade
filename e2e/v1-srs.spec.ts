@@ -276,7 +276,7 @@ test.describe('V1 · kho thẻ SRS và lưu giữa phiên', () => {
     const errors = trackConsole(page);
     await page.goto('/#/play/v1');
     await expect(page.getByText('Chưa có thẻ nào để ôn')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('link', { name: 'Làm placement' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Làm bài định vị' })).toHaveAttribute(
       'href',
       '#/placement',
     );

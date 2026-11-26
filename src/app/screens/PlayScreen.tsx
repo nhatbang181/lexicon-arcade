@@ -21,6 +21,7 @@ export interface PlayScreenProps {
 }
 
 const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+const lastKnownLevelCache = new Map<string, number>();
 
 /** Chỉ Esc "rảnh" mới mở hộp thoát: bỏ qua ô nhập, IME, và hộp thoại đang mở (F1). */
 function isEscapeForExit(e: KeyboardEvent): boolean {
@@ -46,8 +47,11 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
   const returnPath = fromToday ? '/' : '/hub';
   const mode = game ? parsePlayMode(params.get('mode'), game.modes) : 'training';
 
-  const [level, setLevel] = useState<number | null>(null);
+  const [level, setLevel] = useState<number>(() =>
+    game ? (lastKnownLevelCache.get(game.id) ?? 1) : 1,
+  );
   const [calibrated, setCalibrated] = useState(false);
+  const [gameExamOverride, setGameExamOverride] = useState<boolean | null>(null);
   const [nextTask, setNextTask] = useState<NextTaskInfo | null>(null);
   const [exitOpen, setExitOpen] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -60,22 +64,35 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
     return React.lazy(game.load);
   }, [game]);
 
-  // Độ khó thích ứng (F6/G2): đọc level theo kỹ năng, cập nhật theo các phiên đã xong.
+  // Đặt lại trạng thái ghi đè Exam khi đổi game hoặc query mode trên URL
+  useEffect(() => {
+    setGameExamOverride(null);
+  }, [gameId, mode]);
+
+  // Độ khó thích ứng (F6/G2): giữ level đồng bộ sẵn ngay lần mở đầu (không chặn bởi Skeleton),
+  // rồi cập nhật mượt ngay khi applySessionLevel trả về từ IndexedDB.
   useEffect(() => {
     if (!game) return;
     void ensureMilestoneBaseline();
     let active = true;
-    setLevel(null);
+    setLevel(lastKnownLevelCache.get(game.id) ?? 1);
     setCalibrated(false);
     void applySessionLevel(game.id as GameId)
       .then((res) => {
         if (!active) return;
+        const clamped = clampLevel(res.level);
+        lastKnownLevelCache.set(game.id, clamped);
         setCalibrated(res.calibrated);
-        setLevel(clampLevel(res.level));
+        setLevel(clamped);
       })
       .catch(() =>
         readSkillLevel(game.id as GameId)
-          .then((lv) => active && setLevel(lv))
+          .then((lv) => {
+            if (!active) return;
+            const clamped = clampLevel(lv);
+            lastKnownLevelCache.set(game.id, clamped);
+            setLevel(clamped);
+          })
           .catch(() => active && setLevel(1)),
       );
     return () => {
@@ -149,12 +166,16 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
     );
   }
 
-  // Prop mở rộng cho game/Recap (F5); game chưa nhận thì bỏ qua.
+  const effectiveExam = gameExamOverride ?? mode === 'exam';
+  const effectiveMode = effectiveExam ? 'exam' : mode;
+
+  // Prop mở rộng cho game/Recap (F5/B7); game chưa nhận thì bỏ qua.
   const extraProps = {
     from: fromToday ? 'today' : undefined,
     nextTask,
     onNextTask: goNextTask,
     calibrated,
+    onExamModeChange: setGameExamOverride,
   };
   const GameComponent = LazyGame as React.ComponentType<
     { mode: string; level: number; onExit: (result?: unknown) => void } & typeof extraProps
@@ -202,7 +223,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          <CharmHudStrip gameId={game.id as GameId} examMode={mode === 'exam'} />
+          <CharmHudStrip gameId={game.id as GameId} examMode={effectiveExam} />
 
           <span
             className="text-xs font-semibold tabular-nums px-2 sm:px-2.5 py-1 rounded border whitespace-nowrap"
@@ -214,7 +235,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
             }}
             data-testid="play-level-chip"
           >
-            {playChipLabel({ mode, level, calibrated })}
+            {playChipLabel({ mode: effectiveMode, level, calibrated })}
           </span>
 
           <button
@@ -242,22 +263,16 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
             </div>
           }
         >
-          {level === null ? (
-            <div className="max-w-xl mx-auto p-8 space-y-4">
-              <Skeleton className="h-10 w-1/2" />
-              <Skeleton lines={4} />
-            </div>
-          ) : (
-            <GameComponent
-              mode={mode}
-              level={level}
-              onExit={leaveGame}
-              from={extraProps.from}
-              nextTask={nextTask}
-              onNextTask={goNextTask}
-              calibrated={calibrated}
-            />
-          )}
+          <GameComponent
+            mode={mode}
+            level={level}
+            onExit={leaveGame}
+            from={extraProps.from}
+            nextTask={nextTask}
+            onNextTask={goNextTask}
+            calibrated={calibrated}
+            onExamModeChange={setGameExamOverride}
+          />
         </Suspense>
       </main>
 

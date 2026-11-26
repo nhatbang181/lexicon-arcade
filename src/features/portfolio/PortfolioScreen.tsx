@@ -630,7 +630,7 @@ export const PortfolioScreen: React.FC = () => {
                       —
                     </div>
                     <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
-                      Chấm 1 bài để xem
+                      Chưa có bài chấm
                     </div>
                   </>
                 )}

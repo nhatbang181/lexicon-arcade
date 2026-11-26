@@ -1154,7 +1154,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
                 Chưa có thẻ nào để ôn
               </h1>
               <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                Bắt đầu ngay với 15 từ học thuật thường gặp, hoặc làm bài placement 10 phút để chọn đúng band của bạn.
+                Bắt đầu ngay với 15 từ học thuật thường gặp, hoặc làm bài định vị 10 phút để chọn đúng band của bạn.
               </p>
             </div>
           </div>
@@ -1221,7 +1221,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
             >
               Bắt đầu với 15 từ khởi động
             </Button>
-            <GameLink href="#/placement">Làm placement</GameLink>
+            <GameLink href="#/placement">Làm bài định vị</GameLink>
           </div>
         </Card>
       </div>

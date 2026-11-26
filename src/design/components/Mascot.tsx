@@ -26,7 +26,6 @@ export interface MascotProps {
 }
 
 const TAP_COOLDOWN_MS = 2_000;
-const TYPEWRITER_STEP_MS = 18;
 const TAP_EXPRESSIONS: readonly MascotState[] = ['vui', 'co-vu', 'chao'];
 
 function getBaseUrl(): string {
@@ -54,30 +53,11 @@ export const Mascot: React.FC<MascotProps> = ({
 
   const activeState = tapState ?? state;
   const fullText = tapTip ?? say ?? getMascotLine(activeState, context);
-  const shouldAnimateText = fx.allowE1Slide && fullText.length > 0;
-  const [shownCount, setShownCount] = useState<number>(shouldAnimateText ? 0 : fullText.length);
 
   useEffect(() => {
     setTapState(null);
     setTapTip(null);
   }, [state, say]);
-
-  useEffect(() => {
-    if (!shouldAnimateText) {
-      setShownCount(fullText.length);
-      return;
-    }
-    setShownCount(0);
-    let idx = 0;
-    const timer = setInterval(() => {
-      idx += 1;
-      setShownCount(idx);
-      if (idx >= fullText.length) {
-        clearInterval(timer);
-      }
-    }, TYPEWRITER_STEP_MS);
-    return () => clearInterval(timer);
-  }, [fullText, shouldAnimateText]);
 
   useEffect(() => {
     return () => {
@@ -93,7 +73,6 @@ export const Mascot: React.FC<MascotProps> = ({
   const clampedSize = Math.max(48, Math.min(220, Math.round(size)));
   const imgSrc = `${getBaseUrl()}assets/mascot/lexi-${activeState}.webp`;
   const altText = `${mascotName} ${MASCOT_STATE_ALT_VI[activeState]}`;
-  const visibleText = fullText.slice(0, shownCount);
 
   const handleMascotTap = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!interactive) return;
@@ -186,11 +165,14 @@ export const Mascot: React.FC<MascotProps> = ({
       )}
 
       {showBubble && fullText && (
-        <div
+        <motion.div
+          key={fullText}
           role="status"
           aria-live="polite"
-          onClick={() => setShownCount(fullText.length)}
-          className="rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug max-w-[280px] cursor-pointer"
+          initial={fx.allowE1Slide ? { opacity: 0.72 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.12 }}
+          className="rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug max-w-[280px]"
           style={{
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
@@ -199,8 +181,8 @@ export const Mascot: React.FC<MascotProps> = ({
           }}
         >
           <span className="sr-only">{mascotName} nói: </span>
-          {visibleText}
-        </div>
+          {fullText}
+        </motion.div>
       )}
     </div>
   );

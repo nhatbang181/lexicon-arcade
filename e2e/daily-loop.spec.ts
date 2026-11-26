@@ -15,7 +15,8 @@ function trackConsoleErrors(page: Page): string[] {
 }
 
 async function gotoApp(page: Page, hash: string): Promise<void> {
-  await page.goto(`/${hash}`, { waitUntil: 'networkidle' });
+  await page.goto(`/${hash}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
 }
 
 test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & Sao lưu Gộp', () => {
@@ -40,7 +41,8 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
       { mDb: MODULE_DB, mProfile: MODULE_PROFILE, mFsrs: MODULE_FSRS },
     );
 
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
 
     await expect(page.getByTestId('today-next-action')).toBeVisible();
     await expect(page.getByTestId('today-keep-streak')).toBeVisible();
@@ -114,7 +116,8 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
     await expect(page.getByTestId('settings-backup-before-pwa')).toBeVisible();
 
     // Reload kiểm tra công tắc được lưu trong IndexedDB
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
     await expect(page.getByTestId('pref-reduced-motion')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('pref-particles-off')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('pref-haptics-off')).toHaveAttribute('aria-checked', 'true');

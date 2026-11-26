@@ -551,7 +551,7 @@ export const TodayDashboard: React.FC = () => {
 
       {/* Hero Hôm nay (M1 ≥ 15% diện tích + M3 Lexi + icon màu Fluent 3D) */}
       <div
-        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3.5 sm:p-5 min-h-[155px] md:min-h-[205px] flex flex-col justify-between gap-3"
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3 sm:p-5 min-h-[144px] sm:min-h-[155px] md:min-h-[205px] flex flex-col justify-between gap-2.5 sm:gap-3"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
@@ -729,7 +729,7 @@ export const TodayDashboard: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
-              variant="secondary"
+              variant={firstUnfinishedTask ? 'secondary' : 'primary'}
               skill="info"
               rightIcon={<ArrowRight className="w-4 h-4" />}
               onClick={() => navigate('/onboarding')}
@@ -772,8 +772,18 @@ export const TodayDashboard: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="md"
-                  variant={busyMode ? 'primary' : 'ghost'}
+                  variant="secondary"
                   skill="info"
+                  aria-pressed={busyMode}
+                  style={
+                    busyMode
+                      ? {
+                          borderColor: 'var(--color-info)',
+                          backgroundColor:
+                            'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))',
+                        }
+                      : undefined
+                  }
                   onClick={() => void handleToggleBusyMode()}
                   data-testid="today-busy-toggle"
                 >
@@ -1068,7 +1078,7 @@ export const TodayDashboard: React.FC = () => {
               description="Bạn chưa làm bài định vị đầu vào hoặc chưa bắt đầu phiên học đầu tiên. Hãy định vị nhanh để hệ thống tự xếp 3–4 nhiệm vụ mỗi ngày, hoặc khám phá ngay 12 chế độ luyện tập."
               action={
                 <Button
-                  variant="primary"
+                  variant={data && !data.onboardingDone && !data.onboardingSkipped ? 'secondary' : 'primary'}
                   skill="info"
                   leftIcon={<LayoutGrid className="w-4 h-4" />}
                   rightIcon={<ArrowRight className="w-4 h-4" />}

@@ -30,6 +30,8 @@ export interface GameProps {
     path: string;
   } | null;
   onNextTask?: () => void;
+  /** Đồng bộ chế độ Thi thử nội bộ (R1/W1/L1) lên thanh đầu PlayScreen (B7). */
+  onExamModeChange?: (isExam: boolean) => void;
 }
 
 export type GameStatus = 'ready' | 'coming_soon';

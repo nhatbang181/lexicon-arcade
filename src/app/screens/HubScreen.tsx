@@ -74,6 +74,15 @@ export const HubScreen: React.FC = () => {
     };
   }, [selectedSkill]);
 
+  const recommendedGame = useMemo(() => {
+    const pool = readyGames.length > 0 ? readyGames : GAME_REGISTRY.filter((g) => g.status === 'ready');
+    if (pool.length === 0) return GAME_REGISTRY[0];
+    if (!hubStats) return pool[0];
+    return [...pool].sort(
+      (a, b) => (hubStats.sessionsByGame[a.id] ?? 0) - (hubStats.sessionsByGame[b.id] ?? 0),
+    )[0];
+  }, [readyGames, hubStats]);
+
   const launchGame = (game: GameDefinition, mode: 'training' | 'exam' | 'sprint') => {
     setActiveGame(null);
     const query = mode !== 'training' ? `?mode=${encodeURIComponent(mode)}` : '';
@@ -258,6 +267,16 @@ export const HubScreen: React.FC = () => {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                variant="primary"
+                skill={recommendedGame.skill}
+                size="md"
+                rightIcon={<Play className="w-4 h-4" />}
+                onClick={() => launchGame(recommendedGame, recommendedGame.modes[0] ?? 'training')}
+                data-testid="hub-quick-start-btn"
+              >
+                Vào nhanh · {recommendedGame.code} {recommendedGame.title}
+              </Button>
               <Button
                 variant="secondary"
                 size="md"
