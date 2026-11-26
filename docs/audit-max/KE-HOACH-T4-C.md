@@ -22,3 +22,20 @@
 - **Kết quả chấm + Δ band W1:** ở bản DEV, viết ≥ 50 từ → `Nộp bài & Chấm` → bấm `Dán kết quả mẫu (DEV)` (bản 1 so nền 6.0; bấm `Sửa bài (v2)` rồi dán mẫu hoặc JSON tăng band để xem so sánh v1 vs v2).
 - **W2 combo & retry:** vào `Phẫu thuật câu sáo` / `Nâng cấp Band 8`, chọn đúng 3 câu liên tiếp để kích hoạt mốc `x3`, chọn sai 1 câu để kiểm tra lắc thẻ 0 hạt & nút `Ôn lại câu sai` ở Recap.
 - **Portfolio có dữ liệu:** chấm xong 1 bài W1 (hoặc seed `db.essays` + `db.userItems` trong E2E) rồi mở `#/portfolio`.
+
+---
+
+# KẾ HOẠCH · T4-C Chặng 2 (`C-API & C-Bùa`, mở khoá 3 `fixme` Juice & dọn 7 góp ý Review)
+
+- **Màn/route bị chạm (14 route):** `today`, `hub`, `stats`, `settings`, `portfolio`, `play/v1`, `play/v2`, `play/v3`, `play/r1`, `play/r2`, `play/l1`, `play/l2`, `play/w1`, `play/w2`.
+- **Phạm vi file (`DECISIONS.md` Chặng 2):** `src/games/_shared/charms/**`, `src/games/_shared/index.ts`, 9 game (`V1–W2`), `src/app/screens/{HubScreen,PlayScreen}.tsx`, `src/features/{today,stats,settings,portfolio}/**`, `src/core/gamification/**`, `src/design/components/{RecapScreen,Pill,Toast}.tsx`, `e2e/juice.spec.ts`, `e2e/juice-writing.spec.ts`. Không đổi schema Dexie (`db.ts`), không tải asset mới (dùng 100% Fluent 3D đã có trong `CREDITS.md`).
+- **3 mục tiêu:**
+  1. **Hệ Bùa (`src/games/_shared/charms/**` + `useCharms()`):** 6 Bùa sư phạm (`tho-ren`, `khong-cau-cuu`, `tai-thinh`, `tham-phan`, `bac-thay-chinh-ta`, `cay-but-vang`), mở sẵn 2 Bùa Lv 1, lưu `kv['charms']` (Zod `safeParse`, trần 3 Bùa) + `kv['flags']` (`PB-16`), tắt 100% ở Exam/Retry/câu sai/`charmsEnabled=false`. Sheet `"Bộ Bùa Học Tập · N/3"` trên `HubScreen` (`variant="secondary"`, `data-testid="open-charms-sheet-btn"`), công tắc `role="switch"` ở `SettingsScreen` (giữ đúng 1 nút `primary`), dải 3 icon Bùa siêu gọn nằm trong `<header>` 56 px của `PlayScreen` (không tăng `cardTop` `375×667`), gắn `useCharms()` vào đủ 9 game & `RecapScreen`.
+  2. **Đóng sạch 3 `test.fixme` cuối (`e2e/juice.spec.ts:581-587`):** `lên cấp`, `nhận huy hiệu`, `xong việc trong ngày` đều đủ `≥ 3` kênh (motion + SFX + particles/celebrate/numberPop + haptic, cleanup khi unmount) + 3 test E2E Hệ Bùa (`0` fixme/skip).
+  3. **Dọn 7 góp ý Review:** `Pill` dark contrast `info`/`wrong`, `Toast` nút đóng `44×44` + `InlineStatusBanner` W2/Portfolio, `W2` `<XCircle>` Thesis + icon `✓/✕` Cliché/Upgrade, `RecapScreen` `baseSummaryLabel` cho W1, `V2` `TOPIC_LABELS_VI` Sheet Đổi lò, `R2` nhãn `"Đoạn kết (không đặt tít)"` & bỏ nút `"Đọc đoạn F"` lên đầu mobile, `R1` `nextTask`/`onNextTask`/`examMode` ở `passage_training`.
+- **Nút & chức năng giữ nguyên 100% (`SR-80`, `SR-90`):**
+  - **Hub (`HubScreen`):** 7 tab lọc kỹ năng, 9 thẻ sẵn sàng + 3 thẻ sắp có mở `<Sheet>` chọn chế độ Luyện/Thi/Sprint; thêm nút phụ mở `<Sheet>` Bộ Bùa (`0` nút `primary` ngoài Sheet).
+  - **PlayScreen:** nút thoát `✕` (`Esc` + Modal xác nhận Lưu/Thoát), mã/tên game, chip Band/Chế độ, nút tắt/bật âm thanh; thêm chip Bùa gọn trong cùng hàng header (ẩn ở Exam/tắt `PB-16`).
+  - **Today / Stats / Settings:** giữ nguyên 100% nút Bắt đầu (`Enter`), Ngày bận, Giữ chuỗi, Đổi bài, xuất `.ics`, 4 mạch, BandMeter, 12 huy hiệu, đổi tên, chọn theme, 4 công tắc motion/mascot, Band mục tiêu, thời lượng ngày, giờ nhắc, SFX, PWA iPhone, sao lưu/khôi phục Gộp-Thay thế, xoá 2 bước, Legacy; thêm công tắc `Bật hệ Bùa thưởng XP` và giữ đúng 1 nút `primary` trên `SettingsScreen`.
+  - **9 game (`V1–W2`) & Portfolio:** giữ nguyên 100% cơ chế, phím tắt, FSRS, Exam `B7`, Retry `G4`; bổ sung thưởng Bùa đồng bộ `RecapScreen` ↔ IndexedDB.
+- **Mở nhanh trạng thái kiểm chứng Chặng 2:** mở `#/hub` bấm `open-charms-sheet-btn`; seed `profile.xp=90` (Lv 1) hoàn thành 1 phiên nhận `≥ 15 XP` để kích hoạt `lên cấp` (1→2 + mở Bùa mới) và `nhận huy hiệu` (`first_step`); seed `attempt` hôm nay đạt `dailyGoalMin` để mở `xong việc trong ngày` trên `#/`.
