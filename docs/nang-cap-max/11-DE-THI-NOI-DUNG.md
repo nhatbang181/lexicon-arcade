@@ -37,7 +37,7 @@
 ### 1.3 Writing Academic (60 phút)
 - **Task 1** (≥ 150 từ, ~20'), 7 dạng: line, bar, pie, table, mixed, process, map.
   - Tiêu chí TA band 7–8: overview rõ, dữ liệu **gom nhóm**, xu hướng và khác biệt chính, số liệu minh hoạ chọn lọc.
-- **Task 2** (≥ 250 từ, ~40', trọng số gấp đôi), 5 dạng: opinion (agree/disagree), discussion (+ opinion), problem–solution, advantages–disadvantages, two-part question.
+- **Task 2** (≥ 250 từ, ~40', trọng số gấp đôi), 5 dạng: opinion (agree/disagree), discussion (+ opinion), problem–solution, advantages–disadvantages, two-part question. Dữ liệu cũ (`task2_prompts.json`) có thêm `essayType: positive_negative`: giữ nguyên ID, khi đếm phân bố xếp vào advantages–disadvantages.
 - Thi máy: gõ phím, đếm từ, ghi chú không chấm, không gạch đầu dòng.
 
 ### 1.4 Speaking (11–14')

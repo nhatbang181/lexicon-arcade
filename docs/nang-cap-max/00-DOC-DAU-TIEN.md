@@ -7,13 +7,13 @@
 
 1. **Plan cũ đã "level max" chưa?** Về chất lượng sản phẩm thì gần đủ. Về **khả năng đưa người học lên 8.0** thì chưa. Còn thiếu 14 mảng, liệt kê ở `01-DANH-GIA-PLAN-CU.md`. Lớn nhất là:
    - dữ liệu mới chỉ ~2.200 từ và 24 bài đọc;
-   - không có Task 1, Idea Bank, Error Boss;
+   - Task 1 mới có 24 đề và chưa có mode luyện overview; Idea Bank mới là trường `ideaBank` trong 60 đề Task 2, chưa thành kho theo chủ đề; chưa có Error Boss;
    - chấm Writing/Speaking chưa hiệu chỉnh;
    - Speaking chưa có pipeline;
    - chưa dùng cách học của người đạt 8–9.
 2. **Chạy khi nào?**
    - Khi plan cũ đạt cổng **G4**.
-   - Nếu plan cũ còn kẹt quota: được chạy sớm các phase **chỉ đụng dữ liệu, script, Python**, vì chúng không chồng file code của plan cũ. Đó là NC-0, NC-1 và phần dữ liệu của NC-2 (xem `02-KE-HOACH.md` §1).
+   - Nếu plan cũ còn kẹt quota: được chạy sớm các phase **chỉ đụng dữ liệu, script, Python**, vì chúng không chồng file code của plan cũ. Đó là NC-0, NC-1 (trừ phần app của NC1-P, NC1-Q) và phần dữ liệu của NC-2 (xem `02-KE-HOACH.md` §0). Trạng thái thật của plan cũ (25/11): xong Đợt 1, 2, T3-B, T3-A A1–A4 + G1; còn T3-C (chờ review), T3-A A5–A6 + G2, cả Đợt 4 → G4 còn xa.
 3. **Thứ tự ưu tiên (Bang, giữ nguyên):**
    1. Dữ liệu và đề thi.
    2. Phương pháp học, game design theo band 8 và theo cách người giỏi học.
@@ -54,6 +54,9 @@
 | `17-UI-ASSET-TOI-UU.md` | Phần UI/UX, asset, animation, tối ưu **mới** so với plan cũ (DESIGN.md, impeccable, ngân sách model ML…) |
 | `18-DO-LUONG.md` | Chỉ số học thật, band estimator, Elo/FSRS optimizer, tự thí nghiệm 1 người |
 | `19-BAY-GHI-CHU.md` | Bẫy đã biết (dữ liệu, license, seeding, model, iOS) |
+| `20`–`23` | Danh mục game, UI/UX/animation/asset tối đa, tối ưu quy mô mới, dò nhất quán (đang được viết) |
+| `24-PROMPT-SAN-ASSET.md` | Prompt dán cho agent đi tải/chọn asset (chỉ ghi vào `D:\English-assets\`) |
+| `25-ART-STYLE.md` | **Art style chính thức "Soft 3D Pastel"** (Fluent Emoji 3D + Kenney âm thanh/hạt) |
 | `nghien-cuu/R1…R6` | Báo cáo nghiên cứu gốc có nguồn (đọc khi cần chi tiết) |
 
 ## 3. Thứ tự đọc

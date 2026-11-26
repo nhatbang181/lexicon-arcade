@@ -21,7 +21,7 @@
   - Độ khó item lấy prior từ đặc trưng (Zipf, độ dài, dạng, loại bẫy, tốc độ nói) rồi cập nhật on-the-fly (Pelánek 2016).
   - K-factor giảm dần theo số quan sát.
   - Chọn item có P(đúng) ≈ 0,85 khi luyện; mock thì theo phân bố đề thật.
-- **FSRS optimizer cá nhân:** khi ≥ 1.000–2.000 review, chạy trong Worker (bản JS của optimizer FSRS, hoặc fit offline bằng script Python rồi nạp tham số). Desired retention theo nhóm (lõi 0,90; phụ 0,85; 2–4 tuần cuối trước thi lõi 0,93–0,95).
+- **FSRS optimizer cá nhân:** khi ≥ 1.000 review (khớp `02` NC6-B), chạy trong Worker (bản JS của optimizer FSRS, hoặc fit offline bằng script Python rồi nạp tham số). Desired retention theo nhóm (lõi 0,90; phụ 0,85; 2–4 tuần cuối trước thi lõi 0,93–0,95) – cần AD ghi `DECISIONS.md` vì A5 đang cố định 0,90.
 - **Mã lỗi là thẻ FSRS** (Error Boss).
 - **BKT tuỳ chọn** cho "skill gate" nhị phân (phân biệt NG/F).
 
@@ -38,7 +38,7 @@
 5. **Ghi trước giả thuyết** trong app (1 dòng).
 6. **Mốc ngoài mỗi 6–8 tuần:** 1 đề Cambridge đầy đủ điều kiện thật (gói riêng); nếu có thể, 1 lần người thật chấm W/S.
 
-## 5. Kiểm tự động mới (thêm vào bảng KIEM-THU §2, AD sửa)
+## 5. Kiểm tự động mới (thêm vào bảng KIEM-THU §2 thành dòng 26+, AD sửa; NC-G6 tính cả dòng mới)
 - `validate:data:v2`: spec, coverage, provenance, license, blind-solve 100%, WER ≤ 8%.
 - `e2e/nang-cap-*.spec.ts`: Error Boss (lỗi W1 → Boss → drill → hạ sau 3 bài); Mổ đề → Elo; nhập `.lexpack` mẫu → chơi offline.
 - `grader-calib` (script): MAE/SD trên anchor; fail nếu vượt ngưỡng.

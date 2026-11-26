@@ -8,9 +8,10 @@
 
 | Phase | Được bắt đầu khi |
 |---|---|
-| NC-0, NC-1, NC-2 (phần dữ liệu), NC-8 | **Ngay**. Chỉ đụng `scripts/data2/**`, `data-src/**`, `public/data/v2/**` (thư mục mới) và tài liệu. Không chồng file với plan cũ đang chạy |
-| NC-3 | Plan cũ đã merge T2-C (W1/W2/grading) ✅. Phần code chạy sau khi **T4-C** xong (để không chồng `src/games/w*`, `src/core/grading`) |
-| NC-4, NC-6, NC-7 | Plan cũ đạt **G4** |
+| NC-0, NC-1 (trừ phần app của NC1-P và NC1-Q), NC-2 (phần dữ liệu), NC-8 | **Ngay**. Chỉ đụng `scripts/data2/**`, `data-src/**`, `public/data/v2/**`, `public/audio/v2/**` (thư mục mới) và tài liệu. Không chồng file với plan cũ đang chạy. **Trước khi import nguồn kênh B (NC) hoặc build gói riêng:** AD phải ghi `DECISIONS.md` mục D (xem NC-0 bước 0), vì `DECISIONS.md` B8, `LUAT.md` C1 và SR-88 hiện cấm nội dung Cambridge và chưa cho dữ liệu NC |
+| NC1-P phần app, NC1-Q | Sau khi T3-C đã merge (T3-C đang sở hữu `src/features/**`, `src/core/storage/backup.ts`) **và** AD cấp file lối vào (`src/app/routes.tsx`, mục Cài đặt), ghi `DECISIONS.md`. NC1-Q thêm điều kiện: NC6-B (Elo) và Trap Log (NC4-B) đã có API; trước đó chỉ lưu kết quả vào bảng nhập |
+| NC-3 | Plan cũ đã merge T2-C (W1/W2/grading) ✅. Phần code chạy sau khi **T4-C** xong (để không chồng `src/games/w*`, `src/core/grading`); NC3-C chạy sau khi **T4-B** xong (`src/core/scoring/**` thuộc T4-B) |
+| NC-4, NC-6, NC-7 | Plan cũ đạt **G4**. Lưu ý: G4 cần `KIEM-THU.md` §2 dòng 4 (`validate:data:release` 0 lỗi), hiện còn `INV-S4=841` do audio Speaking của M5 → **AD phải quyết** (miễn `INV-S4` tới khi M5 merge, ghi `DECISIONS.md`) nếu không G4 không thể đạt |
 | NC-5 | G4 **và** việc M5 (S1/S2, worktree `swarm-*`) đã merge hoặc Bang cho phép tiếp quản (luật A3) |
 
 ## 1. Bản đồ phụ thuộc
@@ -41,7 +42,7 @@ NC-0 Chuẩn bị (license register, môi trường Python, DESIGN.md, HANDOFF)
   │
   ├─ NC-4 Game band 8 (nâng cấp 9 game + mode mới)
   │    NC4-A V1/V2/V3   NC4-B R1/R2   NC4-C L1/L2   NC4-D W1/W2 + N1 Error Boss + N2 Overview Forge
-  │    NC4-E N3 Dịch ngược + N4 Vườn input + N6 Học ngược
+  │    NC4-E N3 Dịch ngược + N4 Vườn input + N6 Học ngược   NC4-F X1 Exam Room (giao diện thi máy, Band Gates)
   │
   ├─ NC-5 Speaking (S1 Mock Examiner, S2 3-Second, N5 Prosody Lab, hạ tầng ghi âm/ASR on-device)
   │
@@ -55,44 +56,46 @@ NC-0 Chuẩn bị (license register, môi trường Python, DESIGN.md, HANDOFF)
 ## 2. Danh sách task (file độc quyền · việc · Done)
 
 ### NC-0 · Chuẩn bị (AD + 1 agent rẻ, ½ ngày)
-- **File:** `docs/nang-cap-max/**`, `data-src/licenses/**` (mới), `scripts/data2/README.md`, `scripts/data2/requirements.txt`, `DESIGN.md` (gốc repo, mới), `docs/nang-cap-max/HANDOFF.md`.
+- **File:** `docs/nang-cap-max/**`, `data-src/licenses/**` (mới), `scripts/data2/README.md`, `scripts/data2/requirements.txt`, `DESIGN.md` (gốc repo, mới), `docs/nang-cap-max/HANDOFF.md`, `.gitignore` (AD cấp, **chỉ thêm dòng**).
 - **Việc:**
+  0. **AD** ghi `DECISIONS.md` mục D: (a) dùng nguồn kênh B (NC/ND/SA) cho dữ liệu, không chỉ asset; (b) "Chế độ dùng riêng + Gói riêng" (`10b`), sửa phạm vi B8/C1/SR-88 thành "không vào repo/build/Pages/artifact"; (c) mở rộng enum `source` của `LUAT.md` C2 cho nguồn mới; (d) cách tính ngân sách audio §3b.
   1. Lập `data-src/licenses/REGISTER.md`: bảng mọi nguồn sẽ dùng (tên, URL, license, ngày kiểm, phần được ship, câu ghi công). Lấy từ `10` §2.
-  2. Tạo môi trường Python cục bộ `scripts/data2/.venv` (không đụng PATH hệ thống) + `requirements.txt`: spacy, textstat, lexicalrichness, wordfreq, pandas, errant.
+  2. Tạo môi trường Python cục bộ `scripts/data2/.venv` (không đụng PATH hệ thống) + `requirements.txt`: spacy, textstat, lexicalrichness, wordfreq, pandas, errant. Thêm vào `.gitignore`: `scripts/data2/.venv/`, `data-src/raw/`, `__pycache__/`, `*.lexpack`.
   3. Viết `DESIGN.md` theo `17` §1.
-  4. Cài `impeccable` (dev, theo `15`).
-- **Done:** REGISTER đủ các dòng ở `10` §2; `python -c "import spacy, textstat, wordfreq"` chạy được trong venv; DESIGN.md ≤ 200 dòng.
+  4. ~~Cài `impeccable`~~ → chuyển sang NC7-A (cài npm sửa `package.json`, cần G4 + AD theo `LUAT.md` A5/SR-71). Trước đó chỉ chạy `npx impeccable` không cài.
+- **Done:** 4 dòng `DECISIONS.md` ở bước 0 đã có; REGISTER đủ các dòng ở `10` §2; `python -c "import spacy, textstat, wordfreq"` chạy được trong venv; `git status` không thấy `.venv`/`data-src/raw`; DESIGN.md ≤ 200 dòng.
 
 ### NC-1 · Dữ liệu nền từ vựng (chạy ngay)
 | Task | File độc quyền | Việc | Done |
 |---|---|---|---|
-| **NC1-A** Lexicon lõi | `scripts/data2/lexicon/**`, `data-src/lexicon/**`, `public/data/v2/lexicon/core*.json` | Ghép NGSL 1.2, NAWL 1.2, NGSL-Spoken, CEFR-J 1.6, Octanove C1/C2, wordfreq (Zipf). Lemma hoá bằng spaCy. Gán `level 1–10`, `cefr`, `cefr_source`, `zipf`, `lists[]`, `awl_like` (NAWL). Giữ ID cũ cho 2.207 từ đang có (map `vocab:<headword>`) | ≥ 12.000 lemma có level; 100% có `cefr_source` hoặc `zipf`; 0 nhãn lấy từ Oxford/EVP; 2.207 ID cũ không đổi |
+| **NC1-A** Lexicon lõi | `scripts/data2/lexicon/**`, `data-src/lexicon/**`, `public/data/v2/lexicon/core*.json`, `scripts/validate/v2/**` (mới; ngưỡng do AD, Q4) | Ghép NGSL 1.2, NAWL 1.2, NGSL-Spoken, CEFR-J 1.6, Octanove C1/C2, wordfreq (Zipf). Lemma hoá bằng spaCy. Gán `level 1–10`, `cefr`, `cefr_source`, `zipf`, `lists[]`, `awl_like` (NAWL). Giữ ID cũ cho 2.207 từ đang có (map `vocab:<headword>`) | ≥ 12.000 lemma có level; 100% có `cefr_source` hoặc `zipf`; 0 nhãn lấy từ Oxford/EVP; 2.207 ID cũ không đổi |
 | **NC1-B** Làm giàu mục từ | `scripts/data2/enrich/**`, `data-src/enrich/**`, `public/data/v2/lexicon/detail/*.json` | Từ kaikki EN lấy định nghĩa, IPA UK, ví dụ, dạng từ, nhãn register, đồng/trái nghĩa. Từ viwiktionary lấy gloss Việt (lọc nghĩa cổ). Bổ sung: ipa-dict en_UK + CMUdict (trọng âm, âm tiết), OEWN (synset), Word Atlas (collocation + audio UK, **QA bắt buộc**). LLM viết lại câu ví dụ thiếu/khuôn theo chuẩn `docs/audit-max/antigravity/10-DATA.md` §6 | 12.000 lemma có IPA UK; ≥ 95% có gloss Việt đã soát; ≥ 90% từ band ≥ 6 có ≥ 2 collocation; soi mẫu 10% lỗi < 5% |
-| **NC1-C** Câu + audio thật | `scripts/data2/sentences/**`, `data-src/sentences/**`, `public/data/v2/sentences/**`, `public/audio/v2/real/**` | Tatoeba (ưu tiên CC0), VOA Learning English (loại bài AP/Reuters/AFP), Lingua Libre (CC0/CC BY-SA), LibriSpeech/VCTK clip chọn lọc. Gán CEFR câu (heuristic lexicon + CEFR-SP Wiki-Auto), độ dài, chủ đề | ≥ 20.000 câu có nguồn; ≥ 3.000 clip người thật có license từng file; dung lượng audio mới ≤ 150 MB |
+| **NC1-C** Câu + audio thật | `scripts/data2/sentences/**`, `data-src/sentences/**`, `public/data/v2/sentences/**`, `public/audio/v2/real/**` | Tatoeba (ưu tiên CC0), VOA Learning English (loại bài AP/Reuters/AFP), Lingua Libre (CC0/CC BY-SA), LibriSpeech/VCTK clip chọn lọc. Gán CEFR câu (heuristic lexicon + CEFR-SP Wiki-Auto), độ dài, chủ đề | ≥ 20.000 câu có nguồn; ≥ 3.000 clip người thật có license từng file; phần clip trên site ≤ 60 MB (sổ ngân sách §3b), phần vượt đưa vào gói audio riêng (cần NC1-P) |
 
 ### NC-1 bổ sung (chế độ dùng riêng, `10b` §4)
 - **NC1-P** Gói riêng `.lexpack`: script build ngoài repo, màn nhập/xoá gói, CI chặn file gói.
 - **NC1-Q** Nhập kết quả đề làm ở web khác vào Trap Log, Elo, FSRS.
-- Ưu tiên **ngay sau NC1-A**, vì mở khoá luyện đề thật (Cambridge đã mua) sớm nhất.
+- Thứ tự: **NC1-P phần script** (`scripts/data2/private/**`, định dạng + zod schema) chạy ngay sau NC1-A. **NC1-P phần app** và **NC1-Q** chờ điều kiện ở §0 (T3-C merge, AD cấp lối vào). Chặn CI `*.lexpack` sửa `.github/**`/`scripts/validate/**` → AD làm (Q4).
 
 ### NC-2 · Đề và nội dung
-- Thêm **NC2-T Xu hướng đề** (`10c` §5): chạy trước NC2-B..E để có `weights.json`.
+- Thêm **NC2-T Xu hướng đề** (`10c` §5): chạy trước NC2-B..E để có `weights.json` (bản đầu từ forecast + MXH; thống kê Cambridge bổ sung khi Bang có gói, **không chờ**).
 - Quy mô: làm đủ mục tiêu `10` §0 trước, rồi chủ đề đón đầu, rồi **mức max** (`10c` §4).
+
 | Task | File độc quyền | Việc | Done |
 |---|---|---|---|
-| **NC2-A** Đặc tả | `data-src/specs/**`, `public/data/v2/specs/**` | `specs/<skill>/<type>.json` cho 11 dạng Reading, 6+ dạng Listening, 7 dạng Task 1, 5 dạng Task 2, 3 Part Speaking: số câu, độ dài, giới hạn từ, phân bố, bẫy điển hình, giao diện máy (`11` §1) | 100% dạng có spec; spec được viết bằng lời mình, không chép đề chính thức |
-| **NC2-B** Reading | `scripts/data2/reading/**`, `data-src/reading2/**`, `public/data/v2/reading/**` | Passage gốc từ sự kiện eLife/PLOS (CC BY), Wikipedia (CC BY-SA), Gutenberg (PD). Theo khung chức năng đoạn (IMRaD hoặc lịch sử/lập luận). 11 dạng câu. Blind-solve bằng model khác hãng; kiểm TFNG bằng NLI few-shot (FEVER/SNLI mẫu) | ≥ 90 passage (3 dải band × 3 Part × ≥ 10); mỗi dạng câu ≥ 30; blind-solve khớp 100%; coverage từ theo band đạt (`10` §6) |
-| **NC2-C** Listening | `scripts/data2/listening/**`, `data-src/listening2/**`, `public/data/v2/listening/**`, `public/audio/v2/listening/**` | Script 4 Part theo spec (hội thoại xã hội, độc thoại, thảo luận học thuật, bài giảng). Gắn nhãn bẫy (đổi ý, sửa số, đồng thuận 2 người, mốc thời gian, chính tả). Render đa giọng: Kokoro (bf_emma chính), Piper en_GB vctk/alba/aru/cori (giọng vùng UK), MeloTTS EN-AU (Úc). QA bằng whisper.cpp (WER ≤ 8%) | ≥ 60 episode mới (mỗi Part ≥ 15); ≥ 25% có giọng không phải RP (Úc, Scotland, Bắc Anh); 100% có timestamp + nhãn bẫy; audio mới ≤ 250 MB |
-| **NC2-D** Writing | `scripts/data2/writing/**`, `data-src/writing2/**`, `public/data/v2/writing/**` | Task 1: dữ liệu OWID (CC BY) → 7 dạng (line, bar, pie, table, mixed, process, map), mỗi dạng ≥ 8 đề; process/map tự vẽ từ mô tả gốc. Task 2: 5 dạng × ≥ 12 đề, gắn chủ đề. **Idea Bank** 12 chủ đề lớn. Bài mẫu band 7/8/9 (LLM viết, model khác hãng soát theo checklist band 8, cấm cliché) | 56 đề Task 1, 60 đề Task 2; Idea Bank ≥ 12 × 10 ý có dữ kiện + nguồn; bài mẫu có `review.verdict=pass` |
-| **NC2-E** Speaking | `scripts/data2/speaking/**`, `data-src/speaking2/**`, `public/data/v2/speaking/**` | P1 ≥ 40 chủ đề × 4 câu; P2 ≥ 60 cue card; P3 ≥ 60 nhóm × 4 câu trừu tượng có `level`. `topic_trends` mỗi quý (chỉ nhãn chủ đề từ forecast). Khung ý (PEEL nói, 4 "trục lái"). Câu trả lời mẫu **văn nói** (discourse marker kiểu nói, không kiểu Writing) | Đủ số lượng; 0 câu trùng nguyên văn forecast; mẫu qua checklist "văn nói" (`11` §6) |
+| **NC2-A** Đặc tả | `data-src/specs/**`, `public/data/v2/specs/**` | `specs/<skill>/<type>.json` cho 11 dạng Reading, 6+ dạng Listening, 7 dạng Task 1, 5 dạng Task 2 (dữ liệu cũ có 6 `essayType`: `positive_negative` xếp vào nhóm advantages–disadvantages khi đếm, giữ ID), 3 Part Speaking: số câu, độ dài, giới hạn từ, phân bố, bẫy điển hình, giao diện máy (`11` §1) | 100% dạng có spec; spec được viết bằng lời mình, không chép đề chính thức |
+| **NC2-B** Reading | `scripts/data2/reading/**`, `data-src/reading2/**`, `public/data/v2/reading/**` | Passage gốc từ sự kiện eLife/PLOS (CC BY), Wikipedia (CC BY-SA), Gutenberg (PD). Theo khung chức năng đoạn (IMRaD hoặc lịch sử/lập luận). 11 dạng câu. Blind-solve bằng model khác hãng; kiểm TFNG bằng NLI few-shot (FEVER/SNLI mẫu) | ≥ 90 passage luyện (3 dải band × 3 Part × ≥ 10) **+ 24 passage dành cho mock** (NC2-F lắp, không vào pool luyện); mỗi dạng câu ≥ 30; blind-solve khớp 100%; coverage từ theo band đạt (`10` §6) |
+| **NC2-C** Listening | `scripts/data2/listening/**`, `data-src/listening2/**`, `public/data/v2/listening/**`, `public/audio/v2/listening/**`, `public/audio/v2/dictation/**` | Script 4 Part theo spec (hội thoại xã hội, độc thoại, thảo luận học thuật, bài giảng). Gắn nhãn bẫy (đổi ý, sửa số, đồng thuận 2 người, mốc thời gian, chính tả). Render đa giọng: Kokoro (bf_emma chính), Piper en_GB vctk/alba/aru/cori (giọng vùng UK), MeloTTS EN-AU (Úc). QA bằng whisper.cpp (WER ≤ 8%) | ≥ 60 episode mới cho luyện (mỗi Part ≥ 15; tổng luyện ≥ 92 kể cả 32 cũ) **+ 32 episode dành cho mock**; ≥ 1.300 câu dictation mới có MP3 (tổng ≥ 2.000, `10` §0); ≥ 25% có giọng không phải RP (Úc, Scotland, Bắc Anh); 100% có timestamp + nhãn bẫy; audio mới ≤ 200 MB (sổ ngân sách §3b) |
+| **NC2-D** Writing | `scripts/data2/writing/**`, `data-src/writing2/**`, `public/data/v2/writing/**` | Task 1: dữ liệu OWID (CC BY) → 7 dạng (line, bar, pie, table, mixed, process, map), mỗi dạng ≥ 8 đề; process/map tự vẽ từ mô tả gốc. Task 2: thêm ≥ 30 đề mới (5 dạng × ≥ 6, ưu tiên dạng và chủ đề còn thiếu), gắn chủ đề. **Idea Bank** 12 chủ đề lớn. Bài mẫu band 7/8/9 (LLM viết, model khác hãng soát theo checklist band 8, cấm cliché) | Tổng (kể cả dữ liệu cũ 24 Task 1 / 60 Task 2): ≥ 56 đề Task 1, ≥ 90 đề Task 2 (khớp `INV-W4` trong `DECISIONS.md` D 21/11); Idea Bank ≥ 12 × 10 ý có dữ kiện + nguồn; bài mẫu có `review.verdict=pass` |
+| **NC2-E** Speaking | `scripts/data2/speaking/**`, `data-src/speaking2/**`, `public/data/v2/speaking/**`, `public/audio/v2/speaking/**` (câu hỏi giám khảo render sẵn, ≤ 15 MB; **không** đụng `public/audio/speaking/**` của M5) | P1 ≥ 40 chủ đề × 4 câu; P2 ≥ 60 cue card; P3 ≥ 60 nhóm × 4 câu trừu tượng có `level`. `topic_trends` mỗi quý (chỉ nhãn chủ đề từ forecast). Khung ý (PEEL nói, 4 "trục lái"). Câu trả lời mẫu **văn nói** (discourse marker kiểu nói, không kiểu Writing) | Đủ số lượng; 0 câu trùng nguyên văn forecast; mẫu qua checklist "văn nói" (`11` §6) |
 | **NC2-F** Mock + Band Gates | `scripts/data2/mock/**`, `public/data/v2/mock/**` | Lắp ≥ 8 bộ L+R đầy đủ (40 câu, đúng phân bố dạng, đủ giọng); 4 bộ W; 4 bộ S. Dành riêng (không dùng ở luyện tập). Nội dung 4 Band Gate (6.5/7.0/7.5/8.0) | 8 bộ L/R + 4 W + 4 S; 0 item dùng chung với pool luyện; validator xanh |
 
 ### NC-3 · Chấm và hiệu chỉnh
 | Task | File độc quyền | Việc | Done |
 |---|---|---|---|
-| **NC3-A** Mã lỗi + Harper | `src/core/errors/**` (mới), `src/core/grading/harper/**` (mới), `scripts/data2/errant/**` | Hệ mã lỗi (`12` §5) khớp ERRANT + lỗi người Việt. Tích hợp `harper.js` (Dialect.British) chạy WASM, lazy ở màn Writing. Pipeline ERRANT offline để thống kê | ≥ 40 mã lỗi; Harper gạch lỗi < 300 ms/đoạn sau khi tải; chunk Harper không vào entry |
-| **NC3-B** Chấm W/S | `src/core/grading/**` (sau T4-C), `data-src/anchors/**` (không ship), `scripts/data2/calib/**` | Gói chấm Claude theo checklist descriptor, bắt trích dẫn trước khi cho điểm, chấm 2 lần, parse zod. Anchor: ELLIPSE/PERSUADE (CC BY, xếp hạng tương đối) + bài chính chủ đã có điểm thi thật của Bang + sample chính thức chỉ dùng **cá nhân, offline** để hiệu chỉnh (không ship). Hàm hiệu chỉnh isotonic; hiển thị khoảng | MAE ≤ 0,5 trên tập anchor; độ lệch 2 lần chấm ≤ 0,25; 100% kết quả có khoảng + ≥ 3 trích dẫn |
-| **NC3-C** Chấm L/R | `src/core/scoring/band.ts` (mới) | Quy đổi 40 câu → band theo bảng chính thức + khoảng (R2 §A3); ngân sách lỗi theo mục tiêu | Unit test đúng bảng; UI hiện "7.0 · sát ngưỡng" |
+| **NC3-A** Mã lỗi + Harper | `src/core/errors/**` (mới), `src/core/grading/harper/**` (mới; NC3-B không sửa thư mục này), `scripts/data2/errant/**` | Hệ mã lỗi (`12` §5) khớp ERRANT + lỗi người Việt. Tích hợp `harper.js` (Dialect.British) chạy WASM, lazy ở màn Writing. Pipeline ERRANT offline để thống kê | ≥ 40 mã lỗi; Harper gạch lỗi < 300 ms/đoạn sau khi tải; chunk Harper không vào entry |
+| **NC3-B** Chấm W/S | `src/core/grading/**` **trừ** `harper/**` (sau T4-C; mở rộng `packet.ts`/`parse.ts`/`schemas.ts` đã có, không viết lại – SR-90), `data-src/anchors/**` (không ship), `scripts/data2/calib/**`. **Phụ thuộc:** anchor (a)(b) cần NC1-P (gói riêng); anchor (d) cần bài mẫu NC2-D | Gói chấm Claude theo checklist descriptor, bắt trích dẫn trước khi cho điểm, chấm 2 lần, parse zod. Anchor: ELLIPSE/PERSUADE (CC BY, xếp hạng tương đối) + bài chính chủ đã có điểm thi thật của Bang + sample chính thức chỉ dùng **cá nhân, offline** để hiệu chỉnh (không ship). Hàm hiệu chỉnh isotonic; hiển thị khoảng | Writing: MAE ≤ 0,5 trên anchor (a+b+d) (`12` §4); SD giữa các lần chấm ≤ 0,25; khoảng phủ đúng điểm thật ≥ 80% anchor; 100% kết quả có khoảng + ≥ 3 trích dẫn. Phần Speaking đo lại ở NC-G5 (cần transcript từ NC5-A) |
+| **NC3-C** Chấm L/R | `src/core/band/lrRange.ts` (mới) + test. Bảng quy đổi **đã có** ở `src/core/band/tables.ts` (dùng lại, không tạo `src/core/scoring/band.ts`) | Khoảng band + "sát ngưỡng" + ngân sách lỗi theo mục tiêu, trên bảng chính thức (R2 §A3) | Unit test đúng bảng; hàm trả nhãn "7.0 · sát ngưỡng" (UI hiển thị ở NC4-B/C/F) |
 
 ### NC-4 · Game band 8 (chi tiết từng mode ở `13`)
 | Task | File độc quyền | Trọng tâm |
@@ -102,7 +105,9 @@ NC-0 Chuẩn bị (license register, môi trường Python, DESIGN.md, HANDOFF)
 | **NC4-C** | `src/games/l1-*/**`, `l2-*/**` | Dự đoán paraphrase trước khi nghe; loại bẫy mới; ngân sách lỗi 5 viên ngọc; Shadow thay vì chép; dictogloss; ladder giọng/tốc độ |
 | **NC4-D** | `src/games/w1-*/**`, `w2-*/**`, `src/games/n1-error-boss/**`, `src/games/n2-overview-forge/**` | Plan Gate; feedback 2 nấc; % câu không lỗi; Connector Diet; Specificity Ladder; "Nâng câu"; Error Boss; Overview Forge (Task 1) |
 | **NC4-E** | `src/games/n3-back-translation/**`, `n4-input-garden/**`, `n6-hoc-nguoc/**` | Dịch ngược 24–72h; Vườn input (Trôi/Đào, known-word meter); Học ngược 4 kỹ năng |
-Thêm 6 game mới vào `src/games/registry.ts`: **chỉ AD sửa file này**, gom một lần trong NC4-D.
+| **NC4-F** X1 Exam Room | `src/games/x1-*/**` (mới; plan cũ để X1 ở Đợt 5/M6 – nếu M6 đang làm ở worktree khác thì AD quyết tiếp quản như NC-5) | Giao diện thi máy, Pre-Exam Unload, dự đoán band, Band Gates, báo cáo ngân sách lỗi **sau bài** (không âm/hiệu ứng trong lúc thi, B7); đọc mock NC2-F |
+Game mới vào `src/games/registry.ts`: **chỉ AD sửa file này**, gom một lần **sau khi NC4-D, NC4-E, NC4-F merge** (N1, N2, N3, N4, N6, X1); N5 đăng ký ở NC-5.
+**Telemetry trước:** mọi mode NC-4 phải ghi ≥ 1 chỉ số học (`06` §E) → **NC6-A merge sớm API ghi sự kiện** (như `useCharms()` của T4-C, `antigravity/03` §7.4) trước khi NC4-* bắt đầu.
 
 ### NC-5 · Speaking (`16`)
 | Task | File | Việc |
@@ -115,11 +120,11 @@ Thêm 6 game mới vào `src/games/registry.ts`: **chỉ AD sửa file này**, g
 | Task | File | Việc |
 |---|---|---|
 | **NC6-A** | `src/core/telemetry/**` (mới, cục bộ) | Nhật ký sự kiện chuẩn hoá; chỉ số `18` §1 |
-| **NC6-B** | `src/core/adaptive/**`, `src/core/band/**` | Elo theo kỹ năng con; band estimator (khoảng, trajectory); FSRS optimizer khi ≥ 1.000 review (chạy trong Worker) |
+| **NC6-B** | `src/core/adaptive/**`, `src/core/band/**` trừ `lrRange.ts` (NC3-C; NC6-B chạy sau khi NC3-C merge) | Elo theo kỹ năng con; band estimator (khoảng, trajectory); FSRS optimizer khi ≥ 1.000 review (chạy trong Worker) |
 | **NC6-C** | `src/features/today/**`, `src/features/stats/**` | Hôm nay v2: việc theo điểm yếu + bù strand; tổng kết tuần 5 phút; vòng Strand Balance |
 
 ### NC-7 · UI/asset/tối ưu (`17`)
-- **NC7-A:** soát toàn bộ màn mới bằng `impeccable` + DESIGN.md.
+- **NC7-A:** cài `impeccable` (dev; AD sửa `package.json`, ghi `DECISIONS.md` theo A5/SR-71) rồi soát toàn bộ màn mới bằng `impeccable` + DESIGN.md.
 - **NC7-B:** ngân sách model ML/asset, LHCI.
 - **NC7-C:** polish màn mới (juice theo bậc E0–E3 của plan cũ).
 
@@ -130,14 +135,30 @@ Thêm 6 game mới vào `src/games/registry.ts`: **chỉ AD sửa file này**, g
 ## 3. Song song (máy 16 GB)
 - **Làn dữ liệu (nhẹ, không vite):** NC1-A → NC1-B → NC2-*, chạy ngay cả khi plan cũ đang chạy 2 làn nặng.
 - **Làn render audio:** NC2-C dùng CPU/GPU lâu; chạy **đêm**, một mình.
-- **Làn code:** tối đa 2 làn nặng như plan cũ. NC-4 chia 5 task không chồng file → chạy 2 cùng lúc theo thứ tự A+B → C+D → E.
+- **Làn code:** tối đa 2 làn nặng như plan cũ. NC-4 chia 6 task không chồng file → chạy 2 cùng lúc theo thứ tự A+B → C+D → E+F.
+
+### 3a. Port cho worktree NC (bảng `antigravity/03` §3 chưa có NC)
+Task code thứ k dùng **vite = 5400 + 10·k**, Playwright = +1, vite preview = +2; reviewer +5/+6/+7; fixer dùng port của builder. Task dữ liệu không cần port.
+k: NC1-P 0 · NC1-Q 1 · NC3-A 2 · NC3-B 3 · NC3-C 4 · NC4-A 5 · NC4-B 6 · NC4-C 7 · NC4-D 8 · NC4-E 9 · NC4-F 10 · NC5-A 11 · NC5-B 12 · NC5-C 13 · NC6-A 14 · NC6-B 15 · NC6-C 16 · NC7-A 17 · NC7-B 18 · NC7-C 19. Kiểm port treo trong dải **5199–5600** (không chỉ 5199–5240).
+
+### 3b. Sổ ngân sách audio site công khai (trần 400 MB, `10b` §0)
+| Phần | Trần |
+|---|---|
+| Hiện có (`public/audio`, 25/11) | 87 MB |
+| Dự phòng audio Speaking của M5 | 30 MB |
+| NC2-C listening + dictation v2 | 200 MB |
+| NC2-E câu hỏi giám khảo | 15 MB |
+| NC1-C clip người thật trên site | 60 MB |
+| **Tổng** | **392 MB** |
+
+Định dạng giữ **MP3 mono 48–64 kbps** (`DECISIONS.md` L-6) cho tới khi AD đổi L-6 và kiểm opus trên iPhone thật. Mỗi lô ghi dung lượng còn lại vào `HANDOFF.md`. Phần vượt → gói audio riêng (`10b` §0). Cách chia này cần AD xác nhận (NC-0 bước 0d).
 
 ## 4. Cổng
 | Cổng | Khi | Đo |
 |---|---|---|
-| **NC-G1 Dữ liệu nền** | Hết NC-1 | Số liệu Done của NC1-A/B/C; REGISTER đủ; `validate:data:release` exit 0 với dữ liệu v2 |
-| **NC-G2 Đề** | Hết NC-2 | Số lượng ở §2; blind-solve 100%; WER audio ≤ 8%; spec phủ 100% dạng; soi mẫu đạt |
-| **NC-G3 Chấm** | Hết NC-3 | MAE ≤ 0,5; ổn định ≤ 0,25; khoảng hiển thị; Harper lazy |
-| **NC-G4 Game band 8** | Hết NC-4 + NC-6 | Mỗi mode mới/nâng cấp đạt rubric ≥ 8,5 (2 reviewer chấm mù) **và** có ≥ 1 chỉ số học (`18`) chạy được; E2E chéo: lỗi ở W1 → Error Boss → V1 |
-| **NC-G5 Speaking** | Hết NC-5 | Ghi âm/ASR chạy trên iPhone thật ở chế độ cài app; pause phân loại; P chỉ là proxy, ghi rõ |
-| **NC-G6 Cuối** | Hết NC-7 | Toàn bộ `KIEM-THU.md` §2 vẫn 25/25; ngân sách hiệu năng giữ; báo cáo cuối cho Bang |
+| **NC-G1 Dữ liệu nền** | Hết NC-1 | Số liệu Done của NC1-A/B/C; REGISTER đủ; `npm run validate:data:v2` exit 0 (validator v2 ở `scripts/validate/v2/**` do NC1-A viết, AD đặt ngưỡng và thêm script vào `package.json`, `18` §5); `validate:data:release` không thêm lỗi mới (ngoài `INV-S4` của M5) |
+| **NC-G2 Đề** | Hết NC-2 | Số lượng ở §2; blind-solve 100%; WER audio ≤ 8%; spec phủ 100% dạng; soi mẫu đạt; sổ ngân sách §3b không vượt |
+| **NC-G3 Chấm** | Hết NC-3 | Writing: MAE ≤ 0,5; SD giữa các lần chấm ≤ 0,25; khoảng phủ ≥ 80% anchor; khoảng hiển thị; Harper lazy |
+| **NC-G4 Game band 8** | Hết NC-4 + NC-6 | Mỗi mode mới/nâng cấp đạt rubric ≥ 8,5 (2 reviewer chấm mù) **và** có ≥ 1 chỉ số học (`18`) chạy được; E2E chéo: lỗi ở W1 → Error Boss → V1. Mode mới không có ảnh gốc ở `anh-goc/` → chỉ áp ngưỡng tuyệt đối, bỏ điều kiện "hơn ảnh gốc ≥ 3"; mode nâng cấp tại chỗ so với ảnh chụp lúc đạt G4 |
+| **NC-G5 Speaking** | Hết NC-5 | Ghi âm/ASR chạy trên iPhone thật ở chế độ cài app (**Bang tự chạy checklist `16` §5**, agent không điều khiển iPhone); pause phân loại; P chỉ là proxy, ghi rõ; MAE chấm Speaking trên anchor S |
+| **NC-G6 Cuối** | Hết NC-7 | Toàn bộ `KIEM-THU.md` §2 đạt (25 dòng cũ + dòng mới AD thêm theo `18` §5); ngân sách hiệu năng giữ; báo cáo cuối cho Bang |

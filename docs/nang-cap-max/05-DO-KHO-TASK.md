@@ -10,7 +10,7 @@
 
 | Task | Độ khó | Rủi ro | Builder | Reviewer | Giờ máy | Điểm khó nhất |
 |---|---|---|---|---|---|---|
-| NC-0 | 1 | T | Rẻ + AD | – | 3 | REGISTER đầy đủ |
+| NC-0 | 1 | T | Rẻ + AD (DESIGN.md: Vừa) | – | 3 | REGISTER đầy đủ; 4 dòng DECISIONS ở bước 0 |
 | NC1-A Lexicon lõi | 3 | C | Vừa | Mạnh | 8–12 | Lemma hoá, ghép nguồn, giữ ID cũ |
 | NC1-B Làm giàu | 4 | C | Vừa (script) + Mạnh (viết câu ví dụ) | Mạnh khác hãng + soi mẫu | 16–24 | Lọc nghĩa cổ viwiktionary, QA Word Atlas |
 | NC1-C Câu + audio thật | 3 | V | Vừa | Mạnh | 10–16 | License từng file, CEFR câu |
@@ -26,6 +26,7 @@
 | NC3-A Mã lỗi + Harper | 3 | V | Vừa | Mạnh | 8–12 | Lazy WASM, map ERRANT |
 | NC3-B Chấm W/S | **5** | **C** | **Mạnh** | Mạnh khác hãng | 16–24 | Hiệu chỉnh MAE ≤ 0,5 |
 | NC3-C Chấm L/R | 1 | T | Vừa | Vừa | 2 | – |
+| NC4-F X1 Exam Room | 4 | C | Mạnh | Mạnh khác hãng + Vừa | 12–20 | Giống thi máy, không lộ đúng/sai trong lúc thi (B7) |
 | NC4-A…E Game | 3–4 | V | Vừa high (N1, N2: Mạnh) | Mạnh + Vừa (2 người chấm mù) | 8–16 mỗi task | Cơ chế trỏ đúng band 8, không lag |
 | NC5-A Hạ tầng speech | **5** | C | **Mạnh** | Mạnh khác hãng | 16–24 | ASR on-device trên iPhone |
 | NC5-B/C S1, S2, N5 | 4 | V | Vừa high | Mạnh + Vừa | 12–20 mỗi task | Pause theo vị trí; proxy P |

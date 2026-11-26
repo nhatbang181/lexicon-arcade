@@ -43,7 +43,7 @@
 **UI / animation:**
 - giữ `motion`, `canvas-confetti`, `howler`, `lucide-react`, `zzfx`;
 - thêm `@formkit/auto-animate` (danh sách);
-- font `@fontsource-variable/baloo-2`, `lexend`, `nunito` (có subset vietnamese; **tránh Fredoka**).
+- font **giữ** Be Vietnam Pro + Source Serif 4 + Baloo 2 (`DECISIONS.md` L-8); không thêm `lexend`/`nunito` nếu AD chưa ghi quyết định mới; **tránh Fredoka** (không có tiếng Việt).
 
 **QA / hiệu năng:**
 - `@lhci/cli`, `web-vitals`, `rollup-plugin-visualizer`;
@@ -65,7 +65,7 @@ python -m venv .venv ; .\.venv\Scripts\pip install -U spacy textstat lexicalrich
 npm i @huggingface/transformers @ricky0123/vad-web harper.js @formkit/auto-animate web-vitals
 npm i -D @lhci/cli rollup-plugin-visualizer @ladle/react impeccable
 ```
-Mỗi thư viện mới phải: đo gzip trước, ghi 1 dòng `DECISIONS.md`, nằm trong dynamic `import()` nếu > 50 KB.
+Mỗi thư viện mới phải: đo gzip trước, ghi 1 dòng `DECISIONS.md`, nằm trong dynamic `import()` nếu > 50 KB. Lệnh `npm i` sửa `package.json`/`package-lock.json`: chỉ AD chạy (hoặc task được AD cấp 2 file này), và chỉ sau G4, vì `LUAT.md` A5 / SR-71 giới hạn thư viện trong audit-max.
 
 ## 4. Không dùng
 - Repo/dataset chứa đề Cambridge hoặc đề crawl.

@@ -27,6 +27,7 @@
   - **GRA:** đếm **câu không lỗi / tổng câu**; danh sách lỗi theo **mã** (`§5`); lỗi nào **lặp ≥ 2 lần** (hệ thống)?
 - **JSON trả về** cho từng tiêu chí: `band_raw`, `evidence[]`, `cap_reason` (đặc điểm tiêu cực nào chặn trần), `errors[]{code, sentence_id, fix}`, `priorities[3]`.
 - **App parse bằng zod.** Sai schema thì hiện nút "dán lại".
+- Prompt gói chấm đặt ở `docs/grading/*.md`; mỗi lần đổi checklist/schema thì tăng `PROMPT_VERSION` (`DECISIONS.md` B3) và ghi version vào kết quả để hiệu chỉnh theo đúng bản.
 - Feedback **2 nấc** (Lyster & Saito: prompt > recast):
   - lượt 1 chỉ gạch chân + mã lỗi để người học tự sửa;
   - lượt 2 mới hiện bản sửa.
@@ -58,11 +59,12 @@
   2. Đo bias theo band và MAE.
   3. Fit **isotonic** (raw → band hiệu chỉnh) riêng cho W và S.
   4. Xuất bảng vào `public/data/v2/calib/*.json`. Bảng chỉ chứa hệ số, không chứa bài.
-- **Cập nhật:** mỗi lần có điểm thật mới; mỗi 6–8 tuần chấm lại 5 anchor + 2 bài cũ để đo drift. Drift > 0,5 thì fit lại.
+- **Cập nhật:** mỗi lần có điểm thật mới; **mỗi tháng** chấm lại 5 anchor + 2 bài cũ để đo drift (khớp `18` §4 mục 4). Drift > 0,5 thì fit lại.
 - **Cổng NC-G3:**
   - MAE ≤ 0,5 trên anchor (a+b+d);
   - SD giữa các lần chấm ≤ 0,25;
   - khoảng phủ đúng điểm thật ≥ 80% số anchor.
+  - Anchor (a)(b) cần gói riêng (NC1-P); số anchor tối thiểu có điểm thật cho mỗi kỹ năng do AD chốt trong `DECISIONS.md` trước NC3-B (mục tiêu `10` §0: ≥ 60 W + ≥ 20 S). Speaking đo ở NC-G5, không chặn NC-G3.
 
 ## 5. Hệ mã lỗi (dùng chung W1, W2, S1, Error Boss, sổ lỗi)
 Mã ngắn, map sang ERRANT khi thống kê offline:

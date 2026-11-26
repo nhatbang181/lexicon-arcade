@@ -6,7 +6,7 @@
 | Mã | Luật |
 |---|---|
 | NC-SR-01 | Mọi nguồn dữ liệu phải có dòng trong `data-src/licenses/REGISTER.md` (URL, license, ngày kiểm, phần được ship, câu ghi công) **trước** khi import. `license_check.py` fail → không merge |
-| NC-SR-02 | Nội dung giữ mọi quyền (Cambridge, IELTS.org, BC, IDP, ieltsonlinetests, sách, khoá học) **không bao giờ** vào repo, CI, build, Pages hay artifact. Chỉ qua **gói riêng** trên thiết bị của Bang (`10b`) |
+| NC-SR-02 | Nội dung giữ mọi quyền (Cambridge, IELTS.org, BC, IDP, ieltsonlinetests, sách, khoá học) **không bao giờ** vào repo, CI, build, Pages hay artifact. Chỉ qua **gói riêng** trên thiết bị của Bang (`10b`). Gói riêng chỉ được làm **sau khi** AD ghi `DECISIONS.md` mục D thu hẹp B8 / `LUAT.md` C1 / SR-88 về phạm vi "repo, build, Pages, artifact" (`02` NC-0 bước 0); trước đó các luật cũ vẫn cấm cả việc scan/chuyển thể |
 | NC-SR-03 | Cấm cào web trái điều khoản (ieltsonlinetests, Writing9, Facebook…). Cấm tải đề lậu và repo chứa đề Cambridge |
 | NC-SR-04 | Nguồn CC-ND dùng nguyên văn, không sửa (The Conversation: cả bài; TED: đoạn nguyên văn). Nguồn CC-SA thì file dẫn xuất giữ SA, ghi `LICENSES.md` |
 | NC-SR-05 | Item sinh bằng LLM: model kiểm **khác hãng** với model sinh; blind-solve 100%; không trùng ≥ 12 từ liên tiếp với nguồn (trừ ND nguyên văn); nhãn "đề luyện tập gốc". Không dùng logo/tên IELTS như thương hiệu |

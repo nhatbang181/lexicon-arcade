@@ -2,7 +2,7 @@
 
 > Nguồn nghiên cứu: `nghien-cuu/R1-DATA-NGUON.md` (license đã kiểm từng nguồn), R4 (công cụ), R5/R6 (người học dùng gì).
 > **Bang (25/11): dự án phi lợi nhuận → lấy thoải mái.** Áp dụng như sau:
-> - Mọi nguồn **miễn phí** đều dùng được, **kể cả NC (phi thương mại) và SA**. Đây là mở rộng so với plan cũ, ghi `DECISIONS.md`.
+> - Mọi nguồn **miễn phí** đều dùng được, **kể cả NC (phi thương mại) và SA**. Đây là mở rộng so với plan cũ, ghi `DECISIONS.md` (**chưa ghi** tính tới 25/11 → làm ở `02` NC-0 bước 0; chưa ghi thì chưa import kênh B).
 > - Vẫn **không** được đưa vào app công khai: nội dung **giữ mọi quyền** (đề Cambridge, IELTS.org, ieltsonlinetests, sách). Phi lợi nhuận không làm việc đăng lại công khai thành hợp pháp. Đề thật vẫn luyện được qua **kho cá nhân trên máy** (§3 kênh D).
 
 > **Cập nhật 25/11 · App dùng riêng cho Bang:** đề thật (Cambridge đã mua, sample IELTS.org, đề Bang làm ở web khác) được dùng qua **Gói riêng `.lexpack`**, chỉ nằm trên thiết bị của Bang, không vào repo/public. Xem `10b-GOI-RIENG-LOCAL.md`. File này lo phần **dữ liệu mở** (ship được) và quy trình chung.
@@ -14,13 +14,13 @@
 | Từ vựng (lemma có level + IPA + gloss Việt) | 2.207 | **≥ 12.000** (NGSL 2,8k + NAWL 1k + CEFR-J ~7,8k + C1/C2) | Đọc band 8 cần 8–9k word family (Nation) |
 | Collocation | ~760 | **≥ 4.000** (≥ 2 mỗi từ band ≥ 6) | LR band 8 "collocation" |
 | Câu ví dụ / câu học (có nguồn) | ~2.200 | **≥ 20.000** | Thẻ câu-cloze, dictation, Second-encounter |
-| Reading passage | 24 | **≥ 90** luyện + 24 mock | Không lặp trong 14 ngày, 3 dải band × 3 Part |
+| Reading passage | 24 | **≥ 90** luyện mới + 24 passage mới dành cho 8 mock (không dùng lại 24 passage cũ cho mock vì đã làm ở luyện tập) | Không lặp trong 14 ngày, 3 dải band × 3 Part |
 | Câu hỏi Reading | ~330 | **≥ 1.400** (11 dạng × ≥ 30 + trong passage) | Đủ để interleave và đo theo dạng |
-| Listening episode | 32 | **≥ 90** luyện + 32 mock | Đủ 4 Part × giọng × độ khó |
+| Listening episode | 32 | **≥ 90** luyện (32 cũ + ≥ 60 mới) + 32 episode mới dành cho 8 mock | Đủ 4 Part × giọng × độ khó |
 | Dictation | 700 câu | **≥ 2.000** (thêm câu từ Tatoeba/VOA, L7–10 đủ) | Ladder 10 bậc × giọng |
 | Clip người thật | ~0 | **≥ 3.000** | Làm quen giọng thật, không chỉ TTS |
-| Task 1 | ~25 | **≥ 56** (7 dạng × 8) | Overview Forge |
-| Task 2 | ~50 | **≥ 60** (5 dạng × 12) + Idea Bank 12 chủ đề | Plan Gate, Idea Bank |
+| Task 1 | 24 (7 dạng) | **≥ 56** tổng (7 dạng × 8) | Overview Forge |
+| Task 2 | 60 (6 `essayType` × 10) | **≥ 90** tổng (khớp `INV-W4`, `DECISIONS.md` D 21/11) + Idea Bank 12 chủ đề | Plan Gate, Idea Bank |
 | Speaking | P1/P2/P3 rotation 2026-Q3 | **P1 160 câu, P2 60 cue card, P3 240 câu**, cập nhật quý | Chống học thuộc, biến thể |
 | Mock đầy đủ | 2 ExamTest | **8 L/R + 4 W + 4 S** (dành riêng) | Band Gate cần 2 mock liên tiếp |
 | Anchor chấm (bài có điểm) | 0 | **≥ 60 Writing + ≥ 20 Speaking** | Hiệu chỉnh MAE ≤ 0,5 |
@@ -73,7 +73,7 @@
 | F5-TTS weights, OmniVoice | TTS clone giọng | CC BY-NC | Tạo giọng Úc/NZ thứ hai từ mẫu **có sự đồng ý** (tự ghi âm/CC0) |
 
 **Kênh C · Tự soạn bằng LLM từ sự kiện (vô hạn, hợp pháp, đúng điểm yếu)**
-- Quy trình 8 bước (`antigravity/07` §1, `11` §2): spec → dữ kiện từ kênh A/B → model A soạn → model B **khác hãng** kiểm (đáp án, sự thật, không chép nguyên văn) → blind-solve → soi mẫu → ghi nhãn "đề luyện tập gốc".
+- Quy trình 8 bước (`11` §2; nền ở `antigravity/10` §6): spec → dữ kiện từ kênh A/B → model A soạn → model B **khác hãng** kiểm (đáp án, sự thật, không chép nguyên văn) → blind-solve → soi mẫu → ghi nhãn "đề luyện tập gốc".
 - Dùng cho mọi dạng câu, đặc biệt dạng ít nguồn mở (Matching features, Flow-chart, Map labelling, Process).
 
 **Kênh D · Kho đề cá nhân trên máy (cách hợp pháp để luyện ĐỀ THẬT)**
@@ -153,7 +153,8 @@ scripts/data2/
   - MeloTTS EN-AU: giọng Úc (chạy Docker/WSL);
   - F5/Chatterbox clone từ mẫu có sự đồng ý nếu cần giọng Úc thứ hai.
 - **QA:** whisper.cpp transcribe lại → WER ≤ 8%, sai thì render lại. Kokoro trả timestamp từng từ, dùng cho karaoke/dictation.
-- **Ngân sách:** tổng `public/audio` ≤ **400 MB** (hiện ~87 MB). Vượt thì **hỏi Bang** (luật cũ). Phương án vượt ngưỡng: gói audio tải theo unit, không đưa vào build.
+- **Ngân sách:** tổng `public/audio` ≤ **400 MB** (hiện ~87 MB), chia theo sổ ngân sách `02` §3b. Phần vượt đã có quyết định (`10b` §0): vào **gói audio riêng** build ngoài repo, nhập vào thiết bị như `.lexpack`; không host công khai ở nơi khác nếu AD chưa ghi `DECISIONS.md`.
+- **Định dạng:** MP3 mono 48–64 kbps (`DECISIONS.md` L-6). Opus chỉ dùng sau khi AD đổi L-6 và đã nghe thử trên iPhone thật.
 
 ## 6. Độ phủ và độ khó (đo tự động)
 - `coverage.py`: % token passage nằm trong lexicon band ≤ mục tiêu. Luyện ≥ 95%; Graded Input ≥ 98%.

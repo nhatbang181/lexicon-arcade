@@ -2,7 +2,7 @@
 
 > Quyết định của Bang (25/11/2026): **app chỉ mình Bang dùng** → được phép dùng tài liệu mà Bang có quyền dùng **cá nhân** (đề Cambridge đã mua, sample IELTS.org cho phép "personal and non-commercial use", đề BC/IDP familiarisation, đề Bang tự làm trên web khác…).
 > Ràng buộc kỹ thuật duy nhất: repo `nhatbang181/lexicon-arcade` và site GitHub Pages đang **công khai**. Vì vậy tài liệu có bản quyền **không bao giờ** được commit, build hay deploy. Giải pháp: **Gói riêng (`.lexpack`)** build trên máy, nhập thẳng vào IndexedDB của từng thiết bị.
-> AD ghi `DECISIONS.md` mục D: "Chế độ dùng riêng + Gói riêng; tài liệu cá nhân không vào repo/public".
+> AD ghi `DECISIONS.md` mục D: "Chế độ dùng riêng + Gói riêng; tài liệu cá nhân không vào repo/public" (**chưa ghi** tính tới 25/11; phải ghi trước khi build gói, vì `DECISIONS.md` B8, `LUAT.md` C1, SR-88 hiện cấm cả scan/chuyển thể đề Cambridge – `02` NC-0 bước 0).
 
 ## 0. Quyết định 25/11/2026: **GIỮ SITE CÔNG KHAI + GÓI RIÊNG** (Bang chốt lần cuối)
 
@@ -101,7 +101,7 @@ Riêng việc **dán bài viết của Bang vào Claude chat để chấm** vẫ
 6. **FSRS optimizer cá nhân** sau khoảng 1.000 lượt ôn.
    - Elo theo kỹ năng con dựa trên đề thật: biết chính xác dạng câu nào kéo điểm xuống.
 7. **Đồng bộ nhiều thiết bị không cần server:**
-   - Xuất/nhập sao lưu (đã có ở plan cũ) mang cả tiến độ lẫn gói riêng.
+   - Xuất/nhập sao lưu (đã có ở plan cũ, `src/core/storage/backup.ts` thuộc T3-C) mang cả tiến độ lẫn gói riêng; file sao lưu có gói riêng chỉ để trên thiết bị/iCloud của Bang, không bao giờ đặt trong repo (NC-SR-02). Sửa `backup.ts` cần AD cấp sau khi T3-C merge.
    - Tuỳ chọn file sync qua iCloud Drive, do Bang tự chép.
 8. **Riêng tư:**
    - Bản ghi âm và bài viết chỉ ở máy.
@@ -112,8 +112,8 @@ Riêng việc **dán bài viết của Bang vào Claude chat để chấm** vẫ
 
 | Task | File độc quyền | Việc | Done |
 |---|---|---|---|
-| **NC1-P** Gói riêng (code) | `scripts/data2/private/**`, `src/features/library/import/**`, `.gitignore` (chỉ thêm dòng chặn) | Định dạng `.lexpack` (manifest + json theo schema v2 + audio opus); script build từ thư mục ngoài repo (OCR cục bộ, cắt audio bằng ffmpeg/imageio-ffmpeg, khớp đáp án); màn nhập/xoá gói; kiểm tra schema bằng zod; audio vào Cache Storage | Nhập gói mẫu (dữ liệu giả) trên iPhone standalone chạy được offline; `git status` không bao giờ thấy file gói; test chặn: build CI fail nếu thấy `*.lexpack` hoặc thư mục private trong repo |
-| **NC1-Q** Nhập kết quả đề ngoài | `src/features/library/external/**` | Form nhanh: tên đề, nguồn, điểm từng phần, danh sách câu sai (dạng câu, lý do theo nhãn Mổ đề, từ mới) → Trap Log, Elo, FSRS | Nhập 1 đề ≤ 3 phút; dữ liệu vào đúng thống kê |
+| **NC1-P** Gói riêng (code) | Phần script (chạy ngay sau NC1-A): `scripts/data2/private/**`. Phần app (sau khi T3-C merge, `02` §0): `src/features/library/import/**`, lối vào do AD cấp (`src/app/routes.tsx`, mục Cài đặt). `.gitignore` đã thêm `*.lexpack` ở NC-0; chặn CI do AD sửa (`.github/**`, Q4) | Định dạng `.lexpack` (manifest + json theo schema v2 + audio opus); script build từ thư mục ngoài repo (OCR cục bộ, cắt audio bằng ffmpeg/imageio-ffmpeg, khớp đáp án); màn nhập/xoá gói; kiểm tra schema bằng zod; audio vào Cache Storage | Nhập gói mẫu (dữ liệu giả) trên iPhone standalone chạy được offline; `git status` không bao giờ thấy file gói; test chặn: build CI fail nếu thấy `*.lexpack` hoặc thư mục private trong repo |
+| **NC1-Q** Nhập kết quả đề ngoài | `src/features/library/external/**` (sau T3-C, `02` §0) | Form nhanh: tên đề, nguồn, điểm từng phần, danh sách câu sai (dạng câu, lý do theo nhãn Mổ đề, từ mới) → FSRS ngay; Trap Log (NC4-B) và Elo (NC6-B) nối khi các API đó đã merge, trước đó lưu bảng nhập để nạp lại | Nhập 1 đề ≤ 3 phút; câu sai thành thẻ FSRS; dữ liệu nạp lại được vào Trap Log/Elo |
 
 **Bước Bang tự làm** (agent không làm thay):
 - mua sách (nếu muốn);

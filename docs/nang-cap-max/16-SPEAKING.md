@@ -39,6 +39,6 @@
 - **Pha 2 (tuỳ chọn):** chấm âm vị bằng `wav2vec2-lv-60-espeak-cv-ft` ONNX (~240 MB, chỉ tải khi bật), hiệu chỉnh thang bằng speechocean762. Luôn ghi "gợi ý, không phải điểm band".
 
 ## 5. Kiểm (cổng NC-G5)
-- iPhone thật, app đã cài: ghi âm ổn định 2' liên tục; ASR on-device chạy; công tắc im lặng không chặn phát câu hỏi; mất mạng vẫn chạy.
+- iPhone thật, app đã cài (**Bang tự chạy** các mục này theo checklist agent soạn, ghi kết quả vào `HANDOFF.md`; agent không điều khiển được iPhone): ghi âm ổn định 2' liên tục; ASR on-device chạy; công tắc im lặng không chặn phát câu hỏi; mất mạng vẫn chạy.
 - Pause phân loại đúng trên 20 câu mẫu đã gắn nhãn tay (≥ 80%).
 - Mọi điểm P ghi rõ là proxy.

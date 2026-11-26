@@ -1,6 +1,7 @@
 # 17 · UI/UX, ASSET, ANIMATION, TỐI ƯU · phần MỚI so với plan cũ
 
 > Nền giữ nguyên: `docs/audit-max/antigravity/11`–`14` (token, iPhone ưu tiên 1, hiệu ứng bậc E0–E3, hạ cấp tự động, lật thẻ an toàn WebKit, crop ảnh, ngân sách, PWA iOS). File này chỉ thêm phần cho các màn và tính năng mới.
+> Tối ưu ở quy mô mới: `22-TOI-UU-MAX.md`.
 
 ## 1. `DESIGN.md` (NC-0, gốc repo, ≤ 200 dòng)
 - Mục đích: một nguồn cho cả Antigravity, Claude Code và `impeccable`.
@@ -44,7 +45,7 @@
 | wav2vec2 phoneme (pha 2) | ≤ 250 MB, tuỳ chọn | Chỉ tải khi bật chế độ phát âm |
 | Harper WASM | đo thật, lazy ở màn Writing | Không vào entry |
 | Dữ liệu v2 | Tải theo game/unit; lõi lexicon < 1 MB | Lõi + chi tiết lười (D17) |
-| Audio v2 | Gói theo unit, opus 32–48 kbps | Không precache; tổng theo `10c` §4 |
+| Audio v2 | MP3 mono 48–64 kbps (`DECISIONS.md` L-6; opus chỉ khi AD đổi L-6) | Không precache; trên site theo sổ ngân sách `02` §3b (trần 400 MB); phần vượt vào gói audio riêng (`10b` §0) |
 | Gói riêng | Tuỳ Bang | IndexedDB + Cache Storage; hiện dung lượng ở Cài đặt |
 - **CI:** thêm `@lhci/cli` (mobile, ngân sách cũ của plan cũ) + `rollup-plugin-visualizer` (bắt transformers/harper lọt vào entry) + `npx impeccable detect src/` (báo cáo, không chặn tới hết NC-7).
 - **RUM cục bộ:** `web-vitals` ghi LCP/INP vào Dexie (PB-23 plan cũ).

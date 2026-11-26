@@ -8,7 +8,7 @@
 
 | Đích band 8 | Cơ chế | Ở đâu |
 |---|---|---|
-| L/R **35/40** = ≤ 5 lỗi | **Ngân sách lỗi** 5 viên ngọc mỗi đề/section; mất ngọc có âm nhẹ, không còi phạt | L1, R1, R2, X1 |
+| L/R **35/40** = ≤ 5 lỗi | **Ngân sách lỗi** 5 viên ngọc mỗi đề 40 câu (bài ngắn hơn: 1 ngọc/8 câu); mất ngọc có âm nhẹ, không còi phạt. **X1/Exam:** chỉ hiện ở báo cáo sau bài, không âm, không hiệu ứng, không lộ đúng/sai trong lúc thi (B7) | L1, R1, R2, X1 |
 | GRA "**majority error-free**", "**non-systematic**" | **% câu không lỗi** hiển thị to (mục tiêu > 50% rồi > 70%); **Error Boss** cho lỗi lặp | W1, W2, S1, N1 |
 | TR "**well extended and supported**", không over-generalise | **Specificity Ladder** (claim → cơ chế → ví dụ cụ thể/số liệu → nối lại); cờ `GEN-` | W1, W2, S1 P3 |
 | LR "**precise meanings**", "**skilful** use of uncommon items", collocation | **Precision Duel** (chọn từ *chính xác nhất*, không phải *khó nhất*); Collocation generate-first; Dịch ngược | V2, V3, N3 |
@@ -45,7 +45,7 @@
 | Lấy từ | Lấy cái gì | Không lấy |
 |---|---|---|
 | **IOE** | Mở khoá theo tuần (chống học dồn); làm lại không giới hạn để cải thiện; bậc thang thi đấu thành **Band Gates**; thời gian chỉ là tiêu chí phụ | 9 giây/câu (luyện nhận diện bề mặt) |
-| **Duolingo** | Streak ngưỡng thấp (1 Daily Run ~5'), tách khỏi mục tiêu ngày (D14 +3,3%); 2 ngày nghỉ có kế hoạch/tuần; animation mốc 7/30/100 | League, energy, nhắc dằn vặt |
+| **Duolingo** | Streak ngưỡng thấp (1 Daily Run ~5', khớp PP-15 "giữ chuỗi 5 phút"), tách khỏi mục tiêu ngày (Duolingo +3,3%); ngày nghỉ có kế hoạch dùng lượt đóng băng streak theo PP-14 plan cũ (1 lượt/7 ngày, giữ tối đa 2; muốn 2 ngày nghỉ/tuần thì AD sửa PP-14, ghi `DECISIONS.md`); animation mốc 7/30/100 | League, energy, nhắc dằn vặt |
 | **Quizlet Learn** | Thang câu hỏi giảm dần trợ giúp (nhận diện → gợi nhớ có gợi ý → tự viết) | – |
 | **Wordle** | **Daily Paraphrase**: 1 câu/ngày, lưới 3 màu (giữ nghĩa / đổi cấu trúc / từ chính xác), xong là xong | – |
 | **ELSA** | Phản hồi 3 tầng câu → từ → âm, nhãn 3 mức (đúng / gần / sai) thay vì điểm 0–100 | Điểm "nativeness" gây lo âu |
@@ -70,7 +70,7 @@
 
 | Mode | Giữ | Thêm (thứ tự ưu tiên) | Chỉ số kiểm chứng (`18`) |
 |---|---|---|---|
-| **V1 Daily Run** | Vòng ôn FSRS, renderer theo loại thẻ | (1) thẻ **câu-cloze học thuật** thay cặp từ–nghĩa; (2) thang Quizlet 4 bậc; (3) Second-encounter capture; (4) desired retention theo nhóm (0,90 lõi / 0,85 phụ); (5) khởi động 2' kiểu IOE (câu 1 thao tác) | Recall 7/30 ngày so với dự đoán; transfer: từ đã học xuất hiện đúng trong W/S sau 30 ngày |
+| **V1 Daily Run** | Vòng ôn FSRS, renderer theo loại thẻ | (1) thẻ **câu-cloze học thuật** thay cặp từ–nghĩa; (2) thang Quizlet 4 bậc; (3) Second-encounter capture; (4) desired retention theo nhóm (0,90 lõi / 0,85 phụ; `DECISIONS.md` A5 đang cố định 0,90 → AD ghi quyết định trước khi làm); (5) khởi động 2' kiểu IOE (câu 1 thao tác) | Recall 7/30 ngày so với dự đoán; transfer: từ đã học xuất hiện đúng trong W/S sau 30 ngày |
 | **V2 Collocation Forge** | Collocation, Word-Form | (1) generate-first; (2) interleave **cặp dễ nhầm** (make/do/take/pose); (3) register slider 3 mức; (4) Precision Duel | Lỗi `COL-` /100 từ trong W1 giảm |
 | **V3 Paraphrase Radar** | Nhận diện paraphrase | (1) **Daily Paraphrase** (Wordle); (2) bản nói: nghe câu hỏi → nói lại trong 2 s; (3) cặp paraphrase từ "Học ngược" R1 tự vào pool | % đạt cả 3 trục; tỷ lệ lặp nguyên văn đề trong mở bài W1 |
 | **R1 TFNG Judge** | Chọn + chỉ câu bằng chứng | (1) Luật sư; (2) **Trap Log TFNG** (pattern khó → FSRS); (3) Mổ đề; (4) thang thời gian 3 nấc; (5) interleave YNNG | Accuracy NG vs F riêng; tỷ lệ đúng nhưng bằng chứng sai |
@@ -81,7 +81,7 @@
 | **W2 Writing Sprints** | Nhịp ngắn | (1) sprint theo **1 tiêu chí**; (2) Connector Diet; (3) Notice-the-gap (đánh dấu 3 khác biệt với bài mẫu); (4) **"Nâng câu"** (5 kỹ thuật, R6 G1); (5) Task 1 nhanh: Intro + dàn ý trong 3–5' rồi so mẫu (R5 `aestivarium`) | Tỷ lệ đạt mục tiêu sprint; chuyển sang W1 |
 | **S1 Mock Examiner** (NC-5) | – | 3 Part đúng giờ; giám khảo TTS; pause theo vị trí; transcript + Error Boss; Phrase Harvest; cảnh báo học thuộc; khoảng band | Pause giữa cụm/phút; % câu không lỗi khi nói |
 | **S2 3-Second Rule** (NC-5) | – | Thưởng nói **liền mạch 30/60/90 s**; khung ý PEEL nói; Commute Monologue 60" (không chấm) | Thời lượng nói liền mạch trung vị |
-| **X1 Exam Room** | – | Giao diện thi máy; Pre-Exam Unload 3–10' (tuỳ chọn); dự đoán band trước; Band Gates; báo cáo ngân sách lỗi → nhiệm vụ tuần | Band trajectory; sai lệch dự đoán ≤ 0,5 |
+| **X1 Exam Room** (NC4-F) | – | Giao diện thi máy; Pre-Exam Unload 3–10' (tuỳ chọn); dự đoán band trước; Band Gates; báo cáo ngân sách lỗi → nhiệm vụ tuần | Band trajectory; sai lệch dự đoán ≤ 0,5 |
 
 ## 5. Mode mới
 | # | Mode | Vòng chơi | Đích band 8 | Chỉ số |

@@ -6,7 +6,7 @@
 ## 1. Bốn nguồn tín hiệu (hợp pháp)
 | Nguồn | Đếm cái gì | Tần suất | Ghi vào |
 |---|---|---|---|
-| **Gói riêng Cambridge 1–21** (Bang đã mua, `10b`) | Mỗi đề: chủ đề passage/section, dạng câu từng câu, độ dài, giọng, loại bẫy, dạng Task 1/Task 2, chủ đề Task 2 | Một lần mỗi cuốn mới (IELTS 21 ra 7/2026) | `data-src/trends/cambridge_stats.json` (chỉ **số đếm + nhãn**, không có văn bản đề). File thống kê này được commit vì không chứa nội dung |
+| **Gói riêng Cambridge 1–21** (Bang đã mua, `10b`) | Mỗi đề: chủ đề passage/section, dạng câu từng câu, độ dài, giọng, loại bẫy, dạng Task 1/Task 2, chủ đề Task 2 | Một lần mỗi cuốn mới (IELTS 21 ra 7/2026) | `data-src/trends/cambridge_stats.json` (chỉ **số đếm + nhãn**, không có văn bản đề). File thống kê này được commit vì không chứa nội dung; nó nằm ở `data-src/`, còn `public/data/v2/trends/weights.json` không chứa chuỗi "Cambridge IELTS" (giữ grep SR-30 = 0) |
 | **Forecast Speaking theo quý** (IELTS Bro, IELTS Fighter, ielts-mentor, IPP…) | Nhãn chủ đề P1/P2/P3, chủ đề mới so với quý trước | Đầu mỗi quý (tháng 1, 5, 9 là các đợt đổi đề phổ biến) | `data-src/trends/speaking_topics_<quý>.json` |
 | **Thí sinh kể lại đề trên MXH** (Threads/Facebook/TikTok, `03`) | Nhãn chủ đề Task 1/Task 2/Reading/Listening, dạng câu "lạ", phản ánh thi máy | Hằng tháng | `data-src/trends/recall_<tháng>.json` (nhãn + link nguồn + ngày) |
 | **Tin chính thức** (ielts.org news, BC/IDP) | Thay đổi format, thi máy, OSR, chính sách | Hằng tháng | `data-src/trends/official_changes.md` |
@@ -62,16 +62,16 @@ Các thay đổi format lớn lấy **chỉ** từ nguồn chính thức (§1 d�
 | Dictation | 2.000 | **5.000** | Câu từ episode + Tatoeba |
 | Clip người thật | 3.000 | **10.000** | LibriSpeech/VCTK/Lingua Libre/VOA/TED |
 | Task 1 | 56 | **140** (7 dạng × 20) | OWID + SVG process/map |
-| Task 2 | 60 | **200** (5 dạng × 40, phủ 25 chủ đề) | Sinh theo ma trận chủ đề |
+| Task 2 | 90 | **200** (5 dạng × 40, phủ 25 chủ đề) | Sinh theo ma trận chủ đề |
 | Speaking | P1 160 / P2 60 / P3 240 | **P1 400 / P2 150 / P3 600**, cập nhật quý | Forecast nhãn + sinh biến thể |
 | Mock | 8 L/R + 4 W + 4 S | **20 L/R + 10 W + 10 S** + toàn bộ Cambridge trong gói riêng | Dành riêng |
 | Idea Bank | 12 × 10 | **25 chủ đề × 15 ý** | Có dữ kiện + nguồn |
 
 **Năng lực cần có:**
-- **Audio:** 250 episode × ~2,5 MB ≈ 625 MB, **vượt trần 400 MB của site công khai**. Phương án (`10b` §0):
-  - opus 32 kbps (nhẹ hơn khoảng 2×);
-  - gói audio tải theo unit, không đưa vào build;
-  - audio người thật để ở **gói riêng/local**.
+- **Audio:** 250 episode × ~2,5 MB ≈ 625 MB, **vượt trần 400 MB của site công khai**. Phương án (`10b` §0, sổ ngân sách `02` §3b):
+  - opus 32 kbps (nhẹ hơn khoảng 2×) **chỉ sau khi** AD đổi `DECISIONS.md` L-6 (đang giữ MP3 48–64 kbps) và kiểm trên iPhone thật;
+  - gói audio riêng theo unit, build ngoài repo, nhập vào thiết bị (không đưa vào build, không host công khai nơi khác);
+  - audio người thật vượt phần 60 MB trên site để ở **gói riêng/local**.
 - **Soi chất lượng ở quy mô lớn:** mỗi lô 100 item đi qua: model khác hãng kiểm 100% → bộ kiểm tự động (`10` §1) → soi mẫu 10%. Tốc độ mục tiêu: 300–500 item soát xong/ngày/làn.
 - **Ưu tiên khi chưa đủ năng lực:**
   1. đủ mục tiêu `10` §0;
@@ -81,4 +81,4 @@ Các thay đổi format lớn lấy **chỉ** từ nguồn chính thức (§1 d�
 ## 5. Task (thêm vào `02` NC-2)
 | Task | File | Việc | Done |
 |---|---|---|---|
-| **NC2-T** Xu hướng | `scripts/data2/trends/**`, `data-src/trends/**`, `public/data/v2/trends/**` | 4 script ở §2; nhập thống kê gói riêng (chỉ số đếm); đọc forecast + MXH theo `03`; xuất `weights.json`; cập nhật danh sách đón đầu | Ma trận chủ đề ≥ 21 bộ Cambridge (nếu Bang có) + 4 quý forecast; weights dùng được bởi bộ sinh; báo cáo xu hướng 1 trang mỗi quý |
+| **NC2-T** Xu hướng | `scripts/data2/trends/**`, `data-src/trends/**`, `public/data/v2/trends/**` | 4 script ở §2; nhập thống kê gói riêng (chỉ số đếm); đọc forecast + MXH theo `03`; xuất `weights.json`; cập nhật danh sách đón đầu | **Bản đầu (không chờ gói riêng):** 4 quý forecast + recall MXH; `weights.json` dùng được bởi bộ sinh; báo cáo xu hướng 1 trang mỗi quý. **Bổ sung sau:** ma trận chủ đề từ các bộ Cambridge Bang đã có trong gói riêng (mua sách = hỏi Bang) |

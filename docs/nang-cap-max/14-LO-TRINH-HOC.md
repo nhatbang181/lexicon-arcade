@@ -16,10 +16,10 @@
 
 ## 2. Tuần
 - 3–4 bài Writing (luân phiên Task 1/Task 2), mỗi bài có **Rewrite round**.
-- 2 mock Speaking (S1) có ghi âm và nghe lại.
-- 1 mock L+R đầy đủ (gói riêng Cambridge hoặc mock gốc) + Mổ đề.
+- 2 phiên S1 có ghi âm và nghe lại, dùng **ngân hàng luyện** (`11` §6), không dùng 4 bộ mock S dành riêng.
+- 1 đề L+R đầy đủ: ưu tiên gói riêng Cambridge; không có thì đề lắp từ pool luyện. 8 bộ mock L/R + 4 W + 4 S dành riêng (NC2-F) **chỉ dùng cho Band Gate** (mỗi bộ 1 lần, `11` §3), nếu không sẽ hết sau vài tuần.
 - Chủ nhật: tổng kết tuần 5' + ≥ 20 item thăm dò trễ.
-- Có 2 "ngày nghỉ có kế hoạch".
+- Ngày nghỉ có kế hoạch dùng lượt đóng băng streak (PP-14 plan cũ: 1 lượt/7 ngày, giữ tối đa 2).
 
 ## 3. Giai đoạn
 | Giai đoạn | Điều kiện vào | Trọng tâm | Điều kiện ra |
@@ -27,7 +27,7 @@
 | **G-A Nền (6.0 → 6.5)** | Bắt đầu | Từ vựng theo khối chủ đề (NGSL/NAWL band 5–7), chữa đề kỹ, TFNG/Headings, Task 2 cấu trúc + Plan Gate | Mock L/R ≥ 27/40; W TR ≥ 6.5 (khoảng hiệu chỉnh) |
 | **G-B Chính xác (6.5 → 7.0)** | Ra G-A | Error Boss hạ ≥ 3 boss; Overview Forge; S2 liền mạch 60"; Học ngược 4 kỹ năng | L/R ≥ 30/40 hai mock liên tiếp; % câu không lỗi W ≥ 40%; Band Gate 7.0 |
 | **G-C Kiểm soát (7.0 → 7.5)** | Ra G-B | Tuần chuyên đề dạng câu yếu; Dịch ngược; Prosody Lab; P3 có phản đề | L/R ≥ 33/40; % câu không lỗi ≥ 55%; FC: pause giữa cụm giảm 30% |
-| **G-D Band 8 (7.5 → 8.0)** | Ra G-C | Ngân sách lỗi ≤ 5; LR precise (Precision Duel, collocation); desired retention lõi 0,93–0,95 trong 2–4 tuần cuối; mock đều | **L/R ≥ 35/40 hai mock liên tiếp; W/S cận dưới khoảng ≥ 7.5, cận trên ≥ 8.0; Band Gate 8.0** |
+| **G-D Band 8 (7.5 → 8.0)** | Ra G-C | Ngân sách lỗi ≤ 5; LR precise (Precision Duel, collocation); desired retention lõi 0,93–0,95 trong 2–4 tuần cuối (cần dòng `DECISIONS.md`, A5 đang 0,90); mock đều | **L/R ≥ 35/40 hai mock liên tiếp; W/S cận dưới khoảng ≥ 7.5, cận trên ≥ 8.0; Band Gate 8.0** |
 
 ## 4. Màn Hôm nay v2 (NC6-C)
 - Xếp việc theo thứ tự:
