@@ -57,6 +57,7 @@ import {
   type RecapMistakeItem,
   type WaveformMarker,
 } from '../../design/components';
+import { emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import {
   ALL_LISTENING_TRAPS,
@@ -281,6 +282,27 @@ export const L1TrapDetector: React.FC<GameProps> = ({
 
   const examModeActive = session ? session.mode === 'exam' : selectedMode === 'exam';
   const fx = useFxTier({ examMode: examModeActive });
+  const charms = useCharms({ gameId: 'l1', examMode: examModeActive });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
+
+  const evaluateL1Charms = useCallback((target: L1SessionState) => {
+    const isL1Exam = target.mode === 'exam';
+    const baseXp = isL1Exam || target.isRetry ? 0 : target.totalXp;
+    const sharpEarHits = Object.values(target.selfTrapLabels).filter((r) => r.matched).length;
+    const noHintsOrSkips =
+      target.results.length > 0 &&
+      target.results.every((r) => Boolean(r.userAnswer && r.userAnswer.trim()));
+    return charmsRef.current.evaluateSession(
+      {
+        baseSessionXp: baseXp,
+        hasValidCorrectWork: target.correctCount > 0 && baseXp > 0,
+        noHintsOrSkips,
+        sharpEarHits,
+      },
+      { isRetry: target.isRetry },
+    );
+  }, []);
 
   // TrackPlayer controller
   const playerRef = useRef<TrackPlayerController | null>(null);
@@ -566,11 +588,18 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           audioMissing: trackStateRef.current.status === 'audio_missing',
         };
         const payload = buildL1SessionSavePayload(recapState, endedAt, saveOpts);
+        const charmEval = evaluateL1Charms(recapState);
+        if (charmEval.bonusXp > 0 && recapState.mode !== 'exam' && !recapState.isRetry) {
+          payload.attempt.xp += charmEval.bonusXp;
+        }
         if (attemptIdRef.current !== null) {
           await attemptRepo.finalize(attemptIdRef.current, payload);
         } else {
           const saved = await attemptRepo.saveSession(payload);
           attemptIdRef.current = saved.attemptId;
+        }
+        if (recapState.mode !== 'exam' && !recapState.isRetry) {
+          emitProfileUpdated();
         }
 
         // B6 / PP-11 / G4: Producer ghi userItems + thẻ SRS (bảo toàn lịch FSRS cũ; bỏ qua ở phiên Retry)
@@ -1232,17 +1261,22 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         note: `${formatErrorBadge(r.errorCategory)}${r.explanationVi ? ` — ${r.explanationVi}` : ''}`,
       }));
 
+    const l1CharmEval = evaluateL1Charms(session);
+    const totalL1Xp =
+      (session.mode === 'exam' || session.isRetry ? 0 : session.totalXp) + l1CharmEval.bonusXp;
+
     return (
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-4" data-testid="l1-recap">
         <RecapScreen
           scoreLabel={`${session.correctCount}/${session.totalQuestions}`}
-          xpEarned={session.totalXp}
+          xpEarned={totalL1Xp}
           winStatement={buildL1WinStatement(session)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={session.correctCount}
           baseXp={session.baseXp}
           bonusLabel={buildL1BonusLabel(session)}
+          charmBonuses={session.mode === 'exam' ? [] : l1CharmEval.triggered}
           mascotSay={buildL1MascotSay(session)}
           examMode={session.mode === 'exam'}
           autoCelebrate={true}
@@ -1272,7 +1306,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               mode: session.mode,
               score: session.correctCount,
               total: session.totalQuestions,
-              xp: session.totalXp,
+              xp: totalL1Xp,
             })
           }
         />

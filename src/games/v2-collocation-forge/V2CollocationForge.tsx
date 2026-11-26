@@ -45,6 +45,7 @@ import {
   wrongShakeVariants,
 } from '../../design/motion';
 import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import {
   getV2Kv,
@@ -88,6 +89,34 @@ import {
 
 const V2_SPRINT_BEST_KV_KEY = 'v2_sprint_best_xp';
 const V2_LAST_HEADWORD_KV_KEY = 'v2_last_headword';
+
+const TOPIC_LABELS_VI: Record<string, string> = {
+  education: 'Giáo dục',
+  environment: 'Môi trường',
+  technology: 'Công nghệ',
+  health: 'Sức khỏe',
+  urban: 'Đô thị',
+  work: 'Công việc',
+  crime: 'An ninh & Pháp luật',
+  media: 'Truyền thông',
+  globalisation: 'Toàn cầu hóa',
+  culture: 'Văn hóa',
+  science: 'Khoa học',
+  transport: 'Giao thông',
+  family: 'Gia đình',
+  economy: 'Kinh tế',
+  tourism: 'Du lịch',
+  food: 'Ẩm thực & Dinh dưỡng',
+  government: 'Chính sách công',
+  arts: 'Nghệ thuật',
+  sport: 'Thể thao',
+  animals: 'Động vật',
+  history: 'Lịch sử',
+  psychology: 'Tâm lý học',
+  space: 'Vũ trụ',
+  energy: 'Năng lượng',
+  language: 'Ngôn ngữ',
+};
 
 /** Chip phím tắt trong nhãn (chữ ≥ 12 px, D4); thay cho KeyHint 11 px của design. */
 const Key: React.FC<{ k: string }> = ({ k }) => (
@@ -237,6 +266,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   // Timing & persistence refs
   const questionStartRef = useRef<number>(Date.now());
   const sessionSavedRef = useRef<boolean>(false);
+  const firstAttemptProdXpRef = useRef<number>(0);
+  const charms = useCharms({ gameId: 'v2', examMode: isExam });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
   const dapWrapRef = useRef<HTMLDivElement | null>(null);
   const toiWrapRef = useRef<HTMLDivElement | null>(null);
   const sprintWrapRef = useRef<HTMLDivElement | null>(null);
@@ -247,20 +280,51 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     }),
   );
 
-  const persistSnapshot = useCallback((targetState: V2EngineState | null, final: boolean) => {
-    if (!targetState) return Promise.resolve();
-    const snap = buildV2ProgressSnapshot(targetState, Date.now());
-    if (!snap) return saverRef.current.persist(null, final);
-    const before =
-      snap.items.length > 0
-        ? async () => {
-            for (const item of snap.items) {
-              await userItemRepo.upsertWithCard(item, 'err_fix', { cardSource: 'user' });
+  const evaluateV2Charms = useCallback(
+    (targetState: V2EngineState) => {
+      const baseXp = isExam || targetState.isRetry ? 0 : targetState.xp;
+      const noHintsOrSkips =
+        !targetState.dapQuestions.some((q) => q.hintUsed) &&
+        !targetState.reviews.some((r) => r.hintUsed);
+      return charmsRef.current.evaluateSession(
+        {
+          baseSessionXp: baseXp,
+          hasValidCorrectWork: targetState.correctCount > 0 && baseXp > 0,
+          noHintsOrSkips,
+          firstAttemptProductionXp: firstAttemptProdXpRef.current,
+        },
+        { isRetry: targetState.isRetry },
+      );
+    },
+    [isExam],
+  );
+
+  const persistSnapshot = useCallback(
+    async (targetState: V2EngineState | null, final: boolean) => {
+      if (!targetState) return;
+      const snap = buildV2ProgressSnapshot(targetState, Date.now());
+      if (!snap) return saverRef.current.persist(null, final);
+      if (final) {
+        const charmEval = evaluateV2Charms(targetState);
+        if (charmEval.bonusXp > 0) {
+          snap.progress.attempt.xp += charmEval.bonusXp;
+        }
+      }
+      const before =
+        snap.items.length > 0
+          ? async () => {
+              for (const item of snap.items) {
+                await userItemRepo.upsertWithCard(item, 'err_fix', { cardSource: 'user' });
+              }
             }
-          }
-        : undefined;
-    return saverRef.current.persist(snap.progress, final, before);
-  }, []);
+          : undefined;
+      await saverRef.current.persist(snap.progress, final, before);
+      if (final && !isExam && !targetState.isRetry) {
+        emitProfileUpdated();
+      }
+    },
+    [evaluateV2Charms, isExam],
+  );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02, HANDOFF T1-B #5)
   useEffect(() => {
@@ -286,6 +350,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         nowMs: Date.now(),
       });
       sessionSavedRef.current = false;
+      firstAttemptProdXpRef.current = 0;
       stateRef.current = next;
       setState(next);
       setNungPhase('preview');
@@ -595,6 +660,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
         haptic('correct', { examMode: isExam });
         const xp = scored.xpEarned ?? 0;
+        const usedHint = Boolean(state.dapQuestions[state.dapIndex]?.hintUsed);
+        if (!usedHint && xp > 0 && !state.isRetry) {
+          firstAttemptProdXpRef.current += xp;
+        }
         triggerSparks(dapWrapRef.current?.querySelector('button') as HTMLElement | null, next.combo, xp);
       } else {
         playSfx('wrong', { examMode: isExam });
@@ -728,7 +797,11 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         const rate = computeComboRate(next.combo);
         playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
         haptic('correct', { examMode: isExam });
-        triggerSparks(sprintWrapRef.current, next.combo, scored.xpEarned ?? 0);
+        const sprintTurnXp = scored.xpEarned ?? 0;
+        if (sprintTurnXp > 0 && !state.isRetry) {
+          firstAttemptProdXpRef.current += sprintTurnXp;
+        }
+        triggerSparks(sprintWrapRef.current, next.combo, sprintTurnXp);
       } else {
         playSfx('wrong', { examMode: isExam });
         haptic('wrong', { examMode: isExam });
@@ -881,19 +954,22 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       accuracyPercent >= 60 ? 'Khá ổn! Vài cụm cần thêm luyện tập.' :
       'Tiếp tục ôn — cụm khó cần thêm thời gian trên đe.';
 
+    const charmEval = evaluateV2Charms(state);
+    const totalXpWithCharms = (isExam || state.isRetry ? 0 : state.xp) + charmEval.bonusXp;
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
         <RecapScreen
           scoreLabel={scoreLabel}
-          xpEarned={isExam ? 0 : state.xp}
+          xpEarned={totalXpWithCharms}
           examMode={isExam}
           winStatement={formatV2WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={state.correctCount}
           bonusLabel={isExam ? undefined : bonusLabel}
-            comboMultiplier={isExam ? undefined : comboMultiplier}
-            mascotSay={mascotSay}
+          charmBonuses={isExam ? [] : charmEval.triggered}
+          comboMultiplier={isExam ? undefined : comboMultiplier}
+          mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}
           nextTask={nextTask}
@@ -903,7 +979,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             onExit({
               gameId: 'v2',
               mode: state.mode,
-              xp: isExam ? 0 : state.xp,
+              xp: totalXpWithCharms,
               score: state.correctCount,
               total: state.totalQuestions,
             })
@@ -2335,7 +2411,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {forge.topics.map((t) => (
                     <Pill key={t} tone="neutral">
-                      {t}
+                      {TOPIC_LABELS_VI[t] ?? t}
                     </Pill>
                   ))}
                 </div>

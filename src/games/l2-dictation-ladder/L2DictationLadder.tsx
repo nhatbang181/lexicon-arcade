@@ -54,6 +54,7 @@ import {
   questionSlideVariants,
   spring,
 } from '../../design/motion';
+import { emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import { loadDictationPool } from './dictationLoader';
 import {
@@ -433,6 +434,31 @@ export const L2DictationLadder: React.FC<GameProps> = ({
   const [session, setSession] = useState<L2SessionState | null>(null);
   const sessionRef = useRef<L2SessionState | null>(null);
   sessionRef.current = session;
+  const charms = useCharms({ gameId: 'l2', examMode });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
+
+  const evaluateL2Charms = useCallback(
+    (target: L2SessionState, baseTotalXp: number, highScoreCount: number) => {
+      const baseXp = examMode || target.isRetry ? 0 : baseTotalXp;
+      const sharpEarHits = target.results.filter(
+        (r) => r.effectiveScore >= 0.9 && r.playsUsed <= 1 && !r.slowPlayUsed,
+      ).length;
+      const noHintsOrSkips =
+        target.results.length > 0 &&
+        !target.results.some((r) => r.slowPlayUsed || !r.userInput.trim());
+      return charmsRef.current.evaluateSession(
+        {
+          baseSessionXp: baseXp,
+          hasValidCorrectWork: highScoreCount > 0 && baseXp > 0,
+          noHintsOrSkips,
+          sharpEarHits,
+        },
+        { isRetry: target.isRetry },
+      );
+    },
+    [examMode],
+  );
 
   const [promotedToLevel, setPromotedToLevel] = useState<number | null>(null);
   const [promotionPulseKey, setPromotionPulseKey] = useState(0);
@@ -1072,12 +1098,24 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const payload = buildL2SessionSavePayload(session, initialSnap, nowDate, {
           audioMissing,
         });
+        const l2SummaryForCharms = summarizeL2Session(session);
+        const l2CharmEval = evaluateL2Charms(
+          session,
+          l2SummaryForCharms.totalXp,
+          l2SummaryForCharms.highScoreCount,
+        );
+        if (l2CharmEval.bonusXp > 0 && !examMode && !session.isRetry) {
+          payload.attempt.xp += l2CharmEval.bonusXp;
+        }
 
         if (attemptIdRef.current !== null) {
           await attemptRepo.finalize(attemptIdRef.current, payload);
         } else {
           const saved = await attemptRepo.saveSession(payload);
           attemptIdRef.current = saved.attemptId;
+        }
+        if (!examMode && !session.isRetry) {
+          emitProfileUpdated();
         }
 
         // B6 / PP-11 / G4: Producer ghi userItems cho dict:* kèm audioClip (bỏ qua ở phiên Retry)
@@ -1599,15 +1637,25 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-5 min-w-0">
+            {(() => {
+              const l2CharmEval = evaluateL2Charms(
+                session,
+                summary.totalXp,
+                summary.highScoreCount,
+              );
+              const totalL2Xp =
+                (examMode || session.isRetry ? 0 : summary.totalXp) + l2CharmEval.bonusXp;
+              return (
             <RecapScreen
               scoreLabel={`${summary.highScoreCount}/${summary.completedCount}`}
-              xpEarned={summary.totalXp}
+              xpEarned={totalL2Xp}
               winStatement={summary.winStatement}
               accuracyPercent={summary.averageScorePct}
               durationSec={durationSec}
               correctCount={summary.highScoreCount}
               baseXp={summary.correctBaseXpTotal}
               bonusLabel={summary.bonusLabel}
+              charmBonuses={examMode ? [] : l2CharmEval.triggered}
               mascotSay={summary.mascotSay}
               examMode={examMode}
               autoCelebrate={true}
@@ -1618,6 +1666,8 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               onGoToday={() => onExit({ gameId: 'l2', summary })}
               className="max-w-none"
             />
+              );
+            })()}
 
             {/* 5-error-type breakdown */}
             <Card padding="lg" className="space-y-4" data-testid="l2-error-stats">

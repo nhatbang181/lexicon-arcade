@@ -52,6 +52,12 @@ import { eventRepo } from '../../core/storage/repos/eventRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { computeAbsenceDays } from '../../core/srs/queue';
+import {
+  countCompletedStreaks,
+  emitProfileUpdated,
+  syncCharmUnlocks,
+  useCharms,
+} from '../_shared/charms';
 import type { GameProps } from '../registry';
 import {
   BOSS_MODIFIER_INFO,
@@ -218,14 +224,55 @@ export const V1DailyRun: React.FC<GameProps> = ({
     }),
   );
   const latestRunRef = useRef<V1RunState | null>(null);
+  const charms = useCharms({ gameId: 'v1', examMode: isExam });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
 
-  const persist = useCallback((state: V1RunState, final: boolean): Promise<void> => {
-    const hasWork =
-      state.attemptItems.length > 0 ||
-      state.reviews.length > 0 ||
-      Object.keys(state.updatedCards).length > 0;
-    return saverRef.current.persist(hasWork ? buildV1ProgressPayload(state) : null, final);
+  const evaluateV1Charms = useCallback((state: V1RunState) => {
+    const baseXp = state.recap ? state.recap.totalXp : state.totalXp;
+    const correctCount = state.recap
+      ? state.recap.firstAttemptCorrect
+      : state.firstAttemptCorrectCount;
+    const listenSpellFlags = state.reviews
+      .filter((r) => r.cardId.endsWith('#listen_spell'))
+      .map((r) => r.correct);
+    const vocabMasterTriggers = countCompletedStreaks(listenSpellFlags, 5);
+    const noHintsOrSkips =
+      state.reviews.length > 0 && !state.reviews.some((r) => r.hintUsed);
+    return charmsRef.current.evaluateSession(
+      {
+        baseSessionXp: baseXp,
+        hasValidCorrectWork: correctCount > 0 && baseXp > 0,
+        noHintsOrSkips,
+        vocabMasterTriggers,
+      },
+      { isRetry: state.isExtraPractice },
+    );
   }, []);
+
+  const persist = useCallback(
+    async (state: V1RunState, final: boolean): Promise<void> => {
+      const hasWork =
+        state.attemptItems.length > 0 ||
+        state.reviews.length > 0 ||
+        Object.keys(state.updatedCards).length > 0;
+      const payload = hasWork ? buildV1ProgressPayload(state) : null;
+      if (payload && final) {
+        const charmEval = evaluateV1Charms(state);
+        if (charmEval.bonusXp > 0) {
+          payload.attempt.xp += charmEval.bonusXp;
+        }
+      }
+      await saverRef.current.persist(payload, final);
+      if (final && hasWork && !state.examMode && !state.isExtraPractice) {
+        if (state.maxCombo >= 5) {
+          await syncCharmUnlocks({ v1v3BestStreak: state.maxCombo });
+        }
+        emitProfileUpdated();
+      }
+    },
+    [evaluateV1Charms],
+  );
 
   const resetPersistence = useCallback(() => {
     saverRef.current.reset();
@@ -1419,6 +1466,8 @@ export const V1DailyRun: React.FC<GameProps> = ({
           if (recap.sessionCompletionXp > 0) {
             bonusParts.push(`${recap.sessionCompletionXp} XP phiên`);
           }
+          const charmEval = evaluateV1Charms(runState);
+          const totalWithCharms = recap.totalXp + charmEval.bonusXp;
           const bonusLabel = bonusParts.length > 0 ? bonusParts.join(' · ') : undefined;
           const recapMascotSay = recap.bossDefeated
             ? `Đạt ${recap.firstAttemptAccuracy}% lượt đầu và hạ Boss +${recap.bossBonusXp} XP — giữ nhịp này cho ngày mai nhé!`
@@ -1429,11 +1478,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
           return (
             <RecapScreen
               scoreLabel={`${recap.firstAttemptCorrect}/${Math.max(1, recap.totalCards)}`}
-              xpEarned={recap.totalXp}
+              xpEarned={totalWithCharms}
               correctCount={recap.firstAttemptCorrect}
               baseXp={recap.baseXp}
               comboMultiplier={recap.effectiveComboMultiplier}
               bonusLabel={bonusLabel}
+              charmBonuses={charmEval.triggered}
               mascotSay={recapMascotSay}
               winStatement={recap.winStatement}
               accuracyPercent={recap.firstAttemptAccuracy}

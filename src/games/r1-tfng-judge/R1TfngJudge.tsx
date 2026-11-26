@@ -53,6 +53,7 @@ import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import { ExamFrame } from '../_shared/ExamFrame';
 import { PassageView, type PassageMobileTab } from '../_shared/PassageView';
+import { countCompletedStreaks, emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import { createProgressSaver } from './progressSaver';
 import {
@@ -491,6 +492,9 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   const statementCardRef = useRef<HTMLDivElement | null>(null);
   const statementControls = useAnimationControls();
   const judgeSavedRef = useRef(false);
+  const charms = useCharms({ gameId: 'r1', examMode: isExam });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
   const judgeSaverRef = useRef(
     createProgressSaver({
       saveProgress: (payload) => attemptRepo.saveProgress(payload),
@@ -498,11 +502,66 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     }),
   );
 
+  const evaluateR1JudgeCharms = useCallback(
+    (target: JudgeSessionState) => {
+      const baseXp = isExam || target.isRetry ? 0 : target.totalXp;
+      const correctCount = target.results.filter((r) => r.answerCorrect).length;
+      const noHintsOrSkips =
+        target.results.length > 0 && !target.results.some((r) => r.hintUsed);
+      const sharpJudgeTriggers = countCompletedStreaks(
+        target.results.map((r) => r.outcome === 'perfect'),
+        3,
+      );
+      return charmsRef.current.evaluateSession(
+        {
+          baseSessionXp: baseXp,
+          hasValidCorrectWork: correctCount > 0 && baseXp > 0,
+          noHintsOrSkips,
+          sharpJudgeTriggers,
+        },
+        { isRetry: target.isRetry },
+      );
+    },
+    [isExam],
+  );
+
+  const evaluateR1PassageCharms = useCallback((target: PassageSessionState) => {
+    const isPassageExam = target.mode === 'exam';
+    const summary = target.summary;
+    const baseXp = isPassageExam || target.isRetry || !summary ? 0 : summary.xp;
+    const noHintsOrSkips = Boolean(
+      summary &&
+        summary.grades.length > 0 &&
+        summary.grades.every((g) => Boolean(g.userAnswer && g.userAnswer.trim())),
+    );
+    const sharpJudgeTriggers = summary
+      ? countCompletedStreaks(
+          summary.grades.map((g) => g.scoreResult.correct && g.evidencePassed !== false),
+          3,
+        )
+      : 0;
+    return charmsRef.current.evaluateSession(
+      {
+        baseSessionXp: baseXp,
+        hasValidCorrectWork: Boolean(summary && summary.score > 0 && baseXp > 0),
+        noHintsOrSkips,
+        sharpJudgeTriggers,
+      },
+      { isRetry: target.isRetry },
+    );
+  }, []);
+
   const persistJudgeSnapshot = useCallback(
-    (target: JudgeSessionState | null, final: boolean) => {
-      if (!target) return Promise.resolve();
+    async (target: JudgeSessionState | null, final: boolean) => {
+      if (!target) return;
       const snap = buildR1JudgeProgressSnapshot(target, Date.now());
       if (!snap) return judgeSaverRef.current.persist(null, final);
+      if (final) {
+        const charmEval = evaluateR1JudgeCharms(target);
+        if (charmEval.bonusXp > 0) {
+          snap.progress.attempt.xp += charmEval.bonusXp;
+        }
+      }
       const before =
         snap.items.length > 0
           ? async () => {
@@ -511,9 +570,12 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
               }
             }
           : undefined;
-      return judgeSaverRef.current.persist(snap.progress, final, before);
+      await judgeSaverRef.current.persist(snap.progress, final, before);
+      if (final && !isExam && !target.isRetry) {
+        emitProfileUpdated();
+      }
     },
-    [],
+    [evaluateR1JudgeCharms, isExam],
   );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02)
@@ -758,6 +820,9 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             await userItemRepo.upsertWithCard(item, 'tfng_retry', { cardSource: 'user' });
           }
         }
+        const passageCharmEval = isPassageExam
+          ? { bonusXp: 0, triggered: [] }
+          : evaluateR1PassageCharms(passageState);
         await attemptRepo.saveSession({
           attempt: {
             gameId: 'r1',
@@ -766,7 +831,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             endedAt: nowMs,
             score: summary.score,
             total: summary.total,
-            xp: isPassageExam ? 0 : summary.xp,
+            xp: isPassageExam ? 0 : summary.xp + passageCharmEval.bonusXp,
             items: summary.grades.map((g) => ({
               itemId: g.qid,
               correct: g.scoreResult.correct,
@@ -786,6 +851,9 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             },
           ],
         });
+        if (!isPassageExam) {
+          emitProfileUpdated();
+        }
       } catch {
         // Ignore storage errors in constrained environments
       }
@@ -1587,11 +1655,15 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             onMobileTabChange={setMobileTab}
             passageHeading={`Luyện cả bài · Bài ${passageNum} (${passage.wordCount} từ)`}
           >
-            {passageState.submitted && passageState.summary ? (
+            {passageState.submitted && passageState.summary ? (() => {
+              const passageCharmEval = evaluateR1PassageCharms(passageState);
+              const totalPassageXp =
+                (passageState.isRetry ? 0 : passageState.summary.xp) + passageCharmEval.bonusXp;
+              return (
               <div className="space-y-4">
                 <RecapScreen
                   scoreLabel={`${passageState.summary.score}/${passageState.summary.total}`}
-                  xpEarned={passageState.summary.xp}
+                  xpEarned={totalPassageXp}
                   accuracyPercent={Math.round(passageState.summary.accuracy * 100)}
                   durationSec={Math.max(
                     1,
@@ -1600,6 +1672,10 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                     ),
                   )}
                   correctCount={passageState.summary.score}
+                  charmBonuses={passageCharmEval.triggered}
+                  examMode={false}
+                  nextTask={nextTask}
+                  onNextTask={onNextTask}
                   mascotSay={`Hoàn thành ${passageState.summary.score}/${passageState.summary.total} câu (Band ≈ ${passageState.summary.estimatedBand.toFixed(1)}).`}
                   winStatement={`Band Reading ước lượng phiên này: ${passageState.summary.estimatedBand.toFixed(1)} (${Math.round(passageState.summary.accuracy * 100)}% chính xác).`}
                   mistakes={passageState.summary.grades
@@ -1644,7 +1720,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                   </div>
                 </Card>
               </div>
-            ) : activeQuestion ? (
+              );
+            })() : activeQuestion ? (
               <Card padding="md" className="space-y-4">
                 <div
                   className="pb-3 border-b space-y-1"
@@ -1748,19 +1825,23 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       [ReadingTrap, { total: number; wrong: number }]
     >;
 
+    const judgeCharmEval = evaluateR1JudgeCharms(judgeState);
+    const totalJudgeXp = (isExam || judgeState.isRetry ? 0 : judgeState.totalXp) + judgeCharmEval.bonusXp;
+
     return (
       <div className="min-h-[calc(100vh-56px)] flex flex-col">
         {topControlBar}
         <div className="max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5" data-testid="r1-judge-recap">
           <RecapScreen
             scoreLabel={`${perfectCount}/${total} chuẩn`}
-            xpEarned={isExam ? 0 : judgeState.totalXp}
+            xpEarned={totalJudgeXp}
             winStatement={buildJudgeWinStatement(judgeState)}
             accuracyPercent={accuracyPercent}
             durationSec={durationSec}
             correctCount={correctCount}
             examMode={isExam}
             bonusLabel={!isExam && perfectCount === total ? '🔏 Toàn phán quyết chuẩn!' : undefined}
+            charmBonuses={isExam ? [] : judgeCharmEval.triggered}
             mascotSay={
               accuracyPercent === 100
                 ? `Phán quyết sắc bén! Chuẩn ${perfectCount}/${total} câu (${accuracyPercent}%).`
@@ -1781,7 +1862,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 mode: 'training',
                 score: correctCount,
                 total,
-                xp: isExam ? 0 : judgeState.totalXp,
+                xp: totalJudgeXp,
               })
             }
           />

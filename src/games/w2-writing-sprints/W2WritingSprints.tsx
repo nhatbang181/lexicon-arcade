@@ -10,6 +10,8 @@ import {
   Plus,
   RotateCcw,
   Star,
+  X,
+  XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { WritingTask1Prompt, WritingTask2Prompt } from '../../core/content/schemas';
@@ -30,12 +32,17 @@ import {
   Pill,
   RecapScreen,
   Skeleton,
-  Toast,
   type RecapMistakeItem,
 } from '../../design/components';
 import { clearFxCanvas, emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
 import { dur, ease, questionSlideVariants, spring } from '../../design/motion';
-import { ChartRenderer, GradingPanel, type GradingPanelGradedPayload } from '../_shared';
+import {
+  ChartRenderer,
+  GradingPanel,
+  emitProfileUpdated,
+  useCharms,
+  type GradingPanelGradedPayload,
+} from '../_shared';
 import type { GameProps } from '../registry';
 import {
   CLICHE_CATEGORY_LABELS_VI,
@@ -269,6 +276,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({
   const [lockedCompletionBonusXp, setLockedCompletionBonusXp] = useState<number>(
     SESSION_COMPLETION_BONUS_XP,
   );
+  const charms = useCharms({ gameId: 'w2', examMode: false });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
 
   // Round-specific queues
   const [overviewQueue, setOverviewQueue] = useState<SprintTask1IndexEntry[]>([]);
@@ -787,12 +797,40 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     [roundStage, sprintType, currentClicheDrill, currentUpgradeDrill, triggerRoundFeedbackFx],
   );
 
+  const evaluateW2Charms = useCallback(
+    (rounds: readonly CompletedSprintRound[], baseTotalXp: number, isRetry: boolean) => {
+      const isProduction =
+        sprintType === 'overview' || sprintType === 'idea' || sprintType === 'thesis';
+      const correctCount = rounds.filter((r) => r.stars >= 2).length;
+      const firstAttemptProductionXp = isProduction
+        ? rounds
+            .filter((r) => r.stars >= 2)
+            .reduce((sum, r) => sum + (r.xpEarned ?? computeRoundXp(r.stars)), 0)
+        : 0;
+      const noHintsOrSkips =
+        rounds.length > 0 && rounds.every((r) => Boolean(r.responseText && r.responseText.trim()));
+      return charmsRef.current.evaluateSession(
+        {
+          baseSessionXp: baseTotalXp,
+          hasValidCorrectWork: correctCount > 0 && baseTotalXp > 0,
+          noHintsOrSkips,
+          firstAttemptProductionXp,
+        },
+        { isRetry },
+      );
+    },
+    [sprintType],
+  );
+
   const buildAttemptPayload = useCallback(
     (rounds: readonly CompletedSprintRound[], isClaude: boolean, includeCompletionBonus: boolean) => {
       const summary = computeSessionSummary(rounds, isClaude, {
         isRetry: isRetrySessionRef.current,
         completionBonusXp: includeCompletionBonus ? sessionCompletionBonusRef.current : 0,
       });
+      const charmEval = includeCompletionBonus
+        ? evaluateW2Charms(rounds, summary.totalXp, isRetrySessionRef.current)
+        : { bonusXp: 0, triggered: [] };
       const endedAt = Date.now();
       const turnKind: 'recognition' | 'production' =
         sprintType === 'cliche' || sprintType === 'upgrade' ? 'recognition' : 'production';
@@ -804,7 +842,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         endedAt,
         score: summary.totalStars,
         total: summary.maxStars,
-        xp: isRetrySessionRef.current ? 0 : summary.totalXp,
+        xp: isRetrySessionRef.current ? 0 : summary.totalXp + charmEval.bonusXp,
         items: rounds.map((r) => ({
           itemId: r.ref,
           correct: r.stars >= 2,
@@ -813,7 +851,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         })),
       };
     },
-    [sessionStartedAt, sprintType],
+    [sessionStartedAt, sprintType, evaluateW2Charms],
   );
 
   // Save in-progress attempt after each round / on Esc exit / pagehide (skip in retry G4)
@@ -866,6 +904,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         savedAttemptIdRef.current = finalizedId;
         progressAttemptIdRef.current = null;
         setCompletedTodayW2(true);
+        emitProfileUpdated();
         for (const r of rounds) {
           recentCompletedIdsRef.current.add(r.ref);
         }
@@ -1569,6 +1608,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     if (!isRetryMode && claudeGraded) {
       bonusParts.push(`${CLAUDE_SPRINT_BONUS_XP} chấm gộp`);
     }
+    const recapCharmEval = evaluateW2Charms(completedRounds, recapSummary.totalXp, isRetryMode);
+    const totalRecapXp = isRetryMode ? 0 : recapSummary.totalXp + recapCharmEval.bonusXp;
     const mascotSay = isRetryMode
       ? `Ôn lại xong ${completedRounds.length} câu — nhớ chắc lỗi cũ nhé!`
       : `${recapSummary.totalStars}/${recapSummary.maxStars} sao · chuỗi ${streakState.bestStreak} — giữ nhịp nào!`;
@@ -1580,10 +1621,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       >
         <RecapScreen
           scoreLabel={`${recapSummary.totalStars}/${recapSummary.maxStars} ★`}
-          xpEarned={isRetryMode ? 0 : recapSummary.totalXp}
+          xpEarned={totalRecapXp}
           correctCount={correctRoundsCount}
           baseXp={isRetryMode ? 0 : recapSummary.rawBaseXp}
           bonusLabel={bonusParts.length > 0 ? bonusParts.join(' + ') : undefined}
+          charmBonuses={isRetryMode ? [] : recapCharmEval.triggered}
           winStatement={winSentence}
           accuracyPercent={recapSummary.accuracyPercent}
           durationSec={totalDurationSec}
@@ -1742,8 +1784,34 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         )}
 
         {toastMsg && (
-          <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
-            <Toast title={toastMsg} tone="correct" onDismiss={() => setToastMsg(null)} />
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="w2-status-banner"
+            className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3.5 py-2 text-xs font-medium"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--color-correct) 12%, var(--color-surface))',
+              borderColor: 'color-mix(in srgb, var(--color-correct) 45%, var(--color-border))',
+              color: 'var(--color-text)',
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <CheckCircle2
+                className="w-4 h-4 shrink-0"
+                style={{ color: 'var(--color-correct)' }}
+                aria-hidden="true"
+              />
+              <span className="leading-snug">{toastMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastMsg(null)}
+              aria-label="Đóng thông báo"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 -my-1 rounded-[var(--radius-sm)] cursor-pointer shrink-0"
+              style={{ color: 'var(--color-text-dim)' }}
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
       </div>
@@ -2586,10 +2654,19 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                               color: 'var(--color-text)',
                             }}
                           >
-                            <CheckCircle2
-                              className="w-3.5 h-3.5 shrink-0"
-                              style={{ color: chk.ok ? 'var(--color-correct)' : 'var(--color-wrong)' }}
-                            />
+                            {chk.ok ? (
+                              <CheckCircle2
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: 'var(--color-correct)' }}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <XCircle
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: 'var(--color-wrong)' }}
+                                aria-hidden="true"
+                              />
+                            )}
                             <span>{chk.label}</span>
                           </div>
                         ))}
@@ -2719,7 +2796,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         }
                         disabled={showResult}
                         onClick={() => handleSelectChoice(idx)}
-                        className="design-choice min-h-[48px] text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug cursor-pointer disabled:cursor-default"
+                        className="design-choice min-h-[48px] text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug cursor-pointer disabled:cursor-default flex items-center justify-between gap-2"
                         style={{
                           backgroundColor: bg,
                           borderColor,
@@ -2728,10 +2805,22 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                           color: 'var(--color-text)',
                         }}
                       >
-                        <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
-                          {String.fromCharCode(65 + idx)}.
+                        <span className="min-w-0">
+                          <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
+                            {String.fromCharCode(65 + idx)}.
+                          </span>
+                          {displayOpt}
                         </span>
-                        {displayOpt}
+                        {showResult && isCorrect && (
+                          <span className="inline-flex items-center shrink-0" aria-label="Đáp án đúng">
+                            <Check className="w-4 h-4" style={{ color: 'var(--color-correct)' }} aria-hidden="true" />
+                          </span>
+                        )}
+                        {showResult && isSelected && !isCorrect && (
+                          <span className="inline-flex items-center shrink-0" aria-label="Đáp án chọn sai">
+                            <X className="w-4 h-4" style={{ color: 'var(--color-wrong)' }} aria-hidden="true" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -2869,7 +2958,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                         }
                         disabled={showResult}
                         onClick={() => handleSelectChoice(idx)}
-                        className="design-choice min-h-[48px] text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug cursor-pointer disabled:cursor-default"
+                        className="design-choice min-h-[48px] text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug cursor-pointer disabled:cursor-default flex items-center justify-between gap-2"
                         style={{
                           backgroundColor: bg,
                           borderColor,
@@ -2878,10 +2967,22 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                           color: 'var(--color-text)',
                         }}
                       >
-                        <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
-                          {String.fromCharCode(65 + idx)}.
+                        <span className="min-w-0">
+                          <span className="font-mono font-bold mr-2" style={{ color: 'var(--color-writing)' }}>
+                            {String.fromCharCode(65 + idx)}.
+                          </span>
+                          {opt}
                         </span>
-                        {opt}
+                        {showResult && isCorrect && (
+                          <span className="inline-flex items-center shrink-0" aria-label="Đáp án đúng">
+                            <Check className="w-4 h-4" style={{ color: 'var(--color-correct)' }} aria-hidden="true" />
+                          </span>
+                        )}
+                        {showResult && isSelected && !isCorrect && (
+                          <span className="inline-flex items-center shrink-0" aria-label="Đáp án chọn sai">
+                            <X className="w-4 h-4" style={{ color: 'var(--color-wrong)' }} aria-hidden="true" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -2951,8 +3052,34 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       </div>
 
       {toastMsg && (
-        <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
-          <Toast title={toastMsg} tone="correct" onDismiss={() => setToastMsg(null)} />
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="w2-status-banner"
+          className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3.5 py-2 text-xs font-medium mt-2"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-correct) 12%, var(--color-surface))',
+            borderColor: 'color-mix(in srgb, var(--color-correct) 45%, var(--color-border))',
+            color: 'var(--color-text)',
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2
+              className="w-4 h-4 shrink-0"
+              style={{ color: 'var(--color-correct)' }}
+              aria-hidden="true"
+            />
+            <span className="leading-snug">{toastMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastMsg(null)}
+            aria-label="Đóng thông báo"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 -my-1 rounded-[var(--radius-sm)] cursor-pointer shrink-0"
+            style={{ color: 'var(--color-text-dim)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
     </div>

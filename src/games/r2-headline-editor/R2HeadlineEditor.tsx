@@ -45,6 +45,7 @@ import {
   wrongShakeVariants,
 } from '../../design/motion';
 import { ExamFrame } from '../_shared/ExamFrame';
+import { emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import { createProgressSaver } from './progressSaver';
 import {
@@ -152,6 +153,9 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   const [revealedParaCount, setRevealedParaCount] = useState(0);
 
   const pendingSrsCardsRef = useRef<SRSCard[]>([]);
+  const charms = useCharms({ gameId: 'r2', examMode: isExam });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
   const activeParaElRef = useRef<HTMLDivElement | null>(null);
   const prevParaLabelRef = useRef<string | undefined>(undefined);
   const prevPassageIdRef = useRef<string | undefined>(undefined);
@@ -162,23 +166,60 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     }),
   );
 
-  const persistSnapshot = useCallback((target: HeadlineSessionState | null, final: boolean) => {
-    if (!target) return Promise.resolve();
-    const snap = buildR2ProgressSnapshot(target, pendingSrsCardsRef.current, Date.now());
-    if (!snap) return saverRef.current.persist(null, final);
-    const before =
-      snap.items.length > 0 || (final && snap.bandEvidence && snap.bandEvidence.length > 0)
-        ? async () => {
-            for (const item of snap.items) {
-              await userItemRepo.upsertWithCard(item, 'head_retry', { cardSource: 'user' });
+  const evaluateR2Charms = useCallback(
+    (target: HeadlineSessionState) => {
+      const editableTasks = target.tasks.filter((t) => !t.isExample);
+      const results = editableTasks
+        .map((t) => target.results[t.paragraphLabel])
+        .filter((r): r is ParagraphGradeResult => Boolean(r));
+      const correctCount = results.filter((r) => r.headingCorrect).length;
+      const accuracyPct =
+        editableTasks.length > 0 ? Math.round((correctCount / editableTasks.length) * 100) : 0;
+      const baseXp = isExam || target.isRetry ? 0 : target.totalXp;
+      const noHintsOrSkips =
+        editableTasks.length > 0 && results.length === editableTasks.length;
+      return charmsRef.current.evaluateSession(
+        {
+          baseSessionXp: baseXp,
+          hasValidCorrectWork: correctCount > 0 && baseXp > 0,
+          noHintsOrSkips,
+          sharpJudgeTriggers: accuracyPct >= 80 ? 1 : 0,
+        },
+        { isRetry: target.isRetry },
+      );
+    },
+    [isExam],
+  );
+
+  const persistSnapshot = useCallback(
+    async (target: HeadlineSessionState | null, final: boolean) => {
+      if (!target) return;
+      const snap = buildR2ProgressSnapshot(target, pendingSrsCardsRef.current, Date.now());
+      if (!snap) return saverRef.current.persist(null, final);
+      if (final) {
+        const charmEval = evaluateR2Charms(target);
+        if (charmEval.bonusXp > 0) {
+          snap.progress.attempt.xp += charmEval.bonusXp;
+        }
+      }
+      const before =
+        snap.items.length > 0 || (final && snap.bandEvidence && snap.bandEvidence.length > 0)
+          ? async () => {
+              for (const item of snap.items) {
+                await userItemRepo.upsertWithCard(item, 'head_retry', { cardSource: 'user' });
+              }
+              if (final && snap.bandEvidence && snap.bandEvidence.length > 0) {
+                await db.bandSnapshots.bulkAdd(snap.bandEvidence);
+              }
             }
-            if (final && snap.bandEvidence && snap.bandEvidence.length > 0) {
-              await db.bandSnapshots.bulkAdd(snap.bandEvidence);
-            }
-          }
-        : undefined;
-    return saverRef.current.persist(snap.progress, final, before);
-  }, []);
+          : undefined;
+      await saverRef.current.persist(snap.progress, final, before);
+      if (final && !isExam && !target.isRetry) {
+        emitProfileUpdated();
+      }
+    },
+    [evaluateR2Charms, isExam],
+  );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02)
   useEffect(() => {
@@ -572,11 +613,14 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         note: r.feedbackVi,
       }));
 
+    const r2CharmEval = evaluateR2Charms(session);
+    const totalR2Xp = (isExam || session.isRetry ? 0 : session.totalXp) + r2CharmEval.bonusXp;
+
     return (
       <div className="max-w-4xl mx-auto space-y-6 pb-12" data-testid="r2-recap">
         <RecapScreen
           scoreLabel={`${correctCount}/${editableTasks.length}`}
-          xpEarned={isExam ? 0 : session.totalXp}
+          xpEarned={totalR2Xp}
           winStatement={winStatement}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
@@ -587,6 +631,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               ? '📰 Tòa soạn hoàn hảo!'
               : undefined
           }
+          charmBonuses={isExam ? [] : r2CharmEval.triggered}
           mascotSay={
             accuracyPercent === 100
               ? `Tiêu đề sắc bén! Chuẩn trọn ${correctCount}/${editableTasks.length} đoạn (${accuracyPercent}%).`
@@ -606,7 +651,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               gameId: 'r2',
               score: correctCount,
               maxScore: editableTasks.length,
-              xp: isExam ? 0 : session.totalXp,
+              xp: totalR2Xp,
             })
           }
           className="max-w-none"
@@ -880,9 +925,11 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     </div>
   );
 
-  const introParas = passage.paragraphs.filter((p) => {
+  // Chỉ gộp đoạn mở đầu (paraIdx === 0) không đặt tít hoặc ví dụ vào chip đầu thanh mobile;
+  // không đẩy đoạn kết (vd đoạn F cuối bài) lên đầu thanh mobile trước Đoạn A.
+  const introParas = passage.paragraphs.filter((p, idx) => {
     const t = session.tasks.find((x) => x.paragraphLabel === p.label);
-    return !t || t.isExample;
+    return idx === 0 && (!t || t.isExample);
   });
   const anyIntroExpanded = introParas.some((p) => Boolean(expandedIntroParas[p.label]));
   const canPlaceCurrentHeading = canSubmitCurrentParagraph(session);
@@ -1313,7 +1360,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
           {/* Paragraph List */}
           <div className="p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto">
-            {passage.paragraphs.map((para) => {
+            {passage.paragraphs.map((para, paraIdx) => {
               const taskIdx = session.tasks.findIndex((t) => t.paragraphLabel === para.label);
               const task = taskIdx >= 0 ? session.tasks[taskIdx] : null;
               const isActive = Boolean(currentTask && currentTask.paragraphLabel === para.label);
@@ -1330,7 +1377,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 !task?.isExample &&
                 (session.config.gradingMode === 'end_of_passage' || Boolean(res));
 
-              const isCollapsedIntro = Boolean((!task || task.isExample) && !isActive && !expandedIntroParas[para.label]);
+              const isOpeningIntro = paraIdx === 0 && (!task || task.isExample);
+              const isCollapsedIntro = Boolean(isOpeningIntro && !isActive && !expandedIntroParas[para.label]);
 
               return (
                 <div
@@ -1376,7 +1424,9 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
                       {!task && (
                         <span className="text-xs italic" style={{ color: 'var(--color-text-faint)' }}>
-                          Đoạn mở đầu (không đặt tít)
+                          {paraIdx === 0
+                            ? 'Đoạn mở đầu (không đặt tít)'
+                            : 'Đoạn kết (không đặt tít)'}
                         </span>
                       )}
 
@@ -1387,7 +1437,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       )}
                     </div>
 
-                    {(!task || task.isExample) && !isActive && (
+                    {isOpeningIntro && !isActive && (
                       <button
                         type="button"
                         onClick={(e) => {
