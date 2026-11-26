@@ -7,6 +7,7 @@ import {
   PRE_UPGRADE_SNAPSHOTS_KV_KEY,
   type PreUpgradeSnapshot,
 } from './db';
+import { getPreUpgradeSnapshots, restoreLatestPreUpgradeSnapshot } from './backup';
 
 describe('PB-05 & PB-06 · migrate từ Dexie schema v1 có dữ liệu thật lên v2', () => {
   it('giữ nguyên 100% profile/cards/attempts/kv, đánh dấu attempts.status=final và lưu snapshot trước nâng cấp', async () => {
@@ -88,6 +89,25 @@ describe('PB-05 & PB-06 · migrate từ Dexie schema v1 có dữ liệu thật l
         createdAt: Date.now(),
       });
       expect(await v2Db.userItems.count()).toBe(1);
+
+      // PB-05: Khôi phục bản chụp trước nâng cấp phục hồi nguyên trạng profile/cards/attempts/kv
+      const listed = await getPreUpgradeSnapshots(v2Db);
+      expect(listed).toHaveLength(1);
+      await v2Db.cards.clear();
+      await v2Db.attempts.clear();
+      await v2Db.profile.update('me', { xp: 9999 });
+      await v2Db.kv.put({ key: 'display_name', value: 'Changed' });
+
+      const restored = await restoreLatestPreUpgradeSnapshot(v2Db);
+      expect(restored.restoredCounts.profile).toBe(1);
+      expect(restored.restoredCounts.cards).toBe(v1Fixture.cards.length);
+      expect(restored.restoredCounts.attempts).toBe(v1Fixture.attempts.length);
+      expect((await v2Db.profile.get('me'))?.xp).toBe(480);
+      expect(await v2Db.cards.count()).toBe(v1Fixture.cards.length);
+      expect(await v2Db.attempts.count()).toBe(v1Fixture.attempts.length);
+      expect((await v2Db.kv.get('display_name'))?.value).toBe('Bang');
+      // Chính khoá pre_upgrade_snapshots vẫn được giữ nguyên sau khi khôi phục
+      expect((await getPreUpgradeSnapshots(v2Db)).length).toBe(1);
     } finally {
       v2Db.close();
       await Dexie.delete(dbName);

@@ -25,9 +25,9 @@
 - **`PB-01`:** Nâng `package.json` lên `3.4.0`, nhúng `__APP_VERSION__`/`__GIT_SHA__`/`__BUILD_DATE__` qua `vite.config.ts` (`src/vite-env.d.ts`), hiển thị ở cuối `SettingsScreen` (bấm 5 lần mở khu Chẩn đoán), tạo `CHANGELOG.md` (`3.1.0 → 3.4.0`).
 - **`PB-03`, `PB-08`, `PB-09`, `PB-20`:** `.github/workflows/deploy.yml` thêm cron hằng ngày `0 1 * * *` chỉ chạy job `smoke` (`verify`/`audit-ui` có `if: github.event_name != 'schedule'`), `npm audit --omit=dev --audit-level=high`, cache Playwright, job `smoke` kiểm trang chủ 200 + `<title>`, `manifest.webmanifest`, `data/manifest.json`, và HTTP `206`/`200` `Range: bytes=0-1023` trên MP3 thực. `index.html` thêm `referrer=no-referrer` + meta PWA iOS. `vite.config.ts` (`X13`) thêm `worker-src 'self' blob:` vào CSP production.
 - **`PB-04`, `PB-19`, `PB-23` (`SR-72` 0 gửi mạng):** `src/core/diagnostics/log.ts` + `log.test.ts` lưu vòng đệm tối đa 200 lỗi (`kv['diag']`), 20 mẫu `LCP`/`INP` (`kv['perf']`), câu báo lỗi (`kv['flagged_items']`); gắn `ErrorBoundary` + `window` listeners; nút `"Xuất chẩn đoán"` & `"Xuất danh sách câu báo lỗi"` trong `SettingsScreen`.
-- **`PB-05`, `PB-06`, `PB-18`:** `db.ts` giữ tối đa 2 `pre_upgrade_snapshots` và hỗ trợ `suspended` trên thẻ (`cardRepo.ts`); fixture `src/test/fixtures/db-v1.json` + `migrateV1.test.ts` kiểm migrate v1 → v2; `integrity.ts` + `integrity.test.ts` kiểm toàn vẹn định kỳ khi rảnh.
-- **`PB-07`, `PB-12`, `PB-13`, `PB-17`, `PB-21`:** `quota.ts` + banner toàn cục `App.tsx`; `offlinePack.ts` + khối tải/xoá gói offline trong `SettingsScreen`; `scripts/qa/licenses.mjs` sinh `runtimeLicenses.json` (19 gói) + màn `#/credits` (`CreditsScreen.tsx`); cập nhật `README.md` và tạo `docs/ARCHITECTURE.md`.
-- **Tối ưu `#/` & INP (`P5`, `SR-44`):** Tách `howler`, `ts-fsrs`, `motion/react`, `zod`, `RecapScreen`, `Sheet`, `CharmsSheet` khỏi `#/` (JS `#/` giảm `226,45 → 147,45 KB` gzip, precache `1430,57 KiB`); đổi vào thẻ V1 sang trục ngang `.lexi-card-in` (`top = 78 px`), bỏ `linear-gradient` trên `ProgressSweepBar`, bỏ `italic` giả trên `Source Serif 4` ở `FeedbackPanel`, nạp trước `JetBrains Mono 700`, và chuyển `words.detail.json` (~2,6 MB) vào Blob Worker trong `extras.ts`.
+- **`PB-05`, `PB-06`, `PB-18`:** `db.ts` giữ tối đa 2 `pre_upgrade_snapshots` và hỗ trợ `suspended` trên thẻ (`cardRepo.ts`); `backup.ts` bổ sung `getPreUpgradeSnapshots()` + `restoreLatestPreUpgradeSnapshot()`; `SettingsScreen.tsx` hiển thị nút `"Khôi phục bản trước nâng cấp"` (`settings-restore-pre-upgrade`) kèm hộp thoại xác nhận khi có snapshot; fixture `src/test/fixtures/db-v1.json` + `migrateV1.test.ts` kiểm migrate v1 → v2 và phục hồi snapshot; `integrity.ts` + `integrity.test.ts` kiểm toàn vẹn định kỳ khi rảnh.
+- **`PB-07`, `PB-12`, `PB-13`, `PB-17`, `PB-21`:** `quota.ts` + banner toàn cục `App.tsx`; `offlinePack.ts` tải trước toàn bộ chunk `MotionScope` + `PlayScreen` + 9 game sẵn sàng (`v1..w2`) + 8 chunk con phụ trợ (`RecapScreen`, `PassageView`, `ChartRenderer`, `GradingPanel`, `MapView`, `Highlighter`, `listeningAnswer`, `sfx`), toàn bộ JSON lõi + bài con từ `reading/index.json`, `listening/index.json`, `writing/task1/index.json`, và audio thẻ đến hạn 7 ngày tới; `scripts/qa/licenses.mjs` sinh `runtimeLicenses.json` (19 gói) + màn `#/credits` (`CreditsScreen.tsx`); cập nhật `README.md` và tạo `docs/ARCHITECTURE.md`.
+- **Tối ưu `#/` & INP (`P5`, `SR-44`):** Tách `howler`, `ts-fsrs`, `motion/react`, `zod`, `RecapScreen`, `Sheet`, `CharmsSheet` khỏi `#/` (JS `#/` giảm `226,45 → 147,58 KB` gzip, precache `1363,99 KiB`); đổi vào thẻ V1 sang trục ngang `.lexi-card-in` (`top = 78 px`), bỏ `linear-gradient` trên `ProgressSweepBar`, bỏ `italic` giả trên `Source Serif 4` ở `FeedbackPanel`, nạp trước `JetBrains Mono 700`, và chuyển `words.detail.json` (~2,6 MB) vào Blob Worker trong `extras.ts`.
 
 ## 3. Quy trình Rollback (`PB-02`)
 
@@ -46,11 +46,11 @@
 | 5 | `scripts/qa/licenses.mjs` | 19 gói runtime (`runtimeLicenses.json`) | PASS |
 | 6 | `scripts/qa/hardcoded-colors.mjs` | 0 chỗ / 215 tệp | PASS |
 | 7 | `scripts/qa/contrast.mjs` | 144/144 cặp (`dark` 48 · `light` 48 · `exam` 48) | PASS |
-| 8 | `vite build` + `size-budget --strict-leaks` | JS `#/` `147,45 KB` gz (≤250) · CSS `83,77 KB` (≤130) · Lazy max `48,74 KB` gz (≤120) · Precache `1430,57 KiB` (≤1500) · 0 rò | PASS |
-| 9 | `dist/sw.js` (`N-07`) | Regex inline trong `registerRoute`, 0 biến ngoài, có `RangeRequestsPlugin` | PASS |
+| 8 | `vite build` + `size-budget --strict-leaks` | JS `#/` `147,58 KB` gz (≤250) · CSS `83,77 KB` (≤130) · Lazy max `48,74 KB` gz (≤120) · Precache `1363,99 KiB` (≤1500) · 0 rò | PASS |
+| 9 | `dist/sw.js` (`N-07`) | Regex inline trong `registerRoute`, 0 biến ngoài, phủ `102/102` JS/CSS (`75` precache + `27` `lexicon-chunks`), có `RangeRequestsPlugin` | PASS |
 | 10 | `scripts/qa/fold.mjs` (`5264`) | 12/12 PASS (`V1 78, V2 62, V3 64, R1 65, L2 80, W2 78 px`, `overflowX=0`) | PASS |
 | 11 | `audit-ui.mjs` (`4204` preview, 54 + 18 lượt) | `0 CHẶN · 0 NẶNG · 0 NHẸ` | PASS |
-| 12 | Playwright E2E (`chromium` 91 + `mobile` 17) | `a11y` 24/24 · `motion` 10/10 · `offline` 5/5 · `perf` 3/3 · `daily-loop` 5/5 · `juice*` / `m1..m4` / `v1-srs` / `shell-flow` / `screenshots` 100% (**108/108**) | PASS |
+| 12 | Playwright E2E (`chromium` 93 + `mobile` 17) | `a11y` 24/24 · `motion` 10/10 · `offline` 6/6 (gồm `PB-07` mở lần đầu 9 game) · `perf` 3/3 · `daily-loop` 6/6 (gồm `PB-05` xuất→xoá→nhập + khôi phục trước nâng cấp) · `juice*` / `m1..m4` / `v1-srs` / `shell-flow` / `screenshots` 100% (**110/110**) | PASS |
 
 ## 5. Ảnh chụp sau (`docs/audit-max/anh-sau/PB/`, 14 ảnh)
 
@@ -59,7 +59,7 @@
 
 ## 6. Danh sách commit (`audit-max/PB`)
 
-`543eac9` (QA fold + assets SHA-256) · `2139ce8` (TS strict unused) · `ab5f69d` (a11y/motion strict 0) · `a743c01` (7 tinh chỉnh review + AudioProvider) · `60569c5` (PB-01..06,08,09,18,20,23) · `03bf6bf` (PB-07,12,13,17,19,21) · `3844807` (tách bundle `#/` & INP) · `34f9cd0` (CSP `worker-src blob:`) · `e67d66f` (fold ngang V1, bỏ linear-gradient sweep, Worker `words.detail.json`, tách `zod` khỏi Hub) · `8400562` (tương phản HubScreen) · `9ccd06f` (bỏ italic giả FeedbackPanel, preload mono-700, `bootSW` 3 s).
+`543eac9` (QA fold + assets SHA-256) · `2139ce8` (TS strict unused) · `ab5f69d` (a11y/motion strict 0) · `a743c01` (7 tinh chỉnh review + AudioProvider) · `60569c5` (PB-01..06,08,09,18,20,23) · `03bf6bf` (PB-07,12,13,17,19,21) · `3844807` (tách bundle `#/` & INP) · `34f9cd0` (CSP `worker-src blob:`) · `e67d66f` (fold ngang V1, bỏ linear-gradient sweep, Worker `words.detail.json`, tách `zod` khỏi Hub) · `8400562` (tương phản HubScreen) · `9ccd06f` (bỏ italic giả FeedbackPanel, preload mono-700, `bootSW` 3 s) · `d7e0ae8` (báo cáo & 14 ảnh PB) · commit bổ sung nghiệm thu `PB-07` (nạp đủ 9 game + JSON con + E2E offline 9 game) & `PB-05` (nút khôi phục trước nâng cấp + E2E xuất→xoá→nhập 100%).
 
 ## 7. Mục chờ ngoài phạm vi Đợt PB
 

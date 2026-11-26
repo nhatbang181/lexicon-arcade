@@ -1,6 +1,7 @@
 import { db } from '../../core/storage/db';
 import { isQuotaExceededError } from '../../core/storage/quota';
 import { notifyQuotaExceeded, recordDiagnosticError } from '../../core/diagnostics/log';
+import { GAME_REGISTRY } from '../../games/registry';
 
 export const DATA_CACHE_NAME = 'lexicon-data';
 export const AUDIO_CACHE_NAME = 'lexicon-audio';
@@ -17,12 +18,20 @@ const CORE_DATA_FILES = [
   'data/listening/index.json',
   'data/listening/dictation.json',
   'data/writing/cliches.json',
+  'data/writing/task1/index.json',
   'data/writing/task2_prompts.json',
+] as const;
+
+const INDEX_FILES_WITH_CHILDREN = [
+  'data/reading/index.json',
+  'data/listening/index.json',
+  'data/writing/task1/index.json',
 ] as const;
 
 export interface OfflinePackProgress {
   completed: number;
   total: number;
+  cachedChunkCount: number;
   cachedDataCount: number;
   cachedAudioCount: number;
   skippedCount: number;
@@ -47,6 +56,10 @@ interface CoreWordAudioEntry {
   audio?: { uk?: string; us?: string };
 }
 
+interface IndexedChildEntry {
+  file?: string;
+}
+
 /** Đọc thống kê bộ nhớ đệm Cache API hiện có (`lexicon-data` & `lexicon-audio`). */
 export async function estimateOfflineCacheStats(): Promise<AudioCacheStats> {
   if (typeof caches === 'undefined') {
@@ -58,7 +71,6 @@ export async function estimateOfflineCacheStats(): Promise<AudioCacheStats> {
       caches.open(AUDIO_CACHE_NAME),
     ]);
     const [dataKeys, audioKeys] = await Promise.all([dataCache.keys(), audioCache.keys()]);
-    // Ước tính trung bình ~5.2 KB / file MP3 từ vựng 48 kbps mono (hoặc đọc Content-Length nếu có)
     let estimatedAudioBytes = 0;
     const sample = audioKeys.slice(0, 40);
     let knownBytes = 0;
@@ -95,8 +107,32 @@ export async function clearAudioCache(): Promise<boolean> {
   }
 }
 
+function buildOfflineChunkLoaders(): Array<{ label: string; load: () => Promise<unknown> }> {
+  const readyGames = GAME_REGISTRY.filter((g) => g.status === 'ready');
+  return [
+    { label: 'MotionScope', load: () => import('../../app/MotionScope') },
+    { label: 'PlayScreen', load: () => import('../../app/screens/PlayScreen') },
+    ...readyGames.map((g) => ({
+      label: `game:${g.id}`,
+      load: () => g.load(),
+    })),
+    { label: 'RecapScreen', load: () => import('../../design/components/RecapScreen') },
+    { label: 'PassageView', load: () => import('../../games/_shared/PassageView') },
+    { label: 'ChartRenderer', load: () => import('../../games/_shared/ChartRenderer') },
+    { label: 'GradingPanel', load: () => import('../../games/_shared/GradingPanel') },
+    { label: 'MapView', load: () => import('../../design/components/MapView') },
+    { label: 'Highlighter', load: () => import('../../design/components/Highlighter') },
+    { label: 'listeningAnswer', load: () => import('../../core/scoring/listeningAnswer') },
+    { label: 'sfx', load: () => import('../../core/audio/sfx') },
+  ];
+}
+
 /**
- * PB-07: Tải trước dữ liệu JSON lõi (`lexicon-data`) + audio của các thẻ đến hạn trong 7 ngày tới (`lexicon-audio`).
+ * PB-07: Tải trước:
+ * 1) Toàn bộ chunk JS/CSS của `PlayScreen`, 9 game sẵn sàng (`v1..w2`) và các chunk con phụ trợ
+ *    để Service Worker (`lexicon-chunks` / precache) lưu trọn trước khi offline.
+ * 2) Dữ liệu JSON lõi + toàn bộ tệp con từ `reading/index.json`, `listening/index.json`, `writing/task1/index.json` (`lexicon-data`).
+ * 3) Audio của các thẻ từ vựng đến hạn trong 7 ngày tới (`lexicon-audio`).
  * Bắt `QuotaExceededError` an toàn (PB-17) và thông báo gợi ý xoá cache audio cũ.
  */
 export async function downloadOfflinePack(
@@ -112,6 +148,14 @@ export async function downloadOfflinePack(
     caches.open(AUDIO_CACHE_NAME),
   ]);
 
+  const handleQuota = async (context: string, detail: string): Promise<never> => {
+    notifyQuotaExceeded(context);
+    await recordDiagnosticError({ kind: 'quota', message: detail });
+    throw new Error(
+      'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy bấm "Xoá bộ nhớ đệm âm thanh" rồi thử lại.',
+    );
+  };
+
   // 1. Tìm các thẻ từ vựng đến hạn trong 7 ngày tới (tối đa 120 file để tải gọn trên iPhone)
   const cutoffMs = Date.now() + SEVEN_DAYS_MS;
   const upcomingCards = await db.cards
@@ -124,23 +168,21 @@ export async function downloadOfflinePack(
 
   // 2. Tải danh sách từ lõi để lấy đường dẫn audio thật
   const audioRelPaths: string[] = [];
+  const dataRelSet = new Set<string>(CORE_DATA_FILES);
   try {
     const wordsUrl = joinBase(baseUrl, 'data/vocab/words.core.json');
     const resp = await fetch(wordsUrl);
     if (resp.ok) {
-      const clone = resp.clone();
       try {
-        await dataCache.put(wordsUrl, clone);
+        await dataCache.put(wordsUrl, resp.clone());
       } catch (putErr) {
         if (isQuotaExceededError(putErr)) {
-          notifyQuotaExceeded('offline_pack_data');
-          await recordDiagnosticError({ kind: 'quota', message: 'QuotaExceededError caching words.core.json' });
-          throw new Error(
-            'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy bấm "Xoá bộ nhớ đệm âm thanh" rồi thử lại.',
-          );
+          await handleQuota('offline_pack_data', 'QuotaExceededError caching words.core.json');
         }
       }
-      const raw = (await resp.json()) as CoreWordAudioEntry[] | { items?: CoreWordAudioEntry[]; words?: CoreWordAudioEntry[] };
+      const raw = (await resp.json()) as
+        | CoreWordAudioEntry[]
+        | { items?: CoreWordAudioEntry[]; words?: CoreWordAudioEntry[] };
       const list = Array.isArray(raw) ? raw : (raw.items ?? raw.words ?? []);
       const seenAudio = new Set<string>();
       for (const word of list) {
@@ -155,17 +197,43 @@ export async function downloadOfflinePack(
     }
   } catch (err) {
     if (err instanceof Error && err.message.includes('QuotaExceededError')) throw err;
-    // Bỏ qua nếu đang offline hoàn toàn
   }
 
-  const tasks: Array<{ kind: 'data' | 'audio'; url: string }> = [
-    ...CORE_DATA_FILES.map((rel) => ({ kind: 'data' as const, url: joinBase(baseUrl, rel) })),
+  // 3. Đọc các file index (Reading, Listening, Writing Task 1) để thu thập JSON bài con
+  for (const idxRel of INDEX_FILES_WITH_CHILDREN) {
+    try {
+      const idxUrl = joinBase(baseUrl, idxRel);
+      const res = await fetch(idxUrl);
+      if (!res.ok) continue;
+      try {
+        await dataCache.put(idxUrl, res.clone());
+      } catch (putErr) {
+        if (isQuotaExceededError(putErr)) {
+          await handleQuota('offline_pack_data', `QuotaExceededError caching ${idxRel}`);
+        }
+      }
+      const parsed = (await res.json()) as unknown;
+      const entries = Array.isArray(parsed) ? (parsed as IndexedChildEntry[]) : [];
+      for (const entry of entries) {
+        if (typeof entry?.file === 'string' && entry.file.endsWith('.json')) {
+          dataRelSet.add(entry.file);
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('QuotaExceededError')) throw err;
+    }
+  }
+
+  const chunkLoaders = buildOfflineChunkLoaders();
+  const fetchTasks: Array<{ kind: 'data' | 'audio'; url: string }> = [
+    ...[...dataRelSet].map((rel) => ({ kind: 'data' as const, url: joinBase(baseUrl, rel) })),
     ...audioRelPaths.map((rel) => ({ kind: 'audio' as const, url: joinBase(baseUrl, rel) })),
   ];
 
   const progress: OfflinePackProgress = {
     completed: 0,
-    total: tasks.length,
+    total: chunkLoaders.length + fetchTasks.length,
+    cachedChunkCount: 0,
     cachedDataCount: 0,
     cachedAudioCount: 0,
     skippedCount: 0,
@@ -174,7 +242,24 @@ export async function downloadOfflinePack(
   };
   onProgress?.({ ...progress });
 
-  for (const task of tasks) {
+  // 4. Nạp trước toàn bộ chunk JS/CSS (PlayScreen + 9 game + chunk phụ trợ) qua Service Worker
+  for (const loader of chunkLoaders) {
+    try {
+      await loader.load();
+      progress.cachedChunkCount += 1;
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        await handleQuota('offline_pack_chunks', `QuotaExceededError loading chunk ${loader.label}`);
+      }
+      progress.failedCount += 1;
+    } finally {
+      progress.completed += 1;
+      onProgress?.({ ...progress });
+    }
+  }
+
+  // 5. Lưu toàn bộ tệp dữ liệu JSON & audio vào Cache API
+  for (const task of fetchTasks) {
     const cache = task.kind === 'data' ? dataCache : audioCache;
     try {
       const existing = await cache.match(task.url);
@@ -198,14 +283,7 @@ export async function downloadOfflinePack(
       }
     } catch (err) {
       if (isQuotaExceededError(err)) {
-        notifyQuotaExceeded('offline_pack');
-        await recordDiagnosticError({
-          kind: 'quota',
-          message: `QuotaExceededError khi lưu gói offline tại ${task.url}`,
-        });
-        throw new Error(
-          'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy bấm "Xoá bộ nhớ đệm âm thanh" rồi thử lại.',
-        );
+        await handleQuota('offline_pack', `QuotaExceededError khi lưu gói offline tại ${task.url}`);
       }
       progress.failedCount += 1;
     } finally {

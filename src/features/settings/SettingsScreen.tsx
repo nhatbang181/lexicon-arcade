@@ -10,6 +10,7 @@ import {
   Download,
   Flag,
   HardDrive,
+  History,
   MonitorCheck,
   Moon,
   Sun,
@@ -42,17 +43,19 @@ import {
   clearAllUserData,
   estimateStorageUsage,
   exportBackup,
+  getPreUpgradeSnapshots,
   importBackup,
   isQuotaExceededError,
   LAST_BACKUP_KV_KEY,
   requestPersistentStorage,
+  restoreLatestPreUpgradeSnapshot,
   shouldRemindBackup,
   verifyBackup,
   type BackupEnvelope,
   type BackupImportMode,
   type StorageUsageInfo,
 } from '../../core/storage/backup';
-import { db } from '../../core/storage/db';
+import { db, type PreUpgradeSnapshot } from '../../core/storage/db';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { readCharmsEnabled, writeCharmsEnabled } from '../../games/_shared/charms';
 import { downloadDailyReminderIcs } from '../today/icsReminder';
@@ -120,6 +123,11 @@ export const SettingsScreen: React.FC = () => {
   const [keepRecordings, setKeepRecordings] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
+  // PB-05: Bản chụp tự động trước khi nâng cấp schema
+  const [preUpgradeSnapshots, setPreUpgradeSnapshots] = useState<PreUpgradeSnapshot[]>([]);
+  const [preUpgradeModalOpen, setPreUpgradeModalOpen] = useState(false);
+  const [restoringPreUpgrade, setRestoringPreUpgrade] = useState(false);
+
   // PB-07: Gói học offline & bộ nhớ đệm âm thanh
   const [cacheStats, setCacheStats] = useState<AudioCacheStats | null>(null);
   const [offlineDownloading, setOfflineDownloading] = useState(false);
@@ -154,6 +162,7 @@ export const SettingsScreen: React.FC = () => {
       errorsList,
       perfList,
       flaggedList,
+      upgradeSnaps,
     ] = await Promise.all([
       db.kv.get('display_name'),
       db.kv.get('study_reminder_time'),
@@ -165,6 +174,7 @@ export const SettingsScreen: React.FC = () => {
       getDiagnosticErrors(),
       getPerfSamples(),
       getFlaggedItems(),
+      getPreUpgradeSnapshots(),
     ]);
 
     if (typeof nameRow?.value === 'string') setDisplayName(nameRow.value);
@@ -179,6 +189,7 @@ export const SettingsScreen: React.FC = () => {
     setDiagErrors(errorsList);
     setPerfSamples(perfList);
     setFlaggedCount(flaggedList.length);
+    setPreUpgradeSnapshots(upgradeSnaps);
   };
 
   useEffect(() => {
@@ -363,7 +374,7 @@ export const SettingsScreen: React.FC = () => {
       setNotice({
         tone: 'correct',
         title: 'Đã tải gói học offline thành công',
-        desc: `Đã lưu ${result.cachedDataCount} tệp dữ liệu và ${result.cachedAudioCount} tệp âm thanh (~${formatBytes(result.estimatedBytes)}).`,
+        desc: `Đã lưu ${result.cachedChunkCount} mô-đun trò chơi, ${result.cachedDataCount} tệp dữ liệu và ${result.cachedAudioCount} tệp âm thanh (~${formatBytes(result.estimatedBytes)}).`,
       });
     } catch (err) {
       setNotice({
@@ -462,6 +473,33 @@ export const SettingsScreen: React.FC = () => {
       });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleConfirmRestorePreUpgrade = async () => {
+    setRestoringPreUpgrade(true);
+    try {
+      const { snapshot, restoredCounts } = await restoreLatestPreUpgradeSnapshot();
+      const restoredProfile = await profileRepo.get();
+      if (restoredProfile) {
+        setTargetBands(restoredProfile.targetBands);
+        setDailyGoalMin(restoredProfile.dailyGoalMin);
+      }
+      setPreUpgradeModalOpen(false);
+      await refreshMeta();
+      setNotice({
+        tone: 'correct',
+        title: 'Đã khôi phục bản trước nâng cấp thành công',
+        desc: `Đã phục hồi bản chụp trước nâng cấp v${snapshot.fromVersion}→v${snapshot.toVersion}: ${restoredCounts.cards} thẻ ôn, ${restoredCounts.attempts} phiên học.`,
+      });
+    } catch (err) {
+      setNotice({
+        tone: 'wrong',
+        title: 'Không thể khôi phục bản trước nâng cấp',
+        desc: err instanceof Error ? err.message : 'Lỗi thao tác IndexedDB.',
+      });
+    } finally {
+      setRestoringPreUpgrade(false);
     }
   };
 
@@ -1113,8 +1151,8 @@ export const SettingsScreen: React.FC = () => {
                 Tải để học offline
               </h2>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Tải sẵn dữ liệu học cốt lõi và âm thanh của các thẻ đến hạn 7 ngày tới vào bộ nhớ
-                đệm trình duyệt.
+                Tải sẵn 9 trò chơi, toàn bộ dữ liệu bài tập đang học và âm thanh của các thẻ đến hạn
+                7 ngày tới vào bộ nhớ đệm trình duyệt.
               </p>
             </div>
           </div>
@@ -1227,6 +1265,17 @@ export const SettingsScreen: React.FC = () => {
           >
             {importing ? 'Đang khôi phục...' : 'Khôi phục từ tệp'}
           </Button>
+          {preUpgradeSnapshots.length > 0 && (
+            <Button
+              variant="secondary"
+              leftIcon={<History className="w-4 h-4" />}
+              onClick={() => setPreUpgradeModalOpen(true)}
+              disabled={restoringPreUpgrade || importing}
+              data-testid="settings-restore-pre-upgrade"
+            >
+              {restoringPreUpgrade ? 'Đang khôi phục...' : 'Khôi phục bản trước nâng cấp'}
+            </Button>
+          )}
           <Button
             variant="ghost"
             leftIcon={<Trash2 className="w-4 h-4" />}
@@ -1429,6 +1478,72 @@ export const SettingsScreen: React.FC = () => {
             </label>
           </div>
         </Modal>
+
+        {/* Modal PB-05: Xác nhận khôi phục bản chụp tự động trước khi nâng cấp schema */}
+        {(() => {
+          const latestSnap =
+            preUpgradeSnapshots.length > 0
+              ? preUpgradeSnapshots[preUpgradeSnapshots.length - 1]
+              : null;
+          return (
+            <Modal
+              open={preUpgradeModalOpen && latestSnap !== null}
+              onClose={() => !restoringPreUpgrade && setPreUpgradeModalOpen(false)}
+              title="Khôi phục bản trước nâng cấp?"
+              subtitle="Phục hồi hồ sơ, thẻ ôn và lịch sử phiên học về đúng thời điểm trước khi nâng cấp dữ liệu."
+              footer={
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setPreUpgradeModalOpen(false)}
+                    disabled={restoringPreUpgrade}
+                  >
+                    Huỷ
+                  </Button>
+                  <Button
+                    variant="primary"
+                    skill="info"
+                    onClick={() => void handleConfirmRestorePreUpgrade()}
+                    disabled={restoringPreUpgrade}
+                    data-testid="settings-confirm-pre-upgrade"
+                  >
+                    {restoringPreUpgrade ? 'Đang khôi phục...' : 'Xác nhận khôi phục'}
+                  </Button>
+                </>
+              }
+            >
+              {latestSnap && (
+                <div
+                  className="p-3 rounded-[var(--radius-md)] border space-y-1 text-xs"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text-dim)',
+                  }}
+                >
+                  <div>
+                    Phiên bản nâng cấp:{' '}
+                    <strong style={{ color: 'var(--color-text)' }}>
+                      v{latestSnap.fromVersion} → v{latestSnap.toVersion}
+                    </strong>
+                  </div>
+                  <div>
+                    Thời điểm chụp:{' '}
+                    <strong style={{ color: 'var(--color-text)' }}>
+                      {new Date(latestSnap.createdAt).toLocaleString('vi-VN')}
+                    </strong>
+                  </div>
+                  <div>
+                    Nội dung:{' '}
+                    <strong style={{ color: 'var(--color-text)' }}>
+                      {latestSnap.counts.cards} thẻ ôn · {latestSnap.counts.attempts} phiên học
+                    </strong>
+                  </div>
+                </div>
+              )}
+            </Modal>
+          );
+        })()}
       </Card>
 
       {/* 5b. Chẩn đoán cục bộ & Báo lỗi câu hỏi (PB-04, PB-19, PB-23, SR-72) */}

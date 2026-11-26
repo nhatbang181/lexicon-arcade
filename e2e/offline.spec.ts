@@ -138,6 +138,63 @@ test('offline: mở V1 online, tắt mạng, tải lại, chơi 3 thẻ (service
   ).toEqual([]);
 });
 
+test('PB-07: bấm "Tải để học offline" → offline → mở lần đầu cả 9 game sẵn sàng vẫn vào chơi được', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({ serviceWorkers: 'allow' });
+  const page = await context.newPage();
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+
+  // 1. Online: mở Cài đặt, chờ SW kiểm soát trang, bấm "Tải để học offline"
+  await page.goto(`${server.url}#/settings`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15_000 }).toBe(true);
+
+  const downloadBtn = page.getByTestId('settings-offline-download');
+  await expect(downloadBtn).toBeVisible({ timeout: 15_000 });
+  await downloadBtn.click();
+  await expect(page.getByText('Đã tải gói học offline thành công')).toBeVisible({ timeout: 90_000 });
+  await page.waitForTimeout(800);
+
+  const cacheNames = await page.evaluate(() => caches.keys());
+  expect(cacheNames).toEqual(expect.arrayContaining(['lexicon-chunks', 'lexicon-data']));
+
+  // 2. Tắt mạng hoàn toàn và đi lần đầu tới từng route trong 9 game sẵn sàng
+  await context.setOffline(true);
+  const readyGameIds = ['v1', 'v2', 'v3', 'l1', 'l2', 'r1', 'r2', 'w1', 'w2'] as const;
+  for (const gameId of readyGameIds) {
+    await page.goto(`${server.url}#/play/${gameId}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('play-exit'), `PlayScreen không dựng cho ${gameId}`).toBeVisible({
+      timeout: 15_000,
+    });
+    // Đợi màn hình game thật nạp xong (có ít nhất 1 nút tương tác hoặc tiêu đề bên trong main)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const main = document.querySelector('main');
+            if (!main) return 0;
+            const text = (main.textContent ?? '').trim();
+            if (!text || text.includes('Đang tải')) return 0;
+            return main.querySelectorAll('button, h1, h2, h3, textarea, input').length;
+          }),
+        { timeout: 15_000, message: `Game ${gameId} không dựng giao diện khi offline lần đầu` },
+      )
+      .toBeGreaterThan(0);
+
+    await expect(page.getByText('Failed to fetch dynamically imported module')).toHaveCount(0);
+    await expect(page.getByText('Thử lại')).toHaveCount(0);
+    await expect(page.getByText(/Không mở được|Không tải được/)).toHaveCount(0);
+  }
+
+  await context.setOffline(false);
+  await context.close();
+  expect(pageErrors).toEqual([]);
+});
+
 test('manifest PWA: lang vi, đủ icon 192/512/maskable', async ({ request }) => {
   const res = await request.get(`${server.url}manifest.webmanifest`);
   expect(res.ok()).toBe(true);
