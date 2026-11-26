@@ -71,7 +71,6 @@ import {
   Toast,
 } from '../../design/components';
 import { dur, ease } from '../../design/motion';
-import { SPEAKING_CLAUDE_RESPONSE } from '../../test/fixtures/grading';
 import { GradingPanel, type GradingPanelGradedPayload } from '../_shared';
 import type { GameProps } from '../registry';
 import {
@@ -1156,9 +1155,24 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     return buildSpeakingPacketInput(examState);
   }, [examState]);
 
-  const sampleClaudeResponse = useMemo(() => {
-    if (!examState) return '';
-    return adaptSpeakingSampleResponse(SPEAKING_CLAUDE_RESPONSE, examState.attemptId);
+  const [devSampleResponse, setDevSampleResponse] = useState<string | undefined>(undefined);
+
+  // DEV-only sample Claude response (tree-shaken out of production bundle: SR-73)
+  useEffect(() => {
+    if (!import.meta.env.DEV || !examState?.attemptId) {
+      setDevSampleResponse(undefined);
+      return;
+    }
+    let cancelled = false;
+    void import('../../test/fixtures/grading/speakingFixture').then((mod) => {
+      if (cancelled) return;
+      setDevSampleResponse(
+        adaptSpeakingSampleResponse(mod.SPEAKING_CLAUDE_RESPONSE, examState.attemptId),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [examState?.attemptId]);
 
   const handleClaudeGraded = useCallback(
@@ -2480,7 +2494,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
           </h2>
           <GradingPanel
             packetInput={gradingPacketInput}
-            sampleResponse={sampleClaudeResponse}
+            sampleResponse={import.meta.env.DEV ? devSampleResponse : undefined}
             skill="speaking"
             onGraded={handleClaudeGraded}
             onAddSrsItem={handleAddSrsItem}
@@ -2742,7 +2756,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                 backgroundColor:
                   phraseFilter === 'all' ? 'var(--color-speaking)' : 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
-                color: phraseFilter === 'all' ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                color: phraseFilter === 'all' ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
               }}
             >
               Tất cả
@@ -2757,7 +2771,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                   backgroundColor:
                     phraseFilter === fn ? 'var(--color-speaking)' : 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
-                  color: phraseFilter === fn ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                  color: phraseFilter === fn ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
                 }}
               >
                 {PHRASE_FUNCTION_LABELS[fn]}

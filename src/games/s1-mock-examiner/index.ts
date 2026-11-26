@@ -1,4 +1,5 @@
 import type { GameDefinition } from '../registry';
+import S1MockExaminer from './S1MockExaminer';
 
 export const S1_GAME_DEFINITION: GameDefinition = {
   id: 's1',
@@ -12,9 +13,10 @@ export const S1_GAME_DEFINITION: GameDefinition = {
   estMinutes: [12, 18],
   requires: { audio: true, mic: true, ai: true },
   modes: ['training', 'exam'],
-  load: () => import('./S1MockExaminer'),
+  load: () => Promise.resolve({ default: S1MockExaminer }),
 };
 
 export * from './engine';
 export * from './speakingLoader';
-export { default, S1MockExaminer } from './S1MockExaminer';
+export { S1MockExaminer };
+export default S1MockExaminer;

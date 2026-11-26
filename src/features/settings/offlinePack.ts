@@ -20,6 +20,10 @@ const CORE_DATA_FILES = [
   'data/writing/cliches.json',
   'data/writing/task1/index.json',
   'data/writing/task2_prompts.json',
+  'data/speaking/part1.json',
+  'data/speaking/part2.json',
+  'data/speaking/part3.json',
+  'data/speaking/phrases.json',
 ] as const;
 
 const INDEX_FILES_WITH_CHILDREN = [
@@ -129,7 +133,7 @@ function buildOfflineChunkLoaders(): Array<{ label: string; load: () => Promise<
 
 /**
  * PB-07: Tải trước:
- * 1) Toàn bộ chunk JS/CSS của `PlayScreen`, 9 game sẵn sàng (`v1..w2`) và các chunk con phụ trợ
+ * 1) Toàn bộ chunk JS/CSS của `PlayScreen`, 10 game sẵn sàng (`v1..w2, s1`) và các chunk con phụ trợ
  *    để Service Worker (`lexicon-chunks` / precache) lưu trọn trước khi offline.
  * 2) Dữ liệu JSON lõi + toàn bộ tệp con từ `reading/index.json`, `listening/index.json`, `writing/task1/index.json` (`lexicon-data`).
  * 3) Audio của các thẻ từ vựng đến hạn trong 7 ngày tới (`lexicon-audio`).
