@@ -1,4 +1,9 @@
-import { State } from 'ts-fsrs';
+import type { State } from 'ts-fsrs';
+
+/** Giá trị enum `State` của `ts-fsrs` (New=0, Learning=1, Review=2, Relearning=3). */
+const FSRS_STATE_NEW = 0;
+const FSRS_STATE_LEARNING = 1;
+const FSRS_STATE_RELEARNING = 3;
 
 /**
  * Full set of card faces defined in docs/02-LEARNING-DESIGN.md §3.2,
@@ -149,10 +154,10 @@ export function isCardRetired(card: Pick<FaceCardSnapshot, 'face' | 'reps' | 'la
  * - mastered: Review and stability >= 90 days and last review was correct
  */
 export function getCardMastery(card: FaceCardSnapshot): MasteryStage {
-  if (card.reps === 0 || card.state === State.New) {
+  if (card.reps === 0 || card.state === FSRS_STATE_NEW) {
     return 'new';
   }
-  if (card.state === State.Learning || card.state === State.Relearning || card.stability < 1) {
+  if (card.state === FSRS_STATE_LEARNING || card.state === FSRS_STATE_RELEARNING || card.stability < 1) {
     return 'learning';
   }
   if (card.stability >= 90 && card.lastReviewCorrect !== false) {

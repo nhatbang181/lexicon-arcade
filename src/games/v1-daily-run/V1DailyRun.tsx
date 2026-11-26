@@ -16,7 +16,7 @@ import {
   Shield,
   Swords,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   AnswerInput,
   AudioButton,
@@ -30,10 +30,6 @@ import {
   RecapScreen,
   type ChoiceState,
 } from '../../design/components';
-import {
-  pickVariants,
-  questionSlideVariants,
-} from '../../design/motion';
 import {
   emit,
   haptic,
@@ -50,7 +46,7 @@ import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { eventRepo } from '../../core/storage/repos/eventRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
-import type { SRSCard } from '../../core/srs/fsrsAdapter';
+import { createNewCard, scheduleCard, type SRSCard } from '../../core/srs/fsrsAdapter';
 import { computeAbsenceDays } from '../../core/srs/queue';
 import {
   countCompletedStreaks,
@@ -198,6 +194,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const hitStopTimerRef = useRef<number | null>(null);
+  const hitStopRafRef = useRef<number | null>(null);
   const revealTimerRef = useRef<number | null>(null);
   const interstitialTimerRef = useRef<number | null>(null);
   const mountedRef = useRef<boolean>(true);
@@ -389,6 +386,22 @@ export const V1DailyRun: React.FC<GameProps> = ({
     const token = ++initTokenRef.current;
     const isCurrent = () => mountedRef.current && token === initTokenRef.current;
 
+    // Nạp sẵn đủ subset Việt/Latin-ext cho font serif/mono dùng trong FeedbackPanel và làm nóng JIT ts-fsrs
+    // lúc đang ở màn bản đồ (0 ghi DB) để cú bấm đáp án đầu tiên không phải tải font hay biên dịch JIT giữa chừng.
+    if (typeof document !== 'undefined' && document.fonts?.load) {
+      const sample = 'AaBb01 ăâđêôơưáàảãạ — “”';
+      void document.fonts.load('400 14px "Source Serif 4"', sample).catch(() => undefined);
+      void document.fonts.load('italic 400 14px "Source Serif 4"', sample).catch(() => undefined);
+      void document.fonts.load('500 14px "JetBrains Mono"', sample).catch(() => undefined);
+    }
+    try {
+      const now = new Date();
+      const dummy = createNewCard('vocab:__warmup', 'recog', { now, source: 'fixture' });
+      scheduleCard(dummy, 3, now);
+    } catch {
+      // ignore
+    }
+
     async function initRun() {
       try {
         const [profile, existingCards, content] = await Promise.all([
@@ -428,6 +441,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
       mountedRef.current = false;
       if (fallbackTimerRef.current !== null) window.clearTimeout(fallbackTimerRef.current);
       if (hitStopTimerRef.current !== null) window.clearTimeout(hitStopTimerRef.current);
+      if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(hitStopRafRef.current);
+      }
       if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
       if (interstitialTimerRef.current !== null) window.clearTimeout(interstitialTimerRef.current);
       if (audioElRef.current) audioElRef.current.pause();
@@ -510,7 +526,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         const latest = latestRunRef.current;
         if (latest && latest.phase !== 'recap') void persist(latest, false);
       },
-      runPhase === 'checkpoint' ? 0 : 500,
+      runPhase === 'checkpoint' ? 0 : 1500,
     );
     return () => window.clearTimeout(timer);
   }, [progressKey, runPhase, persist]);
@@ -689,9 +705,23 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
   const handleNextAfterFeedback = useCallback(() => {
     if (!runState || !runState.feedback) return;
-    playSfx('flip', { examMode: isExam });
+    if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(hitStopRafRef.current);
+      hitStopRafRef.current = null;
+    }
+    if (hitStopTimerRef.current !== null) {
+      window.clearTimeout(hitStopTimerRef.current);
+      hitStopTimerRef.current = null;
+    }
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
     setProgressSweepKey((k) => k + 1);
     setRunState(advanceAfterFeedback(runState));
+    window.setTimeout(() => {
+      playSfx('flip', { examMode: isExam });
+    }, 0);
   }, [runState, isExam]);
 
   const handleToggleIntroFlip = useCallback(() => {
@@ -757,10 +787,29 @@ export const V1DailyRun: React.FC<GameProps> = ({
         window.clearTimeout(hitStopTimerRef.current);
         hitStopTimerRef.current = null;
       }
+      if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(hitStopRafRef.current);
+        hitStopRafRef.current = null;
+      }
 
-      // Chạy VFX/SFX/layout-read sau paint đầu (setTimeout 0 / 55ms hit-stop) để INP luôn thấp ở CPU ×4
+      // Đợi qua paint đầu (double-rAF cho delay=0, hoặc rAF + setTimeout cho 55ms hit-stop)
+      // để VFX/SFX/layout-read không bao giờ chặn trình bày khung phản hồi đầu ở CPU ×4.
       const scheduleEffects = (delayMs: number, fn: () => void) => {
-        hitStopTimerRef.current = window.setTimeout(fn, Math.max(0, delayMs));
+        if (typeof requestAnimationFrame === 'function') {
+          hitStopRafRef.current = requestAnimationFrame(() => {
+            if (delayMs > 0) {
+              hitStopRafRef.current = null;
+              hitStopTimerRef.current = window.setTimeout(fn, delayMs);
+            } else {
+              hitStopRafRef.current = requestAnimationFrame(() => {
+                hitStopRafRef.current = null;
+                fn();
+              });
+            }
+          });
+        } else {
+          hitStopTimerRef.current = window.setTimeout(fn, Math.max(0, delayMs));
+        }
       };
 
       const resolveFxAnchors = () => {
@@ -864,18 +913,20 @@ export const V1DailyRun: React.FC<GameProps> = ({
           }
         });
       } else if (status === 'wrong') {
-        // Sau 200ms hiện viền nét đứt quanh đáp án đúng (reduced-motion hiện ngay)
+        // Sau 200ms (tính sau khi khung phản hồi đã paint) hiện viền nét đứt quanh đáp án đúng
         if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
         if (fx.allowE1Slide && !isExam) {
           setRevealCorrectReady(false);
-          revealTimerRef.current = window.setTimeout(() => {
-            setRevealCorrectReady(true);
-          }, 200);
         } else {
           setRevealCorrectReady(true);
         }
 
         scheduleEffects(0, () => {
+          if (fx.allowE1Slide && !isExam) {
+            revealTimerRef.current = window.setTimeout(() => {
+              setRevealCorrectReady(true);
+            }, 200);
+          }
           // Sai (≥ 3 kênh, CẤM hạt & CẤM rung cả màn hình theo L-7/Kao 2020)
           playSfx('wrong', { examMode: isExam });
           haptic('wrong', { examMode: isExam });
@@ -887,7 +938,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
             examMode: isExam,
           });
 
-          // Thẻ tối nhẹ brightness(.85) 150ms rồi trả lại
+          // Thẻ tối nhẹ bằng opacity 150ms rồi trả lại (SR-44: chỉ animate transform/opacity, tránh biên dịch filter GPU lần đầu)
           if (
             cardEl &&
             fx.allowE0 &&
@@ -897,9 +948,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
           ) {
             cardEl.animate(
               [
-                { filter: 'brightness(1)' },
-                { filter: 'brightness(0.85)' },
-                { filter: 'brightness(1)' },
+                { opacity: 1 },
+                { opacity: 0.85 },
+                { opacity: 1 },
               ],
               { duration: 150, easing: 'ease-out' },
             );
@@ -1918,20 +1969,18 @@ export const V1DailyRun: React.FC<GameProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-start gap-5">
           <div className="flex-1 min-w-0 max-w-[720px] w-full mx-auto space-y-3">
             {activeNode && (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeNode.nodeId}
-                  ref={questionCardRef}
-                  data-testid="v1-node"
-                  data-node-id={activeNode.nodeId}
-                  data-item-id={activeNode.itemId}
-                  data-face={activeNode.face}
-                  variants={pickVariants(questionSlideVariants, !fx.allowE1Slide)}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                >
-                  <Card
+              <div
+                key={activeNode.nodeId}
+                ref={questionCardRef}
+                data-testid="v1-node"
+                data-node-id={activeNode.nodeId}
+                data-item-id={activeNode.itemId}
+                data-face={activeNode.face}
+                className={fx.allowE1Slide ? 'lexi-toast-in' : undefined}
+                style={{ contain: 'layout style' }}
+              >
+                <Card
+                    elevated={false}
                     padding="md"
                     skillAccent={
                       isBossPhase
@@ -1961,28 +2010,20 @@ export const V1DailyRun: React.FC<GameProps> = ({
                       {/* Hàng nhãn Face + tín hiệu sống nhẹ ngoài vùng chữ + Luật Boss / CEFR / POS */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <motion.span
+                          <span
                             aria-hidden="true"
-                            className="inline-flex w-4 h-4 rounded-full items-center justify-center shrink-0"
+                            className={`inline-flex w-4 h-4 rounded-full items-center justify-center shrink-0 ${
+                              fx.allowE2Living && !isExam ? 'lexi-idle-breathe' : ''
+                            }`}
                             style={{
                               backgroundColor: isBossPhase
                                 ? 'color-mix(in srgb, var(--color-wrong) 22%, transparent)'
                                 : 'color-mix(in srgb, var(--color-vocab) 22%, transparent)',
                               color: isBossPhase ? 'var(--color-wrong)' : 'var(--color-vocab)',
                             }}
-                            animate={
-                              fx.allowE2Living && !isExam
-                                ? { scale: [1, 1.08, 1], opacity: [0.8, 1, 0.8] }
-                                : undefined
-                            }
-                            transition={
-                              fx.allowE2Living && !isExam
-                                ? { duration: 2.8, repeat: Infinity, ease: 'easeInOut' }
-                                : undefined
-                            }
                           >
                             <Sparkles className="w-3 h-3" />
-                          </motion.span>
+                          </span>
 
                           <Pill
                             tone={
@@ -2102,11 +2143,10 @@ export const V1DailyRun: React.FC<GameProps> = ({
                         </div>
                       )}
                     </Card>
-                </motion.div>
-              </AnimatePresence>
+              </div>
             )}
 
-            {/* Phản hồi tức thì sau mỗi thẻ (tách riêng để typewriter 18ms không re-render toàn màn) */}
+            {/* Phản hồi tức thì sau mỗi thẻ (tách riêng để typewriter không re-render toàn màn) */}
             {runState.feedback && (
               <V1FeedbackSection
                 feedback={runState.feedback}
@@ -2119,7 +2159,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
           </div>
 
           {/* Cột phải Desktop (≥ 1024px): RunMap thu gọn 280px */}
-          <aside className="hidden lg:block w-[280px] shrink-0 sticky top-4">
+          <aside className="hidden lg:block w-[280px] shrink-0 sticky top-4" style={{ contain: 'layout style' }}>
             <RunMap
               nodes={runState.nodes}
               currentIndex={runState.currentIndex}

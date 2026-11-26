@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { MotionConfig } from 'motion/react';
 import { useMotionPref } from '../../design/fx/motionPref';
 
 export type AppTheme = 'dark' | 'light' | 'exam';
@@ -63,7 +62,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const { reducedMotion } = useMotionPref();
 
   useEffect(() => {
-    ensureDisplayFont();
+    const timer = window.setTimeout(() => ensureDisplayFont(), 1_200);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -86,20 +86,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [reducedMotion]);
 
   return (
-    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
-      <ThemeContext.Provider
-        value={{
-          theme,
-          setTheme,
-          targetBands,
-          setTargetBands,
-          dailyGoalMin,
-          setDailyGoalMin,
-        }}
-      >
-        {children}
-      </ThemeContext.Provider>
-    </MotionConfig>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        setTheme,
+        targetBands,
+        setTargetBands,
+        dailyGoalMin,
+        setDailyGoalMin,
+      }}
+    >
+      {children}
+    </ThemeContext.Provider>
   );
 };
 

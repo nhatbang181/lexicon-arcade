@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Clock, Compass, FileText, Mic, Play } from 'lucide-react';
 import { Button, LiveCard, Mascot, Pill, Sheet } from '../../design/components';
@@ -63,16 +63,18 @@ export const HubScreen: React.FC = () => {
 
   const { data: hubStats, error, reload } = useAsyncData(loadHubStats, [loadHubStats]);
 
+  const deferredSkill = useDeferredValue(selectedSkill);
+
   const { readyGames, comingSoonGames } = useMemo(() => {
     const filtered =
-      selectedSkill === 'all'
+      deferredSkill === 'all'
         ? GAME_REGISTRY
-        : GAME_REGISTRY.filter((g) => g.skill === selectedSkill);
+        : GAME_REGISTRY.filter((g) => g.skill === deferredSkill);
     return {
       readyGames: filtered.filter((g) => g.status === 'ready'),
       comingSoonGames: filtered.filter((g) => g.status !== 'ready'),
     };
-  }, [selectedSkill]);
+  }, [deferredSkill]);
 
   const recommendedGame = useMemo(() => {
     const pool = readyGames.length > 0 ? readyGames : GAME_REGISTRY.filter((g) => g.status === 'ready');

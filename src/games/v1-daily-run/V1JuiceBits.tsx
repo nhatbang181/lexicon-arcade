@@ -102,7 +102,9 @@ export const V1ChoiceItem: React.FC<{
 
     onSelect(origin);
 
-    window.setTimeout(() => {
+    // Chờ qua khung paint phản hồi đầu (double-rAF) để ripple/getBoundingClientRect/appendChild
+    // không tranh nhịp trình bày khung click đầu tiên (INP thấp ở CPU ×4).
+    const runTapFeedback = () => {
       playSfx('tap', { examMode });
       haptic('tap', { examMode });
       if (fx.allowE1Slide && !examMode && btn.isConnected && btn.parentElement) {
@@ -134,18 +136,18 @@ export const V1ChoiceItem: React.FC<{
           window.setTimeout(() => dot.remove(), 250);
         }
       }
-    }, 0);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(runTapFeedback);
+      });
+    } else {
+      window.setTimeout(runTapFeedback, 0);
+    }
   };
 
   return (
-    <motion.div
-      className="relative overflow-hidden rounded-[var(--radius-md)]"
-      whileTap={
-        !disabled && !examMode && fx.tier !== 'reduced'
-          ? { scale: 0.97, transition: { duration: dur.instant } }
-          : undefined
-      }
-    >
+    <div className="relative overflow-hidden rounded-[var(--radius-md)]">
       <ChoiceButton
         indexLabel={indexLabel}
         label={label}
@@ -154,7 +156,7 @@ export const V1ChoiceItem: React.FC<{
         examMode={examMode}
         onClick={handleClick}
       />
-    </motion.div>
+    </div>
   );
 };
 
@@ -356,26 +358,51 @@ export const V1FeedbackSection: React.FC<{
   const [shownChars, setShownChars] = useState<number>(
     shouldTypewriter ? 0 : fullExplanation.length,
   );
+  const isTyping = shownChars < fullExplanation.length;
 
   useEffect(() => {
     if (!shouldTypewriter) {
-      setShownChars(fullExplanation.length);
+      setShownChars((prev) => (prev === fullExplanation.length ? prev : fullExplanation.length));
       return;
     }
-    setShownChars(0);
+    setShownChars((prev) => (prev === 0 ? prev : 0));
     let idx = 0;
-    const interval = window.setInterval(() => {
-      idx += 1;
-      setShownChars(idx);
-      if (idx >= fullExplanation.length) {
-        window.clearInterval(interval);
-      }
-    }, TYPEWRITER_MS);
-    return () => window.clearInterval(interval);
+    let interval: number | null = null;
+    let startTimer: number | null = null;
+    let rafId: number | null = null;
+    const STEP_CHARS = 4;
+    const STEP_MS = TYPEWRITER_MS * STEP_CHARS; // 72ms cho 4 ký tự = đúng nhịp 18ms/ký tự nhưng giảm 4× số lần re-render/layout ở CPU ×4
+
+    const begin = () => {
+      interval = window.setInterval(() => {
+        idx = Math.min(fullExplanation.length, idx + STEP_CHARS);
+        setShownChars(idx);
+        if (idx >= fullExplanation.length && interval !== null) {
+          window.clearInterval(interval);
+          interval = null;
+        }
+      }, STEP_MS);
+    };
+
+    // Chờ qua khung paint phản hồi đầu trước khi bắt đầu gõ chữ để không chặn INP cú bấm đáp án
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        startTimer = window.setTimeout(begin, 60);
+      });
+    } else {
+      startTimer = window.setTimeout(begin, 60);
+    }
+
+    return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      if (startTimer !== null) window.clearTimeout(startTimer);
+      if (interval !== null) window.clearInterval(interval);
+    };
   }, [feedback.nodeId, fullExplanation, shouldTypewriter]);
 
   useEffect(() => {
-    if (shownChars >= fullExplanation.length) return;
+    if (!isTyping) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== ' ' || e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
@@ -385,7 +412,7 @@ export const V1FeedbackSection: React.FC<{
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shownChars, fullExplanation.length]);
+  }, [isTyping, fullExplanation.length]);
 
   return (
     <div

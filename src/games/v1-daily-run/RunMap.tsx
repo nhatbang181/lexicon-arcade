@@ -55,7 +55,7 @@ const SHATTER_SHARDS: ReadonlyArray<{
   { id: 7, dx: 52, dy: 22, rot: -38 },
 ];
 
-export const RunMap: React.FC<RunMapProps> = ({
+export const RunMap: React.FC<RunMapProps> = React.memo(({
   nodes,
   currentIndex,
   stageIndex,
@@ -314,4 +314,4 @@ export const RunMap: React.FC<RunMapProps> = ({
       )}
     </div>
   );
-};
+});

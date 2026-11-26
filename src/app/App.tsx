@@ -59,7 +59,7 @@ const NAV_ITEMS: NavItem[] = [
 const ShellLayout: React.FC = () => {
   const [location] = useLocation();
   const stats = useShellStats();
-  const xpText = `${stats.xp.toLocaleString('vi-VN')} XP`;
+  const xpText = `${stats.xp >= 1000 ? stats.xp.toLocaleString('vi-VN') : stats.xp} XP`;
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [quotaWarning, setQuotaWarning] = useState(false);
 

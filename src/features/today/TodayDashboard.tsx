@@ -1,6 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
-import { motion } from 'motion/react';
 import {
   ArrowRight,
   CalendarPlus,
@@ -15,28 +14,16 @@ import {
   Star,
   Zap,
 } from 'lucide-react';
-import {
-  BandMeter,
-  Button,
-  Card,
-  EmptyState,
-  LiveCard,
-  Mascot,
-  Pill,
-  ProgressRing,
-  Skeleton,
-  Toast,
-} from '../../design/components';
-import {
-  celebrate,
-  clearFxCanvas,
-  emit,
-  haptic,
-  numberPop,
-  useFxTier,
-} from '../../design/fx';
-import { dur, spring } from '../../design/motion';
-import { playSfx } from '../../core/audio/sfx';
+import { BandMeter } from '../../design/components/BandMeter';
+import { Button } from '../../design/components/Button';
+import { Card } from '../../design/components/Card';
+import { EmptyState } from '../../design/components/EmptyState';
+import { Mascot } from '../../design/components/Mascot';
+import { Pill } from '../../design/components/Pill';
+import { ProgressRing } from '../../design/components/ProgressRing';
+import { Skeleton } from '../../design/components/Skeleton';
+import { Toast } from '../../design/components/Toast';
+import { useFxTier } from '../../design/fx/fxTier';
 
 const LazyMilestoneRituals = React.lazy(() =>
   import('../../games/_shared/charms/MilestoneRituals').then((m) => ({
@@ -127,16 +114,26 @@ export const TodayDashboard: React.FC = () => {
   const [icsDownloaded, setIcsDownloaded] = useState(false);
   const celebratedTodayRef = useRef<string | null>(null);
   const usedConfettiRef = useRef(false);
+  const firstPaintYieldedRef = useRef(false);
 
   const baseUrl = import.meta.env.BASE_URL;
 
   const loadTodayData = useCallback(async (): Promise<TodayPayload> => {
+    // Nhường 1 khung paint đầu để dựng Hero Hôm nay trước khi mở/tạo bảng IndexedDB lần đầu (LCP).
+    if (!firstPaintYieldedRef.current && typeof requestAnimationFrame === 'function') {
+      firstPaintYieldedRef.current = true;
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          window.setTimeout(resolve, 0);
+        });
+      });
+    }
     const now = new Date();
     const key = formatDateKey(now);
 
+    const nowMs = now.getTime();
     const [
       profile,
-      dueCards,
       allCards,
       recentAttempts,
       savedPlan,
@@ -152,7 +149,6 @@ export const TodayDashboard: React.FC = () => {
       pendingStreak,
     ] = await Promise.all([
       profileRepo.getOrCreate(),
-      cardRepo.getDue(now.getTime()),
       cardRepo.getAll(),
       attemptRepo.getRecent({ limit: 80 }),
       planRepo.get(key),
@@ -167,6 +163,7 @@ export const TodayDashboard: React.FC = () => {
       db.kv.get('last_backup_at'),
       attemptRepo.consumePendingStreakEvent(),
     ]);
+    const dueCards = allCards.filter((c) => c.unlocked && !c.suspended && c.due <= nowMs);
 
     const lastBackupAt =
       typeof lastBackupRow?.value === 'number' && Number.isFinite(lastBackupRow.value)
@@ -453,9 +450,13 @@ export const TodayDashboard: React.FC = () => {
       if (row?.value === todayKey) return;
       await db.kv.put({ key: GOAL_CELEBRATED_KV, value: todayKey });
       const cx = typeof window !== 'undefined' ? Math.round(window.innerWidth * 0.5) : 195;
+      const [{ playSfx }, fxMod] = await Promise.all([
+        import('../../core/audio/sfx'),
+        import('../../design/fx'),
+      ]);
       playSfx('sessionDone', { examMode: false });
-      emit('star', { x: cx, y: 140, count: 24, examMode: false });
-      numberPop('✓ Xong mục tiêu ngày!', {
+      fxMod.emit('star', { x: cx, y: 140, count: 24, examMode: false });
+      fxMod.numberPop('✓ Xong mục tiêu ngày!', {
         x: Math.max(24, cx - 80),
         y: 108,
         colorVar: 'var(--color-correct)',
@@ -466,16 +467,20 @@ export const TodayDashboard: React.FC = () => {
           ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
           : null;
       if (nav && nav.userActivation?.hasBeenActive !== false) {
-        haptic('celebrate', { examMode: false });
+        fxMod.haptic('celebrate', { examMode: false });
       }
-      const did = await celebrate('dailyGoal');
+      const did = await fxMod.celebrate('dailyGoal');
       if (did) usedConfettiRef.current = true;
     })();
   }, [dailyGoalReached, todayKey]);
 
   useEffect(() => {
     return () => {
-      clearFxCanvas();
+      if (celebratedTodayRef.current !== null) {
+        void import('../../design/fx')
+          .then((m) => m.clearFxCanvas())
+          .catch(() => undefined);
+      }
       if (usedConfettiRef.current) {
         usedConfettiRef.current = false;
         void import('canvas-confetti')
@@ -544,10 +549,12 @@ export const TodayDashboard: React.FC = () => {
         />
       )}
 
-      {/* Nghi thức lên cấp & mở khoá huy hiệu mới (≥ 3 kênh) */}
-      <Suspense fallback={null}>
-        <LazyMilestoneRituals baselineWhenMissing="profile" triggerKey={totalXp} />
-      </Suspense>
+      {/* Nghi thức lên cấp & mở khoá huy hiệu mới (≥ 3 kênh): chỉ nạp chunk khi người học đã có tiến độ */}
+      {data && (totalXp > 0 || data.recentAttempts.length > 0 || data.profile.badges.length > 0) && (
+        <Suspense fallback={null}>
+          <LazyMilestoneRituals baselineWhenMissing="profile" triggerKey={totalXp} />
+        </Suspense>
+      )}
 
       {/* Hero Hôm nay (M1 ≥ 15% diện tích + M3 Lexi + icon màu Fluent 3D) */}
       <div
@@ -676,7 +683,7 @@ export const TodayDashboard: React.FC = () => {
                 className="w-8 h-8 object-contain shrink-0"
               />
               <Star className="w-4 h-4 hidden" style={{ color: 'var(--color-partial)' }} />
-              <span>{totalXp.toLocaleString('vi-VN')} XP</span>
+              <span>{totalXp >= 1000 ? totalXp.toLocaleString('vi-VN') : totalXp} XP</span>
               {todayStats.todayXp > 0 && (
                 <span
                   className="text-xs px-1.5 py-0.5 rounded"
@@ -744,9 +751,9 @@ export const TodayDashboard: React.FC = () => {
         </Card>
       )}
 
-      {/* U6: Đưa "Việc tiếp theo" lên ngay đầu (LiveCard) */}
+      {/* U6: Đưa "Việc tiếp theo" lên ngay đầu */}
       {!loading && firstUnfinishedTask && (
-        <LiveCard skill={firstUnfinishedTask.skillGroup} tilt={false}>
+        <Card skillAccent={firstUnfinishedTask.skillGroup} padding="md">
           <div className="space-y-3" data-testid="today-next-action">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -830,16 +837,12 @@ export const TodayDashboard: React.FC = () => {
               </Button>
             </div>
           </div>
-        </LiveCard>
+        </Card>
       )}
 
-      {/* F9: Banner ăn mừng khi đạt mục tiêu ngày (motion spring.bouncy theo 03 §3 dòng 17) */}
+      {/* F9: Banner ăn mừng khi đạt mục tiêu ngày (≥ 3 kênh theo 03 §3 dòng 17) */}
       {!loading && dailyGoalReached && (
-        <motion.div
-          initial={fx.allowE1Slide ? { opacity: 0, scale: 0.94, y: -6 } : false}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={fx.allowE1Slide ? spring.bouncy : { duration: dur.fast }}
-        >
+        <div className={fx.allowE1Slide ? 'lexi-toast-in' : undefined}>
           <Card
             skillAccent="reading"
             padding="md"
@@ -870,7 +873,7 @@ export const TodayDashboard: React.FC = () => {
               Xem thống kê
             </Button>
           </Card>
-        </motion.div>
+        </div>
       )}
 
       {/* PB-05: Nhắc sao lưu định kỳ nếu > 7 ngày chưa sao lưu */}
@@ -970,7 +973,7 @@ export const TodayDashboard: React.FC = () => {
                 const isPrimaryNext = firstUnfinishedTask?.id === task.id;
 
                 return (
-                  <LiveCard key={task.id} skill={task.skillGroup} tilt={false}>
+                  <Card key={task.id} skillAccent={task.skillGroup} padding="md">
                     <div
                       className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-opacity ${
                         task.completed ? 'opacity-75' : ''
@@ -1057,7 +1060,7 @@ export const TodayDashboard: React.FC = () => {
                         </Button>
                       </div>
                     </div>
-                  </LiveCard>
+                  </Card>
                 );
               })}
             </div>

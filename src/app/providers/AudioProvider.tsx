@@ -1,15 +1,28 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
-  CANONICAL_SFX_CUES,
-  sfxEngine,
-  type CanonicalSfxCue,
-  type PlaySfxOptions,
-  type SfxName,
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type {
+  CanonicalSfxCue,
+  PlaySfxOptions,
+  SfxName,
 } from '../../core/audio/sfx';
 import { db } from '../../core/storage/db';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 
-export { CANONICAL_SFX_CUES, type CanonicalSfxCue, type PlaySfxOptions, type SfxName };
+export type { CanonicalSfxCue, PlaySfxOptions, SfxName };
+
+type SfxEngineLike = typeof import('../../core/audio/sfx').sfxEngine;
+let cachedSfxEngine: SfxEngineLike | null = null;
+let sfxLoadPromise: Promise<SfxEngineLike> | null = null;
+
+function loadSfxEngine(): Promise<SfxEngineLike> {
+  if (cachedSfxEngine) return Promise.resolve(cachedSfxEngine);
+  if (!sfxLoadPromise) {
+    sfxLoadPromise = import('../../core/audio/sfx').then((m) => {
+      cachedSfxEngine = m.sfxEngine;
+      return m.sfxEngine;
+    });
+  }
+  return sfxLoadPromise;
+}
 
 export interface AudioContextValue {
   sfxVolume: number; // 0..100, default 60
@@ -68,39 +81,104 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [sfxVolume, setSfxVolumeState] = useState<number>(readSavedVolume);
   const [muted, setMutedState] = useState<boolean>(readSavedMuted);
   const [lastPlayedCue, setLastPlayedCue] = useState<SfxName | null>(null);
+  const volumeRef = useRef(sfxVolume);
+  const mutedRef = useRef(muted);
+  volumeRef.current = sfxVolume;
+  mutedRef.current = muted;
+
+  const syncEngine = useCallback((vol: number, isMuted: boolean, shouldInit = false) => {
+    if (cachedSfxEngine) {
+      cachedSfxEngine.setVolume(vol);
+      cachedSfxEngine.setMuted(isMuted);
+      if (shouldInit) cachedSfxEngine.init();
+      return;
+    }
+    if (!shouldInit) return;
+    void loadSfxEngine()
+      .then((eng) => {
+        eng.setVolume(volumeRef.current);
+        eng.setMuted(mutedRef.current);
+        eng.init();
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
-    sfxEngine.init();
-    sfxEngine.setVolume(sfxVolume);
-    sfxEngine.setMuted(muted);
+    // Khởi tạo chunk Howler/AudioContext sau paint của tương tác đầu (200ms) để không chặn LCP
+    // lúc tải `#/` và không chặn INP của cú bấm đầu tiên (ví dụ bấm tab Hub).
+    let unlocked = false;
+    let initTimer: number | null = null;
+    const initOnGesture = () => {
+      if (unlocked) return;
+      unlocked = true;
+      window.removeEventListener('pointerdown', initOnGesture, true);
+      window.removeEventListener('keydown', initOnGesture, true);
+      window.removeEventListener('touchstart', initOnGesture, true);
+      initTimer = window.setTimeout(() => {
+        syncEngine(volumeRef.current, mutedRef.current, true);
+      }, 200);
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pointerdown', initOnGesture, { capture: true, passive: true });
+      window.addEventListener('keydown', initOnGesture, { capture: true, passive: true });
+      window.addEventListener('touchstart', initOnGesture, { capture: true, passive: true });
+    }
 
-    if (typeof indexedDB !== 'undefined') {
+    let idbTimer: number | null = null;
+    let idbRaf: number | null = null;
+    const hydrateFromIdb = () => {
+      if (typeof indexedDB === 'undefined') return;
       void Promise.all([
         profileRepo.get().catch(() => undefined),
         db.kv.get(KV_MUTE_KEY).catch(() => undefined),
       ])
         .then(([profile, mutedRow]) => {
           const kvMuted = typeof mutedRow?.value === 'boolean' ? mutedRow.value : null;
+          let nextVol = volumeRef.current;
+          let nextMuted = mutedRef.current;
           if (profile && typeof profile.sfxVolume === 'number') {
             const vol = normalizeVolumeScale(profile.sfxVolume);
             if (vol > 0) {
               // Luôn giữ sfxVolume > 0 đã lưu ngay cả khi đang muted, để unmute nghe lại đúng mức cũ.
+              nextVol = vol;
               setSfxVolumeState(vol);
-              sfxEngine.setVolume(vol);
             } else if (kvMuted === null) {
               // Tương thích dữ liệu cũ từng ghi sfxVolume = 0 khi tắt tiếng: coi là muted nhưng giữ sfxVolume > 0.
+              nextMuted = true;
               setMutedState(true);
-              sfxEngine.setMuted(true);
             }
           }
           if (kvMuted !== null) {
+            nextMuted = kvMuted;
             setMutedState(kvMuted);
-            sfxEngine.setMuted(kvMuted);
           }
+          syncEngine(nextVol, nextMuted, false);
         })
         .catch(() => undefined);
+    };
+
+    if (typeof indexedDB !== 'undefined') {
+      if (typeof requestAnimationFrame === 'function') {
+        idbRaf = requestAnimationFrame(() => {
+          idbRaf = null;
+          idbTimer = window.setTimeout(hydrateFromIdb, 0);
+        });
+      } else {
+        hydrateFromIdb();
+      }
     }
-  }, []);
+
+    return () => {
+      if (initTimer !== null) window.clearTimeout(initTimer);
+      if (idbTimer !== null) window.clearTimeout(idbTimer);
+      if (idbRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(idbRaf);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('pointerdown', initOnGesture, true);
+        window.removeEventListener('keydown', initOnGesture, true);
+        window.removeEventListener('touchstart', initOnGesture, true);
+      }
+    };
+  }, [syncEngine]);
 
   const persistAudioState = useCallback((vol: number, isMuted: boolean) => {
     try {
@@ -122,15 +200,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (v: number) => {
       const clamped = Math.max(0, Math.min(100, Math.round(v)));
       const nextMuted = clamped === 0;
+      const effectiveVol = clamped > 0 ? clamped : sfxVolume;
       if (clamped > 0) {
         setSfxVolumeState(clamped);
-        sfxEngine.setVolume(clamped);
       }
       setMutedState(nextMuted);
-      sfxEngine.setMuted(nextMuted);
-      persistAudioState(clamped > 0 ? clamped : sfxVolume, nextMuted);
+      syncEngine(effectiveVol, nextMuted, false);
+      persistAudioState(effectiveVol, nextMuted);
     },
-    [sfxVolume, persistAudioState],
+    [sfxVolume, syncEngine, persistAudioState],
   );
 
   const setMuted = useCallback(
@@ -138,32 +216,42 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const effectiveVol = sfxVolume > 0 ? sfxVolume : DEFAULT_VOLUME;
       if (!m && sfxVolume <= 0) {
         setSfxVolumeState(effectiveVol);
-        sfxEngine.setVolume(effectiveVol);
       }
       setMutedState(m);
-      sfxEngine.setMuted(m);
+      syncEngine(effectiveVol, m, false);
       persistAudioState(effectiveVol, m);
     },
-    [sfxVolume, persistAudioState],
+    [sfxVolume, syncEngine, persistAudioState],
   );
 
   const toggleMute = useCallback(() => {
     setMutedState((prev) => {
       const next = !prev;
       const effectiveVol = sfxVolume > 0 ? sfxVolume : DEFAULT_VOLUME;
-      if (!next) {
-        sfxEngine.setVolume(effectiveVol);
-      }
-      sfxEngine.setMuted(next);
+      syncEngine(effectiveVol, next, false);
       persistAudioState(effectiveVol, next);
       return next;
     });
-  }, [sfxVolume, persistAudioState]);
+  }, [sfxVolume, syncEngine, persistAudioState]);
 
   const playSfx = useCallback(
     (name: SfxName, options?: PlaySfxOptions) => {
       if (muted || sfxVolume <= 0) return;
-      sfxEngine.play(name, options);
+      if (cachedSfxEngine) {
+        cachedSfxEngine.setVolume(sfxVolume);
+        cachedSfxEngine.setMuted(false);
+        cachedSfxEngine.play(name, options);
+      } else {
+        void loadSfxEngine()
+          .then((eng) => {
+            eng.setVolume(volumeRef.current);
+            eng.setMuted(mutedRef.current);
+            if (!mutedRef.current && volumeRef.current > 0) {
+              eng.play(name, options);
+            }
+          })
+          .catch(() => undefined);
+      }
       setLastPlayedCue(name);
     },
     [muted, sfxVolume],

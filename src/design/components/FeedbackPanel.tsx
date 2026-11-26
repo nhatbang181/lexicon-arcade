@@ -1,7 +1,5 @@
 import React from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, Flag, ArrowRight } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { feedbackSlideVariants, reducedRouteVariants } from '../motion';
 import { Button } from './Button';
 
 export interface FeedbackPanelProps {
@@ -30,7 +28,7 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
   onFlagItem,
   className = '',
 }) => {
-  const prefersReduced = useReducedMotion();
+  if (!open) return null;
 
   const accentColor =
     status === 'correct'
@@ -47,24 +45,18 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
       : XCircle;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          variants={prefersReduced ? reducedRouteVariants : feedbackSlideVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          className={`rounded-[var(--radius-lg)] border p-5 space-y-4 ${className}`}
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: accentColor,
-            borderTopWidth: '3px',
-            boxShadow: 'var(--shadow-card)',
-          }}
-          role="region"
-          aria-live="polite"
-          aria-label="Phản hồi kết quả"
-        >
+    <div
+      className={`rounded-[var(--radius-lg)] border p-5 space-y-4 ${className}`}
+      style={{
+        backgroundColor: 'var(--color-surface)',
+        borderColor: accentColor,
+        borderTopWidth: '3px',
+        contain: 'layout style',
+      }}
+      role="region"
+      aria-live="polite"
+      aria-label="Phản hồi kết quả"
+    >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <StatusIcon className="w-5 h-5 shrink-0" style={{ color: accentColor }} />
@@ -154,8 +146,6 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
               Tiếp
             </Button>
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </div>
   );
 };

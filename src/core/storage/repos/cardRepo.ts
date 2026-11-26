@@ -1,6 +1,8 @@
-import { State } from 'ts-fsrs';
 import type { SRSCard } from '../../srs/fsrsAdapter';
 import { db as defaultDb, type LexiconV3DB, type ReviewRecord } from '../db';
+
+/** Giá trị enum `State.New` của `ts-fsrs` (tránh kéo cả gói `ts-fsrs` vào entry bundle). */
+const FSRS_STATE_NEW = 0;
 
 export const cardRepo = {
   async get(id: string, database: LexiconV3DB = defaultDb): Promise<SRSCard | undefined> {
@@ -61,7 +63,7 @@ export const cardRepo = {
     database: LexiconV3DB = defaultDb,
   ): Promise<number> {
     const rows = await database.reviews.where('ts').aboveOrEqual(sinceMs).toArray();
-    return new Set(rows.filter((r) => r.prevState === State.New).map((r) => r.cardId)).size;
+    return new Set(rows.filter((r) => r.prevState === FSRS_STATE_NEW).map((r) => r.cardId)).size;
   },
 
   async getReviewsForCard(

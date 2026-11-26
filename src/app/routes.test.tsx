@@ -1,8 +1,12 @@
+import type React from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { appNavigate, useAppHashLocation, useAppHashSearch } from './hashRouter';
 
+vi.mock('./MotionScope', () => ({
+  MotionScope: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('./screens/TodayScreen', () => ({
   TodayScreen: () => <div>TODAY_OK</div>,
 }));

@@ -2,34 +2,51 @@ import React, { Suspense, lazy } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
 import { TodayScreen } from './screens/TodayScreen';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Skeleton } from '../design/components';
+import { Skeleton } from '../design/components/Skeleton';
 
 // X5: mọi route trừ Hôm nay tải theo nhu cầu để JS ở `#/` nhỏ.
-const HubScreen = lazy(() =>
+// Tải song song `MotionScope` + chunk màn hình trong cùng 1 Suspense để không có thác nước 2 nhịp.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyWithMotion<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+): React.LazyExoticComponent<T> {
+  return lazy(() =>
+    Promise.all([import('./MotionScope'), loader()]).then(([{ MotionScope }, { default: Comp }]) => {
+      const Wrapped = ((props: React.ComponentProps<T>) => (
+        <MotionScope>
+          <Comp {...props} />
+        </MotionScope>
+      )) as unknown as T;
+      return { default: Wrapped };
+    }),
+  );
+}
+
+const HubScreen = lazyWithMotion(() =>
   import('./screens/HubScreen').then((m) => ({ default: m.HubScreen })),
 );
-const PlayScreen = lazy(() =>
+const PlayScreen = lazyWithMotion(() =>
   import('./screens/PlayScreen').then((m) => ({ default: m.PlayScreen })),
 );
-const LibraryPlaceholderScreen = lazy(() =>
+const LibraryPlaceholderScreen = lazyWithMotion(() =>
   import('./screens/PlaceholderScreens').then((m) => ({ default: m.LibraryPlaceholderScreen })),
 );
-const OnboardingScreen = lazy(() =>
+const OnboardingScreen = lazyWithMotion(() =>
   import('../features/onboarding/OnboardingScreen').then((m) => ({ default: m.OnboardingScreen })),
 );
-const PlacementScreen = lazy(() =>
+const PlacementScreen = lazyWithMotion(() =>
   import('../features/placement/PlacementScreen').then((m) => ({ default: m.PlacementScreen })),
 );
-const StatsScreen = lazy(() =>
+const StatsScreen = lazyWithMotion(() =>
   import('../features/stats/StatsScreen').then((m) => ({ default: m.StatsScreen })),
 );
-const SettingsScreen = lazy(() =>
+const SettingsScreen = lazyWithMotion(() =>
   import('../features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
 );
-const CreditsScreen = lazy(() =>
+const CreditsScreen = lazyWithMotion(() =>
   import('../features/settings/CreditsScreen').then((m) => ({ default: m.CreditsScreen })),
 );
-const PortfolioScreen = lazy(() =>
+const PortfolioScreen = lazyWithMotion(() =>
   import('../features/portfolio/PortfolioScreen').then((m) => ({ default: m.PortfolioScreen })),
 );
 const LegacyScreen = lazy(() =>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
-import { Card, Button } from '../design/components';
-import { recordDiagnosticError } from '../core/diagnostics/log';
+import { Card } from '../design/components/Card';
+import { Button } from '../design/components/Button';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -25,11 +25,15 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    void recordDiagnosticError({
-      kind: 'boundary',
-      message: error?.message || 'React ErrorBoundary caught error',
-      stack: [error?.stack, info?.componentStack].filter(Boolean).join('\n'),
-    });
+    void import('../core/diagnostics/log')
+      .then((m) =>
+        m.recordDiagnosticError({
+          kind: 'boundary',
+          message: error?.message || 'React ErrorBoundary caught error',
+          stack: [error?.stack, info?.componentStack].filter(Boolean).join('\n'),
+        }),
+      )
+      .catch(() => undefined);
   }
 
   private handleReset = () => {

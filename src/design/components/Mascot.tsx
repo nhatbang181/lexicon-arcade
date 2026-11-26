@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import {
   getMascotLine,
   getMascotTapTip,
@@ -7,8 +6,6 @@ import {
   type MascotContext,
   type MascotState,
 } from '../../content/mascotLines';
-import { dur, spring } from '../motion';
-import { emit } from '../fx/emit';
 import { useFxTier } from '../fx/fxTier';
 import { haptic } from '../fx/haptic';
 import { useMotionPref } from '../fx/motionPref';
@@ -88,12 +85,18 @@ export const Mascot: React.FC<MascotProps> = ({
 
     if (fx.allowParticles) {
       const rect = e.currentTarget.getBoundingClientRect();
-      emit('spark', {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-        count: 4,
-        examMode,
-      });
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      void import('../fx/emit')
+        .then((m) =>
+          m.emit('spark', {
+            x,
+            y,
+            count: 4,
+            examMode,
+          }),
+        )
+        .catch(() => undefined);
     }
 
     if (tapResetRef.current) clearTimeout(tapResetRef.current);
@@ -103,33 +106,23 @@ export const Mascot: React.FC<MascotProps> = ({
     }, 3_600);
   };
 
-  const idleMotion =
-    fx.tier === 'full' || fx.tier === 'medium'
-      ? activeState === 'an-mung'
-        ? { y: [0, -10, 0], scale: [1, 1.04, 1] }
-        : activeState === 'vui' || activeState === 'chao'
-        ? { y: [0, -6, 0], scale: [1, 1.03, 1] }
-        : activeState === 'suy-nghi'
-        ? { rotate: [-2.5, 2.5, -2.5] }
-        : activeState === 'co-vu'
-        ? { rotate: [0, 3.5, 0] }
-        : { scale: [1, 1.02, 1] }
-      : undefined;
-
-  const idleTransition =
+  const idleClass =
     fx.tier === 'full' || fx.tier === 'medium'
       ? activeState === 'an-mung' || activeState === 'vui' || activeState === 'chao'
-        ? { duration: 0.55, ease: 'easeOut' as const }
-        : { duration: activeState === 'ngu' ? 4 : 3, repeat: Infinity, ease: 'easeInOut' as const }
-      : { duration: dur.fast };
+        ? 'lexi-idle-hop'
+        : activeState === 'suy-nghi'
+        ? 'lexi-idle-suy-nghi'
+        : activeState === 'co-vu'
+        ? 'lexi-idle-co-vu'
+        : activeState === 'ngu'
+        ? 'lexi-idle-ngu'
+        : 'lexi-idle-breathe'
+      : '';
 
   const avatar = (
-    <motion.div
+    <div
       key={activeState}
-      initial={fx.allowE1Slide ? { opacity: 0.7, scaleY: 0.92 } : false}
-      animate={idleMotion ?? { opacity: 1, scaleY: 1 }}
-      transition={idleMotion ? idleTransition : spring.bouncy}
-      className="aspect-square shrink-0 select-none"
+      className={`aspect-square shrink-0 select-none ${idleClass}`}
       style={{ width: clampedSize, height: clampedSize }}
     >
       <img
@@ -142,7 +135,7 @@ export const Mascot: React.FC<MascotProps> = ({
         className="w-full h-full object-contain block"
         draggable={false}
       />
-    </motion.div>
+    </div>
   );
 
   return (
@@ -165,13 +158,9 @@ export const Mascot: React.FC<MascotProps> = ({
       )}
 
       {showBubble && fullText && (
-        <motion.div
-          key={fullText}
+        <div
           role="status"
           aria-live="polite"
-          initial={fx.allowE1Slide ? { opacity: 0.72 } : false}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.12 }}
           className="rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug max-w-[280px]"
           style={{
             backgroundColor: 'var(--color-surface)',
@@ -182,7 +171,7 @@ export const Mascot: React.FC<MascotProps> = ({
         >
           <span className="sr-only">{mascotName} nói: </span>
           {fullText}
-        </motion.div>
+        </div>
       )}
     </div>
   );

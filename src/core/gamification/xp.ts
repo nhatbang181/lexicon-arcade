@@ -1,4 +1,10 @@
-import { Rating, type Grade } from 'ts-fsrs';
+import type { Grade } from 'ts-fsrs';
+
+/** Giá trị enum `Rating` của `ts-fsrs` (Again=1, Hard=2, Good=3, Easy=4). */
+const FSRS_RATING_AGAIN = 1;
+const FSRS_RATING_HARD = 2;
+const FSRS_RATING_GOOD = 3;
+const FSRS_RATING_EASY = 4;
 
 export type XpActionType =
   | 'srs_review'
@@ -50,16 +56,16 @@ export function calculateTurnXp(input: XpAwardInput): number {
 
   if (input.action === 'srs_review' && input.rating !== undefined) {
     switch (input.rating) {
-      case Rating.Again:
+      case FSRS_RATING_AGAIN:
         base = 2;
         break;
-      case Rating.Hard:
+      case FSRS_RATING_HARD:
         base = 8;
         break;
-      case Rating.Good:
+      case FSRS_RATING_GOOD:
         base = 10;
         break;
-      case Rating.Easy:
+      case FSRS_RATING_EASY:
         base = 12;
         break;
     }
@@ -69,11 +75,11 @@ export function calculateTurnXp(input: XpAwardInput): number {
   }
 
   const combo = Math.max(0, input.comboCount ?? 0);
-  const comboMult = input.correct === false || input.rating === Rating.Again
+  const comboMult = input.correct === false || input.rating === FSRS_RATING_AGAIN
     ? 1
     : 1 + Math.min(5, Math.floor(combo / 3)) * 0.1; // up to 1.5x
 
-  const rareMult = input.isRareCard && input.correct !== false && input.rating !== Rating.Again
+  const rareMult = input.isRareCard && input.correct !== false && input.rating !== FSRS_RATING_AGAIN
     ? 3
     : 1;
 
