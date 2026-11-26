@@ -294,6 +294,8 @@ const READY_GAME_LOADERS: Partial<
   s1: () => import('./s1-mock-examiner'),
   n1: () => import('./n1-error-boss'),
   n2: () => import('./n2-overview-forge'),
+  n3: () => import('./n3-back-translation'),
+  n4: () => import('./n4-input-garden'),
 };
 
 export const GAME_REGISTRY: GameDefinition[] = GAME_METAS.map((meta) => {
