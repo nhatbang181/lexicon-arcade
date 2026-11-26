@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, Home, Sparkles, AlertCircle, ArrowRight, FastForward } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Card } from './Card';
@@ -9,6 +9,14 @@ import type { MascotState } from '../../content/mascotLines';
 import { dur, spring } from '../motion';
 import { celebrate, useFxTier } from '../fx';
 import { playSfx } from '../../core/audio/sfx';
+import { CHARM_BY_ID } from '../../games/_shared/charms/catalog';
+import type { TriggeredCharmBonus } from '../../games/_shared/charms/engine';
+
+const LazyMilestoneRituals = React.lazy(() =>
+  import('../../games/_shared/charms/MilestoneRituals').then((m) => ({
+    default: m.MilestoneRituals,
+  })),
+);
 
 export interface RecapMistakeItem {
   id: string;
@@ -35,9 +43,13 @@ export interface RecapScreenProps {
   /** Thống kê lý do đếm điểm kiểu Balatro (03-ANIMATION §3 dòng 16). */
   correctCount?: number;
   baseXp?: number;
+  /** Nhãn tuỳ chỉnh cho phần XP gốc (vd W1: "Hoàn thành bài viết (50 XP)" thay vì "Đúng 1 câu"). */
+  baseSummaryLabel?: string;
   comboMultiplier?: number;
   /** Nhãn thưởng cộng thêm ngoài base × combo (vd "+50 Boss · +20 phiên") để phép tính minh bạch. */
   bonusLabel?: string;
+  /** Danh sách Bùa đã kích hoạt thưởng XP trong phiên (tự ẩn ở Exam mode). */
+  charmBonuses?: readonly TriggeredCharmBonus[];
   mistakes?: RecapMistakeItem[];
   onRetryMistakes?: () => void;
   /** F5 (HANDOFF T1-B #4): nhiệm vụ tiếp theo từ Hôm nay. */
@@ -70,8 +82,10 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
   durationSec,
   correctCount,
   baseXp,
+  baseSummaryLabel,
   comboMultiplier,
   bonusLabel,
+  charmBonuses,
   mistakes = [],
   onRetryMistakes,
   nextTask,
@@ -172,10 +186,26 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
 
   const resolvedMascot = resolveMascotState(accuracyPercent, mascotState);
   const resolvedBaseXp = baseXp ?? (comboMultiplier && comboMultiplier > 1 ? Math.round(xpEarned / comboMultiplier) : xpEarned);
-  const showBreakdown = !examMode && xpEarned > 0 && (correctCount !== undefined || (comboMultiplier !== undefined && comboMultiplier > 1));
+  const activeCharmBonuses = examMode ? [] : (charmBonuses ?? []).filter((c) => c.bonusXp > 0);
+  const totalCharmXp = activeCharmBonuses.reduce((sum, c) => sum + c.bonusXp, 0);
+  const showBreakdown =
+    !examMode &&
+    xpEarned > 0 &&
+    (Boolean(baseSummaryLabel) ||
+      correctCount !== undefined ||
+      totalCharmXp > 0 ||
+      (comboMultiplier !== undefined && comboMultiplier > 1));
+  const baseUrl = import.meta.env.BASE_URL;
 
   return (
-    <div data-mascot-ok="true" className={`max-w-2xl mx-auto ${className}`}>
+    <div data-mascot-ok="true" className={`max-w-2xl mx-auto space-y-4 ${className}`}>
+      {/* Nghi thức lên cấp & mở khoá huy hiệu mới (≥ 3 kênh, tự ẩn ở Exam mode) */}
+      {!examMode && (
+        <Suspense fallback={null}>
+          <LazyMilestoneRituals examMode={examMode} baselineWhenMissing="fresh" triggerKey={xpEarned} />
+        </Suspense>
+      )}
+
       <Card padding="lg" className="space-y-6">
         <div
           className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b"
@@ -230,7 +260,9 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
                 className="flex flex-wrap items-center gap-1.5 text-xs font-medium tabular-nums"
                 style={{ color: 'var(--color-text-dim)' }}
               >
-                {correctCount !== undefined ? (
+                {baseSummaryLabel ? (
+                  <span>{baseSummaryLabel}</span>
+                ) : correctCount !== undefined ? (
                   <span>
                     Đúng {correctCount} câu
                     {baseXp !== undefined && baseXp > 0 ? ` (${baseXp} XP)` : ''}
@@ -250,6 +282,14 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
                   <>
                     <span aria-hidden="true">+</span>
                     <span style={{ color: 'var(--color-info)' }}>{bonusLabel}</span>
+                  </>
+                )}
+                {totalCharmXp > 0 && (
+                  <>
+                    <span aria-hidden="true">+</span>
+                    <span style={{ color: 'var(--color-partial)' }}>
+                      {totalCharmXp} XP Bùa
+                    </span>
                   </>
                 )}
                 <span aria-hidden="true">=</span>
@@ -319,6 +359,66 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
             size={88}
             examMode={examMode}
           />
+        )}
+
+        {/* Thưởng từ Hệ Bùa Học Tập (tự ẩn ở Exam mode hoặc khi không có Bùa kích hoạt) */}
+        {activeCharmBonuses.length > 0 && (
+          <div
+            data-testid="recap-charms-bonus"
+            className="p-3.5 rounded-[var(--radius-md)] border space-y-2"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--color-partial) 10%, var(--color-surface-2))',
+              borderColor: 'color-mix(in srgb, var(--color-partial) 45%, var(--color-border))',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+              <span style={{ color: 'var(--color-partial)' }}>
+                Thưởng Bùa Học Tập
+              </span>
+              <span
+                className="tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+              >
+                +{totalCharmXp} XP
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {activeCharmBonuses.map((cb) => {
+                const def = CHARM_BY_ID[cb.charmId];
+                return (
+                  <div
+                    key={cb.charmId}
+                    data-testid={`recap-charm-${cb.charmId}`}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={`${baseUrl}${def.iconPath}`}
+                        alt=""
+                        width={22}
+                        height={22}
+                        loading="eager"
+                        decoding="async"
+                        className="w-[22px] h-[22px] object-contain shrink-0"
+                      />
+                      <span className="font-semibold truncate" style={{ color: 'var(--color-text)' }}>
+                        {cb.titleVi}
+                      </span>
+                      <span className="hidden sm:inline truncate" style={{ color: 'var(--color-text-dim)' }}>
+                        · {cb.reasonVi}
+                      </span>
+                    </div>
+                    <span
+                      className="font-bold tabular-nums shrink-0"
+                      style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
+                    >
+                      +{cb.bonusXp} XP Bùa
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
 
         {/* Câu thắng */}
