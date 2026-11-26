@@ -292,10 +292,12 @@ const READY_GAME_LOADERS: Partial<
   w1: () => import('./w1-essay-lab'),
   w2: () => import('./w2-writing-sprints'),
   s1: () => import('./s1-mock-examiner'),
+  s2: () => import('./s2-3-second-rule'),
   n1: () => import('./n1-error-boss'),
   n2: () => import('./n2-overview-forge'),
   n3: () => import('./n3-back-translation'),
   n4: () => import('./n4-input-garden'),
+  n5: () => import('./n5-prosody-lab'),
 };
 
 export const GAME_REGISTRY: GameDefinition[] = GAME_METAS.map((meta) => {

@@ -1,6 +1,6 @@
 {
   "version": "3.0.0",
-  "builtAt": "2026-11-25T03:10:12.602Z",
+  "builtAt": "2026-11-26T16:19:30.932Z",
   "totals": {
     "examTests": 2,
     "dictation": 700,
@@ -169,9 +169,17 @@
       "sha256": "a890402f6fbbe11d737a4414c0ef4b941efd9d6aae02931424feb4cc61817b65",
       "count": 32
     },
+    "listening/l1_v2_ext.json": {
+      "sha256": "5b000d51824768aa16b88dae9c01d1e7bc9c2150527c7d12920a240483785525",
+      "count": 1
+    },
     "reading/index.json": {
       "sha256": "5eed52551d58faf0107040e93257139a494dad827a6615e8e2f0643cf218357a",
       "count": 24
+    },
+    "reading/n4_input_garden.json": {
+      "sha256": "7c707013f8dccc2a95684e514519188da9dc99301bbe8a6916aa35a6181155c5",
+      "count": 60
     },
     "reading/passages/p1_001.json": {
       "sha256": "7de7f577614f081a6d30318d4efae70315f6a1ae289ee5e82fd908fdbb566924",
@@ -269,9 +277,17 @@
       "sha256": "1d4c83bec1423c658db55dfeb7e6c5622ea48f05e28ef9dfaa59dcb4bae6a287",
       "count": 1
     },
+    "reading/r3_passages_v2.json": {
+      "sha256": "a8a0cab671058464d31aa83e504026069e9df97b7e25f3979e6d92f49df5fae8",
+      "count": 29
+    },
     "roadmap.json": {
       "sha256": "5c1bd3e363ef53445a63afa5a6575e55817a074653910e539d1b2f7ee9bcd844",
       "count": 4
+    },
+    "speaking/n5_prosody_bank.json": {
+      "sha256": "5ce1cd53d540a929834280b68cc16a99ca76fce68b2bd573677bab4324180877",
+      "count": 1
     },
     "speaking/part1.json": {
       "sha256": "785e8aaf0ecf53474d39dfd2c99086c588d719b60555fb341eef558d00029b18",
@@ -288,6 +304,14 @@
     "speaking/phrases.json": {
       "sha256": "b63fd74826b73234581826789a17a235a61efa7f647fc4b77128042fdab749a6",
       "count": 80
+    },
+    "speaking/s2_monologue_120.json": {
+      "sha256": "d3bad79bfee7578f2bd0e3ceb4a07e005feb8ebd7ef67c617839a8f4d6ceb69b",
+      "count": 128
+    },
+    "speaking/story_chaining_map_15.json": {
+      "sha256": "edd886f8c90e4e58af178cf629d27609e0bee662bceb1023affbcb5bf4aa26bf",
+      "count": 1
     },
     "tips.json": {
       "sha256": "9b1f82dc92783562e297b9f1285e0ad5a174e0c2200d66fb1b5f34fc08d30d65",
@@ -309,6 +333,18 @@
       "sha256": "44b6c5346c395be27f931d20c82e1f10031dff338e71107c2a9260c22d5b4db6",
       "count": 150
     },
+    "vocab/v2_precision_duels.json": {
+      "sha256": "8e3a2a309160c7fe39569d59e48c6dff4f2dc2ad133d5e59f4a428042fc15db7",
+      "count": 360
+    },
+    "vocab/v2_register_triples.json": {
+      "sha256": "b50d4a2618f391e427a50ce08c2394cd8166aa870c21674b7e4636641304ad4c",
+      "count": 300
+    },
+    "vocab/v3_daily_puzzles.json": {
+      "sha256": "77553f837a8e555d3a21cf1d5646fd188e3e7502acc70e65638bf64ce7148f69",
+      "count": 210
+    },
     "vocab/words.core.json": {
       "sha256": "ec623fbba503035d92f91d7cd05e15970356e92f2d2a86d16ad144b3c108dfce",
       "count": 2207
@@ -324,6 +360,22 @@
     "writing/cliches.json": {
       "sha256": "5afea8bf406fce3daa8a50ed72d368362b8b3187f213c3a4c6b2cadfbe57d810",
       "count": 50
+    },
+    "writing/idea_bank_120.json": {
+      "sha256": "4c01d2b1bd911249f45e7ca75db68441bda45ea4a9d432e39decb9791d10b8c8",
+      "count": 120
+    },
+    "writing/n1_boss_baits.json": {
+      "sha256": "5a586582a9be97a26df8aa4fc71f98851db0a1a90896eb37fac1040916f5c9bd",
+      "count": 1
+    },
+    "writing/n2_overview_forge.json": {
+      "sha256": "2c46dac2ed973f4024f5f458eb63a6b5574f68c0d907152a08d154f463f04c32",
+      "count": 49
+    },
+    "writing/n3_reconstruction.json": {
+      "sha256": "7db81822cda9eed88e97e6700a2c48a0bc08472582ecbe44f3c841cce082ef1f",
+      "count": 130
     },
     "writing/task1/index.json": {
       "sha256": "e15ff162dc13d2949af6e4dd127f36271fd956927a9ad0f918235603339308c8",
@@ -428,6 +480,10 @@
     "writing/task2_prompts.json": {
       "sha256": "517052618583d8a53751291c35fb2bb3a967e1df0743fcd011cbc736a319e216",
       "count": 60
+    },
+    "writing/w2_sprints_v2.json": {
+      "sha256": "a3e5ad2059b5aa09b37cacba4911ef72713a3cb6bc286ed628cf5f966beaf37e",
+      "count": 1
     }
   }
 }
