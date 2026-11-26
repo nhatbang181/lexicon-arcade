@@ -9,16 +9,22 @@ import {
   buildGradingPacket,
   computeWritingTaskBand,
   getMinWordsForWriting,
+  isWritingResultV2,
   MIN_GRADING_WORDS_WRITING,
   roundBandHalf,
+  type ActiveErrorBossInput,
   type BuiltGradingPacket,
+  type GroundTruthTableInput,
   type PreviousIssueRef,
   type Task1VisualDataInput,
   type WritingAttemptInput,
   type WritingCapOptions,
   type WritingCriteriaBands,
+  type WritingLocalMetricsInput,
   type WritingResult,
 } from '../../core/grading';
+import type { DetectedOutputError } from '../../core/boss/engine';
+import { isValidErrorBossCode } from '../../core/boss/taxonomy';
 import { countIeltsWords } from '../../core/text/tokenize';
 import type { EssayRecord } from '../../core/storage/db';
 import type { ClicheEntry, Task1IndexEntry } from './writingLoader';
@@ -1024,6 +1030,99 @@ export function toTask1VisualDataInput(prompt: WritingTask1Prompt): Task1VisualD
   return visual;
 }
 
+const V1_TAG_TO_BOSS_CODE: Record<string, string> = {
+  article: 'ART-MISSING-SG',
+  plural: 'MORPH-PLURAL-IRREG',
+  sva: 'SVA-PREPOSITION-TRAP',
+  tense: 'TENSE-PAST-NARRATIVE',
+  preposition: 'PREP-DEPEND-ON',
+  word_form: 'MORPH-SUFFIX-DERIV',
+  run_on: 'SYN-COMMA-SPLICE',
+  fragment: 'SYN-FRAGMENT-SUBORD',
+  l1_collocation: 'COL-MAKE-DO',
+};
+
+/**
+ * Extract canonical Error Boss detections from either a `w-2.0` or `w-1.0` grading result
+ * so `recordRealOutputInDb` can spawn, heal, or advance clean streaks toward defeat (`INV-PED-05`).
+ */
+export function extractBossErrorsFromGradingResult(
+  result: WritingResult,
+): DetectedOutputError[] {
+  const detected: DetectedOutputError[] = [];
+  const countedCodes = new Set<string>();
+
+  if (isWritingResultV2(result)) {
+    for (const rec of result.bossRecurrence ?? []) {
+      if (!rec.recurred || !isValidErrorBossCode(rec.code)) continue;
+      countedCodes.add(rec.code);
+      const count = Math.max(1, rec.count);
+      for (let i = 0; i < count; i++) {
+        detected.push({ code: rec.code, quote: rec.quotes[i] ?? rec.quotes[0] });
+      }
+    }
+
+    const criteriaList = [
+      result.criteria.TR_TA,
+      result.criteria.CC,
+      result.criteria.LR,
+      result.criteria.GRA,
+    ];
+    for (const crit of criteriaList) {
+      for (const issue of crit.issues) {
+        if (isValidErrorBossCode(issue.errorCode) && !countedCodes.has(issue.errorCode)) {
+          detected.push({ code: issue.errorCode, quote: issue.quote });
+        }
+      }
+    }
+    return detected;
+  }
+
+  // Backward-compatible mapping for v1 grading results
+  const v1Criteria = [
+    result.criteria.TR_TA,
+    result.criteria.CC,
+    result.criteria.LR,
+    result.criteria.GRA,
+  ];
+  for (const crit of v1Criteria) {
+    for (const issue of crit.issues) {
+      const mapped = V1_TAG_TO_BOSS_CODE[issue.errorTag];
+      if (mapped && isValidErrorBossCode(mapped)) {
+        detected.push({ code: mapped, quote: issue.quote });
+      }
+    }
+  }
+  return detected;
+}
+
+export function buildTask1GroundTruthTable(
+  prompt: WritingTask1Prompt | null | undefined,
+): GroundTruthTableInput | undefined {
+  if (!prompt) return undefined;
+  if (prompt.table && prompt.table.columns.length > 0 && prompt.table.rows.length > 0) {
+    return {
+      title: prompt.table.title,
+      columns: [...prompt.table.columns],
+      rows: prompt.table.rows.map((r) => [...r]),
+    };
+  }
+  if (prompt.chart && prompt.chart.categories.length > 0 && prompt.chart.series.length > 0) {
+    const columns = [prompt.chart.xLabel || 'Category', ...prompt.chart.series.map((s) => s.name)];
+    const rows = prompt.chart.categories.map((cat, idx) => [
+      cat,
+      ...prompt.chart!.series.map((s) => s.values[idx] ?? 0),
+    ]);
+    return {
+      title: prompt.chart.title,
+      unit: prompt.chart.unit,
+      columns,
+      rows,
+    };
+  }
+  return undefined;
+}
+
 export function createWritingPacketInput(params: {
   attemptId: string;
   taskType: WritingTaskType;
@@ -1036,6 +1135,9 @@ export function createWritingPacketInput(params: {
   revisionNumber?: number;
   currentBand?: number;
   targetBand?: number;
+  activeErrorBosses?: ActiveErrorBossInput[];
+  localMetrics?: WritingLocalMetricsInput;
+  groundTruthTable?: GroundTruthTableInput | string;
 }): WritingAttemptInput {
   const base: WritingAttemptInput = {
     attemptId: params.attemptId,
@@ -1063,10 +1165,17 @@ export function createWritingPacketInput(params: {
       params.revisionNumber && params.revisionNumber > 0
         ? params.revisionNumber
         : undefined,
+    activeErrorBosses:
+      params.activeErrorBosses && params.activeErrorBosses.length > 0
+        ? params.activeErrorBosses.slice(0, 3)
+        : undefined,
+    localMetrics: params.localMetrics,
+    numberSentences: true,
   };
 
   if (params.taskType === 'task1' && params.task1Prompt) {
     base.task1Visual = toTask1VisualDataInput(params.task1Prompt);
+    base.groundTruthTable = params.groundTruthTable ?? buildTask1GroundTruthTable(params.task1Prompt);
     base.keyFeatures = params.task1Prompt.keyFeatures.map((kf) => ({
       id: kf.id,
       kind: kf.kind,

@@ -47,6 +47,24 @@ export async function loadTask1Prompt(filePath: string): Promise<WritingTask1Pro
   return loadContent(filePath, WritingTask1PromptSchema);
 }
 
+import type { IdeaBankEntry } from '../_shared/PlanGate';
+
+export const IdeaBankEntrySchema = z.object({
+  id: z.string().min(1),
+  topic: z.string().min(1),
+  topicVi: z.string().min(1),
+  subAngle: z.string().min(1),
+  claim: z.string().min(1),
+  mechanism: z.string().min(1),
+  concreteExample: z.string().min(1),
+  counterPoint: z.string().min(1),
+  c1Collocations: z.array(z.string().min(1)).default([]),
+});
+
 export async function loadCliches(): Promise<ClicheEntry[]> {
   return loadContentArray('data/writing/cliches.json', ClicheEntrySchema);
+}
+
+export async function loadIdeaBank120(): Promise<IdeaBankEntry[]> {
+  return loadContentArray('data/writing/idea_bank_120.json', IdeaBankEntrySchema);
 }

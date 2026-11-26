@@ -102,6 +102,8 @@ import {
   loadSprintTask2Prompts,
   type SprintTask1IndexEntry,
 } from './sprintLoader';
+import { isV2SprintType } from './v2Sprints';
+import { V2SprintRunner } from './V2SprintRunner';
 
 // ---------------------------------------------------------------------------
 // Helpers & Distinct Fluent 3D Icon Mapping (M2 / M7: 0 duplicate icons)
@@ -116,6 +118,11 @@ const SPRINT_FLUENT_ICONS: Record<SprintType, string> = {
   thesis: 'assets/icons/fluent/ui/goal.webp',
   cliche: 'assets/icons/fluent/ui/shield.webp',
   upgrade: 'assets/icons/fluent/ui/brain.webp',
+  upgrade5: 'assets/icons/fluent/ui/rocket.webp',
+  specificity: 'assets/icons/fluent/ui/compass.webp',
+  no_linker: 'assets/icons/fluent/ui/bookmark.webp',
+  examiner: 'assets/icons/fluent/ui/check.webp',
+  freewrite: 'assets/icons/fluent/ui/clock.webp',
 };
 
 function slugifyId(text: string): string {
@@ -416,7 +423,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
   // Countdown timer during input stage (W2-03: wait until Task 1 chart is loaded)
   useEffect(() => {
-    if (phase !== 'playing' || roundStage !== 'input') return;
+    if (phase !== 'playing' || roundStage !== 'input' || isV2SprintType(sprintType)) return;
     if (sprintType === 'overview' && (task1Loading || !activeTask1)) return;
     const id = window.setInterval(() => {
       setRemainingSec((prev) => {
@@ -620,6 +627,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
       clearAllSprintFx();
       setSprintType(type);
+      if (isV2SprintType(type)) {
+        playSfx('tap');
+        setPhase('playing');
+        return;
+      }
       setSelectedSprint(type);
       setRoundIdx(0);
       setRoundStage('input');
@@ -717,6 +729,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         return clicheQueue.length;
       case 'upgrade':
         return upgradeQueue.length;
+      default:
+        return getSprintMeta(sprintType).roundsPerSession;
     }
   }, [
     sprintType,
@@ -1453,7 +1467,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-              Chọn 1 trong 5 kỹ năng viết tốc độ
+              Chọn 1 trong {SPRINT_CATALOG.length} kỹ năng viết tốc độ
             </h2>
             <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
               Chạm thẻ để đổi bài trên khung đầu trang
@@ -1812,6 +1826,16 @@ export const W2WritingSprints: React.FC<GameProps> = ({
   // -------------------------------------------------------------------------
   // Render 2: Active Playing Screen (Fold <= 80px on 375x667 & 390x844, 0 Mascot)
   // -------------------------------------------------------------------------
+
+  if (isV2SprintType(sprintType)) {
+    return (
+      <V2SprintRunner
+        sprintType={sprintType}
+        onBackToSelect={() => setPhase('select')}
+        onExit={() => onExit()}
+      />
+    );
+  }
 
   const meta = getSprintMeta(sprintType);
   const currentComboMult = getComboMultiplier(streakState.streak);
