@@ -8,11 +8,17 @@ export type GameId =
   | 'l2'
   | 'r1'
   | 'r2'
+  | 'r3'
   | 'w1'
   | 'w2'
   | 's1'
   | 's2'
-  | 'x1';
+  | 'x1'
+  | 'n1'
+  | 'n2'
+  | 'n3'
+  | 'n4'
+  | 'n5';
 
 export type GameSkill = 'vocab' | 'listening' | 'reading' | 'writing' | 'speaking' | 'exam';
 
@@ -139,6 +145,18 @@ const GAME_METAS: GameMeta[] = [
     modes: ['training', 'exam'],
   },
   {
+    id: 'r3',
+    code: 'R3',
+    skill: 'reading',
+    skillLabelVi: 'Reading',
+    title: 'Gap Filler',
+    subtitleVi: 'Điền từ Summary, Note, Table, Sentence, Flow-chart & trả lời ngắn: đoán loại từ, kiểm chặt giới hạn từ.',
+    milestone: 'NC4',
+    estMinutes: [8, 15],
+    requires: {},
+    modes: ['training', 'exam'],
+  },
+  {
     id: 'w1',
     code: 'W1',
     skill: 'writing',
@@ -197,6 +215,66 @@ const GAME_METAS: GameMeta[] = [
     estMinutes: [30, 60],
     requires: { audio: true },
     modes: ['exam'],
+  },
+  {
+    id: 'n1',
+    code: 'N1',
+    skill: 'writing',
+    skillLabelVi: 'Writing',
+    title: 'Error Boss',
+    subtitleVi: 'Đấu trường 3 hiệp diệt tận gốc lỗi ngữ pháp hệ thống xuất hiện lặp trong bài Viết và Nói.',
+    milestone: 'NC4',
+    estMinutes: [5, 8],
+    requires: {},
+    modes: ['training', 'sprint'],
+  },
+  {
+    id: 'n2',
+    code: 'N2',
+    skill: 'writing',
+    skillLabelVi: 'Writing',
+    title: 'Overview Forge',
+    subtitleVi: 'Chuyên trị Writing Task 1: gom nhóm số liệu, lọc 3 xu hướng chính và viết Overview 2 câu.',
+    milestone: 'NC4',
+    estMinutes: [6, 10],
+    requires: {},
+    modes: ['training', 'sprint'],
+  },
+  {
+    id: 'n3',
+    code: 'N3',
+    skill: 'writing',
+    skillLabelVi: 'Writing',
+    title: 'Xưởng Tái tạo',
+    subtitleVi: 'Tái tạo đoạn mẫu Band 8 từ từ khóa và dịch ngược 2 chiều để làm chủ cụm từ học thuật.',
+    milestone: 'NC4',
+    estMinutes: [10, 15],
+    requires: {},
+    modes: ['training'],
+  },
+  {
+    id: 'n4',
+    code: 'N4',
+    skill: 'reading',
+    skillLabelVi: 'Reading',
+    title: 'Vườn Input',
+    subtitleVi: 'Đọc và nghe dài theo sở thích với thước đo độ phủ từ vựng: Trôi tăng tốc hoặc Đào cụm hay.',
+    milestone: 'NC4',
+    estMinutes: [10, 20],
+    requires: { audio: true },
+    modes: ['training'],
+  },
+  {
+    id: 'n5',
+    code: 'N5',
+    skill: 'speaking',
+    skillLabelVi: 'Speaking',
+    title: 'Prosody Lab',
+    subtitleVi: 'Bắn tỉa âm cuối đa giọng, nhấn trọng âm từ học thuật và đọc nhại theo vạch ngắt cụm.',
+    milestone: 'NC5',
+    estMinutes: [5, 8],
+    requires: { audio: true, mic: true },
+    modes: ['training', 'sprint'],
   },
 ];
 

@@ -11,11 +11,17 @@ export function createDefaultProfile(now = Date.now()): UserProfile {
     l2: 1,
     r1: 1,
     r2: 1,
+    r3: 1,
     w1: 1,
     w2: 1,
     s1: 1,
     s2: 1,
     x1: 1,
+    n1: 1,
+    n2: 1,
+    n3: 1,
+    n4: 1,
+    n5: 1,
   };
 
   return {

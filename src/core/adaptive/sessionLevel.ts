@@ -11,7 +11,7 @@ export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 10;
 
 /** Game tự quản level riêng nên không áp độ khó chung (L2 có thang bậc thang riêng), x1 là thi thử. */
-export const SELF_MANAGED_LEVEL_GAMES: readonly string[] = ['l2', 'x1'];
+export const SELF_MANAGED_LEVEL_GAMES: readonly string[] = ['l2', 'x1', 'n4'];
 
 export type PlayMode = 'training' | 'exam' | 'sprint';
 
@@ -41,10 +41,16 @@ const GAME_BAND_SKILL: Readonly<Record<string, 'L' | 'R' | 'W' | 'S' | 'vocab' |
   l1: 'L',
   r1: 'R',
   r2: 'R',
+  r3: 'R',
   w1: 'W',
   w2: 'W',
   s1: 'S',
   s2: 'S',
+  n1: 'W',
+  n2: 'W',
+  n3: 'W',
+  n4: 'R',
+  n5: 'S',
 };
 
 export function bandSkillOfGame(gameId: string): 'L' | 'R' | 'W' | 'S' | 'vocab' | null {

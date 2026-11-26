@@ -13,11 +13,17 @@ export type GameId =
   | 'l2'
   | 'r1'
   | 'r2'
+  | 'r3'
   | 'w1'
   | 'w2'
   | 's1'
   | 's2'
-  | 'x1';
+  | 'x1'
+  | 'n1'
+  | 'n2'
+  | 'n3'
+  | 'n4'
+  | 'n5';
 
 export type GameSkillGroup = 'vocab' | 'listening' | 'reading' | 'writing' | 'speaking' | 'exam';
 
@@ -47,13 +53,13 @@ export const STRAND_LABELS_VI: Record<StrandId, string> = {
 };
 
 const STRAND_GAMES: Record<StrandId, GameId[]> = {
-  input: ['l1', 'r1', 'r2'],
-  output: ['w2', 'w1', 's2', 's1'],
-  language: ['v1', 'v2', 'l2'],
-  fluency: ['v3', 'w2', 'x1'],
+  input: ['l1', 'r1', 'r2', 'r3', 'n4'],
+  output: ['w2', 'w1', 's2', 's1', 'n2', 'n3'],
+  language: ['v1', 'v2', 'l2', 'n1', 'n5'],
+  fluency: ['v3', 'w2', 'x1', 's2', 'n4'],
 };
 
-const PRODUCTIVE_GAMES = new Set<GameId>(['w1', 'w2', 's1', 's2']);
+const PRODUCTIVE_GAMES = new Set<GameId>(['w1', 'w2', 's1', 's2', 'n2', 'n3']);
 
 export interface PlannerGameMeta {
   id: GameId;
@@ -183,13 +189,73 @@ export const PLANNER_GAMES: Record<GameId, PlannerGameMeta> = {
     defaultMode: 'exam',
     shortFriendly: false,
   },
+  r3: {
+    id: 'r3',
+    skillGroup: 'reading',
+    ieltsSkill: 'R',
+    strand: 'input',
+    title: 'Gap Filler',
+    defaultMinutes: 12,
+    defaultMode: 'training',
+    shortFriendly: true,
+  },
+  n1: {
+    id: 'n1',
+    skillGroup: 'writing',
+    ieltsSkill: 'W',
+    strand: 'language',
+    title: 'Error Boss',
+    defaultMinutes: 8,
+    defaultMode: 'training',
+    shortFriendly: true,
+  },
+  n2: {
+    id: 'n2',
+    skillGroup: 'writing',
+    ieltsSkill: 'W',
+    strand: 'output',
+    title: 'Overview Forge',
+    defaultMinutes: 10,
+    defaultMode: 'training',
+    shortFriendly: true,
+  },
+  n3: {
+    id: 'n3',
+    skillGroup: 'writing',
+    ieltsSkill: 'W',
+    strand: 'output',
+    title: 'Xưởng Tái tạo',
+    defaultMinutes: 12,
+    defaultMode: 'training',
+    shortFriendly: false,
+  },
+  n4: {
+    id: 'n4',
+    skillGroup: 'reading',
+    ieltsSkill: 'R',
+    strand: 'input',
+    title: 'Vườn Input',
+    defaultMinutes: 15,
+    defaultMode: 'training',
+    shortFriendly: true,
+  },
+  n5: {
+    id: 'n5',
+    skillGroup: 'speaking',
+    ieltsSkill: 'S',
+    strand: 'language',
+    title: 'Prosody Lab',
+    defaultMinutes: 8,
+    defaultMode: 'training',
+    shortFriendly: true,
+  },
 };
 
 const GAMES_BY_SKILL: Record<IeltsSkill, GameId[]> = {
   L: ['l1', 'l2'],
-  R: ['r1', 'r2'],
-  W: ['w1', 'w2'],
-  S: ['s1', 's2'],
+  R: ['r1', 'r2', 'r3', 'n4'],
+  W: ['w1', 'w2', 'n2', 'n3', 'n1'],
+  S: ['s1', 's2', 'n5'],
 };
 
 const SKILL_LABEL_VI: Record<IeltsSkill, string> = {

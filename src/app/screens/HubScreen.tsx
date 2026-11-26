@@ -47,14 +47,16 @@ const LazyCharmsSheet = lazy(() =>
 
 type FilterSkill = 'all' | GameSkill;
 
+const countSkill = (s: GameSkill): number => GAME_REGISTRY.filter((g) => g.skill === s).length;
+
 const FILTER_TABS: Array<{ id: FilterSkill; label: string }> = [
-  { id: 'all', label: 'Tất cả (12)' },
-  { id: 'vocab', label: 'Từ vựng (3)' },
-  { id: 'listening', label: 'Listening (2)' },
-  { id: 'reading', label: 'Reading (2)' },
-  { id: 'writing', label: 'Writing (2)' },
-  { id: 'speaking', label: 'Speaking (2)' },
-  { id: 'exam', label: 'Thi thử (1)' },
+  { id: 'all', label: `Tất cả (${GAME_REGISTRY.length})` },
+  { id: 'vocab', label: `Từ vựng (${countSkill('vocab')})` },
+  { id: 'listening', label: `Listening (${countSkill('listening')})` },
+  { id: 'reading', label: `Reading (${countSkill('reading')})` },
+  { id: 'writing', label: `Writing (${countSkill('writing')})` },
+  { id: 'speaking', label: `Speaking (${countSkill('speaking')})` },
+  { id: 'exam', label: `Thi thử (${countSkill('exam')})` },
 ];
 
 const MODE_DESC_VI: Record<'training' | 'exam' | 'sprint', string> = {

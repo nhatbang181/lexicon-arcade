@@ -99,15 +99,21 @@ export function inferTurnKind(gameId: GameId): TurnPracticeKind {
     case 'w2':
     case 's1':
     case 's2':
+    case 'n2':
+    case 'n3':
       return 'production';
     case 'v1':
     case 'v2':
     case 'l2':
+    case 'r3':
+    case 'n1':
+    case 'n5':
       return 'retrieval';
     case 'v3':
     case 'l1':
     case 'r1':
     case 'r2':
+    case 'n4':
     case 'x1':
     default:
       return 'recognition';
