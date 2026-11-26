@@ -7,6 +7,13 @@ export interface StreakState {
   freezes: number;
   /** Dates automatically protected by a streak freeze */
   freezeUsedDates: string[];
+  /**
+   * Up to 2 planned rest weekdays per week (0 = Sunday .. 6 = Saturday, 20-DANH-MUC-GAME.md §4.5).
+   * Planned rest days automatically protect the streak WITHOUT consuming an emergency freeze!
+   */
+  plannedRestDays?: number[];
+  /** Dates protected by planned rest days (for telemetry / calendar display). */
+  restUsedDates?: string[];
 }
 
 export interface StreakUpdateResult {
@@ -15,6 +22,8 @@ export interface StreakUpdateResult {
   freezeUsed: boolean;
   freezeEarned: boolean;
   broken: boolean;
+  /** Planned rest days that protected the gap without spending a freeze. */
+  plannedRestUsedDates?: string[];
 }
 
 export type StreakEventKind =
@@ -67,14 +76,41 @@ export interface DailyActivityQualification {
 
 export const MAX_STREAK_FREEZES = 2;
 export const FREEZE_EARN_INTERVAL = 7;
+export const MAX_PLANNED_REST_DAYS_PER_WEEK = 2;
 
-export function createInitialStreak(): StreakState {
+/**
+ * Normalize & validate planned rest weekdays (`0..6`, Sunday=0..Saturday=6),
+ * deduplicated and capped at 2 days per week (`20-DANH-MUC-GAME.md` §4.5).
+ */
+export function normalizePlannedRestDays(days?: readonly number[]): number[] {
+  if (!days || days.length === 0) return [];
+  const valid = new Set<number>();
+  for (const d of days) {
+    if (Number.isInteger(d) && d >= 0 && d <= 6) {
+      valid.add(d);
+    }
+    if (valid.size >= MAX_PLANNED_REST_DAYS_PER_WEEK) break;
+  }
+  return [...valid].sort((a, b) => a - b);
+}
+
+/**
+ * Return the weekday (`0..6`, Sunday=0 .. Saturday=6) for a `YYYY-MM-DD` date key.
+ */
+export function getWeekdayFromDateKey(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function createInitialStreak(plannedRestDays?: readonly number[]): StreakState {
+  const normalizedRest = normalizePlannedRestDays(plannedRestDays);
   return {
     count: 0,
     longest: 0,
     lastActiveDay: null,
     freezes: 1, // Start with 1 freeze so early busy day doesn't punish learner
     freezeUsedDates: [],
+    ...(normalizedRest.length > 0 ? { plannedRestDays: normalizedRest, restUsedDates: [] } : {}),
   };
 }
 
@@ -124,6 +160,41 @@ function addDays(dateKey: string, delta: number): string {
 }
 
 /**
+ * Partition all strictly intermediate missed days (`fromDateKey + 1 .. toDateKey - 1`)
+ * into planned rest days (up to 2/week, cost 0 freezes) vs unplanned missed days.
+ */
+function classifyMissedGap(
+  fromDateKey: string,
+  toDateKey: string,
+  plannedRestDays?: readonly number[],
+): { plannedRestMissed: string[]; unplannedMissed: string[] } {
+  const diff = diffCalendarDays(fromDateKey, toDateKey);
+  if (diff <= 1) {
+    return { plannedRestMissed: [], unplannedMissed: [] };
+  }
+  const restSet = new Set(normalizePlannedRestDays(plannedRestDays));
+  const plannedRestMissed: string[] = [];
+  const unplannedMissed: string[] = [];
+
+  // Cap loop to prevent runaway iteration on huge gaps (> 30 days is definitely broken)
+  const steps = Math.min(diff - 1, 30);
+  for (let i = 1; i <= steps; i++) {
+    const dayKey = addDays(fromDateKey, i);
+    const weekday = getWeekdayFromDateKey(dayKey);
+    if (restSet.has(weekday)) {
+      plannedRestMissed.push(dayKey);
+    } else {
+      unplannedMissed.push(dayKey);
+    }
+  }
+  if (diff - 1 > steps) {
+    unplannedMissed.push(addDays(fromDateKey, diff - 1));
+  }
+
+  return { plannedRestMissed, unplannedMissed };
+}
+
+/**
  * Busy-day qualification rule (docs/02 §2.3):
  * >= 5 reviewed cards in a short Daily Run OR >= 1 completed session keeps the streak alive.
  */
@@ -134,9 +205,12 @@ export function qualifiesForStreak(activity: DailyActivityQualification): boolea
 /**
  * Update streak when the learner completes a qualifying study activity on `activeDateKey`.
  * - Same day: no change.
- * - Next day (diff === 1): increment streak; every 7 days earn +1 freeze (max 2).
- * - Missed 1 day (diff === 2) with freezes > 0: auto-consume 1 freeze to protect streak!
- * - Missed > 1 day (or missed 1 day with 0 freezes): reset count to 1 (never deletes XP/progress).
+ * - Next day (or separated ONLY by planned rest days in `plannedRestDays`): increment streak
+ *   with ZERO freeze spent; every 7 days earn +1 freeze (max 2).
+ * - Exactly 1 unplanned missed day (+ any planned rest days) with `freezes > 0`:
+ *   auto-consume 1 freeze for the 1 unplanned missed day to protect streak!
+ * - >= 2 unplanned missed days (or 1 unplanned missed day with 0 freezes):
+ *   reset count to 1 (never deletes longest/XP).
  */
 export function updateStreak(
   current: StreakState,
@@ -171,17 +245,28 @@ export function updateStreak(
     };
   }
 
-  // Consecutive day
-  if (diff === 1) {
+  const { plannedRestMissed, unplannedMissed } = classifyMissedGap(
+    current.lastActiveDay,
+    activeDateKey,
+    current.plannedRestDays,
+  );
+
+  // Consecutive day OR gap consisted purely of planned rest days (0 freezes spent!)
+  if (unplannedMissed.length === 0) {
     const nextCount = current.count + 1;
     const canEarnFreeze =
       nextCount % FREEZE_EARN_INTERVAL === 0 && current.freezes < MAX_STREAK_FREEZES;
+    const nextRestUsed =
+      plannedRestMissed.length > 0
+        ? [...(current.restUsedDates ?? []), ...plannedRestMissed]
+        : current.restUsedDates;
     const next: StreakState = {
       ...current,
       count: nextCount,
       longest: Math.max(current.longest, nextCount),
       lastActiveDay: activeDateKey,
       freezes: canEarnFreeze ? current.freezes + 1 : current.freezes,
+      ...(nextRestUsed !== undefined ? { restUsedDates: nextRestUsed } : {}),
     };
     return {
       state: next,
@@ -189,22 +274,29 @@ export function updateStreak(
       freezeUsed: false,
       freezeEarned: canEarnFreeze,
       broken: false,
+      ...(plannedRestMissed.length > 0 ? { plannedRestUsedDates: plannedRestMissed } : {}),
     };
   }
 
-  // Missed exactly 1 day -> auto-apply Streak Freeze if available
-  if (diff === 2 && current.freezes > 0) {
-    const missedDate = addDays(current.lastActiveDay, 1);
+  // Exactly 1 unplanned missed day -> auto-apply Streak Freeze if available
+  if (unplannedMissed.length === 1 && current.freezes > 0) {
+    const missedDate = unplannedMissed[0];
     const nextCount = current.count + 1;
     const freezesAfterUse = current.freezes - 1;
     const canEarnFreeze =
       nextCount % FREEZE_EARN_INTERVAL === 0 && freezesAfterUse < MAX_STREAK_FREEZES;
+    const nextRestUsed =
+      plannedRestMissed.length > 0
+        ? [...(current.restUsedDates ?? []), ...plannedRestMissed]
+        : current.restUsedDates;
     const next: StreakState = {
+      ...current,
       count: nextCount,
       longest: Math.max(current.longest, nextCount),
       lastActiveDay: activeDateKey,
       freezes: canEarnFreeze ? freezesAfterUse + 1 : freezesAfterUse,
       freezeUsedDates: [...current.freezeUsedDates, missedDate],
+      ...(nextRestUsed !== undefined ? { restUsedDates: nextRestUsed } : {}),
     };
     return {
       state: next,
@@ -212,6 +304,7 @@ export function updateStreak(
       freezeUsed: true,
       freezeEarned: canEarnFreeze,
       broken: false,
+      ...(plannedRestMissed.length > 0 ? { plannedRestUsedDates: plannedRestMissed } : {}),
     };
   }
 
@@ -231,7 +324,13 @@ export function updateStreak(
   };
 }
 
-export type StreakHealth = 'completed_today' | 'active_at_risk' | 'protected_by_freeze' | 'broken' | 'not_started';
+export type StreakHealth =
+  | 'completed_today'
+  | 'active_at_risk'
+  | 'protected_by_rest'
+  | 'protected_by_freeze'
+  | 'broken'
+  | 'not_started';
 
 export function checkStreakStatus(
   state: StreakState,
@@ -242,16 +341,31 @@ export function checkStreakStatus(
   }
   const diff = diffCalendarDays(state.lastActiveDay, todayKey);
   if (diff <= 0) return { health: 'completed_today', daysSinceActive: 0 };
-  if (diff === 1) return { health: 'active_at_risk', daysSinceActive: 1 };
-  if (diff === 2 && state.freezes > 0) {
-    return { health: 'protected_by_freeze', daysSinceActive: 2 };
+
+  const restSet = new Set(normalizePlannedRestDays(state.plannedRestDays));
+  const { unplannedMissed } = classifyMissedGap(
+    state.lastActiveDay,
+    todayKey,
+    state.plannedRestDays,
+  );
+
+  if (unplannedMissed.length === 0) {
+    if (restSet.has(getWeekdayFromDateKey(todayKey))) {
+      return { health: 'protected_by_rest', daysSinceActive: diff };
+    }
+    return { health: 'active_at_risk', daysSinceActive: diff };
   }
+
+  if (unplannedMissed.length === 1 && state.freezes > 0) {
+    return { health: 'protected_by_freeze', daysSinceActive: diff };
+  }
+
   return { health: 'broken', daysSinceActive: diff };
 }
 
 /**
  * Số ngày chuỗi để HIỂN THỊ (shell và Hôm nay dùng chung, F2/F8):
- * chuỗi đã gãy (bỏ quá 1 ngày mà không còn freeze) hiện 0 thay vì số cũ.
+ * chuỗi đã gãy (bỏ quá 1 ngày không kế hoạch mà không còn freeze) hiện 0 thay vì số cũ.
  */
 export function displayStreakCount(state: StreakState, now: Date = new Date()): number {
   const { health } = checkStreakStatus(state, formatDateKey(now));

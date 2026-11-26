@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // ---------------------------------------------------------------------------
-// Prompt versions & compatibility registry (docs/07-GRADING-WITH-CLAUDE.md §2 & §5)
+// Prompt versions & compatibility registry (docs/07-GRADING-WITH-CLAUDE.md §2 & §5; D-MAX-04)
 // ---------------------------------------------------------------------------
 
 export type GradingFamily = 'writing' | 'speaking' | 'sprint';
@@ -11,8 +11,8 @@ export type SprintKind = 'w2_overview' | 'w2_idea' | 's2';
 export type GradingKind = WritingKind | SpeakingKind | SprintKind;
 
 export const SUPPORTED_PROMPT_VERSIONS = {
-  writing: ['w-1.0'] as const,
-  speaking: ['s-1.0'] as const,
+  writing: ['w-1.0', 'w-2.0'] as const,
+  speaking: ['s-1.0', 's-2.0'] as const,
   sprint: ['sp-1.0'] as const,
 };
 
@@ -38,7 +38,7 @@ export function parseMajorPromptVersion(promptVersion: string | undefined): numb
 }
 
 // ---------------------------------------------------------------------------
-// Primitives & Shared Sub-schemas (v1)
+// Primitives & Shared Sub-schemas (v1 & v2)
 // ---------------------------------------------------------------------------
 
 export const BandScoreSchema = z
@@ -181,8 +181,98 @@ export const WritingResultV1Schema = z.object({
   task2: WritingTask2DetailSchema.nullable(),
   revision: WritingRevisionSchema.nullable(),
 });
-export const WritingResultSchema = WritingResultV1Schema;
-export type WritingResult = z.infer<typeof WritingResultV1Schema>;
+export type WritingResultV1 = z.infer<typeof WritingResultV1Schema>;
+
+// ---------------------------------------------------------------------------
+// Writing Result Schema (v2 · PROMPT_VERSION: w-2.0 · D-MAX-04 2-Stage Reveal)
+// ---------------------------------------------------------------------------
+
+export const WRITING_ISSUE_CATEGORIES_V2 = [
+  'grammar_error',
+  'awkward_phrasing',
+  'cohesion_gap',
+  'underdeveloped_idea',
+  'data_inaccuracy',
+] as const;
+export const WritingIssueCategoryV2Schema = z.enum(WRITING_ISSUE_CATEGORIES_V2);
+export type WritingIssueCategoryV2 = z.infer<typeof WritingIssueCategoryV2Schema>;
+
+export const WRITING_ISSUE_SYMBOLS_V2 = ['!', '~', '↔', '?'] as const;
+export const WritingIssueSymbolV2Schema = z.enum(WRITING_ISSUE_SYMBOLS_V2);
+export type WritingIssueSymbolV2 = z.infer<typeof WritingIssueSymbolV2Schema>;
+
+export const WritingIssueV2Schema = z
+  .object({
+    quote: z.string(),
+    sentenceRef: z.string().min(1).optional(),
+    category: WritingIssueCategoryV2Schema,
+    errorCode: z.string().min(1),
+    symbol: WritingIssueSymbolV2Schema,
+    metalinguisticHintVi: z.string().min(1),
+    problemVi: z.string().min(1),
+    suggestedFix: z.string(),
+    fix: z.string().optional(),
+    errorTag: ErrorTagSchema,
+    severity: SeveritySchema,
+  })
+  .transform((val) => ({
+    ...val,
+    fix: val.fix ?? val.suggestedFix,
+  }));
+export type WritingIssueV2 = z.infer<typeof WritingIssueV2Schema>;
+
+export const WritingCriterionFeedbackV2Schema = z.object({
+  band: BandScoreSchema,
+  summaryVi: z.string().min(1),
+  evidenceSentences: z.array(z.string()).max(8).optional(),
+  strengths: z.array(GradingStrengthSchema).max(2),
+  issues: z.array(WritingIssueV2Schema).max(6),
+});
+export type WritingCriterionFeedbackV2 = z.infer<typeof WritingCriterionFeedbackV2Schema>;
+
+export const IdeaPreservingExemplarSchema = z.object({
+  targetBand: BandScoreSchema,
+  text: z.string().min(1),
+  keyUpgradesVi: z.array(z.string().min(1)).max(8).default([]),
+});
+export type IdeaPreservingExemplar = z.infer<typeof IdeaPreservingExemplarSchema>;
+
+export const BossRecurrenceItemSchema = z.object({
+  code: z.string().min(1),
+  recurred: z.boolean(),
+  count: z.number().int().min(0),
+  quotes: z.array(z.string()).max(6).default([]),
+});
+export type BossRecurrenceItem = z.infer<typeof BossRecurrenceItemSchema>;
+
+export const WritingTask1DetailV2Schema = z.object({
+  overviewPresent: z.boolean(),
+  keyFeaturesCovered: z.array(z.string()),
+  dataErrors: z.array(z.union([WritingIssueV2Schema, GradingIssueSchema])),
+});
+export type WritingTask1DetailV2 = z.infer<typeof WritingTask1DetailV2Schema>;
+
+export const WritingResultV2Schema = z.object({
+  ...CommonGradingShape,
+  kind: z.enum(['task1', 'task2']),
+  criteria: z.object({
+    TR_TA: WritingCriterionFeedbackV2Schema,
+    CC: WritingCriterionFeedbackV2Schema,
+    LR: WritingCriterionFeedbackV2Schema,
+    GRA: WritingCriterionFeedbackV2Schema,
+  }),
+  relevance: z.enum(['on_topic', 'partly_off', 'off_topic']),
+  errorFreeSentenceRate: z.number().min(0).max(1).optional(),
+  bossRecurrence: z.array(BossRecurrenceItemSchema).optional(),
+  task1: WritingTask1DetailV2Schema.nullable(),
+  task2: WritingTask2DetailSchema.nullable(),
+  revision: WritingRevisionSchema.nullable(),
+  ideaPreservingExemplar: IdeaPreservingExemplarSchema,
+});
+export type WritingResultV2 = z.infer<typeof WritingResultV2Schema>;
+
+export const WritingResultSchema = z.union([WritingResultV2Schema, WritingResultV1Schema]);
+export type WritingResult = WritingResultV1 | WritingResultV2;
 export type WritingCriterionKey = keyof WritingResult['criteria'];
 
 // ---------------------------------------------------------------------------
@@ -207,8 +297,69 @@ export const SpeakingResultV1Schema = z.object({
   partNotes: z.array(SpeakingPartNoteSchema),
   pronunciationConfidence: z.literal('low'),
 });
-export const SpeakingResultSchema = SpeakingResultV1Schema;
-export type SpeakingResult = z.infer<typeof SpeakingResultV1Schema>;
+export type SpeakingResultV1 = z.infer<typeof SpeakingResultV1Schema>;
+
+// ---------------------------------------------------------------------------
+// Speaking Result Schema (v2 · PROMPT_VERSION: s-2.0 · Multimodal + Take 2 HUD)
+// ---------------------------------------------------------------------------
+
+export const CueCardUpgradeHudSchema = z.object({
+  keywords: z.array(z.string().min(1)).min(1).max(8),
+  c1Chunks: z.array(z.string().min(1)).min(1).max(6),
+  grammarReminders: z.array(z.string().min(1)).min(1).max(5),
+});
+export type CueCardUpgradeHud = z.infer<typeof CueCardUpgradeHudSchema>;
+
+export const SpeakingIssueV2Schema = z
+  .object({
+    quote: z.string(),
+    category: WritingIssueCategoryV2Schema.optional(),
+    errorCode: z.string().min(1).optional(),
+    symbol: WritingIssueSymbolV2Schema.optional(),
+    metalinguisticHintVi: z.string().min(1).optional(),
+    problemVi: z.string().min(1),
+    suggestedFix: z.string().optional(),
+    fix: z.string().optional(),
+    errorTag: ErrorTagSchema,
+    severity: SeveritySchema,
+  })
+  .refine((v) => v.fix !== undefined || v.suggestedFix !== undefined, {
+    message: 'Cần ít nhất trường fix hoặc suggestedFix cho mỗi lỗi',
+  })
+  .transform((v) => ({
+    ...v,
+    fix: v.fix ?? v.suggestedFix ?? '',
+    suggestedFix: v.suggestedFix ?? v.fix ?? '',
+  }));
+export type SpeakingIssueV2 = z.infer<typeof SpeakingIssueV2Schema>;
+
+export const SpeakingCriterionFeedbackV2Schema = z.object({
+  band: BandScoreSchema,
+  summaryVi: z.string().min(1),
+  evidenceSentences: z.array(z.string()).max(8).optional(),
+  strengths: z.array(GradingStrengthSchema).max(2),
+  issues: z.array(SpeakingIssueV2Schema).max(6),
+});
+export type SpeakingCriterionFeedbackV2 = z.infer<typeof SpeakingCriterionFeedbackV2Schema>;
+
+export const SpeakingResultV2Schema = z.object({
+  ...CommonGradingShape,
+  kind: z.literal('speaking'),
+  criteria: z.object({
+    FC: SpeakingCriterionFeedbackV2Schema,
+    LR: SpeakingCriterionFeedbackV2Schema,
+    GRA: SpeakingCriterionFeedbackV2Schema,
+    P: SpeakingCriterionFeedbackV2Schema,
+  }),
+  partNotes: z.array(SpeakingPartNoteSchema),
+  pronunciationConfidence: ConfidenceSchema,
+  cueCardUpgradeHud: CueCardUpgradeHudSchema,
+  bossRecurrence: z.array(BossRecurrenceItemSchema).optional(),
+});
+export type SpeakingResultV2 = z.infer<typeof SpeakingResultV2Schema>;
+
+export const SpeakingResultSchema = z.union([SpeakingResultV2Schema, SpeakingResultV1Schema]);
+export type SpeakingResult = SpeakingResultV1 | SpeakingResultV2;
 export type SpeakingCriterionKey = keyof SpeakingResult['criteria'];
 
 // ---------------------------------------------------------------------------
@@ -239,11 +390,13 @@ export const SprintResultSchema = SprintResultV1Schema;
 export type SprintResult = z.infer<typeof SprintResultV1Schema>;
 
 // ---------------------------------------------------------------------------
-// Union & Versioned Schema Registry (v1 / extensible v2+)
+// Union & Versioned Schema Registry (v1 & v2)
 // ---------------------------------------------------------------------------
 
 export const GradingResultSchema = z.union([
+  WritingResultV2Schema,
   WritingResultV1Schema,
+  SpeakingResultV2Schema,
   SpeakingResultV1Schema,
   SprintResultV1Schema,
 ]);
@@ -251,25 +404,29 @@ export type GradingResult = WritingResult | SpeakingResult | SprintResult;
 
 export type AnyGradingZodSchema =
   | typeof WritingResultV1Schema
+  | typeof WritingResultV2Schema
   | typeof SpeakingResultV1Schema
+  | typeof SpeakingResultV2Schema
   | typeof SprintResultV1Schema;
 
 export interface VersionedSchemaRegistry {
-  writing: Record<number, typeof WritingResultV1Schema>;
-  speaking: Record<number, typeof SpeakingResultV1Schema>;
+  writing: Record<number, typeof WritingResultV1Schema | typeof WritingResultV2Schema>;
+  speaking: Record<number, typeof SpeakingResultV1Schema | typeof SpeakingResultV2Schema>;
   sprint: Record<number, typeof SprintResultV1Schema>;
 }
 
 /**
- * Registry keyed by family and major version number (e.g. w-1.x -> 1).
- * Future v2 schemas can be registered alongside v1 so archived attempts remain readable.
+ * Registry keyed by family and major version number (e.g. w-1.x -> 1, w-2.x -> 2).
+ * Both v1 (legacy archived attempts) and v2 (2-stage reveal / multimodal) remain supported.
  */
 export const GRADING_SCHEMA_REGISTRY: VersionedSchemaRegistry = {
   writing: {
     1: WritingResultV1Schema,
+    2: WritingResultV2Schema,
   },
   speaking: {
     1: SpeakingResultV1Schema,
+    2: SpeakingResultV2Schema,
   },
   sprint: {
     1: SprintResultV1Schema,
@@ -289,8 +446,24 @@ export function isWritingResult(result: GradingResult): result is WritingResult 
   return result.kind === 'task1' || result.kind === 'task2';
 }
 
+export function isWritingResultV2(result: GradingResult): result is WritingResultV2 {
+  return (
+    isWritingResult(result) &&
+    'ideaPreservingExemplar' in result &&
+    parseMajorPromptVersion(result.promptVersion) >= 2
+  );
+}
+
 export function isSpeakingResult(result: GradingResult): result is SpeakingResult {
   return result.kind === 'speaking';
+}
+
+export function isSpeakingResultV2(result: GradingResult): result is SpeakingResultV2 {
+  return (
+    isSpeakingResult(result) &&
+    'cueCardUpgradeHud' in result &&
+    parseMajorPromptVersion(result.promptVersion) >= 2
+  );
 }
 
 export function isSprintResult(result: GradingResult): result is SprintResult {

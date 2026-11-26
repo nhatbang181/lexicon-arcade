@@ -3,6 +3,7 @@ import { rawScoreToBand, roundIeltsBand } from './tables';
 export type IeltsSkill = 'L' | 'R' | 'W' | 'S';
 export type ConfidenceLevel = 'low' | 'medium' | 'high';
 export type EvidenceMode = 'exam' | 'training' | 'claude' | 'official' | 'placement';
+export type SourceProvenanceTier = 'GOLD_CAMBRIDGE' | 'VERIFIED_OPEN' | 'BYOD';
 
 export interface BandEvidence {
   skill: IeltsSkill;
@@ -16,6 +17,12 @@ export interface BandEvidence {
   band?: number;
   /** For Writing: Task 2 has double weight (2x) vs Task 1 (1x) */
   taskType?: 'task1' | 'task2';
+  /** Provenance tier for INV-PED-01 (only GOLD_CAMBRIDGE first-attempt X1 counts in strict mode). */
+  provenanceTier?: SourceProvenanceTier;
+  /** Game ID source (e.g. 'x1', 'r1', 'l1', 'w1', 's1'). */
+  sourceGameId?: string;
+  /** False on retries / Safe Redo / previously-seen mocks. */
+  isFirstAttempt?: boolean;
 }
 
 export interface SkillBandEstimate {
@@ -27,6 +34,12 @@ export interface SkillBandEstimate {
   /** ±confidence margin in band units (e.g. 0.25, 0.5, 0.75) */
   confidenceMargin: number | null;
   confidenceLevel: ConfidenceLevel | null;
+  /** Calibrated lower bound (0.5 step) used for Band Gate checks (INV-PED-02). */
+  lowerBound: number | null;
+  /** Calibrated upper bound (0.5 step) used for Band Gate 8.0 & display (INV-PED-02). */
+  upperBound: number | null;
+  /** Calibrated range string in Vietnamese (e.g. "7.0 – 7.5 · ước lượng"), or null if unavailable. */
+  rangeDisplayVi: string | null;
   /** Total questions (L/R) or graded sessions (W/S) contributing */
   sampleSize: number;
 }
@@ -49,9 +62,41 @@ export interface EstimateBandsOptions {
   writingBiasOffset?: number;
   /** Allow placement evidence to seed a low-confidence estimate when exam evidence < threshold. */
   allowPlacementFallback?: boolean;
+  /**
+   * Enforce strict INV-PED-01 filtering for L/R exam items:
+   * excludes items explicitly marked non-GOLD_CAMBRIDGE, non-X1, or `isFirstAttempt === false`.
+   */
+  strictGoldFirstAttempt?: boolean;
 }
 
 const MS_PER_DAY = 86_400_000;
+
+function floorHalf(v: number): number {
+  return Math.min(9, Math.max(0, Math.floor(v * 2 + 1e-9) / 2));
+}
+
+function ceilHalf(v: number): number {
+  return Math.min(9, Math.max(0, Math.ceil(v * 2 - 1e-9) / 2));
+}
+
+/**
+ * Derive calibrated 0.5-step `[lowerBound, upperBound]` interval from raw estimate & margin (`INV-PED-02`).
+ */
+export function buildCalibratedBounds(
+  rawEstimate: number | null,
+  confidenceMargin: number | null,
+): { lowerBound: number | null; upperBound: number | null; rangeDisplayVi: string | null } {
+  if (rawEstimate === null || confidenceMargin === null) {
+    return { lowerBound: null, upperBound: null, rangeDisplayVi: null };
+  }
+  const lowerBound = floorHalf(rawEstimate - confidenceMargin);
+  const upperBound = ceilHalf(rawEstimate + confidenceMargin);
+  return {
+    lowerBound,
+    upperBound,
+    rangeDisplayVi: `${lowerBound.toFixed(1)} – ${upperBound.toFixed(1)} · ước lượng`,
+  };
+}
 
 /**
  * Exponential time-decay weight: w(ageDays) = 2^(-ageDays / halfLifeDays).
@@ -95,6 +140,17 @@ export function calculateOverallBand(bands: {
   return roundIeltsBand(avg);
 }
 
+function isEligibleObjectiveExamItem(e: BandEvidence, strictGoldFirstAttempt: boolean): boolean {
+  if (e.mode !== 'exam' && e.mode !== 'official') return false;
+  if (typeof e.correct !== 'number' || typeof e.total !== 'number' || e.total <= 0) return false;
+  if (e.isFirstAttempt === false) return false;
+  if (strictGoldFirstAttempt && e.mode === 'exam') {
+    if (e.provenanceTier !== 'GOLD_CAMBRIDGE') return false;
+    if (e.sourceGameId !== 'x1') return false;
+  }
+  return true;
+}
+
 function estimateObjectiveSkill(
   skill: 'L' | 'R',
   items: readonly BandEvidence[],
@@ -102,15 +158,11 @@ function estimateObjectiveSkill(
   halfLifeDays: number,
   minQuestions: number,
   allowPlacementFallback: boolean,
+  strictGoldFirstAttempt: boolean,
 ): SkillBandEstimate {
-  // Training mode NEVER counts toward band (docs/02 §7)
+  // Training mode NEVER counts toward band (docs/02 §7; INV-PED-01)
   const examItems = items.filter(
-    (e) =>
-      e.skill === skill &&
-      (e.mode === 'exam' || e.mode === 'official') &&
-      typeof e.correct === 'number' &&
-      typeof e.total === 'number' &&
-      e.total > 0,
+    (e) => e.skill === skill && isEligibleObjectiveExamItem(e, strictGoldFirstAttempt),
   );
 
   const officialBandItems = items.filter(
@@ -129,6 +181,7 @@ function estimateObjectiveSkill(
         rawEstimate: latest.band!,
         confidenceMargin: 0.5,
         confidenceLevel: 'medium',
+        ...buildCalibratedBounds(latest.band!, 0.5),
         sampleSize: officialBandItems.length,
       };
     }
@@ -152,6 +205,7 @@ function estimateObjectiveSkill(
             rawEstimate: band,
             confidenceMargin: 1.0,
             confidenceLevel: 'low',
+            ...buildCalibratedBounds(band, 1.0),
             sampleSize: p.total ?? 1,
           };
         }
@@ -164,6 +218,9 @@ function estimateObjectiveSkill(
       rawEstimate: null,
       confidenceMargin: null,
       confidenceLevel: null,
+      lowerBound: null,
+      upperBound: null,
+      rangeDisplayVi: null,
       sampleSize: totalQuestions,
     };
   }
@@ -214,6 +271,7 @@ function estimateObjectiveSkill(
     rawEstimate,
     confidenceMargin,
     confidenceLevel,
+    ...buildCalibratedBounds(rawEstimate, confidenceMargin),
     sampleSize: totalQuestions,
   };
 }
@@ -250,6 +308,7 @@ function estimateProductiveSkill(
           rawEstimate: placement.band!,
           confidenceMargin: 1.0,
           confidenceLevel: 'low',
+          ...buildCalibratedBounds(placement.band!, 1.0),
           sampleSize: 1,
         };
       }
@@ -261,6 +320,9 @@ function estimateProductiveSkill(
       rawEstimate: null,
       confidenceMargin: null,
       confidenceLevel: null,
+      lowerBound: null,
+      upperBound: null,
+      rangeDisplayVi: null,
       sampleSize: 0,
     };
   }
@@ -315,13 +377,14 @@ function estimateProductiveSkill(
     rawEstimate,
     confidenceMargin,
     confidenceLevel,
+    ...buildCalibratedBounds(rawEstimate, confidenceMargin),
     sampleSize: valid.length,
   };
 }
 
 /**
  * Estimate IELTS Academic bands for all 4 skills (L, R, W, S) with exponential time decay,
- * ±confidence intervals, and official Overall Band rounding.
+ * calibrated `[lowerBound, upperBound]` intervals, and official Overall Band rounding.
  */
 export function estimateAllBands(
   evidence: readonly BandEvidence[],
@@ -333,6 +396,7 @@ export function estimateAllBands(
     minObjectiveQuestions = 40,
     writingBiasOffset = 0,
     allowPlacementFallback = true,
+    strictGoldFirstAttempt = false,
   } = options;
 
   const nowMs = now.getTime();
@@ -343,6 +407,7 @@ export function estimateAllBands(
     halfLifeDays,
     minObjectiveQuestions,
     allowPlacementFallback,
+    strictGoldFirstAttempt,
   );
   const R = estimateObjectiveSkill(
     'R',
@@ -351,6 +416,7 @@ export function estimateAllBands(
     halfLifeDays,
     minObjectiveQuestions,
     allowPlacementFallback,
+    strictGoldFirstAttempt,
   );
   const W = estimateProductiveSkill(
     'W',

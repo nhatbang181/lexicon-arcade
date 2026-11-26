@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DAILY_MASTERY_XP_CAP,
+  awardMasteryXp,
+  calculateSessionComboMultiplier,
+  masteryXpRequiredForLevel,
+} from './xp';
+import {
+  checkStreakStatus,
+  createInitialStreak,
+  displayStreakCount,
+  normalizePlannedRestDays,
+  updateStreak,
+} from './streak';
+import { evaluateNewBadges, type BadgeStats } from './badges';
+
+describe('Mastery XP Economy (D-MAX-06), Planned Rest Streak, and Mastery Badges', () => {
+  it('enforces 400 XP/day cap on normal mastery events while allowing boss_defeated (150) & band_gate_passed (500) outside cap', () => {
+    // Normal event awards full XP under cap; comboCount NEVER multiplies XP!
+    const r1 = awardMasteryXp({
+      event: 'writing_rewrite_delta',
+      dailyXpEarnedSoFar: 0,
+      comboCount: 25,
+    });
+    expect(r1.awardedXp).toBe(60);
+    expect(r1.nextDailyCappedXp).toBe(60);
+    expect(r1.bypassedDailyCap).toBe(false);
+
+    // Partial fill near 400 cap
+    const r2 = awardMasteryXp({
+      event: 'writing_rewrite_delta', // 60 XP
+      dailyXpEarnedSoFar: 370,
+    });
+    expect(r2.awardedXp).toBe(30);
+    expect(r2.cappedByDailyLimit).toBe(true);
+    expect(r2.remainingDailyCap).toBe(0);
+    expect(r2.nextDailyCappedXp).toBe(DAILY_MASTERY_XP_CAP);
+
+    // At 400/400 cap -> normal mastery event yields 0 XP
+    const r3 = awardMasteryXp({
+      event: 'card_mastered_first',
+      dailyXpEarnedSoFar: 400,
+    });
+    expect(r3.awardedXp).toBe(0);
+    expect(r3.reason).toBe('daily_cap_reached');
+
+    // Boss defeated (150) & Band Gate passed (500) bypass the 400/day cap!
+    const bossAward = awardMasteryXp({
+      event: 'boss_defeated',
+      dailyXpEarnedSoFar: 400,
+    });
+    expect(bossAward.awardedXp).toBe(150);
+    expect(bossAward.bypassedDailyCap).toBe(true);
+    expect(bossAward.nextDailyCappedXp).toBe(400);
+
+    const gateAward = awardMasteryXp({
+      event: 'band_gate_passed',
+      dailyXpEarnedSoFar: 400,
+    });
+    expect(gateAward.awardedXp).toBe(500);
+    expect(gateAward.bypassedDailyCap).toBe(true);
+  });
+
+  it('grants 0 Mastery XP for repeats, retries, emergency unlocks, and regular question counts', () => {
+    expect(awardMasteryXp({ event: 'card_mastered_first', dailyXpEarnedSoFar: 0, isRepeat: true }).awardedXp).toBe(0);
+    expect(awardMasteryXp({ event: 'writing_rewrite_delta', dailyXpEarnedSoFar: 0, isRetry: true }).awardedXp).toBe(0);
+    expect(awardMasteryXp({ event: 'writing_rewrite_delta', dailyXpEarnedSoFar: 0, emergencyUnlocked: true }).awardedXp).toBe(0);
+    expect(awardMasteryXp({ event: 'regular_question', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(0);
+    expect(awardMasteryXp({ event: 'session_complete', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(0);
+    expect(awardMasteryXp({ event: 'safe_redo', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(0);
+
+    // Session combo multiplier is strictly separate (in-session score & pitch only)
+    expect(calculateSessionComboMultiplier(0)).toBe(1);
+    expect(calculateSessionComboMultiplier(5)).toBe(1.5);
+    expect(calculateSessionComboMultiplier(10)).toBe(2);
+    expect(masteryXpRequiredForLevel(1)).toBe(100);
+    expect(masteryXpRequiredForLevel(2)).toBe(303);
+  });
+
+  it('protects streak automatically on up to 2 plannedRestDays/week without spending freezes', () => {
+    // Cap at 2 valid weekdays
+    expect(normalizePlannedRestDays([6, 0, 3, 6, 9])).toEqual([0, 6]);
+
+    // 2026-11-27 is Friday; 2026-11-28 is Saturday (6); 2026-11-29 is Sunday (0); 2026-11-30 is Monday
+    let st = createInitialStreak([0, 6]); // Sat & Sun planned rest days, freezes = 1
+    st = updateStreak(st, '2026-11-27').state; // Friday
+    expect(st.count).toBe(1);
+    expect(st.freezes).toBe(1);
+
+    // On Saturday (planned rest day), health is protected_by_rest and displayStreakCount keeps 1
+    expect(checkStreakStatus(st, '2026-11-28').health).toBe('protected_by_rest');
+    expect(displayStreakCount(st, new Date('2026-11-28T10:00:00Z'))).toBe(1);
+
+    // Return on Monday -> Sat & Sun covered by plannedRestDays -> 0 freezes consumed!
+    const monRes = updateStreak(st, '2026-11-30');
+    st = monRes.state;
+    expect(monRes.broken).toBe(false);
+    expect(monRes.freezeUsed).toBe(false);
+    expect(st.freezes).toBe(1); // freeze untouched!
+    expect(st.count).toBe(2);
+    expect(monRes.plannedRestUsedDates).toEqual(['2026-11-28', '2026-11-29']);
+
+    // Now skip Sat(12/05), Sun(12/06) [planned] + Mon(12/07) [1 unplanned] -> return Tue(12/08)
+    // Uses exactly 1 freeze for Monday; Sat & Sun still free!
+    st = { ...st, lastActiveDay: '2026-12-04' }; // Friday
+    const tueRes = updateStreak(st, '2026-12-08');
+    expect(tueRes.broken).toBe(false);
+    expect(tueRes.freezeUsed).toBe(true);
+    expect(tueRes.state.freezes).toBe(0);
+    expect(tueRes.state.freezeUsedDates).toEqual(['2026-12-07']);
+  });
+
+  it('unlocks mastery-grounded badges when defeating Error Bosses or passing Band Gates', () => {
+    const stats: BadgeStats = {
+      totalSessions: 2,
+      streakCount: 3,
+      matureItemsCount: 10,
+      masteredItemsCount: 10,
+      trapsCaughtCount: 0,
+      essaysRevisedCount: 0,
+      mockExamsCompleted: 0,
+      rareCardsSolved: 0,
+      bestTfngSessionAccuracy: 0.7,
+      estimatedOverallBand: null,
+      bossesDefeatedCount: 1,
+      bandGatesPassedCount: 1,
+      writingDraft2DeltaCount: 1,
+    };
+    const earned = evaluateNewBadges(stats, ['first_step']).map((b) => b.id);
+    expect(earned).toContain('rare_hunter');
+    expect(earned).toContain('first_mock');
+    expect(earned).toContain('essay_reviser');
+  });
+
+  it('breaks streak when 2 unplanned days are missed even with plannedRestDays configured', () => {
+    // Sat(6) & Sun(0) are planned rest days
+    let st = createInitialStreak([0, 6]); // freezes = 1
+    st = updateStreak(st, '2026-11-27').state; // Friday
+    // Skip Sat, Sun [planned] + Mon, Tue [2 unplanned!] -> return Wed 2026-12-02 -> broken
+    const wedRes = updateStreak(st, '2026-12-02');
+    expect(wedRes.broken).toBe(true);
+    expect(wedRes.state.count).toBe(1);
+    expect(wedRes.state.freezes).toBe(1); // freeze not wasted on broken streak
+  });
+
+  it('awards exact Mastery XP values across all documented §4.4 mastery events', () => {
+    expect(awardMasteryXp({ event: 'card_mastered_first', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(10);
+    expect(awardMasteryXp({ event: 'card_stage4_sentence', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(5);
+    expect(awardMasteryXp({ event: 'writing_error_free_record', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(40);
+    expect(awardMasteryXp({ event: 'lr_section_tier3_budget', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(50);
+    expect(awardMasteryXp({ event: 'lr_time_tier_unlock', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(40);
+    expect(awardMasteryXp({ event: 'n2_overview_new_chart', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(30);
+    expect(awardMasteryXp({ event: 's2_fluency_record', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(30);
+    expect(awardMasteryXp({ event: 'harvested_chunk_used', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(10);
+    expect(awardMasteryXp({ event: 'daily_paraphrase_perfect', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(10);
+    expect(awardMasteryXp({ event: 'n4_known_words_500', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(50);
+    expect(awardMasteryXp({ event: 'calibration_accurate', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(20);
+  });
+});
