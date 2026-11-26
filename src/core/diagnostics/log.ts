@@ -1,5 +1,5 @@
 import { db as defaultDb, type LexiconV3DB } from './db-ref';
-import { isQuotaExceededError } from '../storage/backup';
+import { isQuotaExceededError } from '../storage/quota';
 
 export const DIAG_KV_KEY = 'diag';
 export const PERF_KV_KEY = 'perf';

@@ -61,12 +61,18 @@ const ShellLayout: React.FC = () => {
   const stats = useShellStats();
   const xpText = `${stats.xp.toLocaleString('vi-VN')} XP`;
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
+  const [quotaWarning, setQuotaWarning] = useState(false);
 
-  // X9: lắng nghe sự kiện có bản Service Worker mới; chỉ hiện toast ngoài /play/* và /exam.
+  // X9: lắng nghe sự kiện có bản Service Worker mới; PB-17: lắng nghe QuotaExceededError toàn cục.
   useEffect(() => {
     const onSwUpdate = () => setSwUpdateAvailable(true);
+    const onQuota = () => setQuotaWarning(true);
     window.addEventListener('lexicon:sw-update', onSwUpdate);
-    return () => window.removeEventListener('lexicon:sw-update', onSwUpdate);
+    window.addEventListener('lexicon:quota-exceeded', onQuota);
+    return () => {
+      window.removeEventListener('lexicon:sw-update', onSwUpdate);
+      window.removeEventListener('lexicon:quota-exceeded', onQuota);
+    };
   }, []);
 
   // PB-09: tự xin quyền lưu trữ bền vững khi mở dưới dạng PWA trên màn hình chính.
@@ -264,6 +270,54 @@ const ShellLayout: React.FC = () => {
       {/* Vùng nội dung chính (tối đa 1200px chuẩn 08 §4) */}
       <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
         <div className="max-w-[1200px] mx-auto">
+          {quotaWarning && !isFullscreenRoute && (
+            <div
+              role="alert"
+              data-testid="quota-exceeded-banner"
+              className="mb-4 px-4 py-3 rounded-[var(--radius-md)] border flex flex-wrap items-center justify-between gap-3"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-wrong) 14%, var(--color-surface))',
+                borderColor: 'var(--color-wrong)',
+                color: 'var(--color-text)',
+              }}
+            >
+              <span className="text-sm font-semibold">
+                Bộ nhớ trình duyệt đã đầy — hãy xoá bộ nhớ đệm âm thanh cũ để tiếp tục lưu tiến độ học.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof caches !== 'undefined') {
+                      void caches.delete('lexicon-audio').finally(() => setQuotaWarning(false));
+                    } else {
+                      setQuotaWarning(false);
+                    }
+                  }}
+                  className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-sm font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-wrong)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  Xoá bộ nhớ đệm âm thanh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuotaWarning(false)}
+                  className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] border text-sm font-medium cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text-dim)',
+                  }}
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
           {swUpdateAvailable && !isFullscreenRoute && (
             <div
               role="status"

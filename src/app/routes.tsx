@@ -26,6 +26,9 @@ const StatsScreen = lazy(() =>
 const SettingsScreen = lazy(() =>
   import('../features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
 );
+const CreditsScreen = lazy(() =>
+  import('../features/settings/CreditsScreen').then((m) => ({ default: m.CreditsScreen })),
+);
 const PortfolioScreen = lazy(() =>
   import('../features/portfolio/PortfolioScreen').then((m) => ({ default: m.PortfolioScreen })),
 );
@@ -74,6 +77,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/placement" component={PlacementScreen} />
           <Route path="/onboarding" component={OnboardingScreen} />
           <Route path="/settings" component={SettingsScreen} />
+          <Route path="/credits" component={CreditsScreen} />
           {DevComponentsScreen && <Route path="/dev/components" component={DevComponentsScreen} />}
           {SpeechDevScreen && <Route path="/dev/speech" component={SpeechDevScreen} />}
           <Route path="/legacy" component={LegacyScreen} />

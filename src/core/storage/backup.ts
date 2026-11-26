@@ -194,15 +194,8 @@ export function computeChecksum(payloadString: string): string {
   return `${hex1}${hex2}`;
 }
 
-/** Kiểm tra lỗi hết bộ nhớ trình duyệt (PB-17). */
-export function isQuotaExceededError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const e = err as { name?: string; code?: number; inner?: { name?: string }; message?: string };
-  if (e.name === 'QuotaExceededError' || e.inner?.name === 'QuotaExceededError') return true;
-  if (e.code === 22 || e.code === 1014) return true;
-  if (typeof e.message === 'string' && /quota|storage.*full/i.test(e.message)) return true;
-  return false;
-}
+import { isQuotaExceededError } from './quota';
+export { isQuotaExceededError };
 
 /** Ghi mốc lần sao lưu gần nhất vào `kv` (PB-05). */
 export async function recordBackupTimestamp(
@@ -738,8 +731,11 @@ export async function importBackup(
     return { mode, restoredCounts: counts };
   } catch (err) {
     if (isQuotaExceededError(err)) {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('lexicon:quota-exceeded', { detail: { context: 'backup_import' } }));
+      }
       throw new Error(
-        'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy xoá bớt bộ nhớ đệm hoặc giải phóng dung lượng rồi thử lại.',
+        'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy xoá bộ nhớ đệm âm thanh cũ hoặc giải phóng dung lượng rồi thử lại.',
       );
     }
     throw err;

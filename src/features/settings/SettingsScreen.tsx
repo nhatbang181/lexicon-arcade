@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import {
   AlertTriangle,
   ArrowUpRight,
   Bell,
+  Bug,
   CalendarPlus,
+  CloudDownload,
   Download,
+  Flag,
   HardDrive,
   MonitorCheck,
   Moon,
@@ -16,8 +19,25 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Button, Card, Mascot, Modal, Pill, Toast, type ToastTone } from '../../design/components';
-import { useMotionPref } from '../../design/fx';
+import { useFxTier, useMotionPref } from '../../design/fx';
 import { useAudio, useTheme, type AppTheme } from '../../app/providers';
+import {
+  buildDiagnosticsExport,
+  buildFlaggedItemsExport,
+  getBuildInfo,
+  getDiagnosticErrors,
+  getFlaggedItems,
+  getPerfSamples,
+  type DiagnosticEntry,
+  type PerfSample,
+} from '../../core/diagnostics/log';
+import {
+  clearAudioCache,
+  downloadOfflinePack,
+  estimateOfflineCacheStats,
+  type AudioCacheStats,
+  type OfflinePackProgress,
+} from './offlinePack';
 import {
   clearAllUserData,
   estimateStorageUsage,
@@ -67,6 +87,8 @@ export const SettingsScreen: React.FC = () => {
     useTheme();
   const { sfxVolume, setSfxVolume, muted, toggleMute } = useAudio();
   const motionPref = useMotionPref();
+  const fx = useFxTier();
+  const buildInfo = getBuildInfo();
 
   const [notice, setNotice] = useState<{ tone: ToastTone; title: string; desc?: string } | null>(
     null,
@@ -98,7 +120,21 @@ export const SettingsScreen: React.FC = () => {
   const [keepRecordings, setKeepRecordings] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
+  // PB-07: Gói học offline & bộ nhớ đệm âm thanh
+  const [cacheStats, setCacheStats] = useState<AudioCacheStats | null>(null);
+  const [offlineDownloading, setOfflineDownloading] = useState(false);
+  const [offlineProgress, setOfflineProgress] = useState<OfflinePackProgress | null>(null);
+  const [clearingAudioCache, setClearingAudioCache] = useState(false);
+
+  // PB-01 / PB-04 / PB-19 / PB-23: Chẩn đoán cục bộ, LCP/INP & báo lỗi câu hỏi
+  const [diagErrors, setDiagErrors] = useState<DiagnosticEntry[]>([]);
+  const [perfSamples, setPerfSamples] = useState<PerfSample[]>([]);
+  const [flaggedCount, setFlaggedCount] = useState(0);
+  const [diagExpanded, setDiagExpanded] = useState(false);
+  const [versionTapCount, setVersionTapCount] = useState(0);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const diagSectionRef = useRef<HTMLDivElement | null>(null);
   const baseUrl = import.meta.env.BASE_URL;
   const themeLabelVi: Record<AppTheme, string> = {
     light: 'Sáng',
@@ -114,6 +150,10 @@ export const SettingsScreen: React.FC = () => {
       reminderStatus,
       storage,
       charmsFlag,
+      offlineCache,
+      errorsList,
+      perfList,
+      flaggedList,
     ] = await Promise.all([
       db.kv.get('display_name'),
       db.kv.get('study_reminder_time'),
@@ -121,6 +161,10 @@ export const SettingsScreen: React.FC = () => {
       shouldRemindBackup(),
       estimateStorageUsage(),
       readCharmsEnabled(),
+      estimateOfflineCacheStats(),
+      getDiagnosticErrors(),
+      getPerfSamples(),
+      getFlaggedItems(),
     ]);
 
     if (typeof nameRow?.value === 'string') setDisplayName(nameRow.value);
@@ -131,6 +175,10 @@ export const SettingsScreen: React.FC = () => {
     setBackupReminderDue(reminderStatus.due);
     setStorageInfo(storage);
     setCharmsEnabled(charmsFlag);
+    setCacheStats(offlineCache);
+    setDiagErrors(errorsList);
+    setPerfSamples(perfList);
+    setFlaggedCount(flaggedList.length);
   };
 
   useEffect(() => {
@@ -290,6 +338,105 @@ export const SettingsScreen: React.FC = () => {
       });
     } finally {
       setImporting(false);
+    }
+  };
+
+  const triggerJsonDownload = (filename: string, payload: unknown) => {
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadOfflinePack = async () => {
+    setOfflineDownloading(true);
+    setOfflineProgress(null);
+    try {
+      const result = await downloadOfflinePack(baseUrl, (p) => setOfflineProgress(p));
+      await refreshMeta();
+      setNotice({
+        tone: 'correct',
+        title: 'Đã tải gói học offline thành công',
+        desc: `Đã lưu ${result.cachedDataCount} tệp dữ liệu và ${result.cachedAudioCount} tệp âm thanh (~${formatBytes(result.estimatedBytes)}).`,
+      });
+    } catch (err) {
+      setNotice({
+        tone: 'wrong',
+        title: isQuotaExceededError(err) ? 'Bộ nhớ trình duyệt đã đầy' : 'Không thể tải gói offline',
+        desc:
+          err instanceof Error
+            ? err.message
+            : 'Hãy kiểm tra kết nối hoặc xoá bộ nhớ đệm âm thanh cũ rồi thử lại.',
+      });
+    } finally {
+      setOfflineDownloading(false);
+    }
+  };
+
+  const handleClearAudioCache = async () => {
+    setClearingAudioCache(true);
+    try {
+      await clearAudioCache();
+      setOfflineProgress(null);
+      await refreshMeta();
+      setNotice({
+        tone: 'info',
+        title: 'Đã xoá bộ nhớ đệm âm thanh',
+        desc: 'Dữ liệu học và thẻ ôn trong IndexedDB vẫn được giữ nguyên. Âm thanh sẽ tự tải lại khi cần.',
+      });
+    } finally {
+      setClearingAudioCache(false);
+    }
+  };
+
+  const handleExportDiagnostics = async () => {
+    const envelope = await buildDiagnosticsExport({
+      fxTier: fx.tier,
+      storage: storageInfo
+        ? {
+            usageBytes: storageInfo.usageBytes,
+            quotaBytes: storageInfo.quotaBytes,
+            persisted: storageInfo.persisted,
+          }
+        : undefined,
+    });
+    triggerJsonDownload(`lexicon-diagnostics-${envelope.exportedAt.slice(0, 10)}.json`, envelope);
+    setNotice({
+      tone: 'correct',
+      title: 'Đã xuất tệp chẩn đoán cục bộ',
+      desc: `Gồm ${envelope.errorCount} mục nhật ký lỗi và ${envelope.perfCount} mẫu hiệu năng LCP/INP (không gửi mạng).`,
+    });
+  };
+
+  const handleExportFlaggedItems = async () => {
+    const envelope = await buildFlaggedItemsExport();
+    triggerJsonDownload(`lexicon-flagged-items-${envelope.exportedAt.slice(0, 10)}.json`, envelope);
+    setNotice({
+      tone: 'correct',
+      title: 'Đã xuất danh sách báo lỗi câu hỏi',
+      desc:
+        envelope.total > 0
+          ? `Gồm ${envelope.total} mục đã gắn cờ để đối chiếu và sửa dữ liệu.`
+          : 'Hiện chưa có câu hỏi nào bị gắn cờ — tệp JSON rỗng vẫn được xuất theo đúng chuẩn.',
+    });
+  };
+
+  const handleVersionTap = () => {
+    const next = versionTapCount + 1;
+    if (next >= 5) {
+      setVersionTapCount(0);
+      setDiagExpanded(true);
+      window.setTimeout(() => {
+        diagSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      setVersionTapCount(next);
     }
   };
 
@@ -948,6 +1095,89 @@ export const SettingsScreen: React.FC = () => {
         </div>
       </Card>
 
+      {/* 4b. Gói học offline & Bộ nhớ đệm âm thanh (PB-07, PB-17, SR-44) */}
+      <Card padding="lg" className="space-y-4" data-testid="settings-offline-pack">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <img
+              src={`${baseUrl}assets/icons/fluent/ui/brain.webp`}
+              alt=""
+              width={32}
+              height={32}
+              loading="lazy"
+              decoding="async"
+              className="w-8 h-8 object-contain shrink-0"
+            />
+            <div>
+              <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+                Tải để học offline
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                Tải sẵn dữ liệu học cốt lõi và âm thanh của các thẻ đến hạn 7 ngày tới vào bộ nhớ
+                đệm trình duyệt.
+              </p>
+            </div>
+          </div>
+          <Pill tone="neutral">
+            {cacheStats
+              ? `${cacheStats.audioCount} audio · ~${formatBytes(cacheStats.estimatedAudioBytes)}`
+              : 'Chưa đo'}
+          </Pill>
+        </div>
+
+        {offlineProgress && offlineProgress.total > 0 && (
+          <div className="space-y-1.5" data-testid="settings-offline-progress">
+            <div className="flex items-center justify-between text-xs" style={{ color: 'var(--color-text-dim)' }}>
+              <span>
+                Đang lưu ngoại tuyến: {offlineProgress.completed}/{offlineProgress.total} tệp
+              </span>
+              <span className="tabular-nums" style={{ fontFamily: 'var(--font-mono)' }}>
+                ~{formatBytes(offlineProgress.estimatedBytes)}
+              </span>
+            </div>
+            <div
+              className="h-2 w-full rounded-full overflow-hidden"
+              style={{ backgroundColor: 'var(--color-surface-2)' }}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={offlineProgress.total}
+              aria-valuenow={offlineProgress.completed}
+              aria-label="Tiến độ tải gói học offline"
+            >
+              <div
+                className="h-full w-full rounded-full transition-transform duration-150"
+                style={{
+                  backgroundColor: 'var(--color-info)',
+                  transformOrigin: 'left center',
+                  transform: `scaleX(${Math.min(1, offlineProgress.completed / Math.max(1, offlineProgress.total))})`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            leftIcon={<CloudDownload className="w-4 h-4" />}
+            onClick={() => void handleDownloadOfflinePack()}
+            disabled={offlineDownloading}
+            data-testid="settings-offline-download"
+          >
+            {offlineDownloading ? 'Đang tải gói offline...' : 'Tải để học offline'}
+          </Button>
+          <Button
+            variant="ghost"
+            leftIcon={<Trash2 className="w-4 h-4" />}
+            onClick={() => void handleClearAudioCache()}
+            disabled={clearingAudioCache || offlineDownloading}
+            data-testid="settings-clear-audio-cache"
+          >
+            {clearingAudioCache ? 'Đang xoá cache...' : 'Xoá bộ nhớ đệm âm thanh'}
+          </Button>
+        </div>
+      </Card>
+
       {/* 5. P0 Sao lưu & Khôi phục (Gộp / Thay thế) + Xoá dữ liệu (PB-05, X12, PB-12) */}
       <Card padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1201,6 +1431,114 @@ export const SettingsScreen: React.FC = () => {
         </Modal>
       </Card>
 
+      {/* 5b. Chẩn đoán cục bộ & Báo lỗi câu hỏi (PB-04, PB-19, PB-23, SR-72) */}
+      <div ref={diagSectionRef} data-testid="settings-diagnostics-section">
+        <Card padding="lg" className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <img
+                src={`${baseUrl}assets/icons/fluent/ui/chart.webp`}
+                alt=""
+                width={32}
+                height={32}
+                loading="lazy"
+                decoding="async"
+                className="w-8 h-8 object-contain shrink-0"
+              />
+              <div>
+                <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+                  Chẩn đoán cục bộ & Báo lỗi câu hỏi
+                </h2>
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  Lưu tối đa 200 lỗi gần nhất và 20 mẫu tốc độ LCP/INP ngay trên máy (0 gửi mạng).
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Pill tone="neutral">{diagErrors.length}/200 lỗi</Pill>
+              <Pill tone="neutral">{perfSamples.length}/20 mẫu tốc độ</Pill>
+              <Pill tone="neutral">{flaggedCount} câu báo lỗi</Pill>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              leftIcon={<Bug className="w-4 h-4" />}
+              onClick={() => void handleExportDiagnostics()}
+              data-testid="settings-export-diagnostics"
+            >
+              Xuất chẩn đoán
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<Flag className="w-4 h-4" />}
+              onClick={() => void handleExportFlaggedItems()}
+              data-testid="settings-export-flagged"
+            >
+              Xuất danh sách báo lỗi câu hỏi
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => setDiagExpanded((prev) => !prev)}
+              data-testid="settings-toggle-diag-details"
+            >
+              {diagExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết cục bộ'}
+            </Button>
+          </div>
+
+          {diagExpanded && (
+            <div
+              className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5 text-xs"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-dim)',
+              }}
+              data-testid="settings-diagnostics-panel"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  Bậc hiệu ứng: <strong style={{ color: 'var(--color-text)' }}>{fx.tier}</strong>
+                </span>
+                <span>
+                  Phiên bản:{' '}
+                  <strong style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}>
+                    {buildInfo.version} ({buildInfo.gitSha})
+                  </strong>
+                </span>
+              </div>
+              {perfSamples.length > 0 && (
+                <div>
+                  <strong style={{ color: 'var(--color-text)' }}>Mẫu hiệu năng gần nhất:</strong>{' '}
+                  {perfSamples
+                    .slice(-5)
+                    .map((s) => `${s.metric} ${s.valueMs}ms`)
+                    .join(' · ')}
+                </div>
+              )}
+              {diagErrors.length === 0 ? (
+                <div>Chưa ghi nhận lỗi cục bộ nào.</div>
+              ) : (
+                <ul className="space-y-1 max-h-40 overflow-y-auto" tabIndex={0}>
+                  {diagErrors
+                    .slice(-8)
+                    .reverse()
+                    .map((e, idx) => (
+                      <li key={`${e.ts}-${idx}`} className="truncate">
+                        <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}>
+                          [{e.kind}]
+                        </span>{' '}
+                        {e.message} ({e.route})
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+
       {/* 6. Quyền riêng tư & Ghi công (PB-12, PB-13) */}
       <Card padding="lg" className="space-y-3" data-testid="settings-credits">
         <div className="flex items-center gap-3">
@@ -1244,6 +1582,21 @@ export const SettingsScreen: React.FC = () => {
             ts-fsrs, Motion, Lucide, Zod, Wouter.
           </div>
         </div>
+        <div className="pt-1">
+          <Link
+            href="/credits"
+            data-testid="settings-open-credits-link"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] border text-sm font-semibold"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text)',
+            }}
+          >
+            <span>Xem trang Ghi công & Giấy phép đầy đủ</span>
+            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
       </Card>
 
       {/* 7. Kho lưu trữ V1/V2 (Legacy) */}
@@ -1281,6 +1634,22 @@ export const SettingsScreen: React.FC = () => {
           </Button>
         </div>
       </Card>
+
+      {/* PB-01: Dòng phiên bản ở cuối trang — bấm 5 lần mở nhanh khu Chẩn đoán cục bộ */}
+      <div className="flex items-center justify-center pt-1">
+        <button
+          type="button"
+          onClick={handleVersionTap}
+          data-testid="settings-version-line"
+          className="min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer"
+          style={{
+            fontFamily: 'var(--font-mono)',
+            color: 'var(--color-text-dim)',
+          }}
+        >
+          Phiên bản {buildInfo.version} ({buildInfo.gitSha} · {buildInfo.buildDate})
+        </button>
+      </div>
     </div>
   );
 };
