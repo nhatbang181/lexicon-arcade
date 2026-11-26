@@ -81,7 +81,7 @@ if (import.meta.env.PROD) {
           window.dispatchEvent(new CustomEvent('lexicon:sw-update'));
         },
       });
-    }, 1_500);
+    }, 3_000);
   };
   if (document.readyState === 'complete') {
     bootSW();

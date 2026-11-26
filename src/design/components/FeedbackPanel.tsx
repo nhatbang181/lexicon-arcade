@@ -109,7 +109,7 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
 
           {evidenceQuote && (
             <blockquote
-              className="pl-3.5 py-1.5 border-l-2 text-sm italic reading-prose"
+              className="pl-3.5 py-1.5 border-l-2 text-sm reading-prose"
               style={{
                 borderColor: 'var(--color-partial)',
                 color: 'var(--color-text-dim)',

@@ -393,8 +393,8 @@ export const V1DailyRun: React.FC<GameProps> = ({
     if (typeof document !== 'undefined' && document.fonts?.load) {
       const sample = 'AaBb01 ăâđêôơưáàảãạ — “”';
       void document.fonts.load('400 14px "Source Serif 4"', sample).catch(() => undefined);
-      void document.fonts.load('italic 400 14px "Source Serif 4"', sample).catch(() => undefined);
       void document.fonts.load('500 14px "JetBrains Mono"', sample).catch(() => undefined);
+      void document.fonts.load('700 14px "JetBrains Mono"', sample).catch(() => undefined);
     }
     try {
       const now = new Date();
