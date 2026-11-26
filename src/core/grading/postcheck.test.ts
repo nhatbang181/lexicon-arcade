@@ -105,7 +105,13 @@ describe('grading/postcheck', () => {
     if (!parsed.ok) return;
 
     const mutated = structuredClone(parsed.data);
-    mutated.criteria.LR.issues.push({
+    (mutated.criteria.LR.issues as Array<{
+      quote: string;
+      problemVi: string;
+      fix: string;
+      errorTag: 'other';
+      severity: 'low';
+    }>).push({
       quote: 'This completely invented sentence never appeared in the essay.',
       problemVi: 'Trích dẫn bịa',
       fix: 'N/A',

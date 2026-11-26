@@ -609,7 +609,7 @@ describe('S1 Mock Examiner pure engine', () => {
     expect(packetInput.metrics?.part2DurationSec).toBe(108);
 
     const built = buildGradingPacket(packetInput);
-    expect(built.promptVersion).toBe('s-1.0');
+    expect(built.promptVersion).toBe('s-2.0');
     expect(built.filename).toBe('cham_att-s1-packet-42.md');
     expect(built.markdown).toContain('IELTS SPEAKING');
     expect(built.markdown).toContain('att-s1-packet-42');

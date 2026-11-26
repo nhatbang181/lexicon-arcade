@@ -22,6 +22,8 @@ import {
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_QUOTE_SIMILARITY_THRESHOLD = 0.9;
+export const DEFAULT_MEMORIZATION_NGRAM_SIZE = 3;
+export const DEFAULT_MEMORIZATION_OVERLAP_THRESHOLD = 0.6;
 
 export interface QuoteMatchCheck {
   matched: boolean;
@@ -93,6 +95,89 @@ export function verifyQuoteInSource(
 }
 
 // ---------------------------------------------------------------------------
+// Speaking N-Gram Memorization Detection (s-2.0 · >= 60% overlap warning)
+// ---------------------------------------------------------------------------
+
+export interface MemorizationAudit {
+  memorizedWarning: boolean;
+  maxOverlapRatio: number;
+  threshold: number;
+  ngramSize: number;
+  matchedReferenceIndex: number | null;
+  matchedNgramsCount: number;
+  totalTranscriptNgrams: number;
+}
+
+function buildNgrams(words: readonly string[], n: number): string[] {
+  if (words.length < n || n <= 0) return [];
+  const out: string[] = [];
+  for (let i = 0; i <= words.length - n; i++) {
+    out.push(words.slice(i, i + n).join(' '));
+  }
+  return out;
+}
+
+/**
+ * Detect rote memorization in Speaking (`s-2.0`):
+ * Computes contiguous word n-gram overlap ratio against model scripts / sample answers.
+ * Triggers `memorizedWarning: true` when overlap >= 60% (0.60).
+ */
+export function detectMemorizedSpeakingOverlap(
+  transcript: string,
+  referenceTexts: readonly string[],
+  options: { n?: number; threshold?: number } = {},
+): MemorizationAudit {
+  const ngramSize = Math.max(2, options.n ?? DEFAULT_MEMORIZATION_NGRAM_SIZE);
+  const threshold = options.threshold ?? DEFAULT_MEMORIZATION_OVERLAP_THRESHOLD;
+  const transcriptWords = tokenizeWords(transcript);
+  const transcriptNgrams = buildNgrams(transcriptWords, ngramSize);
+
+  if (transcriptNgrams.length === 0 || referenceTexts.length === 0) {
+    return {
+      memorizedWarning: false,
+      maxOverlapRatio: 0,
+      threshold,
+      ngramSize,
+      matchedReferenceIndex: null,
+      matchedNgramsCount: 0,
+      totalTranscriptNgrams: transcriptNgrams.length,
+    };
+  }
+
+  let maxOverlapRatio = 0;
+  let matchedReferenceIndex: number | null = null;
+  let bestMatchedCount = 0;
+
+  for (let rIdx = 0; rIdx < referenceTexts.length; rIdx++) {
+    const refWords = tokenizeWords(referenceTexts[rIdx]);
+    const refSet = new Set(buildNgrams(refWords, ngramSize));
+    if (refSet.size === 0) continue;
+
+    let matched = 0;
+    for (const ng of transcriptNgrams) {
+      if (refSet.has(ng)) matched++;
+    }
+    const ratio = matched / transcriptNgrams.length;
+    if (ratio > maxOverlapRatio) {
+      maxOverlapRatio = ratio;
+      matchedReferenceIndex = rIdx;
+      bestMatchedCount = matched;
+    }
+  }
+
+  const roundedRatio = Number(maxOverlapRatio.toFixed(4));
+  return {
+    memorizedWarning: maxOverlapRatio >= threshold,
+    maxOverlapRatio: roundedRatio,
+    threshold,
+    ngramSize,
+    matchedReferenceIndex,
+    matchedNgramsCount: bestMatchedCount,
+    totalTranscriptNgrams: transcriptNgrams.length,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Post-check Types
 // ---------------------------------------------------------------------------
 
@@ -107,6 +192,7 @@ export type PostcheckWarningCode =
   | 'OVERALL_BAND_MISMATCH'
   | 'ATTEMPT_ID_MISMATCH'
   | 'PRONUNCIATION_INDIRECT'
+  | 'MEMORIZED_SPEECH_WARNING'
   | 'MISSING_SPRINT_REFS';
 
 export interface PostcheckWarning {
@@ -146,6 +232,12 @@ export interface PostcheckOptions {
   expectedSprintRefs?: string[];
   /** Similarity threshold for quote verification (default 0.9 per docs/07 §4). */
   quoteThreshold?: number;
+  /** Reference model scripts / sample answers for Speaking n-gram memorization check (`>= 60%`). */
+  referenceTexts?: readonly string[];
+  /** Overlap ratio threshold for memorization warning (default 0.60). */
+  memorizationThreshold?: number;
+  /** N-gram length for memorization check (default 3). */
+  memorizationNgramSize?: number;
 }
 
 export interface PostcheckReport<T extends GradingResult = GradingResult> {
@@ -158,6 +250,7 @@ export interface PostcheckReport<T extends GradingResult = GradingResult> {
   reportedOverallBand: number | null;
   penalties: WritingPenalty[];
   quoteAudit: QuoteAuditSummary;
+  memorizationAudit: MemorizationAudit | null;
   warnings: PostcheckWarning[];
   hasAnomalies: boolean;
   /** True khi attemptId trong JSON lệch với bài đang mở (G-01). */
@@ -188,13 +281,13 @@ function extractOptionalNumber(
   return null;
 }
 
-function filterCriterionQuotes(
+function filterCriterionQuotes<T extends CriterionFeedback>(
   criterionKey: string,
-  criterion: CriterionFeedback,
+  criterion: T,
   sourceText: string,
   threshold: number,
   audit: QuoteAuditSummary,
-): CriterionFeedback {
+): T {
   const keptStrengths = criterion.strengths.filter((s, idx) => {
     audit.totalChecked++;
     const check = verifyQuoteInSource(s.quote, sourceText, threshold);
@@ -274,6 +367,7 @@ export function postcheckGradingResult(
     hiddenCount: 0,
     hiddenQuotes: [],
   };
+  let memorizationAudit: MemorizationAudit | null = null;
 
   // 1. Attempt ID check (G-01: blocking until user explicitly confirms)
   const attemptIdMismatch = Boolean(
@@ -356,7 +450,7 @@ export function postcheckGradingResult(
         });
         return false;
       });
-      cleanedTask1 = { ...result.task1, dataErrors: keptDataErrors };
+      cleanedTask1 = { ...result.task1, dataErrors: keptDataErrors } as typeof result.task1;
     }
 
     const bandCalc = computeWritingTaskBand(
@@ -408,7 +502,7 @@ export function postcheckGradingResult(
         GRA,
       },
       task1: cleanedTask1,
-    };
+    } as WritingResult;
   } else if (isSpeakingResult(result)) {
     const FC = filterCriterionQuotes(
       'FC',
@@ -448,17 +542,43 @@ export function postcheckGradingResult(
     computedOverallBand = bandCalc.overallBand;
     rawAverageBand = bandCalc.rawAverage;
 
-    warnings.push({
-      code: 'PRONUNCIATION_INDIRECT',
-      severity: 'info',
-      messageVi:
-        'Điểm Pronunciation (P) chỉ là ước tính gián tiếp từ transcript & ASR (độ tin cậy thấp).',
-    });
+    if (result.pronunciationConfidence === 'low') {
+      warnings.push({
+        code: 'PRONUNCIATION_INDIRECT',
+        severity: 'info',
+        messageVi:
+          'Điểm Pronunciation (P) chỉ là ước tính gián tiếp từ transcript & ASR (độ tin cậy thấp).',
+      });
+    }
+
+    if (options.referenceTexts && options.referenceTexts.length > 0) {
+      memorizationAudit = detectMemorizedSpeakingOverlap(
+        options.sourceText,
+        options.referenceTexts,
+        {
+          n: options.memorizationNgramSize,
+          threshold: options.memorizationThreshold,
+        },
+      );
+      if (memorizationAudit.memorizedWarning) {
+        warnings.push({
+          code: 'MEMORIZED_SPEECH_WARNING',
+          severity: 'warning',
+          messageVi: `Phát hiện trùng ${Math.round(memorizationAudit.maxOverlapRatio * 100)}% cụm ${memorizationAudit.ngramSize}-từ với bài mẫu (ngưỡng ≥ ${Math.round(memorizationAudit.threshold * 100)}%). Hãy nói lại bằng từ khóa tự nhiên ở Take 2 để tránh bị giám khảo đánh giá học thuộc vẹt.`,
+          details: {
+            maxOverlapRatio: memorizationAudit.maxOverlapRatio,
+            matchedNgramsCount: memorizationAudit.matchedNgramsCount,
+            totalTranscriptNgrams: memorizationAudit.totalTranscriptNgrams,
+            matchedReferenceIndex: memorizationAudit.matchedReferenceIndex,
+          },
+        });
+      }
+    }
 
     cleanedResult = {
       ...result,
       criteria: { FC, LR, GRA, P },
-    };
+    } as SpeakingResult;
   } else if (isSprintResult(result)) {
     const cleanedItems = result.items.map((item, idx) => {
       if (!item.betterChunk) return item;
@@ -591,6 +711,7 @@ export function postcheckGradingResult(
     reportedOverallBand,
     penalties,
     quoteAudit,
+    memorizationAudit,
     warnings,
     hasAnomalies,
     attemptIdMismatch,

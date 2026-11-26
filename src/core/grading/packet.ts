@@ -13,7 +13,7 @@ import {
 import { MIN_GRADING_WORDS_WRITING } from './bands';
 
 // ---------------------------------------------------------------------------
-// Single source of truth prompt exports (docs/07 §2)
+// Single source of truth prompt exports (docs/07 §2; D-MAX-04 w-2.0 / s-2.0)
 // ---------------------------------------------------------------------------
 
 export const RAW_PROMPTS: Record<GradingFamily, string> = {
@@ -75,6 +75,41 @@ export interface PreviousIssueRef {
   fix: string;
 }
 
+export interface ActiveErrorBossInput {
+  code: string;
+  titleVi: string;
+  ruleVi?: string;
+  hp?: number;
+  status?: 'active' | 'stunned' | 'defeated' | string;
+}
+
+export interface GroundTruthTableInput {
+  title?: string;
+  unit?: string;
+  columns: string[];
+  rows: Array<Array<string | number>>;
+  notes?: string;
+}
+
+export interface WritingLocalMetricsInput {
+  wordCount?: number;
+  sentenceCount?: number;
+  /** Connector Diet: số từ nối cơ học / 100 từ (cảnh báo khi > 6). */
+  connectorsPer100Words?: number;
+  connectorDietWarning?: boolean;
+  clichesFound?: string[];
+  surfaceErrorCount?: number;
+  surfaceErrorSamples?: string[];
+}
+
+export interface SpeakingLocalMetricsInput {
+  pausesOver1s?: number;
+  midClausePauseTimestampsSec?: number[];
+  wpm?: number;
+  hesitationRatePerMin?: number;
+  surfaceErrorCount?: number;
+}
+
 export interface Task1KeyFeatureInput {
   id: string;
   kind?: string;
@@ -119,10 +154,18 @@ export interface WritingAttemptInput {
   wordCount?: number;
   learnerContext?: LearnerContext;
   task1Visual?: Task1VisualDataInput;
+  /** Bảng số liệu gốc Task 1 chuẩn `w-2.0` (đối chiếu chính xác từng số liệu & xu hướng). */
+  groundTruthTable?: GroundTruthTableInput | string;
   keyFeatures?: Task1KeyFeatureInput[];
   partsToAddress?: string[];
   previousIssues?: PreviousIssueRef[];
   revisionNumber?: number;
+  /** Top 3 Error Boss đang sống của Bang từ IndexedDB để giám khảo soi tái phát. */
+  activeErrorBosses?: ActiveErrorBossInput[];
+  /** Chỉ số đo cục bộ (Connector Diet, mật độ từ nối, sáo rỗng, lỗi bề mặt). */
+  localMetrics?: WritingLocalMetricsInput;
+  /** Đánh số câu `[S1]..[Sn]` trong gói chấm w-2.0 (mặc định true). */
+  numberSentences?: boolean;
 }
 
 export interface SpeakingTurnInput {
@@ -160,6 +203,12 @@ export interface SpeakingAttemptInput {
   turns: SpeakingTurnInput[];
   metrics?: SpeakingMetricsInput;
   lowConfidenceWords?: Array<string | { word: string; confidence?: number; context?: string }>;
+  /** Top 3 Error Boss đang sống cần kiểm tra tái phát khi nói. */
+  activeErrorBosses?: ActiveErrorBossInput[];
+  /** Các chỉ số âm học cục bộ (khoảng ngừng > 1s giữa cụm, mốc giây). */
+  localMetrics?: SpeakingLocalMetricsInput;
+  /** Đính kèm file âm thanh thật (.m4a/.webm) để chấm đa phương thức (`pronunciationConfidence: medium/high`). */
+  audioAttached?: boolean;
 }
 
 export interface SprintItemInput {
@@ -215,6 +264,140 @@ export function formatDurationCompact(durationSec: number): string {
 export function sanitizePacketFilename(attemptId: string): string {
   const safeId = attemptId.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'attempt';
   return `cham_${safeId}.md`;
+}
+
+/**
+ * Number sentences `[S1]..[Sn]` per paragraph while preserving every word verbatim.
+ */
+export function numberEssaySentences(essayText: string): {
+  numberedText: string;
+  sentences: Array<{ ref: string; text: string }>;
+} {
+  const paragraphs = essayText.trim().split(/\n\s*\n/);
+  const sentences: Array<{ ref: string; text: string }> = [];
+  const numberedParagraphs: string[] = [];
+  let idx = 0;
+
+  for (const para of paragraphs) {
+    const cleanPara = para.replace(/\s+/g, ' ').trim();
+    if (!cleanPara) continue;
+    const rawParts = cleanPara.split(/(?<=[.!?])\s+(?=[A-Z0-9"“'(])/);
+    const taggedParts: string[] = [];
+    for (const part of rawParts) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      idx++;
+      const ref = `S${idx}`;
+      sentences.push({ ref, text: trimmed });
+      taggedParts.push(`[${ref}] ${trimmed}`);
+    }
+    if (taggedParts.length > 0) {
+      numberedParagraphs.push(taggedParts.join(' '));
+    }
+  }
+
+  return {
+    numberedText: numberedParagraphs.join('\n\n'),
+    sentences,
+  };
+}
+
+export function formatGroundTruthTableToMarkdown(
+  table: GroundTruthTableInput | string,
+): string {
+  if (typeof table === 'string') return table.trim();
+  const lines: string[] = [];
+  if (table.title) {
+    lines.push(table.unit ? `**${table.title}** (Đơn vị: ${table.unit})` : `**${table.title}**`);
+  }
+  const header = `| ${table.columns.join(' | ')} |`;
+  const divider = `| ${table.columns.map(() => '---').join(' | ')} |`;
+  const rows = table.rows.map((r) => `| ${r.map((c) => String(c)).join(' | ')} |`);
+  lines.push(header, divider, ...rows);
+  if (table.notes) {
+    lines.push('', `*Ghi chú dữ liệu:* ${table.notes}`);
+  }
+  return lines.join('\n');
+}
+
+function formatActiveErrorBossesSection(bosses?: ActiveErrorBossInput[]): string[] {
+  if (!bosses || bosses.length === 0) return [];
+  const top = bosses.slice(0, 3);
+  const lines: string[] = [
+    '',
+    '### Top Error Boss đang sống cần soi kỹ (`activeErrorBosses`)',
+    'Kiểm tra xem bài làm dưới đây có tái phát các mã lỗi này không và ghi vào `bossRecurrence`:',
+  ];
+  for (const b of top) {
+    const metaParts: string[] = [];
+    if (b.status) metaParts.push(b.status);
+    if (b.hp !== undefined) metaParts.push(`HP ${b.hp}/100`);
+    const meta = metaParts.length > 0 ? ` *(${metaParts.join(', ')})*` : '';
+    const rule = b.ruleVi ? ` — Quy tắc: ${b.ruleVi}` : '';
+    lines.push(`- \`${b.code}\`: ${b.titleVi}${meta}${rule}`);
+  }
+  return lines;
+}
+
+function formatWritingLocalMetricsSection(metrics?: WritingLocalMetricsInput): string[] {
+  if (!metrics) return [];
+  const rows: Array<[string, string]> = [];
+  if (metrics.sentenceCount !== undefined) {
+    rows.push(['Số câu (app tách)', String(metrics.sentenceCount)]);
+  }
+  if (metrics.connectorsPer100Words !== undefined) {
+    const flag =
+      metrics.connectorDietWarning || metrics.connectorsPer100Words > 6
+        ? ' ⚠️ vượt ngưỡng > 6/100 từ (Connector Diet)'
+        : ' (ổn định ≤ 6/100 từ)';
+    rows.push(['Mật độ từ nối (Connector Diet)', `${metrics.connectorsPer100Words.toFixed(1)} / 100 từ${flag}`]);
+  }
+  if (metrics.clichesFound && metrics.clichesFound.length > 0) {
+    rows.push(['Cụm sáo rỗng bắt được', metrics.clichesFound.map((c) => `"${c}"`).join(', ')]);
+  }
+  if (metrics.surfaceErrorCount !== undefined) {
+    const sample =
+      metrics.surfaceErrorSamples && metrics.surfaceErrorSamples.length > 0
+        ? ` (vd: ${metrics.surfaceErrorSamples.slice(0, 4).join('; ')})`
+        : '';
+    rows.push(['Lỗi bề mặt cục bộ (surfaceLint)', `${metrics.surfaceErrorCount}${sample}`]);
+  }
+  if (rows.length === 0) return [];
+  return [
+    '',
+    '### Chỉ số đo cục bộ (`localMetrics`)',
+    '| Chỉ số | Giá trị |',
+    '|---|---|',
+    ...rows.map(([k, v]) => `| ${k} | ${v} |`),
+  ];
+}
+
+function formatSpeakingLocalMetricsSection(metrics?: SpeakingLocalMetricsInput): string[] {
+  if (!metrics) return [];
+  const rows: Array<[string, string]> = [];
+  if (metrics.pausesOver1s !== undefined) {
+    rows.push(['Khoảng ngập ngừng > 1s', `${metrics.pausesOver1s} lần`]);
+  }
+  if (metrics.midClausePauseTimestampsSec && metrics.midClausePauseTimestampsSec.length > 0) {
+    rows.push([
+      'Mốc giây khựng giữa cụm (> 1s)',
+      metrics.midClausePauseTimestampsSec.slice(0, 10).map((s) => `${s.toFixed(1)}s`).join(', '),
+    ]);
+  }
+  if (metrics.hesitationRatePerMin !== undefined) {
+    rows.push(['Tần suất ngập ngừng / phút', metrics.hesitationRatePerMin.toFixed(1)]);
+  }
+  if (metrics.surfaceErrorCount !== undefined) {
+    rows.push(['Lỗi bề mặt transcript', String(metrics.surfaceErrorCount)]);
+  }
+  if (rows.length === 0) return [];
+  return [
+    '',
+    '### Chỉ số âm học & ngập ngừng cục bộ (`localMetrics`)',
+    '| Chỉ số | Giá trị |',
+    '|---|---|',
+    ...rows.map(([k, v]) => `| ${k} | ${v} |`),
+  ];
 }
 
 /**
@@ -299,6 +482,7 @@ function formatLearnerContextBlock(ctx?: LearnerContext): string[] {
 
 function buildWritingSection(input: WritingAttemptInput): { body: string; wordCount: number } {
   const wordCount = input.wordCount ?? countIeltsWords(input.essayText);
+  const numbered = numberEssaySentences(input.essayText);
   const lines: string[] = [
     '## BÀI CẦN CHẤM',
     '',
@@ -315,6 +499,12 @@ function buildWritingSection(input: WritingAttemptInput): { body: string; wordCo
   ];
 
   if (input.kind === 'task1') {
+    if (input.groundTruthTable) {
+      const gtMd = formatGroundTruthTableToMarkdown(input.groundTruthTable);
+      if (gtMd) {
+        lines.push('', '### Bảng số liệu gốc (`groundTruthTable`)', gtMd);
+      }
+    }
     if (input.task1Visual) {
       const visualMd = formatTask1VisualToMarkdown(input.task1Visual);
       if (visualMd) {
@@ -336,6 +526,15 @@ function buildWritingSection(input: WritingAttemptInput): { body: string; wordCo
     }
   }
 
+  lines.push(...formatActiveErrorBossesSection(input.activeErrorBosses));
+  lines.push(
+    ...formatWritingLocalMetricsSection(
+      input.localMetrics
+        ? { sentenceCount: numbered.sentences.length, ...input.localMetrics }
+        : undefined,
+    ),
+  );
+
   if (input.previousIssues && input.previousIssues.length > 0) {
     const revLabel = input.revisionNumber ? ` (Lần sửa #${input.revisionNumber})` : '';
     lines.push(
@@ -351,7 +550,12 @@ function buildWritingSection(input: WritingAttemptInput): { body: string; wordCo
     });
   }
 
-  lines.push('', '### Bài làm nguyên văn', input.essayText.trim());
+  const shouldNumber = input.numberSentences !== false;
+  lines.push(
+    '',
+    shouldNumber ? '### Bài làm nguyên văn (đã đánh số câu `[S1]..[Sn]`)' : '### Bài làm nguyên văn',
+    shouldNumber && numbered.numberedText ? numbered.numberedText : input.essayText.trim(),
+  );
 
   return { body: lines.join('\n'), wordCount };
 }
@@ -369,6 +573,11 @@ function buildSpeakingSection(input: SpeakingAttemptInput): { body: string; word
     `- **Chế độ:** \`${input.mode}\``,
     `- **Tổng số từ transcript (app đếm):** ${wordCount}`,
     `- **Tổng thời lượng:** ${formatDurationCompact(input.durationSec)}`,
+    `- **Nguồn chấm phát âm:** ${
+      input.audioAttached
+        ? 'Có đính kèm file âm thanh thật (`.m4a`/`.webm` — chấm đa phương thức, đặt `pronunciationConfidence` là `medium` hoặc `high`)'
+        : 'Chỉ có transcript & chỉ số cục bộ (đặt `pronunciationConfidence` là `low`)'
+    }`,
     ...formatLearnerContextBlock(input.learnerContext),
   ];
 
@@ -411,6 +620,9 @@ function buildSpeakingSection(input: SpeakingAttemptInput): { body: string; word
       );
     }
   }
+
+  lines.push(...formatSpeakingLocalMetricsSection(input.localMetrics));
+  lines.push(...formatActiveErrorBossesSection(input.activeErrorBosses));
 
   if (input.lowConfidenceWords && input.lowConfidenceWords.length > 0) {
     const formatted = input.lowConfidenceWords.map((item) => {
