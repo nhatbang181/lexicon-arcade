@@ -842,7 +842,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
       pendingAdvanceRef.current = false;
       setPendingAdvance(false);
       setProgressSweepKey((k) => k + 1);
-      setRunState((prev) => (prev && prev.feedback ? advanceAfterFeedback(prev) : prev));
+      setRunState((prev) => {
+        const nextAdv = prev && prev.feedback ? advanceAfterFeedback(prev) : prev;
+        latestRunRef.current = nextAdv;
+        return nextAdv;
+      });
       window.setTimeout(() => {
         playSfx('flip', { examMode: isExam });
       }, 0);
@@ -904,10 +908,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
       setPendingSubmit(true);
       const snapshotRun = runState;
       scheduleAfterFirstPaint(() => {
+        const nextIntro = submitIntroAction(snapshotRun, action);
+        latestRunRef.current = nextIntro;
         pendingSubmitRef.current = false;
         setPendingSubmit(false);
         playSfx(action === 'seen' ? 'flip' : 'tap', { examMode: isExam });
-        setRunState(submitIntroAction(snapshotRun, action));
+        setRunState(nextIntro);
       });
     },
     [activeNode, isExam, runState, scheduleAfterFirstPaint],
@@ -942,9 +948,6 @@ export const V1DailyRun: React.FC<GameProps> = ({
       setPendingSubmit(true);
 
       scheduleAfterFirstPaint(() => {
-        pendingSubmitRef.current = false;
-        setPendingSubmit(false);
-
         if (options?.playTapFromKeyboard) {
           playSfx('tap', { examMode: isExam });
           haptic('tap', { examMode: isExam });
@@ -952,18 +955,25 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
         const prevCombo = snapshotRun.combo;
         const next = submitNodeAnswer(snapshotRun, answerToScore, elapsedMs);
-        setRunState(next);
 
-        if (queuedAdvanceRef.current) {
+        if (queuedAdvanceRef.current && next.feedback) {
           queuedAdvanceRef.current = false;
+          const advanced = advanceAfterFeedback(next);
+          latestRunRef.current = advanced;
+          pendingSubmitRef.current = false;
+          setPendingSubmit(false);
+          setProgressSweepKey((k) => k + 1);
+          setRunState(advanced);
           window.setTimeout(() => {
-            if (!mountedRef.current) return;
-            setProgressSweepKey((k) => k + 1);
-            setRunState((prev) => (prev && prev.feedback ? advanceAfterFeedback(prev) : prev));
-            playSfx('flip', { examMode: isExam });
+            if (mountedRef.current) playSfx('flip', { examMode: isExam });
           }, 0);
           return;
         }
+
+        latestRunRef.current = next;
+        pendingSubmitRef.current = false;
+        setPendingSubmit(false);
+        setRunState(next);
 
         const cardEl = questionCardRef.current;
         const bossJustDefeated =

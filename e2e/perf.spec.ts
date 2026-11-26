@@ -87,18 +87,35 @@ test('LCP Hôm nay ≤ 2,5 s (CPU ×4, Fast 4G, bản build)', async ({ browser 
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.addInitScript(() => {
-    (window as unknown as { __lcp: number }).__lcp = 0;
-    new PerformanceObserver((list) => {
+    const w = window as unknown as { __lcp: number; __flushLcp?: () => number };
+    w.__lcp = 0;
+    const obs = new PerformanceObserver((list) => {
       const last = list.getEntries().at(-1);
-      if (last) (window as unknown as { __lcp: number }).__lcp = last.startTime;
-    }).observe({ type: 'largest-contentful-paint', buffered: true });
+      if (last) w.__lcp = last.startTime;
+    });
+    obs.observe({ type: 'largest-contentful-paint', buffered: true });
+    w.__flushLcp = () => {
+      const pending = obs.takeRecords();
+      const last = pending.at(-1);
+      if (last) w.__lcp = last.startTime;
+      return w.__lcp;
+    };
   });
   await throttle(page);
   await page.goto(`${server.url}#/`, { waitUntil: 'load' });
-  await page.waitForTimeout(2500);
-  // LCP chốt khi có tương tác đầu tiên; gõ phím trung tính để trình duyệt ngừng cập nhật.
+  await expect(page.locator('#root h1, #root h2').first()).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(400);
+  // LCP chốt khi có tương tác đầu tiên; gõ phím trung tính rồi xả takeRecords() trước khi đọc.
   await page.keyboard.press('Shift');
-  const lcp = await page.evaluate(() => (window as unknown as { __lcp: number }).__lcp);
+  const lcp = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        requestAnimationFrame(() => {
+          const w = window as unknown as { __lcp: number; __flushLcp?: () => number };
+          resolve(w.__flushLcp ? w.__flushLcp() : w.__lcp);
+        });
+      }),
+  );
   test.info().annotations.push({ type: 'lcp-ms', description: String(Math.round(lcp)) });
   expect(lcp, 'LCP phải đo được').toBeGreaterThan(0);
   expect(lcp).toBeLessThanOrEqual(2500);
