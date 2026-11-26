@@ -8,10 +8,7 @@ import {
   Hammer,
   Layers,
   Lightbulb,
-  Sparkles,
-  Timer as TimerIcon,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import type { CollocationItem } from '../../core/content/schemas';

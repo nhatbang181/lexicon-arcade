@@ -1725,7 +1725,6 @@ export function insertRetryNode(
       : [4, 3, 5];
 
   let chosenIndex = Math.min(result.length, currentIndex + 1 + preferredOffset);
-  let chosenOffset: number = preferredOffset;
 
   for (const off of candidateOffsets) {
     const targetIdx = currentIndex + 1 + off;
@@ -1734,7 +1733,6 @@ export function insertRetryNode(
       const nextItem = result[targetIdx]?.itemId;
       if (prevItem !== retryNode.itemId && nextItem !== retryNode.itemId) {
         chosenIndex = targetIdx;
-        chosenOffset = off;
         break;
       }
     }

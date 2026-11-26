@@ -71,12 +71,6 @@ function userItem(partial: Partial<UserItemRecord> & { id: string }): UserItemRe
   };
 }
 
-function firstNode(state: V1RunState) {
-  const node = getActiveNode(startPlayingFromMap(state));
-  if (!node) throw new Error('run không có node');
-  return node;
-}
-
 describe('V1-1 · thẻ mới đi qua intro đúng 1 lần rồi tới gợi nhớ', () => {
   const newCard = createNewCard('vocab:ubiquitous', 'recog', { now: NOW, unlocked: true });
 

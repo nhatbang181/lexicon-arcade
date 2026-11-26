@@ -7,7 +7,6 @@ import {
   Minus,
   Plus,
   CheckCircle2,
-  Database,
   Mic,
   Sparkles,
   Volume2,

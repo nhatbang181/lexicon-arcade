@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, FileText, HelpCircle, Minus, MousePointerClick, Plus } from 'lucide-react';
+import { FileText, HelpCircle, Minus, Plus } from 'lucide-react';
 import type { ReadingPassage, Span } from '../../core/content/schemas';
 import {
   Highlighter,
