@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
-import { Card, Button } from '../design/components';
+import { Card } from '../design/components/Card';
+import { Button } from '../design/components/Button';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -23,6 +24,18 @@ export class ErrorBoundary extends React.Component<
     };
   }
 
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    void import('../core/diagnostics/log')
+      .then((m) =>
+        m.recordDiagnosticError({
+          kind: 'boundary',
+          message: error?.message || 'React ErrorBoundary caught error',
+          stack: [error?.stack, info?.componentStack].filter(Boolean).join('\n'),
+        }),
+      )
+      .catch(() => undefined);
+  }
+
   private handleReset = () => {
     this.setState({ hasError: false, errorMessage: '' });
   };
@@ -30,8 +43,8 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[60vh] flex items-center justify-center p-6">
-          <Card padding="lg" className="max-w-md w-full text-center space-y-4">
+        <div className="min-h-[60vh] w-full max-w-full overflow-x-hidden flex items-center justify-center p-4 sm:p-6">
+          <Card padding="lg" className="max-w-md w-full min-w-0 text-center space-y-4">
             <div
               className="w-12 h-12 mx-auto rounded-full flex items-center justify-center"
               style={{
@@ -45,7 +58,7 @@ export class ErrorBoundary extends React.Component<
               Đã xảy ra lỗi hiển thị màn hình
             </h2>
             <p
-              className="text-xs px-3 py-2 rounded border"
+              className="text-xs px-3 py-2 rounded border max-w-full overflow-x-auto break-all whitespace-pre-wrap"
               style={{
                 fontFamily: 'var(--font-mono)',
                 backgroundColor: 'var(--color-surface-2)',

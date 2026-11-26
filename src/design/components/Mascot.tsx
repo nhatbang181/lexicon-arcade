@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import {
   getMascotLine,
   getMascotTapTip,
@@ -7,8 +6,6 @@ import {
   type MascotContext,
   type MascotState,
 } from '../../content/mascotLines';
-import { dur, spring } from '../motion';
-import { emit } from '../fx/emit';
 import { useFxTier } from '../fx/fxTier';
 import { haptic } from '../fx/haptic';
 import { useMotionPref } from '../fx/motionPref';
@@ -26,7 +23,6 @@ export interface MascotProps {
 }
 
 const TAP_COOLDOWN_MS = 2_000;
-const TYPEWRITER_STEP_MS = 18;
 const TAP_EXPRESSIONS: readonly MascotState[] = ['vui', 'co-vu', 'chao'];
 
 function getBaseUrl(): string {
@@ -54,30 +50,11 @@ export const Mascot: React.FC<MascotProps> = ({
 
   const activeState = tapState ?? state;
   const fullText = tapTip ?? say ?? getMascotLine(activeState, context);
-  const shouldAnimateText = fx.allowE1Slide && fullText.length > 0;
-  const [shownCount, setShownCount] = useState<number>(shouldAnimateText ? 0 : fullText.length);
 
   useEffect(() => {
     setTapState(null);
     setTapTip(null);
   }, [state, say]);
-
-  useEffect(() => {
-    if (!shouldAnimateText) {
-      setShownCount(fullText.length);
-      return;
-    }
-    setShownCount(0);
-    let idx = 0;
-    const timer = setInterval(() => {
-      idx += 1;
-      setShownCount(idx);
-      if (idx >= fullText.length) {
-        clearInterval(timer);
-      }
-    }, TYPEWRITER_STEP_MS);
-    return () => clearInterval(timer);
-  }, [fullText, shouldAnimateText]);
 
   useEffect(() => {
     return () => {
@@ -93,7 +70,6 @@ export const Mascot: React.FC<MascotProps> = ({
   const clampedSize = Math.max(48, Math.min(220, Math.round(size)));
   const imgSrc = `${getBaseUrl()}assets/mascot/lexi-${activeState}.webp`;
   const altText = `${mascotName} ${MASCOT_STATE_ALT_VI[activeState]}`;
-  const visibleText = fullText.slice(0, shownCount);
 
   const handleMascotTap = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!interactive) return;
@@ -109,12 +85,18 @@ export const Mascot: React.FC<MascotProps> = ({
 
     if (fx.allowParticles) {
       const rect = e.currentTarget.getBoundingClientRect();
-      emit('spark', {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-        count: 4,
-        examMode,
-      });
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      void import('../fx/emit')
+        .then((m) =>
+          m.emit('spark', {
+            x,
+            y,
+            count: 4,
+            examMode,
+          }),
+        )
+        .catch(() => undefined);
     }
 
     if (tapResetRef.current) clearTimeout(tapResetRef.current);
@@ -124,33 +106,23 @@ export const Mascot: React.FC<MascotProps> = ({
     }, 3_600);
   };
 
-  const idleMotion =
-    fx.tier === 'full' || fx.tier === 'medium'
-      ? activeState === 'an-mung'
-        ? { y: [0, -10, 0], scale: [1, 1.04, 1] }
-        : activeState === 'vui' || activeState === 'chao'
-        ? { y: [0, -6, 0], scale: [1, 1.03, 1] }
-        : activeState === 'suy-nghi'
-        ? { rotate: [-2.5, 2.5, -2.5] }
-        : activeState === 'co-vu'
-        ? { rotate: [0, 3.5, 0] }
-        : { scale: [1, 1.02, 1] }
-      : undefined;
-
-  const idleTransition =
+  const idleClass =
     fx.tier === 'full' || fx.tier === 'medium'
       ? activeState === 'an-mung' || activeState === 'vui' || activeState === 'chao'
-        ? { duration: 0.55, ease: 'easeOut' as const }
-        : { duration: activeState === 'ngu' ? 4 : 3, repeat: Infinity, ease: 'easeInOut' as const }
-      : { duration: dur.fast };
+        ? 'lexi-idle-hop'
+        : activeState === 'suy-nghi'
+        ? 'lexi-idle-suy-nghi'
+        : activeState === 'co-vu'
+        ? 'lexi-idle-co-vu'
+        : activeState === 'ngu'
+        ? 'lexi-idle-ngu'
+        : 'lexi-idle-breathe'
+      : '';
 
   const avatar = (
-    <motion.div
+    <div
       key={activeState}
-      initial={fx.allowE1Slide ? { opacity: 0.7, scaleY: 0.92 } : false}
-      animate={idleMotion ?? { opacity: 1, scaleY: 1 }}
-      transition={idleMotion ? idleTransition : spring.bouncy}
-      className="aspect-square shrink-0 select-none"
+      className={`aspect-square shrink-0 select-none ${idleClass}`}
       style={{ width: clampedSize, height: clampedSize }}
     >
       <img
@@ -163,7 +135,7 @@ export const Mascot: React.FC<MascotProps> = ({
         className="w-full h-full object-contain block"
         draggable={false}
       />
-    </motion.div>
+    </div>
   );
 
   return (
@@ -189,8 +161,7 @@ export const Mascot: React.FC<MascotProps> = ({
         <div
           role="status"
           aria-live="polite"
-          onClick={() => setShownCount(fullText.length)}
-          className="rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug max-w-[280px] cursor-pointer"
+          className="rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm leading-snug max-w-[280px]"
           style={{
             backgroundColor: 'var(--color-surface)',
             borderColor: 'var(--color-border)',
@@ -199,7 +170,7 @@ export const Mascot: React.FC<MascotProps> = ({
           }}
         >
           <span className="sr-only">{mascotName} nói: </span>
-          {visibleText}
+          {fullText}
         </div>
       )}
     </div>

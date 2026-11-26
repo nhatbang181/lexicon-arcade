@@ -187,10 +187,93 @@ export async function loadV1Content(options: LoadV1Options = {}): Promise<V1Cont
 }
 
 const rawDetailCache = new Map<string, Record<string, unknown>>();
+const detailSubsetCache = new Map<string, Map<string, unknown>>();
+
+const DETAIL_WORKER_SRC = `self.onmessage = async (ev) => {
+  try {
+    const { url, ids } = ev.data;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const map = await res.json();
+    const out = {};
+    if (map && typeof map === 'object' && !Array.isArray(map)) {
+      for (let i = 0; i < ids.length; i++) {
+        const k = ids[i];
+        if (Object.prototype.hasOwnProperty.call(map, k)) out[k] = map[k];
+      }
+    }
+    self.postMessage({ ok: true, data: out });
+  } catch (err) {
+    self.postMessage({ ok: false, error: err && err.message ? err.message : String(err) });
+  }
+};`;
+
+/**
+ * Tải + JSON.parse file `words.detail.json` (~2,6 MB) trong Blob Worker để không bao giờ
+ * chặn main thread (INP) khi người học đang chọn đáp án ở CPU ×4.
+ * Trả `null` nếu môi trường không có Worker để rơi gọn về luồng `fetch` chính.
+ */
+async function fetchVocabDetailsSubsetInWorker(
+  url: string,
+  ids: readonly string[],
+): Promise<Record<string, unknown> | null> {
+  if (
+    ids.length === 0 ||
+    typeof Worker === 'undefined' ||
+    typeof Blob === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function' ||
+    typeof window === 'undefined'
+  ) {
+    return null;
+  }
+
+  let absoluteUrl = url;
+  try {
+    absoluteUrl = new URL(url, window.location.href).href;
+  } catch {
+    return null;
+  }
+
+  let blobUrl: string | null = null;
+  let worker: Worker | null = null;
+  try {
+    blobUrl = URL.createObjectURL(new Blob([DETAIL_WORKER_SRC], { type: 'application/javascript' }));
+    worker = new Worker(blobUrl);
+    return await new Promise<Record<string, unknown> | null>((resolve) => {
+      const done = (val: Record<string, unknown> | null) => {
+        if (worker) {
+          worker.onmessage = null;
+          worker.onerror = null;
+          worker.terminate();
+          worker = null;
+        }
+        if (blobUrl) {
+          URL.revokeObjectURL(blobUrl);
+          blobUrl = null;
+        }
+        resolve(val);
+      };
+      worker!.onmessage = (ev: MessageEvent<{ ok?: boolean; data?: Record<string, unknown> }>) => {
+        if (ev.data?.ok && ev.data.data && typeof ev.data.data === 'object') {
+          done(ev.data.data);
+        } else {
+          done(null);
+        }
+      };
+      worker!.onerror = () => done(null);
+      worker!.postMessage({ url: absoluteUrl, ids });
+    });
+  } catch {
+    if (worker) worker.terminate();
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    return null;
+  }
+}
 
 /**
  * Nạp lười `data/vocab/words.detail.json` khi cần ví dụ, định nghĩa EN, collocations, vnTrap (D17).
- * Truyền `itemIds` để chỉ parse zod các từ có trong phiên (tránh chặn main thread trên mobile CPU ×4).
+ * Truyền `itemIds` để chỉ parse và giải mã ngoài luồng chính các từ có trong phiên (giữ INP thấp trên CPU ×4).
  */
 export async function loadV1VocabDetails(
   options: Pick<LoadV1Options, 'fetchImpl' | 'baseUrl' | 'bypassCache'> & {
@@ -198,9 +281,45 @@ export async function loadV1VocabDetails(
   } = {},
 ): Promise<Record<string, VocabDetailEntry>> {
   const url = resolveAssetUrl('data/vocab/words.detail.json', options.baseUrl);
+  const requestedIds = options.itemIds && options.itemIds.length > 0 ? options.itemIds : null;
 
-  let rawMap = !options.bypassCache ? rawDetailCache.get(url) : undefined;
-  if (!rawMap) {
+  let sourceMap: Record<string, unknown> | undefined = !options.bypassCache
+    ? rawDetailCache.get(url)
+    : undefined;
+
+  if (!sourceMap && requestedIds && !options.fetchImpl) {
+    let subsetStore = detailSubsetCache.get(url);
+    if (!subsetStore) {
+      subsetStore = new Map<string, unknown>();
+      detailSubsetCache.set(url, subsetStore);
+    }
+    const missingIds = options.bypassCache
+      ? requestedIds
+      : requestedIds.filter((id) => !subsetStore!.has(id));
+    if (missingIds.length === 0) {
+      const cached: Record<string, unknown> = {};
+      for (const id of requestedIds) {
+        const entry = subsetStore.get(id);
+        if (entry !== undefined) cached[id] = entry;
+      }
+      sourceMap = cached;
+    } else {
+      const workerSubset = await fetchVocabDetailsSubsetInWorker(url, missingIds);
+      if (workerSubset) {
+        for (const id of missingIds) {
+          subsetStore.set(id, workerSubset[id] ?? null);
+        }
+        const merged: Record<string, unknown> = {};
+        for (const id of requestedIds) {
+          const entry = subsetStore.get(id);
+          if (entry && entry !== null) merged[id] = entry;
+        }
+        sourceMap = merged;
+      }
+    }
+  }
+
+  if (!sourceMap) {
     const fetchFn = options.fetchImpl ?? globalThis.fetch;
     if (typeof fetchFn !== 'function') {
       throw new Error(`Fetch API is not available to load ${url}`);
@@ -213,18 +332,15 @@ export async function loadV1VocabDetails(
     if (!parsedJson || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) {
       throw new Error(`Expected object map at "${url}"`);
     }
-    rawMap = parsedJson as Record<string, unknown>;
-    rawDetailCache.set(url, rawMap);
+    sourceMap = parsedJson as Record<string, unknown>;
+    rawDetailCache.set(url, sourceMap);
   }
 
-  const keys =
-    options.itemIds && options.itemIds.length > 0
-      ? options.itemIds
-      : Object.keys(rawMap);
+  const keys = requestedIds ?? Object.keys(sourceMap);
 
   const result: Record<string, VocabDetailEntry> = {};
   for (const id of keys) {
-    const entry = rawMap[id];
+    const entry = sourceMap[id];
     if (!entry) continue;
     const parsed = VocabDetailEntrySchema.safeParse(entry);
     if (parsed.success) {

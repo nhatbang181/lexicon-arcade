@@ -1,7 +1,6 @@
 import type {
   ChartKind,
   EssayType,
-  WritingTask1Prompt,
   WritingTask2Prompt,
 } from '../../core/content/schemas';
 import type {

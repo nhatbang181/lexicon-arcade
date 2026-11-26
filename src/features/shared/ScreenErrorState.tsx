@@ -1,7 +1,8 @@
 import React from 'react';
 import { useLocation } from 'wouter';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
-import { Button, Card } from '../../design/components';
+import { Button } from '../../design/components/Button';
+import { Card } from '../../design/components/Card';
 
 export interface ScreenErrorStateProps {
   title?: string;

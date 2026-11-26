@@ -113,9 +113,9 @@ export const CharmsSheet: React.FC<CharmsSheetProps> = ({
             role="status"
             aria-live="polite"
             data-testid="charms-max-notice"
-            className="p-3 rounded-[var(--radius-md)] border text-xs font-medium"
+            className="sticky top-0 z-10 p-3 rounded-[var(--radius-md)] border text-xs font-medium shadow-sm"
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--color-wrong) 12%, var(--color-surface-2))',
+              backgroundColor: 'color-mix(in srgb, var(--color-wrong) 18%, var(--color-surface))',
               borderColor: 'var(--color-wrong)',
               color: 'var(--color-text)',
             }}

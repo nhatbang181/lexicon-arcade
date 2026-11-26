@@ -1,0 +1,119 @@
+{
+  "count": 19,
+  "packages": [
+    {
+      "name": "@fontsource/be-vietnam-pro",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "homepage": "https://fontsource.org/fonts/be-vietnam-pro"
+    },
+    {
+      "name": "@fontsource/jetbrains-mono",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "homepage": "https://fontsource.org/fonts/jetbrains-mono"
+    },
+    {
+      "name": "@fontsource/source-serif-4",
+      "version": "5.3.1",
+      "license": "OFL-1.1",
+      "homepage": "https://fontsource.org/fonts/source-serif-4"
+    },
+    {
+      "name": "canvas-confetti",
+      "version": "1.9.4",
+      "license": "ISC",
+      "homepage": "https://github.com/catdad/canvas-confetti#readme"
+    },
+    {
+      "name": "clsx",
+      "version": "2.1.1",
+      "license": "MIT",
+      "homepage": "lukeed/clsx"
+    },
+    {
+      "name": "d3-scale",
+      "version": "4.0.3",
+      "license": "ISC",
+      "homepage": "https://d3js.org/d3-scale/"
+    },
+    {
+      "name": "d3-shape",
+      "version": "3.2.1",
+      "license": "ISC",
+      "homepage": "https://d3js.org/d3-shape/"
+    },
+    {
+      "name": "dexie",
+      "version": "4.4.7",
+      "license": "Apache-2.0",
+      "homepage": "https://dexie.org"
+    },
+    {
+      "name": "dexie-react-hooks",
+      "version": "4.4.0",
+      "license": "Apache-2.0",
+      "homepage": "https://dexie.org"
+    },
+    {
+      "name": "howler",
+      "version": "2.2.4",
+      "license": "MIT",
+      "homepage": "https://howlerjs.com"
+    },
+    {
+      "name": "lucide-react",
+      "version": "1.74.0",
+      "license": "ISC",
+      "homepage": "https://lucide.dev"
+    },
+    {
+      "name": "motion",
+      "version": "14.14.0",
+      "license": "MIT",
+      "homepage": "https://github.com/motiondivision/motion"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT",
+      "homepage": "https://react.dev/"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT",
+      "homepage": "https://react.dev/"
+    },
+    {
+      "name": "tailwind-merge",
+      "version": "3.7.0",
+      "license": "MIT",
+      "homepage": "https://github.com/dcastil/tailwind-merge"
+    },
+    {
+      "name": "ts-fsrs",
+      "version": "6.0.0",
+      "license": "MIT",
+      "homepage": "https://github.com/open-spaced-repetition/ts-fsrs#readme"
+    },
+    {
+      "name": "wouter",
+      "version": "3.13.0",
+      "license": "Unlicense",
+      "homepage": "https://github.com/molefrog/wouter"
+    },
+    {
+      "name": "zod",
+      "version": "4.6.7",
+      "license": "MIT",
+      "homepage": "https://zod.dev"
+    },
+    {
+      "name": "zustand",
+      "version": "5.1.0",
+      "license": "MIT",
+      "homepage": "https://github.com/pmndrs/zustand"
+    }
+  ]
+}

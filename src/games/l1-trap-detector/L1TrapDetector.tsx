@@ -234,6 +234,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   onExit,
   nextTask,
   onNextTask,
+  onExamModeChange,
 }) => {
   const [catalog, setCatalog] = useState<EpisodeCatalogItem[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -281,6 +282,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   const highlightTimerRef = useRef<number | null>(null);
 
   const examModeActive = session ? session.mode === 'exam' : selectedMode === 'exam';
+  useEffect(() => {
+    onExamModeChange?.(examModeActive);
+    return () => onExamModeChange?.(false);
+  }, [examModeActive, onExamModeChange]);
   const fx = useFxTier({ examMode: examModeActive });
   const charms = useCharms({ gameId: 'l1', examMode: examModeActive });
   const charmsRef = useRef(charms);

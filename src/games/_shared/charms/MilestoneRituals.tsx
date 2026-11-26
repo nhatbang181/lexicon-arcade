@@ -18,6 +18,26 @@ import { syncCharmUnlocks } from './storage';
 
 export const PROFILE_UPDATED_EVENT = 'lexicon:profile-updated';
 
+/** Ánh xạ 12 huy hiệu (`BADGE_DEFINITIONS`) sang 12 icon màu Fluent 3D riêng biệt (`M7`). */
+const BADGE_ICON_BY_ID: Readonly<Record<string, string>> = {
+  first_step: 'assets/icons/fluent/badges/streak-100.webp',
+  streak_7: 'assets/icons/fluent/badges/streak-7.webp',
+  streak_30: 'assets/icons/fluent/badges/streak-30.webp',
+  vocab_100_mature: 'assets/icons/fluent/badges/cards-100.webp',
+  vocab_600_mature: 'assets/icons/fluent/badges/cards-500.webp',
+  rare_hunter: 'assets/icons/fluent/badges/cards-1000.webp',
+  trap_hunter: 'assets/icons/fluent/badges/first-speaking.webp',
+  tfng_sharp: 'assets/icons/fluent/badges/band-65.webp',
+  essay_reviser: 'assets/icons/fluent/badges/first-essay.webp',
+  first_mock: 'assets/icons/fluent/badges/band-75.webp',
+  band_7_0: 'assets/icons/fluent/badges/band-70.webp',
+  band_8_0: 'assets/icons/fluent/badges/band-80.webp',
+};
+
+function getBadgeIconPath(badgeId: string): string {
+  return BADGE_ICON_BY_ID[badgeId] ?? 'assets/icons/fluent/badges/band-80.webp';
+}
+
 function canTriggerHaptic(): boolean {
   if (typeof navigator === 'undefined') return false;
   const nav = navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } };
@@ -318,7 +338,7 @@ export const MilestoneRituals: React.FC<MilestoneRitualsProps> = ({
         >
           <div className="flex items-start gap-3 min-w-0">
             <img
-              src={`${baseUrl}assets/icons/fluent/badges/band-80.webp`}
+              src={`${baseUrl}${getBadgeIconPath(badgeBanners[0].id)}`}
               alt=""
               width={36}
               height={36}
@@ -334,13 +354,26 @@ export const MilestoneRituals: React.FC<MilestoneRitualsProps> = ({
                 <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Mở khoá huy hiệu mới</span>
               </div>
-              <div className="space-y-1">
-                {badgeBanners.map((b) => (
-                  <div key={b.id} className="text-sm" style={{ color: 'var(--color-text)' }}>
-                    <strong>{b.titleVi}</strong> —{' '}
-                    <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                      {b.descriptionVi}
-                    </span>
+              <div className="space-y-1.5">
+                {badgeBanners.map((b, idx) => (
+                  <div key={b.id} className="flex items-center gap-2 text-sm" style={{ color: 'var(--color-text)' }}>
+                    {idx > 0 && (
+                      <img
+                        src={`${baseUrl}${getBadgeIconPath(b.id)}`}
+                        alt=""
+                        width={24}
+                        height={24}
+                        loading="eager"
+                        decoding="async"
+                        className="w-6 h-6 object-contain shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <strong>{b.titleVi}</strong> —{' '}
+                      <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                        {b.descriptionVi}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>

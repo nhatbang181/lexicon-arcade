@@ -6,8 +6,6 @@ import {
   CheckCircle2,
   Crosshair,
   Flame,
-  Radar,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
@@ -21,7 +19,6 @@ import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { eventRepo } from '../../core/storage/repos/eventRepo';
 import {
   Button,
-  Card,
   EmptyState,
   LiveCard,
   Pill,

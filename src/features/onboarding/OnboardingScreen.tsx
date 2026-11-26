@@ -7,7 +7,6 @@ import {
   Minus,
   Plus,
   CheckCircle2,
-  Database,
   Mic,
   Sparkles,
   Volume2,
@@ -880,7 +879,7 @@ export const OnboardingScreen: React.FC = () => {
                     disabled={saving}
                     data-testid="onboarding-start-placement"
                   >
-                    Làm Placement từ vựng (3 phút)
+                    Làm bài định vị từ vựng (3 phút)
                   </Button>
                 </div>
               </div>

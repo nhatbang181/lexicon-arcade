@@ -560,7 +560,7 @@ export const PortfolioScreen: React.FC = () => {
                 <div className="font-display text-xl sm:text-2xl font-extrabold tabular-nums leading-tight" style={{ color: 'var(--color-text)' }}>
                   {essays.length}
                 </div>
-                <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
+                <div className="text-xs leading-snug break-words" style={{ color: 'var(--color-text-dim)' }}>
                   {gradedEssays.length} chấm · {awaitingCount} chờ
                 </div>
               </div>
@@ -584,7 +584,7 @@ export const PortfolioScreen: React.FC = () => {
                 <div className="font-display text-xl sm:text-2xl font-extrabold tabular-nums leading-tight" style={{ color: 'var(--color-writing)' }}>
                   {latestBand !== null ? latestBand.toFixed(1) : '—'}
                 </div>
-                <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
+                <div className="text-xs leading-snug break-words" style={{ color: 'var(--color-text-dim)' }}>
                   Mục tiêu: {profile?.targetBands.W.toFixed(1) ?? '7.5'}
                 </div>
               </div>
@@ -629,8 +629,8 @@ export const PortfolioScreen: React.FC = () => {
                     <div className="font-display text-xl sm:text-2xl font-extrabold leading-tight" style={{ color: 'var(--color-text-faint)' }}>
                       —
                     </div>
-                    <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
-                      Chấm 1 bài để xem
+                    <div className="text-xs leading-snug break-words" style={{ color: 'var(--color-text-dim)' }}>
+                      Chưa có bài chấm
                     </div>
                   </>
                 )}
@@ -655,7 +655,7 @@ export const PortfolioScreen: React.FC = () => {
                 <div className="font-display text-xl sm:text-2xl font-extrabold tabular-nums leading-tight" style={{ color: 'var(--color-vocab)' }}>
                   {writingCards.length}
                 </div>
-                <div className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
+                <div className="text-xs leading-snug break-words" style={{ color: 'var(--color-text-dim)' }}>
                   {extractedErrorCount} lỗi · {extractedCollocationCount} cụm từ
                 </div>
               </div>

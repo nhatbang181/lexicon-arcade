@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import {
   db as defaultDb,
+  PRE_UPGRADE_SNAPSHOTS_KV_KEY,
   type AppEventRecord,
   type AttemptRecord,
   type BandSnapshotRecord,
   type EssayRecord,
   type KvRecord,
   type LexiconV3DB,
+  type PreUpgradeSnapshot,
   type RecordingRecord,
   type ReviewRecord,
   type UserItemRecord,
@@ -194,15 +196,8 @@ export function computeChecksum(payloadString: string): string {
   return `${hex1}${hex2}`;
 }
 
-/** Kiểm tra lỗi hết bộ nhớ trình duyệt (PB-17). */
-export function isQuotaExceededError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const e = err as { name?: string; code?: number; inner?: { name?: string }; message?: string };
-  if (e.name === 'QuotaExceededError' || e.inner?.name === 'QuotaExceededError') return true;
-  if (e.code === 22 || e.code === 1014) return true;
-  if (typeof e.message === 'string' && /quota|storage.*full/i.test(e.message)) return true;
-  return false;
-}
+import { isQuotaExceededError } from './quota';
+export { isQuotaExceededError };
 
 /** Ghi mốc lần sao lưu gần nhất vào `kv` (PB-05). */
 export async function recordBackupTimestamp(
@@ -349,9 +344,11 @@ export async function exportBackup(
   const checksum = computeChecksum(JSON.stringify(data));
   await recordBackupTimestamp(now, database);
 
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.4.0';
+
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
-    appVersion: '3.1.0',
+    appVersion,
     exportedAt: now.toISOString(),
     checksum,
     data,
@@ -736,8 +733,11 @@ export async function importBackup(
     return { mode, restoredCounts: counts };
   } catch (err) {
     if (isQuotaExceededError(err)) {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('lexicon:quota-exceeded', { detail: { context: 'backup_import' } }));
+      }
       throw new Error(
-        'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy xoá bớt bộ nhớ đệm hoặc giải phóng dung lượng rồi thử lại.',
+        'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Hãy xoá bộ nhớ đệm âm thanh cũ hoặc giải phóng dung lượng rồi thử lại.',
       );
     }
     throw err;
@@ -770,4 +770,83 @@ export async function clearAllUserData(
   await database.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
   });
+}
+
+/**
+ * Đọc danh sách bản chụp trước khi nâng cấp schema (`kv['pre_upgrade_snapshots']`, PB-05).
+ */
+export async function getPreUpgradeSnapshots(
+  database: LexiconV3DB = defaultDb,
+): Promise<PreUpgradeSnapshot[]> {
+  try {
+    const row = await database.kv.get(PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+    if (!Array.isArray(row?.value)) return [];
+    return (row.value as PreUpgradeSnapshot[]).filter(
+      (s) =>
+        Boolean(s) &&
+        typeof s === 'object' &&
+        typeof s.createdAt === 'string' &&
+        Boolean(s.tables) &&
+        Array.isArray(s.tables.profile) &&
+        Array.isArray(s.tables.cards) &&
+        Array.isArray(s.tables.attempts) &&
+        Array.isArray(s.tables.kv),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface RestorePreUpgradeResult {
+  snapshot: PreUpgradeSnapshot;
+  restoredCounts: {
+    profile: number;
+    cards: number;
+    attempts: number;
+    kv: number;
+  };
+}
+
+/**
+ * PB-05: Khôi phục bản chụp gần nhất trước khi nâng cấp schema từ `kv['pre_upgrade_snapshots']`.
+ * Thực hiện trong 1 transaction nguyên tử và giữ lại chính khoá `pre_upgrade_snapshots`.
+ */
+export async function restoreLatestPreUpgradeSnapshot(
+  database: LexiconV3DB = defaultDb,
+): Promise<RestorePreUpgradeResult> {
+  const snapshots = await getPreUpgradeSnapshots(database);
+  if (snapshots.length === 0) {
+    throw new Error('Chưa có bản chụp trước nâng cấp nào được lưu trên máy này.');
+  }
+  const latest = snapshots[snapshots.length - 1];
+  const { profile, cards, attempts, kv } = latest.tables;
+  const restoredKv = kv.filter((row) => row.key !== PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+
+  await database.transaction(
+    'rw',
+    [database.profile, database.cards, database.attempts, database.kv],
+    async () => {
+      await Promise.all([
+        database.profile.clear(),
+        database.cards.clear(),
+        database.attempts.clear(),
+        database.kv.clear(),
+      ]);
+      if (profile.length > 0) await database.profile.bulkPut(profile);
+      if (cards.length > 0) await database.cards.bulkPut(cards);
+      if (attempts.length > 0) await database.attempts.bulkPut(attempts);
+      if (restoredKv.length > 0) await database.kv.bulkPut(restoredKv);
+      await database.kv.put({ key: PRE_UPGRADE_SNAPSHOTS_KV_KEY, value: snapshots });
+    },
+  );
+
+  return {
+    snapshot: latest,
+    restoredCounts: {
+      profile: profile.length,
+      cards: cards.length,
+      attempts: attempts.length,
+      kv: restoredKv.length,
+    },
+  };
 }

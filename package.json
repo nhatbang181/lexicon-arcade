@@ -1,7 +1,7 @@
 {
   "name": "lexicon-arcade",
   "private": true,
-  "version": "1.0.0",
+  "version": "3.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,9 @@
     "qa:colors": "node scripts/qa/hardcoded-colors.mjs",
     "qa:jargon": "node scripts/qa/internal-jargon.mjs",
     "qa:contrast": "node scripts/qa/contrast.mjs",
-    "qa:taps": "node scripts/qa/tap-targets.mjs"
+    "qa:taps": "node scripts/qa/tap-targets.mjs",
+    "qa:fold": "node scripts/qa/fold.mjs",
+    "qa:licenses": "node scripts/qa/licenses.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.0",

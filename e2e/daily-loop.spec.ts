@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 
 const MODULE_DB = '/src/core/storage/db.ts';
@@ -15,7 +16,8 @@ function trackConsoleErrors(page: Page): string[] {
 }
 
 async function gotoApp(page: Page, hash: string): Promise<void> {
-  await page.goto(`/${hash}`, { waitUntil: 'networkidle' });
+  await page.goto(`/${hash}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
 }
 
 test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & Sao lưu Gộp', () => {
@@ -40,7 +42,8 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
       { mDb: MODULE_DB, mProfile: MODULE_PROFILE, mFsrs: MODULE_FSRS },
     );
 
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
 
     await expect(page.getByTestId('today-next-action')).toBeVisible();
     await expect(page.getByTestId('today-keep-streak')).toBeVisible();
@@ -114,7 +117,8 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
     await expect(page.getByTestId('settings-backup-before-pwa')).toBeVisible();
 
     // Reload kiểm tra công tắc được lưu trong IndexedDB
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
     await expect(page.getByTestId('pref-reduced-motion')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('pref-particles-off')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('pref-haptics-off')).toHaveAttribute('aria-checked', 'true');
@@ -183,6 +187,186 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
       window.dispatchEvent(new Event('lexicon:sw-update'));
     });
     await expect(page.getByTestId('sw-update-toast')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('6. PB-05: Xuất sao lưu → Xoá dữ liệu 2 bước → Nhập lại khớp 100% & Khôi phục bản trước nâng cấp', async ({
+    page,
+  }) => {
+    const errors = trackConsoleErrors(page);
+    await gotoApp(page, '#/settings');
+
+    // 1. Seed dữ liệu thật đa bảng: profile, cards, userItems, attempts, essays
+    const seededAt = 1_760_000_000_000;
+    await page.evaluate(
+      async ({ mDb, mProfile, mFsrs, ts }) => {
+        const { db } = await import(/* @vite-ignore */ mDb);
+        const { createDefaultProfile } = await import(/* @vite-ignore */ mProfile);
+        const { createNewCard } = await import(/* @vite-ignore */ mFsrs);
+
+        const prof = createDefaultProfile();
+        prof.xp = 420;
+        prof.streak.count = 6;
+        await db.profile.put(prof);
+
+        const c1 = createNewCard('vocab:pb05_a', 'recog', { unlocked: true });
+        c1.reps = 4;
+        const c2 = createNewCard('vocab:pb05_b', 'recall_meaning', { unlocked: true });
+        c2.reps = 2;
+        await db.cards.bulkPut([c1, c2]);
+
+        await db.userItems.put({
+          id: 'err:pb05_item',
+          kind: 'error',
+          front: 'Many information are useful',
+          back: 'Much information is useful',
+          noteVi: 'information là danh từ không đếm được',
+          source: 'w1',
+          createdAt: ts,
+        });
+
+        await db.attempts.add({
+          gameId: 'v1',
+          mode: 'training',
+          startedAt: ts,
+          endedAt: ts + 60_000,
+          score: 8,
+          total: 10,
+          xp: 120,
+          items: [{ itemId: 'vocab:pb05_a', correct: true }],
+          status: 'final',
+        });
+
+        await db.essays.add({
+          taskType: 'task2',
+          promptId: 'w2_pb05_prompt',
+          text: 'Public transport investment reduces urban congestion substantially.',
+          wordCount: 265,
+          createdAt: ts,
+          updatedAt: ts + 5_000,
+        });
+      },
+      { mDb: MODULE_DB, mProfile: MODULE_PROFILE, mFsrs: MODULE_FSRS, ts: seededAt },
+    );
+
+    // 2. Bấm nút xuất sao lưu thật và đọc nội dung tệp vừa tải về
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('settings-export-backup').click(),
+    ]);
+    const downloadPath = await download.path();
+    expect(downloadPath, 'Phải tải xuống được tệp JSON sao lưu').toBeTruthy();
+    const exportedJson = fs.readFileSync(downloadPath!, 'utf-8');
+    await expect(page.getByText('Đã xuất bản sao lưu JSON thành công')).toBeVisible();
+
+    // 3. Bấm "Xoá dữ liệu học" qua đủ 2 bước xác nhận -> kiểm DB rỗng 100%
+    await page.getByTestId('settings-delete-data').click();
+    await page.getByRole('button', { name: 'Tiếp tục xoá' }).click();
+    await page.getByTestId('settings-confirm-delete').click();
+    await expect(page.getByText('Đã xoá dữ liệu học cục bộ')).toBeVisible();
+
+    const afterDelete = await page.evaluate(async (mDb) => {
+      const { db } = await import(/* @vite-ignore */ mDb);
+      return {
+        cards: await db.cards.count(),
+        userItems: await db.userItems.count(),
+        attempts: await db.attempts.count(),
+        essays: await db.essays.count(),
+      };
+    }, MODULE_DB);
+    expect(afterDelete).toEqual({ cards: 0, userItems: 0, attempts: 0, essays: 0 });
+
+    // 4. Nhập lại đúng tệp vừa tải và kiểm tra khớp 100% số bản ghi + nội dung
+    await page.getByTestId('settings-import-input').setInputFiles({
+      name: download.suggestedFilename(),
+      mimeType: 'application/json',
+      buffer: Buffer.from(exportedJson, 'utf-8'),
+    });
+    await page.getByTestId('settings-import-mode-replace').click();
+    await page.getByTestId('settings-confirm-restore').click();
+    await expect(page.getByText('Đã khôi phục dữ liệu thành công')).toBeVisible();
+
+    const afterRestore = await page.evaluate(async (mDb) => {
+      const { db } = await import(/* @vite-ignore */ mDb);
+      const [prof, cards, userItems, attempts, essays] = await Promise.all([
+        db.profile.get('me'),
+        db.cards.toArray(),
+        db.userItems.toArray(),
+        db.attempts.toArray(),
+        db.essays.toArray(),
+      ]);
+      return {
+        xp: prof?.xp ?? 0,
+        streak: prof?.streak.count ?? 0,
+        cardIds: cards.map((c) => `${c.id}:${c.reps}`).sort(),
+        userItems: userItems.map((u) => ({ id: u.id, front: u.front, back: u.back })),
+        attempts: attempts.map((a) => ({ gameId: a.gameId, score: a.score, xp: a.xp })),
+        essays: essays.map((e) => ({ promptId: e.promptId, wordCount: e.wordCount })),
+      };
+    }, MODULE_DB);
+    expect(afterRestore).toEqual({
+      xp: 420,
+      streak: 6,
+      cardIds: ['vocab:pb05_a#recog:4', 'vocab:pb05_b#recall_meaning:2'],
+      userItems: [
+        {
+          id: 'err:pb05_item',
+          front: 'Many information are useful',
+          back: 'Much information is useful',
+        },
+      ],
+      attempts: [{ gameId: 'v1', score: 8, xp: 120 }],
+      essays: [{ promptId: 'w2_pb05_prompt', wordCount: 265 }],
+    });
+
+    // 5. Kiểm nút "Khôi phục bản trước nâng cấp" khi có snapshot trong kv['pre_upgrade_snapshots']
+    await page.evaluate(
+      async ({ mDb, mProfile, mFsrs }) => {
+        const { db, PRE_UPGRADE_SNAPSHOTS_KV_KEY } = await import(/* @vite-ignore */ mDb);
+        const { createDefaultProfile } = await import(/* @vite-ignore */ mProfile);
+        const { createNewCard } = await import(/* @vite-ignore */ mFsrs);
+        const snapProfile = createDefaultProfile();
+        snapProfile.xp = 315;
+        const snapCard = createNewCard('vocab:pre_upgrade_card', 'recog', { unlocked: true });
+        await db.kv.put({
+          key: PRE_UPGRADE_SNAPSHOTS_KV_KEY,
+          value: [
+            {
+              fromVersion: 1,
+              toVersion: 2,
+              createdAt: '2026-11-26T00:00:00.000Z',
+              counts: { profile: 1, cards: 1, attempts: 0, kv: 0 },
+              tables: {
+                profile: [snapProfile],
+                cards: [snapCard],
+                attempts: [],
+                kv: [],
+              },
+            },
+          ],
+        });
+      },
+      { mDb: MODULE_DB, mProfile: MODULE_PROFILE, mFsrs: MODULE_FSRS },
+    );
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
+    const restorePreBtn = page.getByTestId('settings-restore-pre-upgrade');
+    await expect(restorePreBtn).toBeVisible();
+    await restorePreBtn.click();
+    await page.getByTestId('settings-confirm-pre-upgrade').click();
+    await expect(page.getByText('Đã khôi phục bản trước nâng cấp thành công')).toBeVisible();
+
+    const restoredSnapState = await page.evaluate(async (mDb) => {
+      const { db } = await import(/* @vite-ignore */ mDb);
+      const prof = await db.profile.get('me');
+      const cards = await db.cards.toArray();
+      return { xp: prof?.xp ?? 0, cardIds: cards.map((c) => c.id) };
+    }, MODULE_DB);
+    expect(restoredSnapState).toEqual({
+      xp: 315,
+      cardIds: ['vocab:pre_upgrade_card#recog'],
+    });
     expect(errors).toEqual([]);
   });
 });

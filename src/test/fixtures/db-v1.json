@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "profile": [
+    {
+      "id": "me",
+      "createdAt": 1763600000000,
+      "targetBands": { "L": 8.5, "R": 8.5, "W": 7.5, "S": 7.5 },
+      "estimatedBands": {
+        "L": 6.5,
+        "R": 7.0,
+        "W": 6.0,
+        "S": null,
+        "overall": 6.5,
+        "confidence": { "L": "medium", "R": "medium", "W": "low", "S": null }
+      },
+      "skillLevels": {
+        "v1": 4,
+        "v2": 3,
+        "v3": 3,
+        "l1": 3,
+        "l2": 2,
+        "r1": 4,
+        "r2": 3,
+        "w1": 2,
+        "w2": 2,
+        "s1": 1,
+        "s2": 1,
+        "x1": 1
+      },
+      "dailyGoalMin": 30,
+      "newCardsPerDay": 15,
+      "streak": {
+        "count": 5,
+        "longest": 9,
+        "lastActiveDay": "2026-11-23",
+        "freezes": 1,
+        "freezeUsedDates": []
+      },
+      "xp": 480,
+      "badges": ["first_step"],
+      "placementDoneAt": 1763601000000,
+      "examDate": "2027-06-15",
+      "theme": "dark",
+      "sfxVolume": 60,
+      "musicVolume": 0,
+      "legacyMigrated": true,
+      "writingBiasOffset": 0
+    }
+  ],
+  "cards": [
+    {
+      "id": "vocab:ubiquitous#recog",
+      "itemId": "vocab:ubiquitous",
+      "face": "recog",
+      "due": 1763942400000,
+      "stability": 4.2,
+      "difficulty": 5.1,
+      "elapsed_days": 2,
+      "scheduled_days": 4,
+      "learning_steps": 0,
+      "reps": 3,
+      "lapses": 0,
+      "state": 2,
+      "last_review": 1763596800000,
+      "starred": true,
+      "unlocked": true,
+      "source": "placement",
+      "createdAt": 1763500000000,
+      "streak": 3
+    },
+    {
+      "id": "vocab:mitigate#recall_meaning",
+      "itemId": "vocab:mitigate",
+      "face": "recall_meaning",
+      "due": 1764028800000,
+      "stability": 2.1,
+      "difficulty": 5.6,
+      "elapsed_days": 1,
+      "scheduled_days": 2,
+      "learning_steps": 0,
+      "reps": 2,
+      "lapses": 1,
+      "state": 2,
+      "last_review": 1763856000000,
+      "starred": false,
+      "unlocked": true,
+      "source": "curriculum",
+      "createdAt": 1763500000000,
+      "streak": 1
+    },
+    {
+      "id": "vocab:curriculum#listen_spell",
+      "itemId": "vocab:curriculum",
+      "face": "listen_spell",
+      "due": 1764115200000,
+      "stability": 1.0,
+      "difficulty": 5.0,
+      "elapsed_days": 0,
+      "scheduled_days": 1,
+      "learning_steps": 1,
+      "reps": 1,
+      "lapses": 0,
+      "state": 1,
+      "starred": false,
+      "unlocked": true,
+      "source": "curriculum",
+      "createdAt": 1763500000000,
+      "streak": 1
+    }
+  ],
+  "attempts": [
+    {
+      "gameId": "v1",
+      "mode": "training",
+      "startedAt": 1763850000000,
+      "endedAt": 1763850420000,
+      "score": 8,
+      "total": 10,
+      "xp": 65,
+      "items": [
+        { "itemId": "vocab:ubiquitous", "correct": true, "responseTimeMs": 2400 },
+        { "itemId": "vocab:mitigate", "correct": false, "responseTimeMs": 5100 }
+      ]
+    },
+    {
+      "gameId": "r1",
+      "mode": "exam",
+      "startedAt": 1763860000000,
+      "endedAt": 1763861200000,
+      "score": 11,
+      "total": 13,
+      "xp": 0,
+      "items": [
+        { "itemId": "r1:p1:q1", "correct": true, "responseTimeMs": 14000 }
+      ]
+    }
+  ],
+  "kv": [
+    { "key": "onboarding_done", "value": true },
+    { "key": "display_name", "value": "Bang" }
+  ]
+}

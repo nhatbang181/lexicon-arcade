@@ -60,7 +60,6 @@ import { loadDictationPool } from './dictationLoader';
 import {
   ALL_DICTATION_ERROR_TYPES,
   DICTATION_ERROR_LABELS_VI,
-  L2_MAX_LEVEL,
   L2_MIN_LEVEL,
   L2_RETRY_MAX_ITEMS,
   L2_SPELLING_CARD_THRESHOLD,

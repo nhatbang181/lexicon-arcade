@@ -28,7 +28,6 @@ import {
   Card,
   EmptyState,
   LiveCard,
-  Mascot,
   Pill,
   RecapScreen,
   Skeleton,
@@ -1269,7 +1268,6 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       <div
         className="max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-6 space-y-2.5 sm:space-y-6"
         data-testid="w2-writing-sprints"
-        data-mascot-ok="true"
       >
         <style>{`
           @keyframes w2-lobby-float {
@@ -1337,13 +1335,6 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                   </h1>
                 </div>
               </div>
-
-              <Mascot
-                state="vui"
-                showBubble={true}
-                size={72}
-                say="Săn chuỗi ×2 XP nhé!"
-              />
             </div>
 
             <div

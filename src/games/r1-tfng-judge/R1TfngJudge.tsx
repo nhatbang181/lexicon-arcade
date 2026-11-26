@@ -5,14 +5,12 @@ import {
   BookOpenText,
   Check,
   CheckCircle2,
-  Clock,
   FileCheck2,
   Gavel,
   HelpCircle,
   Lightbulb,
   Plus,
   RotateCcw,
-  Scale,
   SearchX,
   ShieldAlert,
   Sparkles,
@@ -454,7 +452,14 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
 // Main R1 · TFNG Judge Component
 // ---------------------------------------------------------------------------
 
-export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask, onNextTask }) => {
+export const R1TfngJudge: React.FC<GameProps> = ({
+  mode,
+  level,
+  onExit,
+  nextTask,
+  onNextTask,
+  onExamModeChange,
+}) => {
   const [activeMode, setActiveMode] = useState<R1ActiveMode>(
     mode === 'exam' ? 'passage_exam' : 'judge',
   );
@@ -464,8 +469,12 @@ export const R1TfngJudge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
   useEffect(() => {
     sfxEngine.setExamMode(isExam);
-    return () => sfxEngine.setExamMode(false);
-  }, [isExam]);
+    onExamModeChange?.(isExam);
+    return () => {
+      sfxEngine.setExamMode(false);
+      onExamModeChange?.(false);
+    };
+  }, [isExam, onExamModeChange]);
 
   const [catalog, setCatalog] = useState<PassageCatalogItem[]>([]);
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');

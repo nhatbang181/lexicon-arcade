@@ -1,7 +1,5 @@
 import React from 'react';
 import { Check, X } from 'lucide-react';
-import { motion } from 'motion/react';
-import { correctPopVariants, wrongShakeVariants } from '../motion';
 import { useFxTier } from '../fx/fxTier';
 
 export type ChoiceState =
@@ -70,25 +68,16 @@ export const ChoiceButton: React.FC<ChoiceButtonProps> = ({
     };
   };
 
+  const animClass = !allowAnim
+    ? ''
+    : state === 'wrong'
+    ? 'lexi-choice-wrong'
+    : state === 'correct'
+    ? 'lexi-choice-correct'
+    : '';
+
   return (
-    <motion.div
-      variants={
-        !allowAnim
-          ? undefined
-          : state === 'wrong'
-          ? wrongShakeVariants
-          : correctPopVariants
-      }
-      animate={
-        !allowAnim
-          ? undefined
-          : state === 'wrong'
-          ? 'wrong'
-          : state === 'correct'
-          ? 'correct'
-          : 'idle'
-      }
-    >
+    <div className={animClass}>
       <button
         type="button"
         disabled={disabled}
@@ -118,6 +107,6 @@ export const ChoiceButton: React.FC<ChoiceButtonProps> = ({
           <X className="w-5 h-5 shrink-0" style={{ color: 'var(--color-wrong)' }} aria-hidden="true" />
         ) : null}
       </button>
-    </motion.div>
+    </div>
   );
 };

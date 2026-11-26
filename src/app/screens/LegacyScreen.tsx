@@ -1,7 +1,8 @@
 import React, { Suspense, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { ArrowLeft } from 'lucide-react';
-import { Button, Skeleton } from '../../design/components';
+import { Button } from '../../design/components/Button';
+import { Skeleton } from '../../design/components/Skeleton';
 
 type SheetNode = HTMLLinkElement | HTMLStyleElement;
 
@@ -28,12 +29,16 @@ const isOnLegacyRoute = (): boolean =>
 
 const disableSheet = (node: SheetNode): void => {
   if (node instanceof HTMLLinkElement) {
+    node.media = 'not all';
     node.disabled = true;
     if (!node.sheet) {
       node.addEventListener(
         'load',
         () => {
-          if (!isOnLegacyRoute()) node.disabled = true;
+          if (!isOnLegacyRoute()) {
+            node.media = 'not all';
+            node.disabled = true;
+          }
         },
         { once: true },
       );
@@ -47,8 +52,12 @@ const syncLegacySheets = (): void => {
   const active = isOnLegacyRoute();
   for (const node of readLegacySheets()) {
     if (active) {
-      if (node instanceof HTMLLinkElement) node.disabled = false;
-      else if (node.sheet) node.sheet.disabled = false;
+      if (node instanceof HTMLLinkElement) {
+        node.media = 'all';
+        node.disabled = false;
+      } else if (node.sheet) {
+        node.sheet.disabled = false;
+      }
     } else {
       disableSheet(node);
     }
@@ -67,7 +76,10 @@ const ensureObserver = (): void => {
         node.addEventListener(
           'load',
           () => {
-            if (!isOnLegacyRoute()) node.disabled = true;
+            if (!isOnLegacyRoute()) {
+              node.media = 'not all';
+              node.disabled = true;
+            }
           },
           { once: true },
         );
@@ -80,6 +92,7 @@ const ensureObserver = (): void => {
 
 // Gắn ngay khi module nạp: React có thể render (và nạp chunk legacy) trong lúc chưa commit/mount màn này.
 ensureObserver();
+syncLegacySheets();
 
 export const LegacyScreen: React.FC = () => {
   const [, navigate] = useLocation();

@@ -1,7 +1,6 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import { spring } from '../motion';
+import { useMotionPref } from '../fx/motionPref';
 
 export type ToastTone = 'correct' | 'wrong' | 'partial' | 'info';
 
@@ -27,7 +26,7 @@ export const Toast: React.FC<ToastProps> = ({
   onDismiss,
   className = '',
 }) => {
-  const prefersReduced = useReducedMotion();
+  const { reducedMotion } = useMotionPref();
   const color = toneColorMap[tone];
 
   const Icon =
@@ -38,12 +37,8 @@ export const Toast: React.FC<ToastProps> = ({
       : Info;
 
   return (
-    <motion.div
-      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
-      animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0 }}
-      transition={prefersReduced ? { duration: 0.1 } : spring.snappy}
-      className={`flex items-start gap-3 rounded-[var(--radius-md)] border p-4 ${className}`}
+    <div
+      className={`flex items-start gap-3 rounded-[var(--radius-md)] border p-4 ${reducedMotion ? '' : 'lexi-toast-in'} ${className}`}
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',
@@ -76,6 +71,6 @@ export const Toast: React.FC<ToastProps> = ({
           <X className="w-4 h-4" />
         </button>
       )}
-    </motion.div>
+    </div>
   );
 };

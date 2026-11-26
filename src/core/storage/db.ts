@@ -161,6 +161,26 @@ export interface KvRecord {
   value: unknown;
 }
 
+export const PRE_UPGRADE_SNAPSHOTS_KV_KEY = 'pre_upgrade_snapshots';
+
+export interface PreUpgradeSnapshot {
+  fromVersion: number;
+  toVersion: number;
+  createdAt: string;
+  counts: {
+    profile: number;
+    cards: number;
+    attempts: number;
+    kv: number;
+  };
+  tables: {
+    profile: UserProfile[];
+    cards: SRSCard[];
+    attempts: AttemptRecord[];
+    kv: KvRecord[];
+  };
+}
+
 export class LexiconV3DB extends Dexie {
   profile!: EntityTable<UserProfile, 'id'>;
   cards!: EntityTable<SRSCard, 'id'>;
@@ -188,12 +208,50 @@ export class LexiconV3DB extends Dexie {
       events: '++id, type, ts',
       kv: 'key',
     });
-    // v2 (audit-max T1-A): bảng userItems + đánh dấu attempt cũ là đã kết thúc.
+    // v2 (audit-max T1-A & PB-05): chụp snapshot an toàn trước nâng cấp vào kv['pre_upgrade_snapshots'] (giữ tối đa 2 bản),
+    // thêm bảng userItems và đánh dấu attempt cũ là đã kết thúc.
     this.version(2)
       .stores({
         userItems: 'id, kind, source, createdAt',
       })
       .upgrade(async (tx) => {
+        const [profileRows, cardRows, attemptRows, kvRows] = await Promise.all([
+          tx.table('profile').toArray() as Promise<UserProfile[]>,
+          tx.table('cards').toArray() as Promise<SRSCard[]>,
+          tx.table('attempts').toArray() as Promise<AttemptRecord[]>,
+          tx.table('kv').toArray() as Promise<KvRecord[]>,
+        ]);
+
+        const existingSnapRow = kvRows.find((r) => r.key === PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+        const prevSnaps = Array.isArray(existingSnapRow?.value)
+          ? (existingSnapRow.value as PreUpgradeSnapshot[])
+          : [];
+        const cleanKv = kvRows.filter((r) => r.key !== PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+
+        if (profileRows.length > 0 || cardRows.length > 0 || attemptRows.length > 0) {
+          const snap: PreUpgradeSnapshot = {
+            fromVersion: 1,
+            toVersion: 2,
+            createdAt: new Date().toISOString(),
+            counts: {
+              profile: profileRows.length,
+              cards: cardRows.length,
+              attempts: attemptRows.length,
+              kv: cleanKv.length,
+            },
+            tables: {
+              profile: profileRows,
+              cards: cardRows,
+              attempts: attemptRows,
+              kv: cleanKv,
+            },
+          };
+          await tx.table('kv').put({
+            key: PRE_UPGRADE_SNAPSHOTS_KV_KEY,
+            value: [...prevSnaps, snap].slice(-2),
+          });
+        }
+
         await tx
           .table('attempts')
           .toCollection()

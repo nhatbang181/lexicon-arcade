@@ -1,13 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * KIEM-THU §2.2 mục 10 (J8): prefers-reduced-motion.
+ * KIEM-THU §2.2 mục 10 (J8): prefers-reduced-motion (STRICT = 0 mặc định từ Đợt PB / Cổng G4).
  * Sau 200 ms và 600 ms ở Hôm nay, V1, R1 (chạy ở reduced-motion):
  * - 0 animation lặp vô hạn đang chạy
  * - 0 phần tử đang animate transform
  * - 0 phần tử hiển thị có `getComputedStyle(el).transform` khác `none` (sau 200 ms)
- * Nợ đã biết ghi ở KNOWN_DEBT: số không được tăng. Đặt MOTION_STRICT=1 để bỏ nợ.
- * Ghi chú: Cài đặt "Giảm chuyển động" trong app chưa tồn tại ở SettingsScreen.tsx (đã ghi HANDOFF cho T3-C/T4-A).
  */
 
 const ROUTES = [
@@ -15,9 +13,6 @@ const ROUTES = [
   { name: 'play-v1', hash: '#/play/v1' },
   { name: 'play-r1', hash: '#/play/r1' },
 ] as const;
-
-// Nợ: route -> { infinite, transformAnims, transformed }
-const KNOWN_DEBT: Record<string, { infinite: number; transformAnims: number; transformed: number }> = {};
 
 interface MotionState {
   infinite: number;
@@ -77,13 +72,10 @@ for (const route of ROUTES) {
     test.info().annotations.push({ type: 'motion-200ms', description: JSON.stringify(state200) });
     test.info().annotations.push({ type: 'motion-600ms', description: JSON.stringify(state600) });
 
-    const debt = process.env.MOTION_STRICT
-      ? { infinite: 0, transformAnims: 0, transformed: 0 }
-      : (KNOWN_DEBT[route.name] ?? { infinite: 0, transformAnims: 0, transformed: 0 });
     for (const state of [state200, state600]) {
-      expect(state.infinite, `animation lặp vô hạn: ${state.names.join(', ')}`).toBeLessThanOrEqual(debt.infinite);
-      expect(state.transformAnims, `animation transform: ${state.names.join(', ')}`).toBeLessThanOrEqual(debt.transformAnims);
-      expect(state.transformed, `transform khác none: ${state.transformedNames.join(', ')}`).toBeLessThanOrEqual(debt.transformed);
+      expect(state.infinite, `animation lặp vô hạn: ${state.names.join(', ')}`).toBe(0);
+      expect(state.transformAnims, `animation transform: ${state.names.join(', ')}`).toBe(0);
+      expect(state.transformed, `transform khác none: ${state.transformedNames.join(', ')}`).toBe(0);
     }
     expect(errors).toEqual([]);
   });

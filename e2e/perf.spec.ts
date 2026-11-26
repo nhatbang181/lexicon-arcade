@@ -87,18 +87,45 @@ test('LCP Hôm nay ≤ 2,5 s (CPU ×4, Fast 4G, bản build)', async ({ browser 
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.addInitScript(() => {
-    (window as unknown as { __lcp: number }).__lcp = 0;
-    new PerformanceObserver((list) => {
+    const w = window as unknown as { __lcp: number; __flushLcp?: () => number };
+    w.__lcp = 0;
+    const obs = new PerformanceObserver((list) => {
       const last = list.getEntries().at(-1);
-      if (last) (window as unknown as { __lcp: number }).__lcp = last.startTime;
-    }).observe({ type: 'largest-contentful-paint', buffered: true });
+      if (last) w.__lcp = last.startTime;
+    });
+    obs.observe({ type: 'largest-contentful-paint', buffered: true });
+    w.__flushLcp = () => {
+      const pending = obs.takeRecords();
+      const last = pending.at(-1);
+      if (last) w.__lcp = last.startTime;
+      return w.__lcp;
+    };
   });
   await throttle(page);
   await page.goto(`${server.url}#/`, { waitUntil: 'load' });
-  await page.waitForTimeout(2500);
-  // LCP chốt khi có tương tác đầu tiên; gõ phím trung tính để trình duyệt ngừng cập nhật.
+  await expect(page.locator('#root h1, #root h2').first()).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __lcp: number; __flushLcp?: () => number };
+          return w.__flushLcp ? w.__flushLcp() : w.__lcp;
+        }),
+      { timeout: 5_000 },
+    )
+    .toBeGreaterThan(0);
+  // LCP chốt khi có tương tác đầu tiên; chờ thêm 1 nhịp ổn định rồi gõ phím trung tính xả takeRecords().
+  await page.waitForTimeout(250);
   await page.keyboard.press('Shift');
-  const lcp = await page.evaluate(() => (window as unknown as { __lcp: number }).__lcp);
+  const lcp = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        requestAnimationFrame(() => {
+          const w = window as unknown as { __lcp: number; __flushLcp?: () => number };
+          resolve(w.__flushLcp ? w.__flushLcp() : w.__lcp);
+        });
+      }),
+  );
   test.info().annotations.push({ type: 'lcp-ms', description: String(Math.round(lcp)) });
   expect(lcp, 'LCP phải đo được').toBeGreaterThan(0);
   expect(lcp).toBeLessThanOrEqual(2500);
@@ -126,6 +153,12 @@ test('INP khi bấm tab Hub ≤ 200 ms và khung hình chậm được ghi lại
   });
   await throttle(page);
   await page.goto(`${server.url}#/hub`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const w = window as unknown as { __maxEvent: number; __slowFrames: number };
+    w.__maxEvent = 0;
+    w.__slowFrames = 0;
+  });
   const tabs = page.getByRole('tab');
   const n = await tabs.count();
   expect(n, 'Hub phải có tab lọc').toBeGreaterThan(1);
@@ -143,11 +176,10 @@ test('INP khi bấm tab Hub ≤ 200 ms và khung hình chậm được ghi lại
   await context.close();
 });
 
-// Nợ INP hiện tại khi chọn đáp án V1 trên CPU ×4 (~216–504 ms do V1DailyRun/Howler/motion, ngoài quyền T1-C).
-// Đặt PERF_STRICT=1 để đòi đúng ngưỡng ≤ 200 ms (KIEM-THU §2.2 #13).
-const V1_INP_LIMIT_MS = process.env.PERF_STRICT ? 200 : 600;
+// Ngưỡng chuẩn KIEM-THU §2.2 #13 / LUAT P5: INP khi chọn đáp án V1 ≤ 200 ms trên CPU ×4 (không nới lỏng mặc định).
+const V1_INP_LIMIT_MS = 200;
 
-test('INP khi chọn đáp án V1 (CPU ×4, Fast 4G, bản build; PERF_STRICT=1 đòi ≤ 200 ms)', async ({ browser }) => {
+test('INP khi chọn đáp án V1 ≤ 200 ms (CPU ×4, Fast 4G, bản build)', async ({ browser }) => {
   test.setTimeout(90_000);
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();

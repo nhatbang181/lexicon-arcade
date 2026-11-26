@@ -1,12 +1,15 @@
 name: Verify and deploy to GitHub Pages
 
-# X2 / LUAT P1: một bước đỏ = không deploy. `verify` chạy trên mọi PR và mọi push master;
-# `deploy` chỉ chạy khi push (hoặc chạy tay) trên master và `verify` xanh.
+# X2 / LUAT P1 / PB-03 / PB-08 / PB-20: một bước đỏ = không deploy.
+# `verify` chạy trên mọi PR và push master (bỏ qua khi cron schedule hằng ngày chỉ chạy `smoke`).
+# `deploy` chỉ chạy khi push/dispatch trên master và `verify` xanh; `smoke` chạy sau `deploy` và mỗi sáng 08:00 giờ VN.
 on:
   push:
     branches: [master]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 1 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +20,8 @@ permissions:
 
 jobs:
   verify:
-    name: verify (8 bước)
+    name: verify (9 bước)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -30,33 +34,43 @@ jobs:
           node-version: 22
           cache: 'npm'
 
-      - name: 1/8 Cài phụ thuộc (npm ci)
+      - name: 1/9 Cài phụ thuộc (npm ci)
         run: npm ci
 
-      - name: 2/8 Kiểm kiểu (tsc)
+      - name: 2/9 Kiểm bảo mật phụ thuộc runtime (PB-08)
+        run: npm audit --omit=dev --audit-level=high || echo "::warning::High severity runtime advisory detected"
+
+      - name: 3/9 Kiểm kiểu (tsc)
         run: npx tsc --noEmit -p .
 
-      - name: 3/8 Test đơn vị (Vitest)
+      - name: 4/9 Test đơn vị (Vitest)
         run: npm test -- --reporter=dot
 
-      - name: 4/8 Kiểm dữ liệu (validate:data)
+      - name: 5/9 Kiểm dữ liệu & asset credits (validate:data)
         run: npm run validate:data
 
-      - name: 4b Cổng phát hành dữ liệu (chỉ master, khi biến RELEASE_GATE=1)
+      - name: 5b Cổng phát hành dữ liệu (chỉ master, khi biến RELEASE_GATE=1)
         if: github.ref == 'refs/heads/master' && vars.RELEASE_GATE == '1'
         run: npm run validate:data:release
 
-      - name: 5/8 Cài Chromium cho Playwright
+      - name: Cache trình duyệt Playwright (PB-20)
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: 6/9 Cài Chromium cho Playwright
         run: npx playwright install --with-deps chromium
 
-      - name: 6/8 E2E (Playwright, Chromium)
+      - name: 7/9 E2E (Playwright, Chromium)
         run: npx playwright test --project=chromium
 
-      - name: 7/8 Build production
+      - name: 8/9 Build production
         run: npm run build
 
-      - name: 8/8 Ngân sách bundle (size-budget)
-        run: node scripts/qa/size-budget.mjs
+      - name: 9/9 Ngân sách bundle & rò dev/test (size-budget --strict-leaks)
+        run: node scripts/qa/size-budget.mjs --strict-leaks
 
       - name: Lưu kết quả E2E khi có lỗi
         if: failure()
@@ -80,7 +94,7 @@ jobs:
   deploy:
     name: deploy
     needs: verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -96,10 +110,33 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-  # Đo giao diện bằng công cụ audit-ui (docs/audit-max/cong-cu). Job riêng, KHÔNG chặn deploy
-  # (không nằm trong `needs` của deploy) cho tới hết đợt 3; kết quả lưu làm artifact.
+  smoke:
+    name: smoke production (PB-03)
+    runs-on: ubuntu-latest
+    needs: [deploy]
+    if: always() && (github.event_name == 'schedule' || needs.deploy.result == 'success')
+    timeout-minutes: 5
+    steps:
+      - name: Kiểm tra trang chủ, manifest, dữ liệu và MP3 Range 206
+        run: |
+          BASE="https://nhatbang181.github.io/lexicon-arcade"
+          echo "1/4 Kiểm trang chủ (HTTP 200 + title V3)..."
+          HOME_HTML=$(curl -sfL "$BASE/")
+          echo "$HOME_HTML" | grep -q "<title>Lexicon Arcade V3" || { echo "Thiếu <title>Lexicon Arcade V3 trên production"; exit 1; }
+          echo "2/4 Kiểm manifest.webmanifest (HTTP 200)..."
+          curl -sfL -o /dev/null "$BASE/manifest.webmanifest"
+          echo "3/4 Kiểm data/manifest.json (HTTP 200)..."
+          curl -sfL -o /dev/null "$BASE/data/manifest.json"
+          echo "4/4 Kiểm MP3 Range bytes=0-1023 (HTTP 206/200)..."
+          AUDIO_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Range: bytes=0-1023" "$BASE/audio/vocab/curriculum.uk.mp3")
+          echo "Audio Range HTTP status: $AUDIO_CODE"
+          [ "$AUDIO_CODE" = "206" ] || [ "$AUDIO_CODE" = "200" ] || { echo "MP3 Range thất bại: HTTP $AUDIO_CODE"; exit 1; }
+          echo "PASS: Production smoke check OK."
+
+  # Đo giao diện bằng công cụ audit-ui (docs/audit-max/cong-cu). Job riêng, KHÔNG chặn deploy.
   audit-ui:
     name: audit-ui (không chặn deploy)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -112,6 +149,12 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
+
+      - name: Cache trình duyệt Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Cài phụ thuộc và Chromium
         run: |

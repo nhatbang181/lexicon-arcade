@@ -485,6 +485,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   onExit,
   nextTask,
   onNextTask,
+  onExamModeChange,
 }) => {
   // Content state
   const [loading, setLoading] = useState(true);
@@ -610,6 +611,12 @@ export const W1EssayLab: React.FC<GameProps> = ({
   useEffect(() => {
     setEssayMode(initialMode === 'exam' ? 'exam' : 'training');
   }, [initialMode]);
+
+  // Đồng bộ chế độ Thi thử nội bộ lên header PlayScreen (B7)
+  useEffect(() => {
+    onExamModeChange?.(isExam);
+    return () => onExamModeChange?.(false);
+  }, [isExam, onExamModeChange]);
 
   // SR-24 / B7: Khóa SFX khi đang ở Exam mode trong phiên làm bài & dọn hạt cũ
   useEffect(() => {

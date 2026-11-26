@@ -28,6 +28,26 @@ import '@fontsource/jetbrains-mono/vietnamese-700.css';
 import './design/tokens.css';
 import { App } from './app/App';
 
+// PB-04, PB-18, PB-23: Nạp lười bộ chẩn đoán & kiểm toàn vẹn hằng tuần sau khi giao diện ổn định
+// để không kéo thêm code vào bundle khởi động và không tranh CPU lúc LCP / tương tác đầu.
+const schedulePostLoadDiagnostics = () => {
+  window.setTimeout(() => {
+    void import('./core/diagnostics/log')
+      .then((m) => m.installGlobalDiagnostics())
+      .catch(() => undefined);
+  }, 25_000);
+  window.setTimeout(() => {
+    void import('./core/storage/integrity')
+      .then((m) => m.scheduleIdleIntegrityCheck())
+      .catch(() => undefined);
+  }, 35_000);
+};
+if (document.readyState === 'complete') {
+  schedulePostLoadDiagnostics();
+} else {
+  window.addEventListener('load', schedulePostLoadDiagnostics, { once: true });
+}
+
 // X9: sau mỗi lần deploy, chunk cũ bị xoá khỏi server. Nếu một import động thất bại thì
 // tải lại (chỉ chặn tải lặp trong vòng 10 s bằng timestamp trong sessionStorage để các lần deploy sau vẫn tự hồi phục).
 const RELOAD_FLAG = 'lexicon:chunk-reload';
@@ -53,12 +73,21 @@ declare global {
   }
 }
 if (import.meta.env.PROD) {
-  const updateSW = registerSW({
-    onNeedRefresh() {
-      window.__lexiconApplyUpdate = () => void updateSW(true);
-      window.dispatchEvent(new CustomEvent('lexicon:sw-update'));
-    },
-  });
+  const bootSW = () => {
+    window.setTimeout(() => {
+      const updateSW = registerSW({
+        onNeedRefresh() {
+          window.__lexiconApplyUpdate = () => void updateSW(true);
+          window.dispatchEvent(new CustomEvent('lexicon:sw-update'));
+        },
+      });
+    }, 3_000);
+  };
+  if (document.readyState === 'complete') {
+    bootSW();
+  } else {
+    window.addEventListener('load', bootSW, { once: true });
+  }
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
