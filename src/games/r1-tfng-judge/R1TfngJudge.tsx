@@ -2,6 +2,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowRightLeft,
   BookOpenText,
   Check,
   CheckCircle2,
@@ -50,7 +51,20 @@ import { feedbackSlideVariants, reducedRouteVariants, wrongShakeVariants } from 
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import { ExamFrame } from '../_shared/ExamFrame';
+import {
+  ExplanationV2Card,
+  buildFallbackExplanationV2,
+  type RichAnswerExplanation,
+} from '../_shared/ExplanationV2Card';
 import { PassageView, type PassageMobileTab } from '../_shared/PassageView';
+import { PostMortem, type PostMortemItem } from '../_shared/PostMortem';
+import { SafeRedo, type SafeRedoItem } from '../_shared/SafeRedo';
+import {
+  SyntacticCardList,
+  buildFallbackSyntacticCards,
+  type SyntacticSentenceCard,
+} from '../_shared/SyntacticCardList';
+import { ReverseReadingFlow, buildReverseReadingItems } from '../_shared/reverse';
 import { countCompletedStreaks, emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import { createProgressSaver } from './progressSaver';
@@ -484,6 +498,9 @@ export const R1TfngJudge: React.FC<GameProps> = ({
   const [mobileTab, setMobileTab] = useState<PassageMobileTab>('passage');
   const [clickSelectsSentence, setClickSelectsSentence] = useState(false);
   const [passageSheetOpen, setPassageSheetOpen] = useState(false);
+  const [reverseMode, setReverseMode] = useState(false);
+  const [safeRedoOpen, setSafeRedoOpen] = useState(false);
+  const [jumpTarget, setJumpTarget] = useState<{ label: string; nonce: number } | null>(null);
 
   // Judge mode state
   const [judgeState, setJudgeState] = useState<JudgeSessionState | null>(null);
@@ -1080,6 +1097,33 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     );
   }
 
+  // Reverse Reading Mode for R1
+  if (reverseMode) {
+    const revRaw = passage.questionGroups.flatMap((g) =>
+      g.questions.map((q) => ({
+        qid: q.qid,
+        number: q.number,
+        prompt: q.prompt,
+        correctAnswer: q.answer.key ?? q.answer.accepted?.[0] ?? '',
+        evidence: q.evidence,
+        distractorReasonVi: q.explanationVi,
+      })),
+    );
+    return (
+      <ReverseReadingFlow
+        passage={passage}
+        items={buildReverseReadingItems(passage, revRaw)}
+        sourceTag="r1_reverse_reading"
+        onExitReverse={() => setReverseMode(false)}
+      />
+    );
+  }
+
+  const passageSyntacticCards: SyntacticSentenceCard[] =
+    ((passage as unknown as { syntacticCards?: SyntacticSentenceCard[] }).syntacticCards?.length
+      ? (passage as unknown as { syntacticCards: SyntacticSentenceCard[] }).syntacticCards
+      : buildFallbackSyntacticCards(passage));
+
   // -------------------------------------------------------------------------
   // Mode 3: Passage Exam Mode (ExamFrame, data-theme="exam", 20 min)
   // -------------------------------------------------------------------------
@@ -1370,6 +1414,24 @@ export const R1TfngJudge: React.FC<GameProps> = ({
             <span>Thi 20p</span>
           </button>
         </div>
+
+        {/* Công tắc Đọc ngược (ẩn trong chế độ Thi) */}
+        {!isExam && (
+          <button
+            type="button"
+            onClick={() => setReverseMode(true)}
+            data-testid="r1-reverse-toggle"
+            className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer shrink-0"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--color-vocab) 12%, var(--color-surface-2))',
+              borderColor: 'color-mix(in srgb, var(--color-vocab) 40%, var(--color-border))',
+              color: 'var(--color-vocab)',
+            }}
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+            <span>Đọc ngược</span>
+          </button>
+        )}
 
         {/* Passage picker trên desktop (mobile dùng nút gọn cùng hàng HUD để giảm chiều cao đầu trang) */}
         <button
@@ -1837,6 +1899,46 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     const judgeCharmEval = evaluateR1JudgeCharms(judgeState);
     const totalJudgeXp = (isExam || judgeState.isRetry ? 0 : judgeState.totalXp) + judgeCharmEval.bonusXp;
 
+    const r1SafeRedoItems: SafeRedoItem[] = judgeState.results
+      .filter((r) => r.outcome !== 'perfect')
+      .map((r) => {
+        const choices =
+          r.groupType === 'tfng'
+            ? [
+                { key: 'TRUE', label: 'TRUE' },
+                { key: 'FALSE', label: 'FALSE' },
+                { key: 'NOT GIVEN', label: 'NOT GIVEN' },
+              ]
+            : [
+                { key: 'YES', label: 'YES' },
+                { key: 'NO', label: 'NO' },
+                { key: 'NOT GIVEN', label: 'NOT GIVEN' },
+              ];
+        return {
+          id: r.qid,
+          number: r.number,
+          prompt: r.prompt,
+          inputKind: 'choice',
+          choices,
+          expectedDisplay: r.expectedVerdict,
+          explanationVi: r.diagnosisVi,
+          checkAnswer: (raw) => ({
+            correct: raw.trim().toUpperCase() === r.expectedVerdict.trim().toUpperCase(),
+            feedbackVi: r.diagnosisVi,
+          }),
+        };
+      });
+
+    const r1PostMortemItems: PostMortemItem[] = judgeState.results
+      .filter((r) => r.outcome !== 'perfect')
+      .map((r) => ({
+        id: r.qid,
+        label: `Câu #${r.number} (${r.outcomeLabelVi})`,
+        status: r.outcome === 'lucky' ? 'lucky' : 'wrong',
+        userAnswer: r.userVerdict,
+        correctAnswer: r.expectedVerdict,
+      }));
+
     return (
       <div className="min-h-[calc(100vh-56px)] flex flex-col">
         {topControlBar}
@@ -1874,6 +1976,50 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                 xp: totalJudgeXp,
               })
             }
+          />
+
+          {/* Lớp Sư Phạm: Làm lại an toàn 0 XP · Đọc ngược đề vừa làm */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {r1SafeRedoItems.length > 0 && !safeRedoOpen && (
+              <Button
+                variant="secondary"
+                leftIcon={<RotateCcw className="w-4 h-4" />}
+                onClick={() => setSafeRedoOpen(true)}
+                data-testid="r1-open-safe-redo"
+              >
+                Làm lại {r1SafeRedoItems.length} câu (An toàn · 0 XP)
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              leftIcon={<ArrowRightLeft className="w-4 h-4" />}
+              onClick={() => setReverseMode(true)}
+              data-testid="r1-open-reverse-recap"
+            >
+              Học ngược đề vừa làm
+            </Button>
+          </div>
+
+          {safeRedoOpen && (
+            <SafeRedo
+              items={r1SafeRedoItems}
+              onClose={() => setSafeRedoOpen(false)}
+              title="Làm lại câu sai / ăn may R1 (0 XP)"
+            />
+          )}
+
+          {r1PostMortemItems.length > 0 && (
+            <PostMortem
+              gameId="r1"
+              passageId={passage.id}
+              items={r1PostMortemItems}
+            />
+          )}
+
+          <SyntacticCardList
+            cards={passageSyntacticCards}
+            passageId={passage.id}
+            defaultExpanded={false}
           />
 
           <ConfusionMatrixCard
@@ -1986,6 +2132,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
           highlighterMode={lastResult ? 'readonly' : 'evidence'}
           userEvidence={userEvidenceList}
           answerEvidence={answerEvidenceList}
+          jumpToParagraph={jumpTarget}
           onSelectEvidence={handleSelectEvidence}
           allowGlossary={judgeState.difficulty.level <= 2}
           defaultShowGlossary={judgeState.difficulty.glossaryDefaultOn}
@@ -2431,6 +2578,30 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                       </div>
                     </div>
                   )}
+
+                  {/* Giải thích 4 phần chuẩn hóa (dùng explanationV2 nếu có, fallback mượt cho 24 bài đọc cũ) */}
+                  <ExplanationV2Card
+                    explanation={
+                      (currentItem.question as unknown as { explanationV2?: RichAnswerExplanation })
+                        .explanationV2 ??
+                      buildFallbackExplanationV2({
+                        explanationVi: currentItem.question.explanationVi,
+                        evidence: lastResult.goldEvidence,
+                        steps: currentItem.question.steps,
+                        trapType: lastResult.trapType,
+                      })
+                    }
+                    questionId={lastResult.qid}
+                    sourceTag="r1_tfng_judge"
+                    onJumpToEvidence={(span) => {
+                      setMobileTab('passage');
+                      setJumpTarget((prev) => ({
+                        label: span.paragraph,
+                        nonce: (prev?.nonce ?? 0) + 1,
+                      }));
+                    }}
+                    compact={true}
+                  />
 
                   {/* Retry card notice (D7: không in mã kỹ thuật tfng:p1_...) */}
                   {lastResult.retryCard && (

@@ -288,6 +288,7 @@ const READY_GAME_LOADERS: Partial<
   l2: () => import('./l2-dictation-ladder'),
   r1: () => import('./r1-tfng-judge'),
   r2: () => import('./r2-headline-editor'),
+  r3: () => import('./r3-gap-filler'),
   w1: () => import('./w1-essay-lab'),
   w2: () => import('./w2-writing-sprints'),
   s1: () => import('./s1-mock-examiner'),
