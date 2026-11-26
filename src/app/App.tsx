@@ -126,7 +126,6 @@ const ShellLayout: React.FC = () => {
           <Link
             href="/"
             className="w-full flex items-center gap-3 px-2 py-1.5 min-h-[44px] rounded-[var(--radius-md)] text-left cursor-pointer"
-            aria-label="Lexicon Arcade, về Hôm nay"
           >
             <div
               className="w-10 h-10 rounded-[var(--radius-md)] flex items-center justify-center border shrink-0"
@@ -146,6 +145,7 @@ const ShellLayout: React.FC = () => {
                 V3 · Lộ trình 8.0
               </div>
             </div>
+            <span className="sr-only"> — Về Hôm nay</span>
           </Link>
 
           {/* Menu 5 mục */}
@@ -224,7 +224,6 @@ const ShellLayout: React.FC = () => {
         <Link
           href="/"
           className="flex items-center gap-2.5 min-h-[44px] text-left cursor-pointer"
-          aria-label="Lexicon Arcade, về Hôm nay"
         >
           <div
             className="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center border"
@@ -244,6 +243,7 @@ const ShellLayout: React.FC = () => {
               Lộ trình 8.0
             </span>
           </div>
+          <span className="sr-only"> — Về Hôm nay</span>
         </Link>
 
         <div

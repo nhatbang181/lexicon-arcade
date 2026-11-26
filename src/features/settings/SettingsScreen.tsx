@@ -679,10 +679,15 @@ export const SettingsScreen: React.FC = () => {
             >
               <label
                 htmlFor={`target-band-${sk.key}`}
-                className="block text-xs font-semibold"
-                style={{ color: sk.color }}
+                className="flex items-center gap-1.5 text-xs font-semibold"
+                style={{ color: 'var(--color-text)' }}
               >
-                {sk.label} ({sk.key})
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: sk.color }}
+                  aria-hidden="true"
+                />
+                <span>{sk.label} ({sk.key})</span>
               </label>
               <select
                 id={`target-band-${sk.key}`}
