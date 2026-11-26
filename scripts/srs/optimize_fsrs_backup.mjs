@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * scripts/srs/optimize_fsrs_backup.mjs
  * CLI tối ưu tham số FSRS-6 (`w[21]`) offline từ file sao lưu JSON của Bang (D-MAX-10).
