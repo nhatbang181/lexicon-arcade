@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
+  BookmarkPlus,
   CheckCircle2,
   Headphones,
   Map as MapIcon,
@@ -32,7 +33,6 @@ import { resolveAssetUrl } from '../../core/content/loaders';
 import type {
   ListeningEpisode,
   ListeningQuestionGroup,
-  ListeningTrap,
 } from '../../core/content/schemas';
 import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -58,6 +58,10 @@ import {
   type WaveformMarker,
 } from '../../design/components';
 import { emitProfileUpdated, useCharms } from '../_shared/charms';
+import { ExplanationV2Card } from '../_shared/ExplanationV2Card';
+import { HarvestSheet } from '../_shared/HarvestSheet';
+import { PostMortem } from '../_shared/PostMortem';
+import { SafeRedo } from '../_shared/SafeRedo';
 import type { GameProps } from '../registry';
 import {
   ALL_LISTENING_TRAPS,
@@ -65,8 +69,11 @@ import {
   LISTENING_TRAP_LABELS_VI,
   PREDICTION_OPTIONS,
   buildL1BonusLabel,
+  buildL1HarvestCandidates,
   buildL1MascotSay,
+  buildL1PostMortemItems,
   buildL1ProgressPayload,
+  buildL1SafeRedoItems,
   buildL1SessionSavePayload,
   buildL1UserItems,
   buildL1WinStatement,
@@ -78,27 +85,34 @@ import {
   finishDebrief,
   flattenEpisodeQuestions,
   getActiveSignpostQid,
+  getL1DifficultyConfig,
+  getQuestionParaphraseChoices,
   getSelectedMultiKeys,
   isPairedMcqMultiGroup,
   resolveScriptTimings,
   setAnswer,
   setCurrentQid,
+  setParaphrasePrediction,
   setPrediction,
   startListeningPhase,
   submitAndGrade,
   submitTrapLabel,
   toggleFlag,
   toggleMcqMultiChoice,
+  type ExtendedListeningTrap,
   type GradedListeningQuestion,
   type L1Mode,
   type L1SessionState,
 } from './engine';
 import {
   hasRealScriptTimings,
+  loadL1V2ExtMap,
   loadListeningCatalog,
   loadListeningEpisode,
   type EpisodeCatalogItem,
+  type L1EpisodeV2Ext,
 } from './listeningLoader';
+import { ReverseListeningFlow } from './ReverseListeningFlow';
 
 const KV_EXAM_DONE_KEY = 'l1.examDoneEpisodeIds';
 
@@ -119,21 +133,23 @@ const ERROR_CATEGORY_LABELS: Record<string, string> = {
 
 function formatErrorBadge(cat: string): string {
   if (cat.startsWith('trap:')) {
-    const key = cat.slice(5) as ListeningTrap;
+    const key = cat.slice(5) as ExtendedListeningTrap;
     return `Bẫy: ${LISTENING_TRAP_LABELS_VI[key] ?? key}`;
   }
   return ERROR_CATEGORY_LABELS[cat] ?? cat;
 }
 
-function getTrapChoiceChips(graded: GradedListeningQuestion): ListeningTrap[] {
-  const set = new Set<ListeningTrap>();
+function getTrapChoiceChips(graded: GradedListeningQuestion): ExtendedListeningTrap[] {
+  const set = new Set<ExtendedListeningTrap>();
   for (const t of graded.trapTypes) {
     set.add(t);
   }
-  const common: ListeningTrap[] = [
+  const common: ExtendedListeningTrap[] = [
     'self_correction',
     'distractor_number',
     'changed_plan',
+    'time_marker',
+    'agreement_two_speakers',
     'option_mentioned_rejected',
     'negation_shift',
     'map_direction',
@@ -249,6 +265,18 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   const [selectedMode, setSelectedMode] = useState<L1Mode>(
     initialMode === 'exam' ? 'exam' : 'training',
   );
+  const [reverseToggle, setReverseToggle] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const qIdx = window.location.hash.indexOf('?');
+    if (qIdx < 0) return false;
+    return new URLSearchParams(window.location.hash.slice(qIdx + 1)).get('reverse') === '1';
+  });
+  const [reverseEpisode, setReverseEpisode] = useState<{
+    episode: ListeningEpisode;
+    v2Ext: L1EpisodeV2Ext | null;
+  } | null>(null);
+  const [safeRedoOpen, setSafeRedoOpen] = useState(false);
+  const [harvestOpen, setHarvestOpen] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<number>(
     Math.max(1, Math.min(10, Math.round(initialLevel || 3))),
   );
@@ -439,17 +467,30 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       attemptIdRef.current = null;
       setTabHiddenWarning(false);
       try {
-        const ep: ListeningEpisode = await loadListeningEpisode(item);
+        const [ep, v2ExtMap] = await Promise.all([
+          loadListeningEpisode(item),
+          loadL1V2ExtMap().catch(() => ({} as Record<string, L1EpisodeV2Ext>)),
+        ]);
         if (!hasRealScriptTimings(ep)) {
           setEpisodeError('Bài nghe này chưa có mốc thời gian âm thanh thật nên tạm khóa.');
           return;
         }
+        const epV2Ext = v2ExtMap[ep.id] ?? null;
+
+        if (reverseToggle && selectedMode !== 'exam') {
+          setReverseEpisode({ episode: ep, v2Ext: epV2Ext });
+          return;
+        }
+
         const alreadyDoneExam = selectedMode === 'exam' && examDoneIds.includes(ep.id);
         const nextSession = createL1Session(ep, {
           mode: selectedMode,
           level: selectedLevel,
           alreadyDoneExam,
+          v2Ext: epV2Ext,
         });
+        setSafeRedoOpen(false);
+        setHarvestOpen(false);
         setSession(nextSession);
         setPreviewRemaining(nextSession.config.previewSec);
         setReviewRemaining(nextSession.config.reviewSec);
@@ -470,7 +511,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         setLoadingEpisode(false);
       }
     },
-    [selectedLevel, selectedMode, examDoneIds],
+    [selectedLevel, selectedMode, examDoneIds, reverseToggle],
   );
 
   const handleBeginListening = useCallback(() => {
@@ -706,6 +747,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   }, [catalog, partFilter]);
 
   // ---------------------------------------------------------------------------
+  // VIEW R: NGHE NGƯỢC 5 BƯỚC (20-DANH-MUC-GAME.md §3.19)
+  // ---------------------------------------------------------------------------
+  if (reverseEpisode) {
+    return (
+      <ReverseListeningFlow
+        episode={reverseEpisode.episode}
+        v2Ext={reverseEpisode.v2Ext}
+        onExit={() => setReverseEpisode(null)}
+      />
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // VIEW 0: SẢNH KHỞI CHẠY & CHỌN BÀI NGHE (L1 LAUNCH LOBBY)
   // ---------------------------------------------------------------------------
   if (!session) {
@@ -856,6 +910,47 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               />
               <span>Thi thử (Band)</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedMode('training');
+                setReverseToggle((prev) => {
+                  const next = !prev;
+                  if (typeof window !== 'undefined' && window.location.hash.includes('/play/l1')) {
+                    const qIdx = window.location.hash.indexOf('?');
+                    const params = new URLSearchParams(
+                      qIdx >= 0 ? window.location.hash.slice(qIdx + 1) : '',
+                    );
+                    params.delete('mode');
+                    if (next) params.set('reverse', '1');
+                    else params.delete('reverse');
+                    const qs = params.toString();
+                    appNavigate(qs ? `/play/l1?${qs}` : '/play/l1', { replace: true });
+                  }
+                  return next;
+                });
+              }}
+              aria-pressed={reverseToggle && selectedMode !== 'exam'}
+              data-testid="l1-mode-reverse"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-[var(--radius-sm)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center gap-1"
+              style={{
+                backgroundColor:
+                  reverseToggle && selectedMode !== 'exam'
+                    ? 'color-mix(in srgb, var(--color-info) 18%, var(--color-surface))'
+                    : 'transparent',
+                border:
+                  reverseToggle && selectedMode !== 'exam'
+                    ? '2px solid var(--color-info)'
+                    : '1px solid transparent',
+                color:
+                  reverseToggle && selectedMode !== 'exam'
+                    ? 'var(--color-text)'
+                    : 'var(--color-text-dim)',
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Ngược</span>
+            </button>
           </div>
         </div>
 
@@ -983,7 +1078,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 onClick={() => void startEpisode(featuredEpisode)}
                 data-testid={`l1-start-${featuredEpisode.id}`}
               >
-                Bắt đầu nghe ngay
+                {reverseToggle && selectedMode !== 'exam'
+                  ? 'Bắt đầu Nghe ngược (5 bước)'
+                  : 'Bắt đầu nghe ngay'}
               </Button>
             </div>
           )}
@@ -1040,17 +1137,10 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               <span>
                 {selectedMode === 'exam'
                   ? 'Thi thử: Nghe 1 lần duy nhất · Khóa tua/dừng · 30s soát bài · Tính Band Listening (0 XP).'
-                  : `${bandLabel}: ${
-                      selectedLevel <= 2
-                        ? 'Tốc độ 0.9× mặc định, có tín hiệu câu hỏi & đoán loại đáp án'
-                        : selectedLevel <= 4
-                          ? 'Tốc độ 1.0×, có tín hiệu câu hỏi & đoán loại đáp án'
-                          : selectedLevel <= 6
-                            ? 'Tốc độ 1.0×, tắt tín hiệu, vẫn được dừng/tua 5s'
-                            : selectedLevel <= 8
-                              ? 'Không dừng, luyện bám mạch liên tục'
-                              : 'Khóa tua/dừng như thi thật nhưng không ảnh hưởng Band'
-                    }`}
+                  : (() => {
+                      const diffCfg = getL1DifficultyConfig('training', selectedLevel);
+                      return `${bandLabel} (${diffCfg.accentTierVi} · ${diffCfg.targetWpmLabel})`;
+                    })()}
               </span>
             </div>
 
@@ -1320,6 +1410,23 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             Đang lưu kết quả và thẻ SRS...
           </p>
         )}
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Button
+            variant="secondary"
+            size="md"
+            className="min-h-[44px]"
+            leftIcon={<RotateCcw className="w-4 h-4" />}
+            onClick={() =>
+              setReverseEpisode({
+                episode: session.episode,
+                v2Ext: session.v2Ext,
+              })
+            }
+            data-testid="l1-recap-reverse-btn"
+          >
+            Học ngược đề này (5 bước · 0 XP)
+          </Button>
+        </div>
       </div>
     );
   }
@@ -1732,9 +1839,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                           state={chosen ? 'selected' : 'idle'}
                           onClick={() => {
                             if (!isEditable) return;
-                            if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
-                              playSfx('tap', { examMode: false });
-                            }
+                            // INV-PERF-01: cập nhật chọn cục bộ ngay lập tức (Frame-1 < 16ms), đẩy SFX sang rAF
                             setSession((prev) => {
                               if (!prev) return prev;
                               const focused = setCurrentQid(prev, q.qid);
@@ -1742,11 +1847,74 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                 ? toggleMcqMultiChoice(focused, group.groupId, q.qid, k)
                                 : setAnswer(focused, q.qid, k);
                             });
+                            if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
+                              window.requestAnimationFrame(() => {
+                                playSfx('tap', { examMode: false });
+                              });
+                            }
                           }}
                         />
                       );
                     })}
                   </div>
+                  {/* R6 D3: Dự đoán câu nói paraphrase (3 chọn 1, 8s/câu) cho câu MCQ ở pha Preview */}
+                  {session.phase === 'preview' && session.config.allowPredictions && (() => {
+                    const paraChoices = getQuestionParaphraseChoices(q, group, session.v2Ext);
+                    const pickedKey = session.paraphrasePredictions[q.qid];
+                    return (
+                      <div
+                        className="pt-2 border-t space-y-1.5"
+                        style={{ borderColor: 'var(--color-border)' }}
+                        data-testid={`l1-para-pred-row-${q.number}`}
+                      >
+                        <div className="text-xs font-semibold" style={{ color: 'var(--color-listening)' }}>
+                          Dự đoán câu nói paraphrase (8s/câu · +2 XP):
+                        </div>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {paraChoices.map((pc, idx) => {
+                            const selected = pickedKey === pc.optionKey;
+                            return (
+                              <button
+                                key={pc.optionKey}
+                                type="button"
+                                onClick={() =>
+                                  setSession((prev) =>
+                                    prev
+                                      ? setParaphrasePrediction(
+                                          prev,
+                                          q.qid,
+                                          selected ? null : pc.optionKey,
+                                        )
+                                      : prev,
+                                  )
+                                }
+                                data-testid={`l1-para-pred-${q.number}-${pc.optionKey}`}
+                                aria-pressed={selected}
+                                className="w-full text-left min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs leading-snug cursor-pointer transition-colors"
+                                style={{
+                                  backgroundColor: selected
+                                    ? 'color-mix(in srgb, var(--color-listening) 16%, var(--color-surface))'
+                                    : 'var(--color-surface)',
+                                  borderColor: selected
+                                    ? 'var(--color-listening)'
+                                    : 'var(--color-border)',
+                                  color: selected ? 'var(--color-text)' : 'var(--color-text-dim)',
+                                }}
+                              >
+                                <span
+                                  className="font-bold mr-1.5"
+                                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-listening)' }}
+                                >
+                                  {idx + 1}.
+                                </span>
+                                {pc.spokenPhrase}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             }
@@ -1929,18 +2097,51 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             </h1>
           </div>
 
-          <Button
-            variant="primary"
-            skill="listening"
-            size="sm"
-            className="min-h-[44px] sm:px-4 shrink-0"
-            onClick={() => void handleFinishDebrief()}
-            data-testid="l1-finish-debrief-btn"
-          >
-            <span className="sm:hidden">Xem Recap</span>
-            <span className="hidden sm:inline">Hoàn tất &amp; xem Recap</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {session.results.some((r) => !r.correct) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px]"
+                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                onClick={() => setSafeRedoOpen((v) => !v)}
+                data-testid="l1-debrief-safe-redo-btn"
+              >
+                {safeRedoOpen ? 'Ẩn làm lại' : 'Làm lại an toàn'}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-[44px]"
+              leftIcon={<BookmarkPlus className="w-3.5 h-3.5" />}
+              onClick={() => setHarvestOpen(true)}
+              data-testid="l1-debrief-harvest-btn"
+            >
+              Thu hoạch
+            </Button>
+            <Button
+              variant="primary"
+              skill="listening"
+              size="sm"
+              className="min-h-[44px] sm:px-4 shrink-0"
+              onClick={() => void handleFinishDebrief()}
+              data-testid="l1-finish-debrief-btn"
+            >
+              <span className="sm:hidden">Xem Recap</span>
+              <span className="hidden sm:inline">Hoàn tất &amp; xem Recap</span>
+            </Button>
+          </div>
         </div>
+
+        {/* Safe Redo an toàn (0 XP, không ghi đè điểm đầu hay Elo — INV-PED-01/04) */}
+        {safeRedoOpen && (
+          <SafeRedo
+            items={buildL1SafeRedoItems(session)}
+            title="Làm lại câu nghe sai an toàn (0 XP)"
+            onClose={() => setSafeRedoOpen(false)}
+          />
+        )}
 
         {/* Mobile 1-row compact Debrief audio bar — ẩn khi đã mở rộng "Sóng âm" để không lặp 2 thanh player (REVIEW-A #7) */}
         {!showMobileDebriefPlayer && (
@@ -2277,10 +2478,53 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                       )}
                     </div>
 
-                    {/* Explanation */}
+                    {/* Explanation 4 phần (ExplanationV2Card) + tóm tắt nhanh */}
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                       {r.explanationVi || r.feedbackVi}
                     </p>
+
+                    {session.paraphrasePredictionResults[r.qid] && (
+                      <div
+                        className="text-xs px-2.5 py-1.5 rounded-[var(--radius-sm)] border inline-flex flex-wrap items-center gap-1.5"
+                        style={{
+                          backgroundColor: session.paraphrasePredictionResults[r.qid].matched
+                            ? 'color-mix(in srgb, var(--color-correct) 10%, var(--color-surface-2))'
+                            : 'var(--color-surface-2)',
+                          borderColor: session.paraphrasePredictionResults[r.qid].matched
+                            ? 'color-mix(in srgb, var(--color-correct) 45%, var(--color-border))'
+                            : 'var(--color-border)',
+                          color: session.paraphrasePredictionResults[r.qid].matched
+                            ? 'var(--color-correct)'
+                            : 'var(--color-text-dim)',
+                        }}
+                        data-testid={`debrief-para-prediction-${r.number}`}
+                      >
+                        <span>
+                          Dự đoán paraphrase:{' '}
+                          {session.paraphrasePredictionResults[r.qid].matched
+                            ? `✓ Khớp (+${session.paraphrasePredictionResults[r.qid].xpAwarded} XP)`
+                            : '✗ Chưa khớp'}
+                        </span>
+                      </div>
+                    )}
+
+                    {isFocused && r.explanationV2 && (
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <ExplanationV2Card
+                          explanation={r.explanationV2}
+                          questionId={r.qid}
+                          sourceTag="l1_explanation_v2"
+                          compact={true}
+                          onJumpToEvidence={() =>
+                            handleReplaySegment(
+                              r.evidence.start,
+                              r.evidence.end,
+                              `Q${r.number} · Bằng chứng`,
+                            )
+                          }
+                        />
+                      </div>
+                    )}
 
                     {/* Metacognition: self-label the trap on wrong answers */}
                     {!r.correct && r.trapTypes.length > 0 && (
@@ -2322,49 +2566,55 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                   const evt = res.events[0];
                                   if (!evt) return;
 
-                                  // Luật cứng J3/J7/B7: tuyệt đối không phát SFX/hạt khi audio đang chạy hoặc ở Exam
-                                  const audioPlaying = trackStateRef.current.status === 'playing';
-                                  if (audioPlaying || examModeActive) return;
-
+                                  // INV-PERF-01: cập nhật state ngay trong Frame-1 (< 16ms), đẩy SFX/FX sang rAF
                                   const rect = e.currentTarget.getBoundingClientRect();
                                   const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
                                   const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
+                                  const matchedTrap = evt.matched;
+                                  const xpDelta = evt.xpDelta ?? 0;
 
-                                  if (evt.matched) {
-                                    playSfx('correct', { examMode: false });
-                                    if (highlightTimerRef.current !== null) {
-                                      window.clearTimeout(highlightTimerRef.current);
+                                  window.requestAnimationFrame(() => {
+                                    // Luật cứng J3/J7/B7: tuyệt đối không phát SFX/hạt khi audio đang chạy hoặc ở Exam
+                                    if (trackStateRef.current.status === 'playing' || examModeActive) {
+                                      return;
                                     }
-                                    highlightTimerRef.current = window.setTimeout(() => {
-                                      highlightTimerRef.current = null;
-                                      if (trackStateRef.current.status !== 'playing') {
-                                        playSfx('highlight', { examMode: false });
+
+                                    if (matchedTrap) {
+                                      playSfx('correct', { examMode: false });
+                                      if (highlightTimerRef.current !== null) {
+                                        window.clearTimeout(highlightTimerRef.current);
                                       }
-                                    }, 80);
-                                    emit('spark', { x, y, count: 10, examMode: false });
-                                    if ((evt.xpDelta ?? 0) > 0) {
-                                      const clampedPopX = Math.max(
-                                        24,
-                                        Math.min(window.innerWidth - 96, Math.round(x - 24)),
-                                      );
-                                      numberPop(`+${evt.xpDelta} XP`, {
-                                        x: clampedPopX,
-                                        y: Math.max(48, Math.round(y - 12)),
+                                      highlightTimerRef.current = window.setTimeout(() => {
+                                        highlightTimerRef.current = null;
+                                        if (trackStateRef.current.status !== 'playing') {
+                                          playSfx('highlight', { examMode: false });
+                                        }
+                                      }, 80);
+                                      emit('spark', { x, y, count: 10, examMode: false });
+                                      if (xpDelta > 0) {
+                                        const clampedPopX = Math.max(
+                                          24,
+                                          Math.min(window.innerWidth - 96, Math.round(x - 24)),
+                                        );
+                                        numberPop(`+${xpDelta} XP`, {
+                                          x: clampedPopX,
+                                          y: Math.max(48, Math.round(y - 12)),
+                                          examMode: false,
+                                        });
+                                      }
+                                      haptic('correct', { examMode: false });
+                                    } else {
+                                      // L-7: rung nhẹ chỉ trên thẻ câu sai (±6px/300ms), 0 hạt
+                                      screenPunch(debriefCardRefs.current[r.qid], {
+                                        mode: 'wrong-card',
+                                        amplitudePx: 6,
+                                        durationMs: 300,
                                         examMode: false,
                                       });
+                                      playSfx('wrong', { examMode: false });
+                                      haptic('wrong', { examMode: false });
                                     }
-                                    haptic('correct', { examMode: false });
-                                  } else {
-                                    // L-7: rung nhẹ chỉ trên thẻ câu sai (±6px/300ms), 0 hạt
-                                    screenPunch(debriefCardRefs.current[r.qid], {
-                                      mode: 'wrong-card',
-                                      amplitudePx: 6,
-                                      durationMs: 300,
-                                      examMode: false,
-                                    });
-                                    playSfx('wrong', { examMode: false });
-                                    haptic('wrong', { examMode: false });
-                                  }
+                                  });
                                 }}
                                 data-testid={`debrief-trap-chip-${r.number}-${trap}`}
                                 className="min-h-[44px] px-3 py-1.5 rounded-full border text-xs font-medium cursor-pointer disabled:cursor-default transition-colors"
@@ -2442,6 +2692,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   </div>
                 );
               })
+            )}
+
+            {/* Mổ đề ≤ 2' (PostMortem 90 giây cho câu sai) */}
+            {!session.isRetry && session.results.some((r) => !r.correct) && (
+              <PostMortem
+                gameId="l1"
+                passageId={session.episode.id}
+                items={buildL1PostMortemItems(session)}
+              />
             )}
           </div>
 
@@ -2539,6 +2798,15 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             </div>
           </Card>
         </div>
+
+        <HarvestSheet
+          open={harvestOpen}
+          onClose={() => setHarvestOpen(false)}
+          candidates={buildL1HarvestCandidates(session)}
+          defaultSource="listening_l1"
+          title="Thu hoạch cặp Paraphrase từ bài nghe"
+          subtitle="Chọn tối đa 5 cụm đắt giá nhất để đẩy vào V3 Ao cặp và sổ ôn thông minh."
+        />
       </div>
     );
   }
@@ -2555,7 +2823,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     <div
       data-mode={isExamSurface ? 'exam' : undefined}
       data-theme={isExamSurface ? 'exam' : undefined}
-      className="min-h-[calc(100vh-56px)] flex flex-col"
+      className="min-h-[calc(100dvh-56px)] flex flex-col"
       style={{
         backgroundColor: 'var(--color-bg)',
         color: 'var(--color-text)',

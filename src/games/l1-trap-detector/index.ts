@@ -18,5 +18,7 @@ export const L1_GAME_DEFINITION: GameDefinition = {
 
 export * from './engine';
 export * from './listeningLoader';
+export * from './reverseListeningEngine';
+export { ReverseListeningFlow } from './ReverseListeningFlow';
 export { L1TrapDetector };
 export default L1TrapDetector;

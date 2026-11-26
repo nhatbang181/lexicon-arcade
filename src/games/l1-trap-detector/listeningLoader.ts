@@ -3,6 +3,7 @@ import {
   filterTrainingPool,
   loadContent,
   loadContentArray,
+  resolveAssetUrl,
   type LoadContentOptions,
 } from '../../core/content/loaders';
 import {
@@ -11,6 +12,52 @@ import {
   type ListeningEpisode,
 } from '../../core/content/schemas';
 import { filterByAudioFile } from '../../core/audio/audioAvailability';
+import { warmAudio } from '../../core/audio/warmAudio';
+import { db } from '../../core/storage/db';
+import { decompressGzipToText } from '../../core/storage/shardLoader';
+import type { RichAnswerExplanation } from '../_shared/ExplanationV2Card';
+
+/**
+ * Mở rộng dữ liệu L1 v2 trích từ `public/data/listening/l1_v2_ext.json`
+ * (hoặc nạp thêm từ `/vault/*` / IndexedDB shardCache khi có).
+ */
+export interface L1OptionParaphraseChoice {
+  optionKey: string;
+  optionPhrase: string;
+  scriptPhrase: string;
+  noteVi: string;
+}
+
+export interface L1ConnectedSpeechSpot {
+  id: string;
+  lineId: string;
+  phrase: string;
+  phenomenon: 'linking' | 'elision' | 'weak_form' | 'assimilation';
+  hintVi: string;
+}
+
+export interface L1QuestionV2Ext {
+  trapType?: string | null;
+  clip?: { t0: number; t1: number } | null;
+  optionParaphrases?: L1OptionParaphraseChoice[];
+  explanationV2?: RichAnswerExplanation | null;
+}
+
+export interface L1EpisodeV2Ext {
+  id: string;
+  part: 1 | 2 | 3 | 4;
+  connectedSpeechSpots: L1ConnectedSpeechSpot[];
+  questions: Record<string, L1QuestionV2Ext>;
+}
+
+interface L1V2ExtBundle {
+  version: string;
+  episodeCount: number;
+  questionCount: number;
+  episodes: Record<string, L1EpisodeV2Ext>;
+}
+
+let cachedV2Ext: Record<string, L1EpisodeV2Ext> | null = null;
 
 /**
  * Contract agreed with r-data-listening (board #79) for `public/data/listening/index.json`.
@@ -91,12 +138,140 @@ export interface LoadListeningCatalogOptions extends LoadContentOptions {
    * KHÔNG tin trường JSON vì audio được render riêng bởi T3-B.
    */
   checkAudioExists?: boolean;
+  /**
+   * Có thử đọc thêm shard Listening từ IndexedDB `db.shardCache` hoặc `/vault/*` hay không (mặc định `true`, không gãy khi offline).
+   */
+  includeVaultShards?: boolean;
 }
 
 function defaultAudioPathForEntry(entry: ListeningIndexEntry): string {
   if (entry.audioPath) return entry.audioPath;
   const slug = entry.id.replace(/^(?:lep|le):/, '');
   return `audio/listening/${slug}.mp3`;
+}
+
+/**
+ * Nạp mở rộng v2 cho L1 (`optionParaphrases`, `explanationV2`, `trapType` mới & mốc nối âm Nghe ngược)
+ * từ `public/data/listening/l1_v2_ext.json` và (nếu có) IndexedDB `shardCache` / `/vault/*`.
+ * Không bao giờ ném lỗi nếu offline hoặc file mở rộng chưa có.
+ */
+export async function loadL1V2ExtMap(
+  options: LoadContentOptions = {},
+): Promise<Record<string, L1EpisodeV2Ext>> {
+  if (!options.bypassCache && cachedV2Ext) {
+    return cachedV2Ext;
+  }
+
+  const merged: Record<string, L1EpisodeV2Ext> = {};
+  const fetchFn = options.fetchImpl ?? globalThis.fetch;
+
+  if (typeof fetchFn === 'function') {
+    try {
+      const url = resolveAssetUrl('data/listening/l1_v2_ext.json', options.baseUrl);
+      const res = await fetchFn(url);
+      if (res.ok) {
+        const contentType = res.headers?.get?.('content-type') ?? '';
+        if (!/text\/html/i.test(contentType)) {
+          const parsed = (await res.json()) as Partial<L1V2ExtBundle>;
+          if (parsed && parsed.episodes && typeof parsed.episodes === 'object') {
+            Object.assign(merged, parsed.episodes);
+          }
+        }
+      }
+    } catch {
+      // Optional v2 ext: degrade gracefully
+    }
+  }
+
+  // Hỗ trợ đọc thêm từ IndexedDB shardCache (domain='listening') nếu người dùng đã nạp gói `.lexpack`
+  try {
+    const shards = await db.shardCache.where('domain').equals('listening').toArray();
+    for (const shard of shards) {
+      const payload = shard.payload as { episodes?: Record<string, L1EpisodeV2Ext> } | undefined;
+      if (payload?.episodes && typeof payload.episodes === 'object') {
+        Object.assign(merged, payload.episodes);
+      }
+    }
+  } catch {
+    // IndexedDB unavailable in some test environments
+  }
+
+  if (!options.bypassCache) {
+    cachedV2Ext = merged;
+  }
+  return merged;
+}
+
+export function clearL1V2ExtCache(): void {
+  cachedV2Ext = null;
+}
+
+/**
+ * Thử đọc thêm episode nghe từ IndexedDB shardCache hoặc `/vault/listening/index.json` (hoàn toàn an toàn khi offline).
+ */
+async function loadExtraVaultEpisodes(
+  options: LoadContentOptions,
+): Promise<EpisodeCatalogItem[]> {
+  const extras: EpisodeCatalogItem[] = [];
+  const seen = new Set<string>();
+
+  // 1. Từ IndexedDB shardCache (BYOD / .lexpack đã nạp sẵn)
+  try {
+    const shards = await db.shardCache.where('domain').equals('listening').toArray();
+    for (const shard of shards) {
+      const list = Array.isArray(shard.payload) ? shard.payload : [];
+      for (const raw of list) {
+        const parsed = ListeningEpisodeSchema.safeParse(raw);
+        if (parsed.success && !parsed.data.reserved && !seen.has(parsed.data.id)) {
+          seen.add(parsed.data.id);
+          extras.push(fixtureToCatalogItem(parsed.data));
+        }
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  // 2. Từ /vault/listening/index.json(.gz) nếu người dùng chạy kèm server vault cục bộ (không gây lỗi nếu 404/offline)
+  const fetchFn = options.fetchImpl;
+  if (typeof fetchFn === 'function' && options.baseUrl?.startsWith('/vault')) {
+    try {
+      const res = await fetchFn(`${options.baseUrl.replace(/\/$/, '')}/listening/index.json.gz`);
+      if (res.ok && typeof res.arrayBuffer === 'function') {
+        const text = await decompressGzipToText(await res.arrayBuffer());
+        const arr = JSON.parse(text) as unknown[];
+        if (Array.isArray(arr)) {
+          for (const raw of arr) {
+            const parsed = ListeningIndexEntrySchema.safeParse(raw);
+            if (parsed.success && !parsed.data.reserved && !seen.has(parsed.data.id)) {
+              seen.add(parsed.data.id);
+              extras.push({
+                id: parsed.data.id,
+                part: parsed.data.part,
+                reserved: false,
+                title: parsed.data.title,
+                contextEn: parsed.data.contextEn,
+                difficulty: parsed.data.difficulty,
+                accents: parsed.data.accents,
+                channel: parsed.data.channel,
+                audioPath: defaultAudioPathForEntry(parsed.data),
+                durationSec: parsed.data.durationSec,
+                questionCount: parsed.data.questionCount,
+                questionTypes: parsed.data.questionTypes,
+                hasMap: parsed.data.hasMap,
+                trapCount: parsed.data.trapCount,
+                file: parsed.data.file,
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Offline / vault absent: silently ignore
+    }
+  }
+
+  return extras;
 }
 
 /**
@@ -107,7 +282,7 @@ function defaultAudioPathForEntry(entry: ListeningIndexEntry): string {
 export async function loadListeningCatalog(
   options: LoadListeningCatalogOptions = {},
 ): Promise<EpisodeCatalogItem[]> {
-  const { checkAudioExists = true, ...loadOpts } = options;
+  const { checkAudioExists = true, includeVaultShards = true, ...loadOpts } = options;
   const silentOpts: LoadContentOptions = {
     isDev: false,
     onError: () => undefined,
@@ -138,6 +313,17 @@ export async function loadListeningCatalog(
     file: entry.file,
   }));
 
+  if (includeVaultShards) {
+    const existingIds = new Set(catalogItems.map((c) => c.id));
+    const extras = await loadExtraVaultEpisodes(silentOpts);
+    for (const ex of extras) {
+      if (!existingIds.has(ex.id)) {
+        existingIds.add(ex.id);
+        catalogItems.push(ex);
+      }
+    }
+  }
+
   if (!checkAudioExists) {
     return catalogItems;
   }
@@ -156,6 +342,7 @@ export function hasRealScriptTimings(episode: ListeningEpisode): boolean {
 /**
  * Load a single full `ListeningEpisode` from a catalog item.
  * Never falls back to an unrelated fixture episode (L1-11, X6).
+ * Also triggers non-blocking `warmAudio` (B2) for smooth Safari/offline seeking.
  */
 export async function loadListeningEpisode(
   item: EpisodeCatalogItem,
@@ -172,7 +359,11 @@ export async function loadListeningEpisode(
     onError: () => undefined,
     ...options,
   };
-  return loadContent(item.file, ListeningEpisodeSchema, silentOpts);
+  const episode = await loadContent(item.file, ListeningEpisodeSchema, silentOpts);
+  if (episode.audio?.path && !options.fetchImpl) {
+    void warmAudio([episode.audio.path], { baseUrl: options.baseUrl });
+  }
+  return episode;
 }
 
 export function episodeToCatalogItem(ep: ListeningEpisode): EpisodeCatalogItem {

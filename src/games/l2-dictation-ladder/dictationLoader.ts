@@ -5,6 +5,8 @@ import {
 } from '../../core/content/loaders';
 import { DictationItemSchema, type DictationItem } from '../../core/content/schemas';
 import { filterByAudioFile } from '../../core/audio/audioAvailability';
+import { db } from '../../core/storage/db';
+import { decompressGzipToText } from '../../core/storage/shardLoader';
 
 export interface LoadedDictationPool {
   items: DictationItem[];
@@ -18,10 +20,65 @@ export interface LoadDictationPoolOptions extends LoadContentOptions {
    * KHÔNG tin trường JSON; câu thiếu file audio bị loại để không bao giờ chấm FSRS khi không có âm thanh.
    */
   checkAudioExists?: boolean;
+  /**
+   * Thử gộp thêm câu dictation từ IndexedDB `db.shardCache` hoặc `/vault/*` nếu có (không gãy khi offline).
+   */
+  includeVaultShards?: boolean;
 }
 
 interface ManifestLike {
   files?: Record<string, unknown>;
+}
+
+async function loadVaultDictationItems(options: LoadContentOptions): Promise<DictationItem[]> {
+  const out: DictationItem[] = [];
+  const seen = new Set<string>();
+
+  // 1. Từ IndexedDB shardCache (domain='dictation' hoặc 'listening')
+  try {
+    const shards = await db.shardCache.where('domain').anyOf(['dictation', 'listening']).toArray();
+    for (const shard of shards) {
+      const arr = Array.isArray(shard.payload)
+        ? shard.payload
+        : Array.isArray((shard.payload as { dictation?: unknown[] } | undefined)?.dictation)
+          ? ((shard.payload as { dictation: unknown[] }).dictation)
+          : [];
+      for (const raw of arr) {
+        const parsed = DictationItemSchema.safeParse(raw);
+        if (parsed.success && !seen.has(parsed.data.id)) {
+          seen.add(parsed.data.id);
+          out.push(parsed.data);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal in test/private contexts
+  }
+
+  // 2. Từ /vault/listening/dictation.json.gz nếu truyền baseUrl vault (không gãy khi offline)
+  const fetchFn = options.fetchImpl;
+  if (typeof fetchFn === 'function' && options.baseUrl?.startsWith('/vault')) {
+    try {
+      const res = await fetchFn(`${options.baseUrl.replace(/\/$/, '')}/listening/dictation.json.gz`);
+      if (res.ok && typeof res.arrayBuffer === 'function') {
+        const text = await decompressGzipToText(await res.arrayBuffer());
+        const arr = JSON.parse(text) as unknown[];
+        if (Array.isArray(arr)) {
+          for (const raw of arr) {
+            const parsed = DictationItemSchema.safeParse(raw);
+            if (parsed.success && !seen.has(parsed.data.id)) {
+              seen.add(parsed.data.id);
+              out.push(parsed.data);
+            }
+          }
+        }
+      }
+    } catch {
+      // Offline / vault absent: silently ignore
+    }
+  }
+
+  return out;
 }
 
 /**
@@ -32,7 +89,7 @@ interface ManifestLike {
 export async function loadDictationPool(
   options: LoadDictationPoolOptions = {},
 ): Promise<LoadedDictationPool> {
-  const { checkAudioExists = true, ...loadOpts } = options;
+  const { checkAudioExists = true, includeVaultShards = true, ...loadOpts } = options;
   const fetchFn = loadOpts.fetchImpl ?? globalThis.fetch;
 
   if (typeof fetchFn === 'function') {
@@ -67,15 +124,27 @@ export async function loadDictationPool(
       },
     );
 
-    if (!checkAudioExists) {
-      return { items: rawItems, source: 'data', totalInDataset: rawItems.length };
+    const combinedItems = [...rawItems];
+    if (includeVaultShards) {
+      const seenIds = new Set(combinedItems.map((it) => it.id));
+      const extras = await loadVaultDictationItems(loadOpts);
+      for (const ex of extras) {
+        if (!seenIds.has(ex.id)) {
+          seenIds.add(ex.id);
+          combinedItems.push(ex);
+        }
+      }
     }
 
-    const withAudio = await filterByAudioFile(rawItems, (item) => item.audio, {
+    if (!checkAudioExists) {
+      return { items: combinedItems, source: 'data', totalInDataset: combinedItems.length };
+    }
+
+    const withAudio = await filterByAudioFile(combinedItems, (item) => item.audio, {
       fetchImpl: loadOpts.fetchImpl,
       baseUrl: loadOpts.baseUrl,
     });
-    return { items: withAudio, source: 'data', totalInDataset: rawItems.length };
+    return { items: withAudio, source: 'data', totalInDataset: combinedItems.length };
   }
 
   return { items: [], source: 'data', totalInDataset: 0 };
