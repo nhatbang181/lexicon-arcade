@@ -15,7 +15,17 @@ import { countIeltsWords } from '../../core/text/tokenize';
 // Types
 // ---------------------------------------------------------------------------
 
-export type SprintType = 'overview' | 'idea' | 'thesis' | 'cliche' | 'upgrade';
+export type SprintType =
+  | 'overview'
+  | 'idea'
+  | 'thesis'
+  | 'cliche'
+  | 'upgrade'
+  | 'upgrade5'
+  | 'specificity'
+  | 'no_linker'
+  | 'examiner'
+  | 'freewrite';
 
 export interface SprintClicheEntry {
   id: string;
@@ -87,6 +97,56 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
     roundsPerSession: 6,
     baseDurationSec: 60,
     hardDurationSec: 45,
+    supportsClaudeBatch: false,
+  },
+  {
+    type: 'upgrade5',
+    title: 'Nâng Câu 5 Kỹ Thuật',
+    titleVi: 'Danh từ hoá · Mệnh đề phân từ · Nhượng bộ',
+    subtitleVi: 'Áp đúng 1 trong 5 kỹ thuật Band 8 để nâng câu Band 6 mà vẫn giữ trọn nghĩa gốc.',
+    roundsPerSession: 5,
+    baseDurationSec: 90,
+    hardDurationSec: 60,
+    supportsClaudeBatch: false,
+  },
+  {
+    type: 'specificity',
+    title: 'Specificity Ladder',
+    titleVi: 'Thang 4 nấc cụ thể hoá lập luận',
+    subtitleVi: 'Sắp xếp 4 nấc từ câu chung chung đến ví dụ thực tế rồi tự viết câu dẫn chứng Band 8.',
+    roundsPerSession: 4,
+    baseDurationSec: 120,
+    hardDurationSec: 90,
+    supportsClaudeBatch: false,
+  },
+  {
+    type: 'no_linker',
+    title: 'Nối Không Từ Nối',
+    titleVi: 'Cai từ nối cơ học (Moreover/However)',
+    subtitleVi: 'Thay từ nối cứng nhắc bằng danh từ vỏ bọc và đại từ tham chiếu (This trend / Such measures).',
+    roundsPerSession: 5,
+    baseDurationSec: 75,
+    hardDurationSec: 55,
+    supportsClaudeBatch: false,
+  },
+  {
+    type: 'examiner',
+    title: 'Tập Làm Giám Khảo',
+    titleVi: 'Chấm 4 tiêu chí & bắt câu chặn trần',
+    subtitleVi: 'Đọc bài mẫu thật Band 5.5–8.5, tự chấm TR/CC/LR/GRA và đối chiếu với khóa giám khảo.',
+    roundsPerSession: 2,
+    baseDurationSec: 180,
+    hardDurationSec: 150,
+    supportsClaudeBatch: false,
+  },
+  {
+    type: 'freewrite',
+    title: 'Viết Trôi 5 Phút',
+    titleVi: 'Mạch trôi chảy · Không chấm lỗi đỏ',
+    subtitleVi: 'Viết liên tục 5 phút chủ đề gần gũi, đo nhịp từ/phút để phá thói quen dịch ngầm.',
+    roundsPerSession: 1,
+    baseDurationSec: 300,
+    hardDurationSec: 300,
     supportsClaudeBatch: false,
   },
 ] as const;
@@ -227,6 +287,16 @@ export function buildNextTimeTipVi(
       return context?.upgradeSubKind === 'cohesion'
         ? 'Tránh ghép 2 liên từ cùng nghĩa (Because...so) hoặc lặp "However"; nối câu bằng mệnh đề nhượng bộ hoặc cụm tham chiếu.'
         : 'Thay từ khẳng định tuyệt đối (always, never, 100%, proves) bằng modal thận trọng (can, tend to, is likely to).';
+    case 'upgrade5':
+      return 'Giữ nguyên ý cốt lõi của câu gốc nhưng đổi cấu trúc bằng danh từ hoá, mệnh đề phân từ hoặc cụm nhượng bộ.';
+    case 'specificity':
+      return 'Đi đủ 4 nấc: Khẳng định → Cơ chế vì sao → Ví dụ có tên địa danh/chương trình → Kết nối hệ quả.';
+    case 'no_linker':
+      return 'Cắt bỏ Moreover/However đầu câu và nối ý bằng "This + danh từ tóm ý câu trước".';
+    case 'examiner':
+      return 'Tìm tiêu chí thấp nhất chặn trần bài viết (thường là lặp từ LR hoặc câu sai ngữ pháp GRA).';
+    case 'freewrite':
+      return 'Ưu tiên giữ nhịp gõ liền mạch 5 phút không bấm Backspace liên tục; chỉnh ngữ pháp để sau.';
   }
 }
 

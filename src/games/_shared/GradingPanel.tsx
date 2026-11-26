@@ -23,17 +23,23 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import {
   buildGradingPacket,
+  createInitialTwoStageState,
   isSpeakingResult,
   isSprintResult,
   isWritingResult,
+  isWritingResultV2,
   parseGradingResponse,
   postcheckGradingResult,
+  shouldAwardRewriteXp,
+  stage1View,
   type CriterionFeedback,
   type GradingPacketInput,
   type ParseGradingFailure,
   type ParseGradingSuccess,
   type PostcheckReport,
   type SrsFeedbackItem,
+  type Stage1IssueView,
+  type TwoStageUnlockState,
 } from '../../core/grading';
 import { Button, Card, Pill, Toast } from '../../design/components';
 import type { SkillColor } from '../../design/components/Button';
@@ -63,6 +69,8 @@ export interface GradingPanelProps {
   expectedSprintRefs?: string[];
   /** Gọi khi kết quả dán vào vượt qua kiểm tra lược đồ & hậu kiểm. */
   onGraded?: (payload: GradingPanelGradedPayload) => void;
+  /** Gọi khi người học mở khóa Giai đoạn 2 của kết quả w-2.0 (tự sửa Draft 2 hoặc mở vội). */
+  onTwoStageUnlocked?: (state: TwoStageUnlockState) => void;
   /** Lưu một mục gợi ý vào sổ ôn tập. */
   onAddSrsItem?: (item: SrsFeedbackItem) => void;
   /** Kết quả đã chấm sẵn để hiển thị ngay. */
@@ -249,6 +257,7 @@ interface CriterionRowProps {
   code: string;
   label: string;
   feedback: CriterionFeedback;
+  v2Issues?: Stage1IssueView[];
   defaultOpen?: boolean;
 }
 
@@ -256,6 +265,7 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
   code,
   label,
   feedback,
+  v2Issues,
   defaultOpen = false,
 }) => {
   const [expanded, setExpanded] = useState(defaultOpen);
@@ -364,41 +374,62 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
                 </div>
               ))}
 
-              {feedback.issues.map((iss, idx) => (
-                <div
-                  key={`iss-${idx}`}
-                  className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
-                  style={{
-                    backgroundColor: 'var(--color-surface)',
-                    borderTopColor: 'var(--color-border)',
-                    borderRightColor: 'var(--color-border)',
-                    borderBottomColor: 'var(--color-border)',
-                    borderLeftWidth: '3px',
-                    borderLeftColor:
-                      iss.severity === 'high' ? 'var(--color-wrong)' : 'var(--color-partial)',
-                  }}
-                >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Pill tone={severityTone(iss.severity)} size="sm">
-                      {severityLabelVi(iss.severity)}
-                    </Pill>
-                    <Pill tone="neutral" size="sm">
-                      {formatErrorTagVi(iss.errorTag)}
-                    </Pill>
-                  </div>
-                  <p className="text-xs font-mono" style={{ color: 'var(--color-text)' }}>
-                    &ldquo;{iss.quote}&rdquo;
-                  </p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                    {iss.problemVi}
-                  </p>
-                  {iss.fix && (
-                    <p className="text-xs font-medium" style={{ color: 'var(--color-correct)' }}>
-                      → Gợi ý sửa: <span className="font-mono">{iss.fix}</span>
+              {(v2Issues ?? feedback.issues).map((iss, idx) => {
+                const isV2 = 'symbol' in iss;
+                const fixText = isV2 ? iss.suggestedFix : iss.fix;
+                return (
+                  <div
+                    key={`iss-${idx}`}
+                    className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
+                    style={{
+                      backgroundColor: 'var(--color-surface)',
+                      borderTopColor: 'var(--color-border)',
+                      borderRightColor: 'var(--color-border)',
+                      borderBottomColor: 'var(--color-border)',
+                      borderLeftWidth: '3px',
+                      borderLeftColor:
+                        iss.severity === 'high' ? 'var(--color-wrong)' : 'var(--color-partial)',
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isV2 && (
+                        <span
+                          className="font-mono text-xs font-extrabold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+                          style={{
+                            backgroundColor: 'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
+                            borderColor: 'var(--color-writing)',
+                            color: 'var(--color-text)',
+                          }}
+                          title="Ký hiệu gợi mở Cambridge Write & Improve"
+                        >
+                          {iss.symbol} {iss.sentenceRef ? `[${iss.sentenceRef}]` : ''}
+                        </span>
+                      )}
+                      <Pill tone={severityTone(iss.severity)} size="sm">
+                        {severityLabelVi(iss.severity)}
+                      </Pill>
+                      <Pill tone="neutral" size="sm">
+                        {isV2 ? iss.errorCode : formatErrorTagVi(iss.errorTag)}
+                      </Pill>
+                    </div>
+                    <p className="text-xs font-mono" style={{ color: 'var(--color-text)' }}>
+                      &ldquo;{iss.quote}&rdquo;
                     </p>
-                  )}
-                </div>
-              ))}
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      {isV2 ? iss.metalinguisticHintVi : iss.problemVi}
+                    </p>
+                    {fixText ? (
+                      <p className="text-xs font-medium" style={{ color: 'var(--color-correct)' }}>
+                        → Gợi ý sửa: <span className="font-mono">{fixText}</span>
+                      </p>
+                    ) : isV2 ? (
+                      <p className="text-[11px] italic" style={{ color: 'var(--color-text-faint)' }}>
+                        🔒 Câu sửa mẫu sẽ mở sau khi bạn tự sửa nhanh Draft 2 bên dưới.
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -418,6 +449,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
   skill,
   expectedSprintRefs,
   onGraded,
+  onTwoStageUnlocked,
   onAddSrsItem,
   initialGraded = null,
   examMode = false,
@@ -459,6 +491,11 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
   const [lastSavedRaw, setLastSavedRaw] = useState<string | null>(
     initialGraded?.rawResponse.trim() ?? null,
   );
+  // 2-Stage Progressive Reveal state for w-2.0 (`INV-PED-03` · twoStage.ts)
+  const [twoStageState, setTwoStageState] = useState<TwoStageUnlockState>(() =>
+    createInitialTwoStageState(),
+  );
+  const [draft2Inputs, setDraft2Inputs] = useState<Record<number, string>>({});
 
   const pasteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const previewInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -472,6 +509,8 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
     setPastedText('');
     setAddedSrsKeys({});
     setLastSavedRaw(initialGraded?.rawResponse.trim() ?? null);
+    setTwoStageState(createInitialTwoStageState());
+    setDraft2Inputs({});
   }, [packetInput.attemptId, initialGraded]);
 
   // Tự focus ô dán khi quay lại từ tab Claude (docs/games/W1 §10)
@@ -653,6 +692,40 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
     computedBand !== null && typeof baselineBand === 'number' && Number.isFinite(baselineBand)
       ? Number((computedBand - baselineBand).toFixed(1))
       : null;
+
+  const writingV2View = useMemo(() => {
+    if (!graded) return null;
+    const res = graded.postcheck.cleanedResult;
+    if (!isWritingResultV2(res)) return null;
+    return stage1View(res, twoStageState, 3);
+  }, [graded, twoStageState]);
+
+  const handleSubmitDraft2 = () => {
+    if (!writingV2View) return;
+    const revisedSentences = writingV2View.draft2Targets.map((target, idx) => ({
+      sentenceRef: target.sentenceRef,
+      originalQuote: target.quote,
+      draft2Text: (draft2Inputs[idx] ?? '').trim(),
+    }));
+    const nextState: TwoStageUnlockState = {
+      draft2Submitted: true,
+      emergencyUnlocked: false,
+      draft2CompletedAt: Date.now(),
+      revisedSentences,
+    };
+    setTwoStageState(nextState);
+    onTwoStageUnlocked?.(nextState);
+  };
+
+  const handleEmergencyUnlockStage2 = () => {
+    const nextState: TwoStageUnlockState = {
+      draft2Submitted: false,
+      emergencyUnlocked: true,
+      emergencyUnlockedAt: Date.now(),
+    };
+    setTwoStageState(nextState);
+    onTwoStageUnlocked?.(nextState);
+  };
 
   return (
     <div className={`space-y-4 ${className}`} data-testid="grading-panel">
@@ -1158,6 +1231,78 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 </div>
               )}
 
+              {/* Chấm w-2.0: % câu sạch lỗi nổi bật & Trạng thái Boss tái phát */}
+              {writingV2View && (
+                <div
+                  className="rounded-[var(--radius-md)] border p-4 flex flex-wrap items-center justify-between gap-4"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                  data-testid="grading-v2-stage1-summary"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Pill tone={writingV2View.locked ? 'writing' : 'correct'} size="sm">
+                        {writingV2View.locked
+                          ? 'Giai đoạn 1 · Gợi mở ký hiệu (! ~ ↔ ?)'
+                          : 'Giai đoạn 2 · Đã mở khóa giải chi tiết'}
+                      </Pill>
+                      {writingV2View.bossRecurrence.length > 0 && (
+                        <Pill
+                          tone={
+                            writingV2View.bossRecurrence.some((b) => b.recurred)
+                              ? 'wrong'
+                              : 'correct'
+                          }
+                          size="sm"
+                        >
+                          {writingV2View.bossRecurrence.some((b) => b.recurred)
+                            ? `Boss tái phát: ${writingV2View.bossRecurrence
+                                .filter((b) => b.recurred)
+                                .map((b) => b.code)
+                                .join(', ')}`
+                            : '✓ Không tái phát Boss đang sống'}
+                        </Pill>
+                      )}
+                    </div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      Ký hiệu gợi mở: <strong>!</strong> ngữ pháp · <strong>~</strong> diễn đạt chưa tự nhiên ·{' '}
+                      <strong>↔</strong> liên kết · <strong>?</strong> ý chung chung cần ví dụ.
+                    </p>
+                  </div>
+
+                  {writingV2View.errorFreeSentenceRate !== null && (
+                    <div
+                      className="rounded-[var(--radius-md)] border px-4 py-2 text-center shrink-0"
+                      style={{
+                        backgroundColor: 'var(--color-surface)',
+                        borderColor:
+                          writingV2View.errorFreeSentenceRate >= 0.7
+                            ? 'var(--color-correct)'
+                            : 'var(--color-writing)',
+                      }}
+                      data-testid="grading-v2-error-free-rate"
+                    >
+                      <p className="text-[11px] font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                        Câu hoàn toàn sạch lỗi
+                      </p>
+                      <p
+                        className="font-display text-2xl font-extrabold tabular-nums"
+                        style={{
+                          color:
+                            writingV2View.errorFreeSentenceRate >= 0.7
+                              ? 'var(--color-correct)'
+                              : 'var(--color-writing)',
+                        }}
+                      >
+                        {Math.round(writingV2View.errorFreeSentenceRate * 100)}%
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* 4 tiêu chí Writing */}
               {isWritingResult(graded.postcheck.cleanedResult) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1171,6 +1316,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                         code={meta.short}
                         label={label}
                         feedback={result.criteria[meta.key]}
+                        v2Issues={writingV2View?.criteria[meta.key].issues}
                         defaultOpen={result.criteria[meta.key].issues.some(
                           (i) => i.severity === 'high',
                         )}
@@ -1297,6 +1443,171 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
               )}
             </Card>
 
+            {/* w-2.0 Giai đoạn 1 -> Cổng Tự sửa nhanh Draft 2 (INV-PED-03) */}
+            {writingV2View && writingV2View.locked && (
+              <Card
+                padding="md"
+                skillAccent="writing"
+                className="space-y-4"
+                data-testid="grading-v2-draft2-gate"
+              >
+                <div className="space-y-1">
+                  <h4 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                    Cổng mở khóa Giai đoạn 2 · Tự sửa nhanh Draft 2 ({writingV2View.draft2Targets.length} câu gắn cờ)
+                  </h4>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                    Tự sửa {writingV2View.draft2Targets.length} câu ưu tiên nhất bên dưới để mở khóa câu sửa mẫu chuẩn Band 8 và toàn văn bài mẫu Band +1.0 giữ nguyên ý của bạn.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {writingV2View.draft2Targets.map((target, idx) => (
+                    <div
+                      key={`${target.errorCode}-${idx}`}
+                      className="rounded-[var(--radius-md)] border p-3.5 space-y-2"
+                      style={{
+                        backgroundColor: 'var(--color-surface-2)',
+                        borderColor: 'var(--color-border)',
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <Pill tone="writing" size="sm">
+                          {target.symbol} {target.sentenceRef ?? `Câu ${idx + 1}`}
+                        </Pill>
+                        <Pill tone="neutral" size="sm">{target.errorCode}</Pill>
+                      </div>
+                      <p className="text-xs font-mono" style={{ color: 'var(--color-text)' }}>
+                        Câu gốc: &ldquo;{target.quote}&rdquo;
+                      </p>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-info)' }}>
+                        Gợi mở: {target.metalinguisticHintVi}
+                      </p>
+                      <textarea
+                        rows={2}
+                        value={draft2Inputs[idx] ?? ''}
+                        onChange={(e) =>
+                          setDraft2Inputs((prev) => ({ ...prev, [idx]: e.target.value }))
+                        }
+                        placeholder="Viết lại câu đã sửa của bạn ở đây..."
+                        data-testid={`grading-v2-draft2-input-${idx}`}
+                        className="w-full rounded-[var(--radius-sm)] border p-2.5 text-base sm:text-sm"
+                        style={{
+                          backgroundColor: 'var(--color-surface)',
+                          borderColor: 'var(--color-border)',
+                          color: 'var(--color-text)',
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <Button
+                    variant="primary"
+                    skill="writing"
+                    disabled={writingV2View.draft2Targets.some(
+                      (_, idx) => (draft2Inputs[idx] ?? '').trim().length < 8,
+                    )}
+                    onClick={handleSubmitDraft2}
+                    data-testid="grading-v2-submit-draft2-btn"
+                  >
+                    Nộp Draft 2 & Mở khóa bài mẫu Band +1
+                  </Button>
+
+                  <button
+                    type="button"
+                    onClick={handleEmergencyUnlockStage2}
+                    data-testid="grading-v2-emergency-unlock-btn"
+                    className="text-xs underline underline-offset-4 cursor-pointer min-h-[36px] px-2"
+                    style={{ color: 'var(--color-text-dim)' }}
+                  >
+                    Hôm nay đang vội · Mở xem giải chi tiết luôn (0 XP sửa bài)
+                  </button>
+                </div>
+              </Card>
+            )}
+
+            {/* w-2.0 Giai đoạn 2: Đối chiếu 3 cột + Bài mẫu Band+1 giữ nguyên ý */}
+            {writingV2View && !writingV2View.locked && (
+              <div className="space-y-4" data-testid="grading-v2-stage2-unlocked">
+                {writingV2View.comparisonRows.length > 0 && (
+                  <Card padding="md" className="space-y-3" data-testid="grading-v2-comparison">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                        Đối chiếu 3 cột · Câu gốc ↔ Draft 2 của bạn ↔ Gợi ý Band 8
+                      </h4>
+                      <Pill tone={shouldAwardRewriteXp(twoStageState) ? 'correct' : 'neutral'} size="sm">
+                        {shouldAwardRewriteXp(twoStageState)
+                          ? 'Đã hoàn thành Draft 2'
+                          : 'Mở xem nhanh (0 XP sửa bài)'}
+                      </Pill>
+                    </div>
+                    <div className="space-y-2.5">
+                      {writingV2View.comparisonRows.map((row, idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-1 md:grid-cols-3 gap-2 rounded-[var(--radius-sm)] border p-3 text-xs"
+                          style={{
+                            backgroundColor: 'var(--color-surface-2)',
+                            borderColor: 'var(--color-border)',
+                          }}
+                        >
+                          <div>
+                            <p className="font-bold mb-1" style={{ color: 'var(--color-wrong)' }}>
+                              Câu gốc ({row.errorCode})
+                            </p>
+                            <p className="font-mono leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                              {row.originalQuote}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="font-bold mb-1" style={{ color: 'var(--color-info)' }}>
+                              Draft 2 bạn tự sửa
+                            </p>
+                            <p className="font-mono leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                              {row.draft2Text || '(Chưa nhập Draft 2)'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="font-bold mb-1" style={{ color: 'var(--color-correct)' }}>
+                              Gợi ý chuẩn Band 8
+                            </p>
+                            <p className="font-mono leading-relaxed" style={{ color: 'var(--color-correct)' }}>
+                              {row.suggestedFix}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+
+                {writingV2View.ideaPreservingExemplar && (
+                  <Card padding="md" skillAccent="writing" className="space-y-3" data-testid="grading-v2-exemplar">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                        Bài mẫu nâng cấp giữ nguyên ý của bạn (Band {writingV2View.ideaPreservingExemplar.targetBand.toFixed(1)})
+                      </h4>
+                      <Pill tone="writing" size="sm">Idea-Preserving Exemplar</Pill>
+                    </div>
+                    <p
+                      className="text-sm leading-relaxed whitespace-pre-line font-reading"
+                      style={{ color: 'var(--color-text)' }}
+                    >
+                      {writingV2View.ideaPreservingExemplar.text}
+                    </p>
+                    {writingV2View.ideaPreservingExemplar.keyUpgradesVi.length > 0 && (
+                      <ul className="space-y-1 text-xs pt-1" style={{ color: 'var(--color-text-dim)' }}>
+                        {writingV2View.ideaPreservingExemplar.keyUpgradesVi.map((u, i) => (
+                          <li key={i}>• {u}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+                )}
+              </div>
+            )}
+
             {/* 3 Ưu tiên tăng band + Nâng cấp câu & Thẻ ôn tập */}
             {!isSprintResult(graded.postcheck.cleanedResult) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1332,12 +1643,18 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
 
                 <Card padding="md" className="space-y-3">
                   <h4 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                    Nâng cấp câu & Thẻ ôn tập ({graded.postcheck.cleanedResult.upgrades.length} câu ·{' '}
+                    Nâng cấp câu & Thẻ ôn tập (
+                    {(writingV2View ? writingV2View.upgrades : graded.postcheck.cleanedResult.upgrades).length} câu ·{' '}
                     {graded.postcheck.cleanedResult.srsItems.length} thẻ)
                   </h4>
 
                   <div className="space-y-2.5">
-                    {graded.postcheck.cleanedResult.upgrades.map((u, idx) => (
+                    {writingV2View && writingV2View.locked && (
+                      <p className="text-xs italic" style={{ color: 'var(--color-text-dim)' }}>
+                        🔒 Các câu nâng cấp Band 8 đang tạm khóa ở Giai đoạn 1 — hoàn thành Draft 2 phía trên để mở toàn bộ.
+                      </p>
+                    )}
+                    {(writingV2View ? writingV2View.upgrades : graded.postcheck.cleanedResult.upgrades).map((u, idx) => (
                       <div
                         key={idx}
                         className="rounded-[var(--radius-sm)] border p-3 text-xs space-y-1"

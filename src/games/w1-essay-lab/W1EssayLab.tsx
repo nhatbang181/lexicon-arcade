@@ -68,6 +68,19 @@ import {
 import { clearFxCanvas, emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { dur, spring } from '../../design/motion';
 import {
+  getTopActiveBossesFromDb,
+  recordRealOutputInDb,
+} from '../../core/boss/bossRepo';
+import type { ActiveBossSummary } from '../../core/boss/engine';
+import { lintSurfaceText } from '../../core/text/surfaceLint';
+import { ConnectorDiet, analyzeConnectorDiet } from '../_shared/ConnectorDiet';
+import {
+  EMPTY_PLAN_GATE,
+  PlanGate,
+  type IdeaBankEntry,
+  type PlanGateDraft,
+} from '../_shared/PlanGate';
+import {
   ChartRenderer,
   GradingPanel,
   emitProfileUpdated,
@@ -94,6 +107,7 @@ import {
   evaluateWordCount,
   evaluateWritingMiniGoals,
   extractAcademicTargetPhrases,
+  extractBossErrorsFromGradingResult,
   extractPreviousIssues,
   filterTask1Entries,
   filterTask2Prompts,
@@ -114,6 +128,7 @@ import {
 } from './engine';
 import {
   loadCliches,
+  loadIdeaBank120,
   loadTask1Index,
   loadTask1Prompt,
   loadTask2Prompts,
@@ -493,6 +508,9 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const [task2Prompts, setTask2Prompts] = useState<WritingTask2Prompt[]>([]);
   const [task1Entries, setTask1Entries] = useState<Task1IndexEntry[]>([]);
   const [cliches, setCliches] = useState<ClicheEntry[]>([]);
+  const [ideaBank120, setIdeaBank120] = useState<IdeaBankEntry[]>([]);
+  const [activeErrorBosses, setActiveErrorBosses] = useState<ActiveBossSummary[]>([]);
+  const [planGateDraft, setPlanGateDraft] = useState<PlanGateDraft>(EMPTY_PLAN_GATE);
   const [completedPromptIds, setCompletedPromptIds] = useState<Set<string>>(new Set());
   const [practicedPhrases, setPracticedPhrases] = useState<string[]>([]);
   const [initialBaselineBand, setInitialBaselineBand] = useState<number>(6.0);
@@ -692,7 +710,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       setLoading(true);
       setLoadError(null);
       try {
-        const [t2, t1Idx, clicheList, existingEssays, savedDraft, profile, userCols] =
+        const [t2, t1Idx, clicheList, existingEssays, savedDraft, profile, userCols, ideas120, topBosses] =
           await Promise.all([
             loadTask2Prompts(),
             loadTask1Index(),
@@ -701,11 +719,15 @@ export const W1EssayLab: React.FC<GameProps> = ({
             essayRepo.loadDraft(),
             profileRepo.getOrCreate(),
             userItemRepo.listByKind('collocation').catch(() => []),
+            loadIdeaBank120().catch(() => []),
+            getTopActiveBossesFromDb(3).catch(() => []),
           ]);
         if (cancelled) return;
         setTask2Prompts(t2);
         setTask1Entries(t1Idx);
         setCliches(clicheList);
+        setIdeaBank120(ideas120);
+        setActiveErrorBosses(topBosses);
         const doneIds = new Set(existingEssays.map((e) => e.promptId));
         setCompletedPromptIds(doneIds);
         setPendingDraft(savedDraft);
@@ -758,6 +780,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
     [taskType, elapsedSec, essayMode],
   );
   const clicheMatches = useMemo(() => scanCliches(essayText, cliches), [essayText, cliches]);
+  const surfaceLint = useMemo(() => lintSurfaceText(essayText), [essayText]);
+  const connectorReport = useMemo(() => analyzeConnectorDiet(essayText), [essayText]);
 
   const targetAcademicPhrases = useMemo(
     () =>
@@ -1338,6 +1362,21 @@ export const W1EssayLab: React.FC<GameProps> = ({
       task2Prompt: activeTask2,
       previousIssues,
       revisionNumber: lifecycle.revisionNumber,
+      activeErrorBosses: activeErrorBosses.map((b) => ({
+        code: b.code,
+        titleVi: b.titleVi,
+        ruleVi: b.ruleVi,
+        hp: b.hp,
+        status: b.status,
+      })),
+      localMetrics: {
+        wordCount: wordEval.wordCount,
+        connectorsPer100Words: connectorReport.connectorsPer100Words,
+        connectorDietWarning: connectorReport.warning,
+        clichesFound: clicheMatches.map((m) => m.matchedText),
+        surfaceErrorCount: surfaceLint.issues.length,
+        surfaceErrorSamples: surfaceLint.issues.slice(0, 5).map((i) => `${i.found} → ${i.suggestion}`),
+      },
     });
   }, [
     attemptId,
@@ -1349,6 +1388,12 @@ export const W1EssayLab: React.FC<GameProps> = ({
     activeTask2,
     previousIssues,
     lifecycle.revisionNumber,
+    activeErrorBosses,
+    wordEval.wordCount,
+    connectorReport.connectorsPer100Words,
+    connectorReport.warning,
+    clicheMatches,
+    surfaceLint.issues,
   ]);
 
   // DEV-only sample Claude response (tree-shaken out of production bundle: SR-73)
@@ -1468,6 +1513,29 @@ export const W1EssayLab: React.FC<GameProps> = ({
       const errorItems = result.srsItems.filter((item) => item.kind === 'error');
       for (const errItem of errorItems) {
         await upsertWritingSrsItem(errItem);
+      }
+
+      // Nối trực tiếp N1 Error Boss (INV-PED-05): sinh Boss mới, hồi máu khi tái phát, hoặc cộng chuỗi sạch để hạ Boss!
+      try {
+        const bossErrors = extractBossErrorsFromGradingResult(result);
+        const bossTransition = await recordRealOutputInDb({
+          attemptId: packetInput.attemptId,
+          kind: 'writing',
+          detectedErrors: bossErrors,
+        });
+        const refreshedBosses = await getTopActiveBossesFromDb(3);
+        setActiveErrorBosses(refreshedBosses);
+        if (!bossTransition.skippedDuplicateAttempt) {
+          if (bossTransition.defeatedCodes.length > 0) {
+            showToast(
+              `Hạ gục Boss ${bossTransition.defeatedCodes.join(', ')} (+${bossTransition.masteryXpEarned} XP Mastery)!`,
+            );
+          } else if (bossTransition.spawnedCodes.length > 0) {
+            showToast(`Triệu hồi Boss mới ở N1: ${bossTransition.spawnedCodes.join(', ')}`);
+          }
+        }
+      } catch {
+        // Không làm gián đoạn luồng chấm bài nếu IndexedDB bị hạn chế
       }
 
       // Kinh tế XP 01 §5: chấm Claude bản 1 +20 XP (bản sửa KHÔNG cộng lặp +20 XP chấm)
@@ -2818,28 +2886,21 @@ export const W1EssayLab: React.FC<GameProps> = ({
             {taskType === 'task2' && (
               <div className="space-y-3">
                 {!isExam && showPlan && (
-                  <Card padding="sm" className="space-y-2">
-                    <label
-                      htmlFor="w1-plan-box"
-                      className="text-xs font-bold uppercase tracking-wide block"
-                      style={{ color: 'var(--color-info)' }}
-                    >
-                      Khung dàn ý nhanh (Lập trường → Thân bài 1 → Thân bài 2 → Kết luận)
-                    </label>
-                    <textarea
-                      id="w1-plan-box"
-                      value={planNotes}
-                      onChange={(e) => setPlanNotes(e.target.value)}
-                      rows={3}
-                      placeholder="Lập trường: ...&#10;Thân bài 1: ... (Ví dụ: ...)&#10;Thân bài 2: ..."
-                      className="w-full rounded-[var(--radius-sm)] border p-3 text-base sm:text-sm font-mono resize-y"
-                      style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border)',
-                        color: 'var(--color-text)',
-                      }}
-                    />
-                  </Card>
+                  <PlanGate
+                    value={planGateDraft}
+                    onChange={(next) => {
+                      setPlanGateDraft(next);
+                      setPlanNotes(
+                        [next.stance, next.point1, next.example1, next.point2, next.example2]
+                          .filter(Boolean)
+                          .join('\n'),
+                      );
+                    }}
+                    ideaBank={ideaBank120}
+                    topic={activeTask2?.topic}
+                    promptText={activeTask2?.prompt}
+                    onComplete={() => setShowPlan(false)}
+                  />
                 )}
 
                 <textarea
@@ -2903,6 +2964,64 @@ export const W1EssayLab: React.FC<GameProps> = ({
               {/* Trợ lý Luyện tập (tắt sạch trong Exam để giống thi thật: B7/SR-24) */}
               {!isExam && (
                 <>
+                  {/* Connector Diet live (từ nối / 100 từ) */}
+                  <ConnectorDiet text={essayText} />
+
+                  {/* Kiểm lỗi bề mặt tức thì (lintSurfaceText · Zero-WASM) */}
+                  <Card padding="md" className="space-y-2.5" data-testid="w1-surface-lint-card">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                        Soi lỗi bề mặt tức thì
+                      </h3>
+                      <Pill tone={surfaceLint.issues.length > 0 ? 'partial' : 'correct'} size="sm">
+                        {surfaceLint.issues.length === 0 ? 'Sạch lỗi' : `${surfaceLint.issues.length} lỗi`}
+                      </Pill>
+                    </div>
+                    {surfaceLint.issues.length === 0 ? (
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                        Tự động bắt lỗi a/an, lặp từ, viết hoa đầu câu & chính tả IELTS ngay khi gõ.
+                      </p>
+                    ) : (
+                      <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs">
+                        {surfaceLint.issues.slice(0, 6).map((iss, idx) => (
+                          <li
+                            key={`${iss.kind}-${iss.start}-${idx}`}
+                            className="flex items-start justify-between gap-2 rounded-[var(--radius-sm)] border p-2"
+                            style={{
+                              backgroundColor: 'var(--color-surface-2)',
+                              borderColor: 'var(--color-border)',
+                            }}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="font-mono">
+                                <span className="line-through" style={{ color: 'var(--color-wrong)' }}>
+                                  {iss.found}
+                                </span>{' '}
+                                →{' '}
+                                <span className="font-semibold" style={{ color: 'var(--color-correct)' }}>
+                                  {iss.suggestion}
+                                </span>
+                              </p>
+                              <p style={{ color: 'var(--color-text-dim)' }}>{iss.messageVi}</p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEssayText(
+                                  (prev) =>
+                                    prev.slice(0, iss.start) + iss.suggestion + prev.slice(iss.end),
+                                );
+                              }}
+                            >
+                              Sửa
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+
                   {/* Quét cụm sáo rỗng theo thời gian thực */}
                   <Card padding="md" className="space-y-3">
                     <div className="flex items-center justify-between gap-2">

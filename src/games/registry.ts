@@ -292,6 +292,8 @@ const READY_GAME_LOADERS: Partial<
   w1: () => import('./w1-essay-lab'),
   w2: () => import('./w2-writing-sprints'),
   s1: () => import('./s1-mock-examiner'),
+  n1: () => import('./n1-error-boss'),
+  n2: () => import('./n2-overview-forge'),
 };
 
 export const GAME_REGISTRY: GameDefinition[] = GAME_METAS.map((meta) => {
