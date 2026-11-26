@@ -1,0 +1,2818 @@
+[
+  {
+    "id": "mono:001",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a teacher or mentor who had a lasting positive influence on you.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a teacher or mentor who had a lasting positive influence on you.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "eleven",
+      "physics",
+      "teacher",
+      "completely",
+      "transformed"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:002",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe an older person you admire for the way they live their life.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an older person you admire for the way they live their life.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "person",
+      "genuinely",
+      "admire",
+      "great-aunt",
+      "retired"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:003",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe someone you know who is remarkably good at solving practical problems.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe someone you know who is remarkably good at solving practical problems.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "person",
+      "springs",
+      "self-taught",
+      "mechanical",
+      "technician"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:004",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a person from another culture or country whom you enjoyed meeting.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a person from another culture or country whom you enjoyed meeting.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "couple",
+      "during",
+      "weekend",
+      "polish",
+      "planner"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:005",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a close friend who has helped you through a difficult period.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a close friend who has helped you through a difficult period.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "friend",
+      "roughly",
+      "shared",
+      "cramped",
+      "dormitory"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:006",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a creative person whose work or craft you respect.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a creative person whose work or craft you respect.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "describe",
+      "independent",
+      "ceramicist",
+      "studio",
+      "tucked"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:007",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a quiet place in your city where you like to go to think or study.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a quiet place in your city where you like to go to think or study.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "favourite",
+      "refuge",
+      "third-floor",
+      "reading",
+      "municipal"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:008",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a historic town or neighbourhood that left a strong impression on you.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a historic town or neighbourhood that left a strong impression on you.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "historic",
+      "unforgettable",
+      "impression",
+      "ancient",
+      "riverside"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:009",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe an unusual or striking modern building you have visited.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an unusual or striking modern building you have visited.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "modern",
+      "structure",
+      "completely",
+      "surprised",
+      "bamboo"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:010",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a natural area outside a city that you enjoy visiting.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a natural area outside a city that you enjoy visiting.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "natural",
+      "return",
+      "peninsula",
+      "forested",
+      "headland"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:011",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a noisy or lively public place that you still enjoy visiting.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a noisy or lively public place that you still enjoy visiting.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "though",
+      "generally",
+      "working",
+      "there's",
+      "gloriously"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:012",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a café, bookshop, or local business you often recommend to others.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a café, bookshop, or local business you often recommend to others.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "friend",
+      "visits",
+      "somewhere",
+      "genuinely",
+      "special"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:013",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe an everyday piece of technology that you would find hard to live without.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an everyday piece of technology that you would find hard to live without.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "rather",
+      "picking",
+      "obvious",
+      "smartphone",
+      "laptop"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:014",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe an old object your family has kept for many years.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an old object your family has kept for many years.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "heirloom",
+      "family",
+      "treasured",
+      "nearly",
+      "century"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:015",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe a handmade item you gave to someone or received as a gift.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a handmade item you gave to someone or received as a gift.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "autumn",
+      "younger",
+      "sister",
+      "another",
+      "rented"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:016",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe a piece of clothing you wear on special occasions.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a piece of clothing you wear on special occasions.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "formal",
+      "clothing",
+      "tailored",
+      "charcoal-grey",
+      "blazer"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:017",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe something useful you bought after saving up for a long time.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe something useful you bought after saving up for a long time.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "remarkably",
+      "practical",
+      "proper",
+      "ergonomic",
+      "office"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:018",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe a photograph you took or own that carries a meaningful memory.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a photograph you took or own that carries a meaningful memory.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "photograph",
+      "treasure",
+      "travel",
+      "snapshot",
+      "wooden"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:019",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a traditional festival or public celebration that you enjoy.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a traditional festival or public celebration that you enjoy.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "naturally",
+      "biggest",
+      "holiday",
+      "vietnam",
+      "traditional"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:020",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe an important family gathering that you remember vividly.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an important family gathering that you remember vividly.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "family",
+      "gathering",
+      "stands",
+      "vividly",
+      "memory"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:021",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a community event or neighbourhood project you took part in.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a community event or neighbourhood project you took part in.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "spring",
+      "sunday",
+      "morning",
+      "canal-bank",
+      "clean-up"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:022",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a live performance, concert, or talk that exceeded your expectations.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a live performance, concert, or talk that exceeded your expectations.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "performance",
+      "completely",
+      "blindsided",
+      "evening",
+      "chamber"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:023",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a sporting match or competition you watched or participated in.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a sporting match or competition you watched or participated in.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "sporting",
+      "remember",
+      "wasn't",
+      "televised",
+      "amateur"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:024",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a time when a sudden change in the weather disrupted your plans.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when a sudden change in the weather disrupted your plans.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "october",
+      "university",
+      "friends",
+      "planned",
+      "day-long"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:025",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a challenging skill you learnt as a teenager or adult.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a challenging skill you learnt as a teenager or adult.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "genuinely",
+      "picking",
+      "freestyle",
+      "swimming",
+      "finally"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:026",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a time when you made a difficult decision that turned out well.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when you made a difficult decision that turned out well.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "toughest",
+      "career",
+      "decisions",
+      "happened",
+      "choose"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:027",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a journey that did not go according to plan.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a journey that did not go according to plan.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "journey",
+      "veered",
+      "wildly",
+      "schedule",
+      "happened"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:028",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a time when you helped a stranger or a neighbour.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when you helped a stranger or a neighbour.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "moment",
+      "happened",
+      "thursday",
+      "evening",
+      "months"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:029",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a mistake you made that taught you a valuable lesson.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a mistake you made that taught you a valuable lesson.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "mistake",
+      "stomach",
+      "turned",
+      "professional",
+      "lessons"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:030",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a time when you received unexpectedly helpful advice.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when you received unexpectedly helpful advice.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "sharpest",
+      "advice",
+      "received",
+      "former",
+      "university"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:031",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe a book you read that changed how you look at a subject.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a book you read that changed how you look at a subject.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "genuinely",
+      "altered",
+      "everyday",
+      "surroundings",
+      "lively"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:032",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe a documentary or film that taught you something surprising.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a documentary or film that taught you something surprising.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "documentary",
+      "completely",
+      "overturned",
+      "hour-long",
+      "environmental"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:033",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe a podcast, radio programme, or online channel you regularly follow.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a podcast, radio programme, or online channel you regularly follow.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "programme",
+      "hooked",
+      "nearly",
+      "weekly",
+      "english-language"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:034",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe an article or essay you read recently about science or health.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an article or essay you read recently about science or health.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "remarkably",
+      "long-form",
+      "popular-science",
+      "magazine",
+      "circadian"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:035",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe a piece of music or song that brings back a strong memory.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a piece of music or song that brings back a strong memory.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "there's",
+      "gentle",
+      "acoustic",
+      "vietnamese",
+      "ballad"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:036",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe an outdoor activity you enjoy doing to stay healthy.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an outdoor activity you enjoy doing to stay healthy.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "outdoor",
+      "activity",
+      "healthiest",
+      "frankly",
+      "sanest"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:037",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe a hobby or pastime that helps you switch off from work or study.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a hobby or pastime that helps you switch off from work or study.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "wonderfully",
+      "grounding",
+      "pastime",
+      "unplug",
+      "balcony"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:038",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe a meal you learnt how to cook from scratch.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a meal you learnt how to cook from scratch.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "genuinely",
+      "determined",
+      "master",
+      "scratch",
+      "central"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:039",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe a daily habit you adopted that noticeably improved your routine.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a daily habit you adopted that noticeably improved your routine.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "remarkably",
+      "upgraded",
+      "productivity",
+      "ten-minute",
+      "shutdown"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:040",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe a team project or group activity you worked on with other people.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a team project or group activity you worked on with other people.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "project",
+      "really",
+      "tested",
+      "sharpened",
+      "collaboration"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:041",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a colleague or teammate you enjoy collaborating with.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a colleague or teammate you enjoy collaborating with.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "senior",
+      "product",
+      "designer",
+      "collaborated",
+      "closely"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:042",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe someone who is very good at cooking or baking.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe someone who is very good at cooking or baking.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "person",
+      "springs",
+      "mother",
+      "ordinary",
+      "market"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:043",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a public speaker, podcaster, or educator whose talks you admire.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a public speaker, podcaster, or educator whose talks you admire.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "following",
+      "urban-planning",
+      "podcaster",
+      "nearly",
+      "episodes"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:044",
+    "mode": "432",
+    "topic": "person",
+    "category": "person",
+    "promptEn": "Describe a friend who made an unusual or brave career change.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a friend who made an unusual or brave career change.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "couple",
+      "university",
+      "roommate",
+      "walked",
+      "stable"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:045",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a quiet cafe, library, or study spot where you feel productive.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a quiet cafe, library, or study spot where you feel productive.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "refuge",
+      "sunlit",
+      "second-floor",
+      "library",
+      "tucked"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:046",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a street market or local neighbourhood you enjoy visiting.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a street market or local neighbourhood you enjoy visiting.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "really",
+      "lively",
+      "morning",
+      "market",
+      "fifteen"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:047",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a natural place (mountain, coast, or forest) that impressed you.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a natural place (mountain, coast, or forest) that impressed you.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "spring",
+      "early-morning",
+      "motorbike",
+      "plateau",
+      "central"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:048",
+    "mode": "432",
+    "topic": "place",
+    "category": "place",
+    "promptEn": "Describe a newly renovated building or public space in your city.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a newly renovated building or public space in your city.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "couple",
+      "transformed",
+      "neglected",
+      "riverside",
+      "concrete"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:049",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe a piece of technology or software you find genuinely indispensable.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a piece of technology or software you find genuinely indispensable.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "genuinely",
+      "single",
+      "noise-cancelling",
+      "wireless",
+      "headphones"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:050",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe a useful item you bought that turned out to be great value for money.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a useful item you bought that turned out to be great value for money.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "smartest",
+      "thirty",
+      "dollars",
+      "compact",
+      "cast-iron"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:051",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe an old object kept in your family that holds sentimental value.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an old object kept in your family that holds sentimental value.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "family",
+      "living",
+      "sturdy",
+      "brass-rimmed",
+      "mechanical"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:052",
+    "mode": "432",
+    "topic": "object",
+    "category": "object",
+    "promptEn": "Describe a handmade gift or craft item you received or admired.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a handmade gift or craft item you received or admired.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "autumn",
+      "friend",
+      "weekend",
+      "pottery",
+      "gifted"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:053",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a time when you had to solve an unexpected problem calmly.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when you had to solve an unexpected problem calmly.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "preparing",
+      "client",
+      "office",
+      "internet",
+      "completely"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:054",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a community workshop, talk, or public event you attended recently.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a community workshop, talk, or public event you attended recently.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "couple",
+      "months",
+      "attended",
+      "saturday",
+      "morning"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:055",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a time when a trip or journey did not go according to plan.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when a trip or journey did not go according to plan.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "summers",
+      "friends",
+      "caught",
+      "overnight",
+      "coastal"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:056",
+    "mode": "432",
+    "topic": "event",
+    "category": "event",
+    "promptEn": "Describe a celebration or family dinner that brought generations together.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a celebration or family dinner that brought generations together.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "year's",
+      "generations",
+      "extended",
+      "family",
+      "squeeze"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:057",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a difficult skill you worked hard to learn as an adult.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a difficult skill you worked hard to learn as an adult.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "finally",
+      "committed",
+      "learning",
+      "proper",
+      "freestyle"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:058",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a time when you changed your mind after hearing a strong argument.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when you changed your mind after hearing a strong argument.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "convinced",
+      "widening",
+      "motorways",
+      "quickest",
+      "rush-hour"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:059",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a piece of advice you received that turned out to be surprisingly helpful.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a piece of advice you received that turned out to be surprisingly helpful.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "career",
+      "stressed",
+      "trying",
+      "master",
+      "complex"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:060",
+    "mode": "432",
+    "topic": "experience",
+    "category": "experience",
+    "promptEn": "Describe a time when you helped a neighbour, colleague, or stranger.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a time when you helped a neighbour, colleague, or stranger.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "pouring",
+      "tuesday",
+      "evening",
+      "noticed",
+      "elderly"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:061",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe a healthy daily habit you have recently built or want to maintain.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a healthy daily habit you have recently built or want to maintain.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "months",
+      "strict",
+      "taking",
+      "thirty-minute",
+      "sunset"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:062",
+    "mode": "432",
+    "topic": "activity",
+    "category": "activity",
+    "promptEn": "Describe an indoor hobby or creative pastime you enjoy in your free time.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an indoor hobby or creative pastime you enjoy in your free time.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "sunday",
+      "afternoon",
+      "brewing",
+      "pour-over",
+      "coffee"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:063",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe a documentary or educational video that taught you something memorable.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe a documentary or educational video that taught you something memorable.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "watched",
+      "gripping",
+      "documentary",
+      "coastal",
+      "cities"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:064",
+    "mode": "432",
+    "topic": "media",
+    "category": "media",
+    "promptEn": "Describe an article, book, or podcast about science or technology that fascinated you.",
+    "promptVi": "Nói liền mạch 4-3-2 phút cho chủ đề: Describe an article, book, or podcast about science or technology that fascinated you.",
+    "starterFrameEn": "Right, the first thing that comes to mind is...",
+    "targetSeconds": [
+      240,
+      180,
+      120
+    ],
+    "keywords": [
+      "long-form",
+      "science",
+      "magazine",
+      "feature",
+      "researchers"
+    ],
+    "stretchPromptEn": "Now retell the exact story in 120 seconds, tightening fillers and adding 2 C1 chunks."
+  },
+  {
+    "id": "mono:065",
+    "mode": "both",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Early Coding & Computational Literacy — do you agree that integrating foundational coding into secondary curricula builds transferable analytical habits.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Early Coding & Computational Literacy (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "transferable analytical skills",
+      "computational thinking",
+      "narrow the curriculum",
+      "foundational digital literacy",
+      "pedagogical rigour"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, mandating advanced software engineering for all pupils risks crowding out humanities and studio arts."
+  },
+  {
+    "id": "mono:066",
+    "mode": "commute",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Continuous Assessment vs High-Stakes Exams — do you agree that blending coursework with moderated exams measures academic competence more fairly than single final tests.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Continuous Assessment vs High-Stakes Exams (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "high-stakes examinations",
+      "formative assessment",
+      "rote memorisation",
+      "academic integrity",
+      "equitable benchmarking"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet coursework without strict moderation can widen gaps when affluent families hire private tutors to polish home assignments."
+  },
+  {
+    "id": "mono:067",
+    "mode": "both",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Vocational & Technical Apprenticeships — do you agree that expanding prestige vocational pathways eases youth unemployment far more effectively than universal university expansion.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Vocational & Technical Apprenticeships (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "vocational pathways",
+      "degree inflation",
+      "skills mismatch",
+      "dual apprenticeship system",
+      "upward social mobility"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, tracking teenagers too early into narrow trades can restrict upward mobility if specific industries decline."
+  },
+  {
+    "id": "mono:068",
+    "mode": "commute",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Free University Tuition Debate — do you agree that targeted means-tested grants outperform blanket free tuition in promoting genuine educational equity.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Free University Tuition Debate (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "means-tested grants",
+      "first-generation undergraduates",
+      "fiscal sustainability",
+      "income-contingent loans",
+      "socioeconomic disparity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Conversely, income-contingent debt still deters risk-averse students from low-income backgrounds unless repayment thresholds are generous."
+  },
+  {
+    "id": "mono:069",
+    "mode": "both",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Arts & Humanities Funding — do you agree that sustaining public funding for humanities safeguards civic judgement in an era of rapid technological disruption.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Arts & Humanities Funding (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "civic literacy",
+      "critical scrutiny",
+      "ethical reasoning",
+      "interdisciplinary breadth",
+      "cultural stewardship"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, universities must pair humanities degrees with practical data or communication training so graduates transition smoothly into work."
+  },
+  {
+    "id": "mono:070",
+    "mode": "commute",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Class Size & Teacher Quality — do you agree that investing in teacher training and mentoring yields larger learning gains than simply shrinking class sizes.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Class Size & Teacher Quality (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "instructional quality",
+      "professional development",
+      "differentiated pedagogy",
+      "pupil-to-teacher ratio",
+      "measurable learning gains"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nevertheless, in early primary grades or special-needs classrooms, smaller cohorts remain indispensable for individual behavioural support."
+  },
+  {
+    "id": "mono:071",
+    "mode": "both",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Gap Years Before Higher Education — do you agree that structured gap years enhance university retention by clarifying career purpose and emotional maturity.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Gap Years Before Higher Education (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "intrinsic motivation",
+      "academic momentum",
+      "deferred entry",
+      "emotional resilience",
+      "career clarity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: On the other hand, unstructured breaks can erode academic study habits and widen disparities if low-income youth cannot afford travel."
+  },
+  {
+    "id": "mono:072",
+    "mode": "commute",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Mother-Tongue & Bilingual Schooling — do you agree that preserving mother-tongue instruction in early primary years accelerates subsequent second-language acquisition.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Mother-Tongue & Bilingual Schooling (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "conceptual literacy",
+      "cognitive transfer",
+      "linguistic heritage",
+      "bilingual proficiency",
+      "cultural identity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, delayed exposure to global languages can disadvantage students in competitive urban labour markets without qualified bilingual staff."
+  },
+  {
+    "id": "mono:073",
+    "mode": "both",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Homework Load in Primary Schools — do you agree that excessive daily homework in primary years yields diminishing academic returns while eroding family wellbeing.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Homework Load in Primary Schools (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "diminishing returns",
+      "cognitive fatigue",
+      "active classroom engagement",
+      "holistic child development",
+      "self-regulated study"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, brief structured home practice in reading and arithmetic helps parents spot learning difficulties early."
+  },
+  {
+    "id": "mono:074",
+    "mode": "commute",
+    "topic": "education",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: AI Tutors & Personalised Learning — do you agree that adaptive AI tutoring can narrow achievement gaps only when deployed as a supplement to human teachers.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: AI Tutors & Personalised Learning (Giáo dục & Học thuật).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "adaptive pedagogy",
+      "personalised feedback",
+      "cognitive offloading",
+      "diagnostic scaffolding",
+      "human mentorship"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet unchecked reliance on generative tools encourages shortcut copying and weakens original reasoning if assessment methods stay unchanged."
+  },
+  {
+    "id": "mono:075",
+    "mode": "both",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Workplace Automation & Reskilling — do you agree that automation reshapes tasks faster than it eliminates entire occupations, making lifelong reskilling the decisive policy lever.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Workplace Automation & Reskilling (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "structural displacement",
+      "lifelong reskilling",
+      "routine cognitive tasks",
+      "labour market adaptability",
+      "portable training credits"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nevertheless, mid-career workers in routine clerical or logistics roles face acute income shocks without portable training credits."
+  },
+  {
+    "id": "mono:076",
+    "mode": "commute",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Algorithmic Privacy & Surveillance — do you agree that unchecked commercial data harvesting erodes individual autonomy by enabling covert behavioural manipulation.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Algorithmic Privacy & Surveillance (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "behavioural profiling",
+      "informed consent",
+      "regulatory oversight",
+      "digital sovereignty",
+      "algorithmic transparency"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Conversely, overly rigid data localisation rules can stifle small research startups and slow lifesaving medical analytics."
+  },
+  {
+    "id": "mono:077",
+    "mode": "both",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Social Media & Adolescent Mental Health — do you agree that algorithmic engagement loops intensify social comparison and sleep deprivation among teenagers.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Social Media & Adolescent Mental Health (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "engagement algorithms",
+      "social comparison",
+      "attention fragmentation",
+      "restorative sleep",
+      "digital wellbeing"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet online communities also offer vital peer support and creative outlets for isolated or neurodivergent youth."
+  },
+  {
+    "id": "mono:078",
+    "mode": "commute",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Cashless Economies & Inclusion — do you agree that transitioning rapidly to cashless payments boosts tax transparency but risks marginalising elderly and unbanked citizens.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Cashless Economies & Inclusion (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "financial inclusion",
+      "cashless infrastructure",
+      "digital divide",
+      "transaction transparency",
+      "resilient fallback systems"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, mobile money systems such as M-Pesa in Kenya have dramatically expanded financial access in rural regions lacking bank branches."
+  },
+  {
+    "id": "mono:079",
+    "mode": "both",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Open-Source vs Proprietary AI — do you agree that auditable open-weight AI models accelerate scientific discovery while preventing monopolies from dictating public knowledge.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Open-Source vs Proprietary AI (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "scientific reproducibility",
+      "monopolistic concentration",
+      "independent auditing",
+      "dual-use risks",
+      "equitable innovation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, unrestricted release of dual-use models poses biosecurity and disinformation risks that require clear capability thresholds."
+  },
+  {
+    "id": "mono:080",
+    "mode": "commute",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Autonomous Vehicles & Road Safety — do you agree that self-driving fleets could sharply reduce collisions caused by human fatigue, though mixed traffic poses complex transitional risks.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Autonomous Vehicles & Road Safety (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "human error reduction",
+      "transitional liability",
+      "edge-case perception",
+      "induced urban sprawl",
+      "integrated mobility"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, cheap autonomous taxis might cannibalise public rail ridership and worsen urban sprawl if cities fail to price kerb access."
+  },
+  {
+    "id": "mono:081",
+    "mode": "both",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: E-Waste & Right to Repair — do you agree that enforcing right-to-repair legislation curbs electronic waste far more reliably than voluntary corporate recycling pledges.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: E-Waste & Right to Repair (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "planned obsolescence",
+      "right-to-repair legislation",
+      "circular electronics",
+      "modular hardware",
+      "toxic e-waste streams"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Critics warn that uncertified third-party repairs could compromise waterproofing or battery safety without clear certification standards."
+  },
+  {
+    "id": "mono:082",
+    "mode": "commute",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Telemedicine & Rural Healthcare — do you agree that telehealth platforms dramatically cut travel burdens for chronic-care patients, provided broadband access is reliable.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Telemedicine & Rural Healthcare (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "chronic care continuity",
+      "geographic barriers",
+      "clinical triage",
+      "diagnostic accuracy",
+      "broadband equity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nonetheless, remote video calls cannot replace hands-on physical examinations and may miss subtle diagnostic cues."
+  },
+  {
+    "id": "mono:083",
+    "mode": "both",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Digital Reading vs Print Comprehension — do you agree that deep linear reading on paper generally yields stronger recall of complex arguments than skimming on backlit screens.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Digital Reading vs Print Comprehension (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "deep comprehension",
+      "working memory load",
+      "spatial text anchors",
+      "screen inferiority effect",
+      "accessibility features"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet digital formats offer unmatched searchability, instant dictionary lookup, and adjustable fonts for visually impaired readers."
+  },
+  {
+    "id": "mono:084",
+    "mode": "commute",
+    "topic": "technology_ai",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Cybersecurity in Critical Infrastructure — do you agree that modernising power grids and hospitals demands security-by-design rather than reactive patching after ransomware attacks.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Cybersecurity in Critical Infrastructure (Công nghệ & Trí tuệ nhân tạo).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "critical infrastructure",
+      "attack surface",
+      "security-by-design",
+      "operational resilience",
+      "systemic vulnerability"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, air-gapping legacy systems completely slows legitimate data sharing needed for real-time grid balancing."
+  },
+  {
+    "id": "mono:085",
+    "mode": "both",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Carbon Pricing vs Regulatory Bans — do you agree that a predictable carbon price with household rebates cuts emissions faster and more fairly than piecemeal product bans.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Carbon Pricing vs Regulatory Bans (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "carbon pricing mechanism",
+      "supply-chain decarbonisation",
+      "regressive tax burden",
+      "revenue-neutral rebate",
+      "market-based incentives"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet political backlash often derails fuel taxes when rural commuters lack affordable public transport alternatives."
+  },
+  {
+    "id": "mono:086",
+    "mode": "commute",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Renewable Grid Intermittency & Storage — do you agree that scaling clean electricity requires pairing solar and wind farms with grid-scale batteries and cross-regional transmission lines.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Renewable Grid Intermittency & Storage (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "grid intermittency",
+      "utility-scale storage",
+      "transmission bottlenecks",
+      "dispatchable clean power",
+      "mineral supply chains"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, mining lithium and copper for rapid storage build-outs carries local ecological costs that demand strict recycling standards."
+  },
+  {
+    "id": "mono:087",
+    "mode": "both",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Individual Action vs Corporate Accountability — do you agree that personal eco-habits build civic momentum, yet binding industrial standards remain indispensable for meaningful climate mitigation.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Individual Action vs Corporate Accountability (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "structural mitigation",
+      "binding regulatory standards",
+      "corporate accountability",
+      "collective civic pressure",
+      "systemic decarbonisation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, shifting consumer demand for plant-rich diets and low-carbon travel sends clear commercial signals that make strict laws politically viable."
+  },
+  {
+    "id": "mono:088",
+    "mode": "commute",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Plastic Pollution & Upstream Redesign — do you agree that tackling marine plastic requires capping virgin polymer production and standardising refill systems rather than relying solely on recycling.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Plastic Pollution & Upstream Redesign (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "virgin polymer production",
+      "closed-loop refill systems",
+      "multi-layer packaging",
+      "upstream waste prevention",
+      "marine ecosystem degradation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, abrupt packaging bans without durable substitutes can increase food spoilage and raise costs for small street vendors."
+  },
+  {
+    "id": "mono:089",
+    "mode": "both",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Urban Heat Islands & Sponge Cities — do you agree that expanding urban tree canopies and permeable pavements cools heat-stressed cities while absorbing extreme monsoon rainfall.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Urban Heat Islands & Sponge Cities (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "urban heat island",
+      "permeable infrastructure",
+      "nature-based cooling",
+      "stormwater retention",
+      "climate-resilient design"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nevertheless, retrofitting dense historic quarters is expensive and requires sustained municipal maintenance budgets."
+  },
+  {
+    "id": "mono:090",
+    "mode": "commute",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Biodiversity Loss & Protected Corridors — do you agree that connecting fragmented habitats through wildlife corridors preserves biodiversity more effectively than isolated small nature reserves.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Biodiversity Loss & Protected Corridors (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "habitat fragmentation",
+      "ecological corridors",
+      "genetic diversity",
+      "ecosystem services",
+      "community-led conservation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet strict conservation zones can spark conflict with rural communities unless ecotourism or agroforestry provides reliable livelihoods."
+  },
+  {
+    "id": "mono:091",
+    "mode": "both",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Fast Fashion & Circular Textiles — do you agree that extended producer responsibility fees on fast fashion compel brands to design durable, repairable garments.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Fast Fashion & Circular Textiles (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "extended producer responsibility",
+      "synthetic microfibres",
+      "disposable consumption",
+      "circular textile economy",
+      "supply-chain transparency"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Conversely, higher garment prices may squeeze budget-conscious households unless secondhand and rental markets are widely accessible."
+  },
+  {
+    "id": "mono:092",
+    "mode": "commute",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Meat Consumption & Sustainable Agriculture — do you agree that shifting dietary norms toward plant-forward meals slashes agricultural methane and frees vast tracts of deforested pasture.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Meat Consumption & Sustainable Agriculture (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "agricultural methane",
+      "land-use efficiency",
+      "dietary transition",
+      "regenerative grazing",
+      "food-system emissions"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, pastoral livestock remains a vital source of nutrition and income in arid regions unsuitable for arable crops."
+  },
+  {
+    "id": "mono:093",
+    "mode": "both",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Aviation Taxes & High-Speed Rail — do you agree that taxing short-haul domestic flights to cross-subsidise electric rail directly curbs high-carbon discretionary travel.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Aviation Taxes & High-Speed Rail (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "short-haul aviation",
+      "modal shift",
+      "cross-subsidised rail",
+      "carbon-intensive travel",
+      "sustainable aviation fuel"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, island nations and sprawling archipelagos lack feasible rail links, making sustainable aviation fuel investment equally critical."
+  },
+  {
+    "id": "mono:094",
+    "mode": "commute",
+    "topic": "environment_climate",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Water Scarcity & Pricing Reform — do you agree that tiered water tariffs combined with leak-detection sensors cut municipal waste without penalising basic household survival needs.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Water Scarcity & Pricing Reform (Môi trường & Biến đổi khí hậu).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "tiered water tariffs",
+      "precision drip irrigation",
+      "wastewater reclamation",
+      "chronic hydrological stress",
+      "equitable baseline access"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, desalination plants remain energy-intensive and must be powered by renewables to avoid swapping water stress for carbon emissions."
+  },
+  {
+    "id": "mono:095",
+    "mode": "both",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Preventive Medicine vs Curative Spending — do you agree that reallocating health budgets toward early screening and community nutrition lowers long-term hospital expenditure substantially.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Preventive Medicine vs Curative Spending (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "preventive healthcare",
+      "chronic disease burden",
+      "early diagnostic screening",
+      "cost-effective intervention",
+      "public health literacy"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet politicians often favour visible new hospital wings over preventive campaigns whose budgetary payoff takes a decade to appear."
+  },
+  {
+    "id": "mono:096",
+    "mode": "commute",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Sugar Taxes & Ultra-Processed Food — do you agree that tiered levies on sugary beverages successfully push manufacturers to reformulate recipes without relying solely on consumer willpower.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Sugar Taxes & Ultra-Processed Food (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "product reformulation",
+      "tiered fiscal levy",
+      "obesogenic environment",
+      "dietary nudge",
+      "nutritional affordability"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Critics still contend that food taxes hit lower-income households harder unless paired with subsidies for fresh fruit and vegetables."
+  },
+  {
+    "id": "mono:097",
+    "mode": "both",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Sedentary Work & Active Urban Design — do you agree that designing walkable neighbourhoods and safe cycle lanes raises daily physical activity far more reliably than gym memberships.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Sedentary Work & Active Urban Design (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "incidental physical activity",
+      "sedentary lifestyle",
+      "walkable urban fabric",
+      "habitual adherence",
+      "cardiovascular resilience"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, in tropical cities with extreme heat and humidity, shaded walkways and covered transit hubs are prerequisites for active commuting."
+  },
+  {
+    "id": "mono:098",
+    "mode": "commute",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Mental Health Parity in Healthcare — do you agree that integrating psychological care into primary clinics removes stigma and lowers economic losses from untreated burnout.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Mental Health Parity in Healthcare (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "mental health parity",
+      "primary-care integration",
+      "workplace absenteeism",
+      "destigmatising support",
+      "early therapeutic intervention"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, workforce shortages of trained clinical psychologists mean digital triage must be carefully supervised to ensure clinical safety."
+  },
+  {
+    "id": "mono:099",
+    "mode": "both",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Sleep Deprivation Epidemic — do you agree that chronic sleep restriction undermines immune function, emotional regulation, and workplace safety far more severely than most adults realise.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Sleep Deprivation Epidemic (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "circadian disruption",
+      "restorative sleep cycles",
+      "cognitive impairment",
+      "institutional scheduling",
+      "public-health priority"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet altering work or school hours requires synchronising public bus schedules and parental childcare routines across entire districts."
+  },
+  {
+    "id": "mono:100",
+    "mode": "commute",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Antimicrobial Resistance — do you agree that curtailing routine antibiotic use in livestock and enforcing prescription controls is urgent to preserve life-saving modern medicine.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Antimicrobial Resistance (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "antimicrobial resistance",
+      "diagnostic stewardship",
+      "agricultural overuse",
+      "drug-resistant pathogens",
+      "clinical governance"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: In low-income regions, however, over-the-counter access sometimes compensates for scarce clinics, requiring expanded primary diagnostics first."
+  },
+  {
+    "id": "mono:101",
+    "mode": "both",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Vaccination & Public Trust — do you agree that transparent community dialogue led by local family doctors counters vaccine hesitancy more effectively than punitive mandates.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Vaccination & Public Trust (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "vaccine hesitancy",
+      "epidemiological protection",
+      "community trust-building",
+      "evidence-based outreach",
+      "immunocompromised vulnerability"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, mandatory immunisation for healthcare staff remains ethically justified to shield immunocompromised hospital patients."
+  },
+  {
+    "id": "mono:102",
+    "mode": "commute",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Work-Life Boundaries & Right to Disconnect — do you agree that legislating a right to disconnect curbs chronic burnout without reducing knowledge-worker output.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Work-Life Boundaries & Right to Disconnect (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "chronic occupational burnout",
+      "right to disconnect",
+      "cognitive recovery",
+      "asynchronous collaboration",
+      "sustainable productivity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nevertheless, global teams spanning multiple time zones still require flexible asynchronous norms rather than rigid clock-watching."
+  },
+  {
+    "id": "mono:103",
+    "mode": "both",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Public Sports Facilities vs Elite Funding — do you agree that funding neighbourhood parks, pools, and community pitches yields broader health dividends than subsidising elite Olympic medals.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Public Sports Facilities vs Elite Funding (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "grassroots participation",
+      "community sports infrastructure",
+      "public-health dividend",
+      "preventive youth engagement",
+      "equitable recreation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet international sporting triumphs can still spark national pride and inspire children to join grassroots clubs when linked to local investment."
+  },
+  {
+    "id": "mono:104",
+    "mode": "commute",
+    "topic": "health_lifestyle",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Longevity vs Healthy Lifespan (Healthspan) — do you agree that medical innovation should prioritise extending disease-free healthspan rather than merely prolonging frail late-life dependency.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Longevity vs Healthy Lifespan (Healthspan) (Sức khỏe & Lối sống).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "disease-free healthspan",
+      "chronic multimorbidity",
+      "functional autonomy",
+      "geriatric care capacity",
+      "preventive longevity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, biomedical breakthroughs in dementia and regenerative therapies remain vital for ageing societies facing rising Alzheimer's rates."
+  },
+  {
+    "id": "mono:105",
+    "mode": "both",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Remote & Hybrid Work Equilibrium — do you agree that structured hybrid work captures commuting savings while preserving spontaneous mentorship that fully remote models erode.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Remote & Hybrid Work Equilibrium (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "structured hybrid schedule",
+      "spontaneous mentorship",
+      "employee attrition",
+      "frontline disparity",
+      "asynchronous deep work"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, remote flexibility remains inaccessible to frontline healthcare, construction, and hospitality workers, widening workplace inequality."
+  },
+  {
+    "id": "mono:106",
+    "mode": "commute",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Four-Day Workweek Trials — do you agree that compressing working hours into four focused days can maintain full output by eliminating redundant meetings and presenteeism.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Four-Day Workweek Trials (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "presenteeism culture",
+      "output-based evaluation",
+      "operational streamlining",
+      "shift-based constraints",
+      "sustainable work rhythm"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, shift-based hospitals, schools, and logistics hubs cannot shorten hours without hiring extra personnel and raising operating costs."
+  },
+  {
+    "id": "mono:107",
+    "mode": "both",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Gig Economy & Portable Benefits — do you agree that introducing portable social-insurance funds protects gig workers without destroying the flexible scheduling that attracts them.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Gig Economy & Portable Benefits (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "portable social benefits",
+      "precarious employment",
+      "algorithmic management",
+      "income volatility",
+      "regulatory balance"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Critics argue that higher compliance costs are passed onto consumers as delivery fees, potentially lowering total order volume."
+  },
+  {
+    "id": "mono:108",
+    "mode": "commute",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Minimum Wage vs Living Costs — do you agree that indexing minimum wages gradually to regional living costs lifts low-paid households without triggering mass layoffs.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Minimum Wage vs Living Costs (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "regional living costs",
+      "staff retention savings",
+      "purchasing power",
+      "thin-margin enterprises",
+      "predictable wage indexing"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nevertheless, steep abrupt hikes in thin-margin rural sectors can accelerate self-checkout automation or informal cash hiring."
+  },
+  {
+    "id": "mono:109",
+    "mode": "both",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Small Local Businesses vs E-Commerce Giants — do you agree that revitalising independent high-street shops depends on lower commercial rents and experiential service rather than fighting online price wars.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Small Local Businesses vs E-Commerce Giants (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "bricks-and-mortar retail",
+      "experiential commerce",
+      "level playing field",
+      "commercial rent burden",
+      "local economic circulation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet without fair digital taxation on multinational warehouses, small bricks-and-mortar stores face an uneven playing field."
+  },
+  {
+    "id": "mono:110",
+    "mode": "commute",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Job Satisfaction vs High Salary — do you agree that beyond a comfortable income threshold, workplace autonomy and psychological safety predict long-term career fulfilment far better than pay rises.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Job Satisfaction vs High Salary (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "psychological safety",
+      "workplace autonomy",
+      "diminishing marginal utility",
+      "toxic micromanagement",
+      "financial security threshold"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, dismissing salary ignores the reality that housing inflation forces young graduates to prioritise earnings simply to build stability."
+  },
+  {
+    "id": "mono:111",
+    "mode": "both",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Ageing Workforce & Phased Retirement — do you agree that offering flexible phased retirement allows older workers to share institutional memory while easing fiscal strain on state pensions.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Ageing Workforce & Phased Retirement (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "phased retirement",
+      "institutional memory",
+      "fiscal sustainability",
+      "intergenerational mentorship",
+      "occupational longevity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Conversely, physically demanding trades like roofing or nursing require early pension options rather than blanket rises in retirement age."
+  },
+  {
+    "id": "mono:112",
+    "mode": "commute",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Financial Literacy in Schools — do you agree that teaching practical budgeting, compound interest, and scam detection in secondary school prevents lifelong consumer debt traps.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Financial Literacy in Schools (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "compound interest literacy",
+      "predatory lending",
+      "consumer debt traps",
+      "informed financial agency",
+      "preventive economic skills"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, financial education cannot substitute for living wages and strong consumer protection against predatory lending."
+  },
+  {
+    "id": "mono:113",
+    "mode": "both",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Corporate Social Responsibility vs Greenwashing — do you agree that mandatory auditable ESG disclosures separate genuinely sustainable firms from those hiding behind polished marketing slogans.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Corporate Social Responsibility vs Greenwashing (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "auditable disclosures",
+      "corporate greenwashing",
+      "supply-chain accountability",
+      "binding compliance standards",
+      "stakeholder transparency"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet excessive compliance paperwork can disproportionately burden mid-sized exporters unless simplified reporting tiers are provided."
+  },
+  {
+    "id": "mono:114",
+    "mode": "commute",
+    "topic": "work_economy",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Entrepreneurship & Safety Nets — do you agree that robust universal healthcare and unemployment insurance actually encourage entrepreneurship by lowering the personal catastrophe of failure.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Entrepreneurship & Safety Nets (Công việc & Kinh tế).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "entrepreneurial risk-taking",
+      "social safety net",
+      "job-lock effect",
+      "startup dynamism",
+      "regulatory agility"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, overly complex labour dismissal rules can still deter early-stage founders from hiring their first full-time staff."
+  },
+  {
+    "id": "mono:115",
+    "mode": "both",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: High-Density Transit-Oriented Housing — do you agree that building mid-rise mixed-use housing around rail hubs solves affordability and emissions more sustainably than sprawling suburbs.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: High-Density Transit-Oriented Housing (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "transit-oriented development",
+      "mixed-use zoning",
+      "urban sprawl",
+      "municipal infrastructure efficiency",
+      "livable high-density design"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, high density feels oppressive unless accompanied by strict soundproofing, generous pocket parks, and reliable lifts."
+  },
+  {
+    "id": "mono:116",
+    "mode": "commute",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Short-Term Tourist Rentals & Housing — do you agree that capping whole-home tourist lets in tight housing markets protects long-term residents from displacement and soaring rents.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Short-Term Tourist Rentals & Housing (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "residential displacement",
+      "housing affordability crisis",
+      "neighbourhood hollowing",
+      "targeted regulatory cap",
+      "permanent rental stock"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Conversely, renting a spare room occasionally helps retired homeowners cover rising property maintenance costs without removing a home."
+  },
+  {
+    "id": "mono:117",
+    "mode": "both",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Preserving Historic Architecture vs Modernisation — do you agree that adaptive reuse of heritage buildings retains cultural character while saving the massive embodied carbon of demolition.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Preserving Historic Architecture vs Modernisation (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "adaptive reuse",
+      "embodied carbon",
+      "architectural heritage",
+      "streetscape continuity",
+      "structural modernisation"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet rigid preservation rules on crumbling, energy-inefficient structures can stall badly needed affordable housing near city centres."
+  },
+  {
+    "id": "mono:118",
+    "mode": "commute",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Rural Revitalisation & Secondary Cities — do you agree that investing in fast rail, hospitals, and universities in secondary cities eases megacity congestion more naturally than migration bans.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Rural Revitalisation & Secondary Cities (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "regional decentralisation",
+      "megacity congestion",
+      "secondary urban hubs",
+      "spatial economic equity",
+      "anchor institutions"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, pouring subsidies into isolated settlements lacking economic anchors often produces underused 'white-elephant' infrastructure."
+  },
+  {
+    "id": "mono:119",
+    "mode": "both",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Social Housing & Mixed-Income Estates — do you agree that integrating social housing into mixed-income neighbourhoods prevents geographic segregation and improves children's life chances.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Social Housing & Mixed-Income Estates (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "mixed-income integration",
+      "spatial segregation",
+      "cooperative housing model",
+      "intergenerational opportunity",
+      "long-term maintenance reserve"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, maintaining large public housing portfolios demands disciplined long-term capital funding and transparent allocation rules."
+  },
+  {
+    "id": "mono:120",
+    "mode": "commute",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Public Third Places & Loneliness — do you agree that free public plazas, libraries, and shaded waterfronts combat urban loneliness by enabling low-barrier social encounters.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Public Third Places & Loneliness (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "civic third places",
+      "social cohesion",
+      "low-barrier interaction",
+      "inclusive public realm",
+      "community stewardship"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet poorly lit or neglected parks quickly fall into disrepair unless local residents help co-design and steward them."
+  },
+  {
+    "id": "mono:121",
+    "mode": "both",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Greenbelts vs Housing Supply — do you agree that allowing selective low-ecological-value infill near rail stations balances nature protection with urgent youth housing supply.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Greenbelts vs Housing Supply (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "selective transit infill",
+      "biodiversity net gain",
+      "commuter displacement",
+      "floodplain preservation",
+      "balanced land-use policy"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, weakening boundary protections without enforceable biodiversity gains risks irreversible loss of vital floodplains and woodlands."
+  },
+  {
+    "id": "mono:122",
+    "mode": "commute",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: 15-Minute Neighbourhoods — do you agree that organising daily necessities within a fifteen-minute walk or cycle boosts local commerce and restores independence for children and seniors.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: 15-Minute Neighbourhoods (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "fifteen-minute city",
+      "everyday walkability",
+      "pedestrianised school streets",
+      "localised amenities",
+      "metropolitan connectivity"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Critics note that specialised factories, major hospitals, and research campuses still require metropolitan rail rather than hyper-local silos."
+  },
+  {
+    "id": "mono:123",
+    "mode": "both",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Noise & Light Pollution in Cities — do you agree that enforcing quiet-pavement standards and shielded streetlamps improves urban sleep and wildlife health at modest municipal cost.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Noise & Light Pollution in Cities (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "acoustic pollution",
+      "circadian skyglow",
+      "low-noise road surfacing",
+      "directional lighting",
+      "environmental ergonomics"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: However, reducing night lighting must be calibrated carefully so pedestrians never feel unsafe in quiet side alleys."
+  },
+  {
+    "id": "mono:124",
+    "mode": "commute",
+    "topic": "urbanization_housing",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Smart Cities & Civic Governance — do you agree that urban sensor networks deliver real value only when targeting tangible public pain points like leak detection and bus priority.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Smart Cities & Civic Governance (Đô thị hóa & Nhà ở).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "civic-centred innovation",
+      "open municipal data",
+      "vendor lock-in",
+      "tangible service delivery",
+      "participatory governance"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, relying on proprietary vendor platforms can lock cash-strapped municipalities into expensive recurring licensing fees."
+  },
+  {
+    "id": "mono:125",
+    "mode": "both",
+    "topic": "transport_mobility",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Congestion Pricing & Transit Funding — do you agree that charging peak-hour entry fees for private cars cuts gridlock immediately while generating ring-fenced funds for cleaner buses.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Congestion Pricing & Transit Funding (Giao thông & Di chuyển).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "induced traffic demand",
+      "ring-fenced transit revenue",
+      "dynamic congestion toll",
+      "respiratory health gains",
+      "equitable commuter exemptions"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Still, equitable toll schemes must provide exemptions for disabled drivers and expand peripheral park-and-ride links before launch."
+  },
+  {
+    "id": "mono:126",
+    "mode": "commute",
+    "topic": "transport_mobility",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Electric Vehicles vs Public Transit — do you agree that electrifying private cars cleans tailpipe exhaust but cannot solve urban congestion, tyre particulates, or parking sprawl.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Electric Vehicles vs Public Transit (Giao thông & Di chuyển).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "tailpipe emissions",
+      "spatial street efficiency",
+      "tyre-wear particulates",
+      "multimodal decarbonisation",
+      "rural mobility pragmatism"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Nevertheless, in low-density rural areas where frequent buses are unviable, affordable EVs remain the primary decarbonisation tool."
+  },
+  {
+    "id": "mono:127",
+    "mode": "both",
+    "topic": "transport_mobility",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Protected Cycling Infrastructure — do you agree that physically separated cycle tracks unlock everyday cycling across ages and genders far more effectively than painted road lines.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Protected Cycling Infrastructure (Giao thông & Di chuyển).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "physically separated lanes",
+      "perceived road safety",
+      "mainstream active travel",
+      "kerbside reallocation",
+      "retail footfall growth"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Yet reallocating kerbside parking sparks short-term anger among shopkeepers until higher footfall proves pedestrian-friendly streets boost sales."
+  },
+  {
+    "id": "mono:128",
+    "mode": "commute",
+    "topic": "transport_mobility",
+    "category": "abstract_opinion",
+    "promptEn": "Give a 2-minute spoken opinion on: Free Public Transport Debate — do you agree that investing in higher bus frequency, reliability, and coverage attracts more car drivers than eliminating modest fares altogether.",
+    "promptVi": "Nói tự do 2 phút (Commute / 4-3-2) về góc nhìn: Free Public Transport Debate (Giao thông & Di chuyển).",
+    "starterFrameEn": "Honestly, I'd say it's a nuanced issue, though overall I lean towards the view that...",
+    "targetSeconds": [
+      180,
+      120,
+      90
+    ],
+    "keywords": [
+      "service reliability",
+      "headway frequency",
+      "modal diversion",
+      "targeted fare concessions",
+      "capital reinvestment"
+    ],
+    "stretchPromptEn": "Add a balanced counter-point in your final 25 seconds: Even so, targeted free passes for students, seniors, and low-income workers deliver crucial social mobility without hollowing out revenue."
+  }
+]
