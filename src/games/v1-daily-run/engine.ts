@@ -17,15 +17,20 @@ import {
   type MasteryStage,
 } from '../../core/srs/faces';
 import {
+  STABILITY_VAULT_TIERS,
   createNewCard,
   getCardRetrievability,
+  getStabilityVaultTier,
   makeCardId,
+  muteCardDayZero,
   scheduleCard,
   type SRSCard,
+  type StabilityVaultTierId,
 } from '../../core/srs/fsrsAdapter';
 import { buildReviewQueue, type NewCardThrottleReason } from '../../core/srs/queue';
+import type { ActiveBossSummary, BossFamilyId } from '../../core/boss';
 import { isRareMasteredCard } from '../../core/gamification/xp';
-import { levenshteinDistance } from '../../core/text/answerMatch';
+import { checkMinorTypo, levenshteinDistance, matchAnswer } from '../../core/text/answerMatch';
 import { normalizeText, normalizeTypography } from '../../core/text/normalize';
 import { areSpellingVariants, getSpellingVariant } from '../../core/text/spellingVariants';
 import { alignTranscript } from '../../core/text/align';
@@ -424,6 +429,12 @@ export type V1EngineEvent =
       insertedAtIndex: number;
     }
   | {
+      type: 'card_muted_day_zero';
+      nodeId: string;
+      cardId: string;
+      itemId: string;
+    }
+  | {
       type: 'card_reinserted';
       itemId: string;
       fromFace: V1Face;
@@ -510,6 +521,8 @@ export interface V1RunState {
   bossModifier: V1BossModifier | null;
   preferredBossModifier?: V1BossModifier;
   bossCandidateCards: SRSCard[];
+  /** Boss lỗi sống đang tác chiến nối từ `bossRepo` (00 §5.1 · N1 ↔ V1). */
+  activeErrorBoss: ActiveBossSummary | null;
   chosenForkPath: V1ForkPath | null;
   combo: number;
   maxCombo: number;
@@ -559,6 +572,8 @@ export interface CreateV1RunOptions {
   retention7d?: number | null;
   /** Số ngày vắng theo mốc 04:00 giờ địa phương (vòng phục hồi PP-02). */
   absenceDays?: number;
+  /** Boss lỗi đang sống từ `bossRepo` để gắn huy hiệu & nạp câu mồi liên quan vào pha Boss. */
+  activeErrorBoss?: ActiveBossSummary | null;
   startOnMap?: boolean;
   randomFn?: () => number;
 }
@@ -2207,6 +2222,147 @@ function makeNode(params: {
   };
 }
 
+const BOSS_FAMILY_ERROR_TAGS: Record<BossFamilyId, readonly ErrorTag[]> = {
+  ART: ['article'],
+  TENSE_SVA: ['tense', 'sva'],
+  PREP_COL: ['preposition', 'l1_collocation'],
+  MORPH: ['word_form', 'plural', 'spelling'],
+  SYN_AWK: ['run_on', 'fragment', 'register'],
+};
+
+export interface V1MinorTypoRetryResult {
+  isMinorTypoRetry: boolean;
+  targetWord?: string;
+  messageVi?: string;
+}
+
+/**
+ * Kiểm tra lỗi trượt phím nhẹ (d = 1, không phải lỗi đuôi -s/-ed/-ing, số ít/nhiều bất quy tắc hay phủ định)
+ * ở các pha tự gõ (`recall_meaning`, `recall_cloze`, `listen_spell`, `col_gap`) trước khi chấm FSRS.
+ */
+export function checkV1MinorTypoRetry(
+  prompt: V1PromptPayload,
+  rawAnswer: string,
+  options: { examMode?: boolean } = {},
+): V1MinorTypoRetryResult {
+  if (options.examMode) return { isMinorTypoRetry: false };
+  const trimmed = rawAnswer.trim();
+  if (!trimmed) return { isMinorTypoRetry: false };
+
+  let accepted: readonly string[] = [];
+  if (prompt.face === 'recall_meaning') {
+    accepted = [prompt.headword];
+  } else if (
+    prompt.face === 'recall_cloze' ||
+    prompt.face === 'listen_spell' ||
+    prompt.face === 'col_gap'
+  ) {
+    accepted = prompt.acceptedAnswers;
+  } else {
+    return { isMinorTypoRetry: false };
+  }
+
+  if (accepted.length === 0) return { isMinorTypoRetry: false };
+
+  const matchRes = matchAnswer(trimmed, accepted, {
+    allowMinorTypo: true,
+    acceptSpellingVariants: true,
+  });
+
+  if (matchRes.status === 'minor_typo_retry' && matchRes.matchedAccepted) {
+    return {
+      isMinorTypoRetry: true,
+      targetWord: matchRes.matchedAccepted,
+      messageVi: 'Trượt phím nhẹ · Gõ lại chính xác nhé (không mất chuỗi!)',
+    };
+  }
+
+  // Kiểm thêm trường hợp từ 4 ký tự nếu không trùng đáp án chuẩn nhưng d=1 và qua khiên ngữ pháp
+  if (!matchRes.matched) {
+    for (const acc of accepted) {
+      if (checkMinorTypo(acc, trimmed, 4)) {
+        return {
+          isMinorTypoRetry: true,
+          targetWord: acc,
+          messageVi: 'Trượt phím nhẹ · Gõ lại chính xác nhé (không mất chuỗi!)',
+        };
+      }
+    }
+  }
+
+  return { isMinorTypoRetry: false };
+}
+
+export interface StabilityVaultBucket {
+  id: StabilityVaultTierId;
+  labelVi: string;
+  minDays: number;
+  maxDays: number | null;
+  count: number;
+  percent: number;
+}
+
+/**
+ * Thống kê phân bố Sổ Tay 5 Cấp Độ Bền từ danh sách thẻ (`getStabilityVaultTier`).
+ */
+export function computeStabilityVaultDistribution(
+  cards: readonly SRSCard[],
+): { total: number; buckets: StabilityVaultBucket[] } {
+  const counts: Record<StabilityVaultTierId, number> = {
+    seed: 0,
+    rooting: 0,
+    steady: 0,
+    fluent: 0,
+    diamond: 0,
+  };
+  let total = 0;
+  for (const card of cards) {
+    if (!card.unlocked || card.muted || card.suspended) continue;
+    const tier = getStabilityVaultTier(card.stability);
+    counts[tier.id] += 1;
+    total += 1;
+  }
+  const buckets: StabilityVaultBucket[] = STABILITY_VAULT_TIERS.map((tier) => ({
+    id: tier.id,
+    labelVi: tier.labelVi,
+    minDays: tier.minDays,
+    maxDays: tier.maxDays,
+    count: counts[tier.id],
+    percent: total > 0 ? Math.round((counts[tier.id] / total) * 100) : 0,
+  }));
+  return { total, buckets };
+}
+
+function selectBossErrorBaitCards(
+  activeErrorBoss: ActiveBossSummary | null | undefined,
+  content: V1ContentBundle,
+  allCards: readonly SRSCard[],
+  now: Date,
+): SRSCard[] {
+  if (!activeErrorBoss) return [];
+  const tags = new Set(BOSS_FAMILY_ERROR_TAGS[activeErrorBoss.family] ?? []);
+  const matchingErrors = content.errors.filter((e) => tags.has(e.tag));
+  if (matchingErrors.length === 0) return [];
+
+  const cardByItemId = new Map<string, SRSCard>();
+  for (const c of allCards) {
+    if (c.face === 'err_fix' && !c.muted && !c.suspended) {
+      cardByItemId.set(c.itemId, c);
+    }
+  }
+
+  const baits: SRSCard[] = [];
+  for (const err of matchingErrors.slice(0, 2)) {
+    const existing = cardByItemId.get(err.id);
+    if (existing) {
+      baits.push(existing);
+    } else {
+      baits.push(createNewCard(err.id, 'err_fix', { now, unlocked: true, source: 'essay_feedback' }));
+    }
+  }
+  return baits;
+}
+
 /**
  * Initialize a new V1 Daily Run session state.
  */
@@ -2225,6 +2381,7 @@ export function createV1Run(options: CreateV1RunOptions): V1RunState {
     lastWeekAccuracy = null,
     retention7d = null,
     absenceDays = 0,
+    activeErrorBoss = null,
     startOnMap = false,
     randomFn = Math.random,
   } = options;
@@ -2344,12 +2501,20 @@ export function createV1Run(options: CreateV1RunOptions): V1RunState {
 
   const totalStages = Math.max(1, Math.ceil(nodes.length / stageSize));
 
-  // Select the 5 cards with lowest retrievability in the run for the Boss phase
+  // Select up to 5 cards for the Boss phase: prioritize live Error Boss bait cards (if any) + lowest retrievability
   const sortedForBoss = [...selectedEntries].sort(
     (a, b) => a.retrievability - b.retrievability,
   );
   const bossCandidateCards: SRSCard[] = [];
   const seenBossItems = new Set<string>();
+  const bossBaitCards = selectBossErrorBaitCards(activeErrorBoss, content, cards, now);
+  for (const bait of bossBaitCards) {
+    if (bossCandidateCards.length >= BOSS_CARD_COUNT) break;
+    if (!seenBossItems.has(bait.itemId)) {
+      bossCandidateCards.push(bait);
+      seenBossItems.add(bait.itemId);
+    }
+  }
   for (const entry of sortedForBoss) {
     if (bossCandidateCards.length >= BOSS_CARD_COUNT) break;
     if (!seenBossItems.has(entry.card.itemId)) {
@@ -2357,9 +2522,12 @@ export function createV1Run(options: CreateV1RunOptions): V1RunState {
       seenBossItems.add(entry.card.itemId);
     }
   }
-  // If fewer than 5 unique items exist, fill up to min(5, selectedEntries.length)
+  // If fewer than 5 unique items exist, fill up to min(5, selectedEntries.length + bossBaitCards.length)
   for (const entry of sortedForBoss) {
-    if (bossCandidateCards.length >= Math.min(BOSS_CARD_COUNT, selectedEntries.length)) {
+    if (
+      bossCandidateCards.length >=
+      Math.min(BOSS_CARD_COUNT, selectedEntries.length + bossBaitCards.length)
+    ) {
       break;
     }
     if (!bossCandidateCards.some((c) => c.id === entry.card.id)) {
@@ -2388,6 +2556,7 @@ export function createV1Run(options: CreateV1RunOptions): V1RunState {
     bossModifier: null,
     preferredBossModifier: bossModifier,
     bossCandidateCards,
+    activeErrorBoss,
     chosenForkPath: null,
     combo: 0,
     maxCombo: 0,
@@ -2697,6 +2866,59 @@ export function submitIntroAction(
       ],
     };
   }
+
+  return advanceAfterFeedback(nextState, now);
+}
+
+/**
+ * Nút Ngày 0 "Đã thuộc · Bỏ qua" (`muteCardDayZero`):
+ * - Áp dụng cho thẻ mới (`face === 'intro'` hoặc lần gặp đầu `reps === 0`).
+ * - Đánh dấu `muted = true` không bao giờ quay lại hàng đợi, bỏ các bản lặp còn lại của thẻ trong run,
+ *   và chuyển thẳng sang thẻ kế tiếp không phạt combo hay chấm FSRS.
+ */
+export function muteActiveCardDayZero(
+  state: V1RunState,
+  now: Date = new Date(),
+): V1RunState {
+  const active = getActiveNode(state);
+  if (!active || state.phase === 'boss') return state;
+  if (active.face !== 'intro' && active.card.reps > 0) return state;
+
+  const mutedCard = muteCardDayZero(active.card, now);
+  const nextUpdatedCards: Record<string, SRSCard> = {
+    ...state.updatedCards,
+    [mutedCard.id]: mutedCard,
+  };
+  const nextAllCardsSnapshot: Record<string, SRSCard> = {
+    ...state.allCardsSnapshot,
+    [mutedCard.id]: mutedCard,
+  };
+
+  // Loại bỏ các node chưa chạy của cùng cardId phía sau (nếu có) và loại khỏi ứng viên Boss
+  const currentNodes = state.nodes.slice(0, state.currentIndex + 1);
+  currentNodes[state.currentIndex] = { ...active, card: mutedCard, status: 'seen' };
+  const remainingNodes = state.nodes
+    .slice(state.currentIndex + 1)
+    .filter((n) => n.card.id !== mutedCard.id);
+  const nextBossCandidates = state.bossCandidateCards.filter((c) => c.id !== mutedCard.id);
+
+  const nextState: V1RunState = {
+    ...state,
+    nodes: [...currentNodes, ...remainingNodes],
+    bossCandidateCards: nextBossCandidates,
+    updatedCards: nextUpdatedCards,
+    allCardsSnapshot: nextAllCardsSnapshot,
+    feedback: null,
+    events: [
+      ...state.events,
+      {
+        type: 'card_muted_day_zero',
+        nodeId: active.nodeId,
+        cardId: mutedCard.id,
+        itemId: active.itemId,
+      },
+    ],
+  };
 
   return advanceAfterFeedback(nextState, now);
 }

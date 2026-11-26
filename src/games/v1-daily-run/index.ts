@@ -12,7 +12,7 @@ export const v1GameDefinition: GameDefinition = {
   skillLabelVi: 'Từ vựng',
   title: 'Daily Run',
   subtitleVi:
-    'Ôn thẻ đến hạn theo lịch FSRS dưới dạng "chạy màn": tự nhớ ra, gõ ra, nghe ra.',
+    'Ôn thẻ đến hạn theo lịch thông minh dưới dạng "chạy màn": tự nhớ ra, gõ ra, nghe ra.',
   milestone: 'M1',
   estMinutes: [8, 12],
   requires: { audio: true },

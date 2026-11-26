@@ -18,6 +18,8 @@ import {
   Check,
   X,
   XCircle,
+  EyeOff,
+  Gem,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -45,6 +47,11 @@ import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
 import { resolveAssetUrl } from '../../core/content/loaders';
+import {
+  applyArenaDamageInDb,
+  getTopActiveBossesFromDb,
+  type ActiveBossSummary,
+} from '../../core/boss';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { eventRepo } from '../../core/storage/repos/eventRepo';
@@ -63,9 +70,11 @@ import {
   advanceAfterFeedback,
   applyNodeHint,
   buildV1ProgressPayload,
+  checkV1MinorTypoRetry,
   chooseCheckpointFork,
   computeLastWeekAccuracy,
   computeRecent7DayRetention,
+  computeStabilityVaultDistribution,
   createV1Run,
   finishAtCheckpoint,
   getActiveNode,
@@ -74,12 +83,14 @@ import {
   getTypedTargetText,
   hydrateRunContent,
   isChoicePrompt,
+  muteActiveCardDayZero,
   previewThornyForkCards,
   recordNodeAudioPlay,
   refundNodeAudioPlay,
   startPlayingFromMap,
   submitIntroAction,
   submitNodeAnswer,
+  type StabilityVaultBucket,
   type V1ContentBundle,
   type V1ForkPath,
   type V1RunMode,
@@ -124,7 +135,97 @@ interface RunContext {
   lastWeekAccuracy: number | null;
   retention7d: number | null;
   absenceDays: number;
+  activeErrorBoss: ActiveBossSummary | null;
 }
+
+const VAULT_TIER_COLORS: Record<StabilityVaultBucket['id'], string> = {
+  seed: 'var(--color-text-dim)',
+  rooting: 'var(--color-info)',
+  steady: 'var(--color-reading)',
+  fluent: 'var(--color-vocab)',
+  diamond: 'var(--color-writing)',
+};
+
+const StabilityVaultStrip: React.FC<{
+  cards: readonly SRSCard[];
+  recoveryMode?: boolean;
+}> = ({ cards, recoveryMode = false }) => {
+  const dist = useMemo(() => computeStabilityVaultDistribution(cards), [cards]);
+  if (dist.total === 0) return null;
+
+  return (
+    <Card padding="sm" className="space-y-2.5" data-testid="v1-stability-vault">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: 'var(--color-text)' }}>
+          <Gem className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-vocab)' }} />
+          <span>Sổ tay 5 cấp độ bền</span>
+        </span>
+        {recoveryMode ? (
+          <span
+            data-testid="v1-recovery-calm-note"
+            className="font-medium"
+            style={{ color: 'var(--color-info)' }}
+          >
+            Nhịp phục hồi nhẹ · Đã ẩn chỉ số nợ thẻ
+          </span>
+        ) : (
+          <span className="tabular-nums font-semibold" style={{ color: 'var(--color-text-dim)' }}>
+            {dist.total} thẻ đang hoạt động
+          </span>
+        )}
+      </div>
+
+      {/* Thanh phân bố 5 cấp độ bền */}
+      <div
+        className="h-2.5 w-full rounded-full overflow-hidden flex"
+        style={{ backgroundColor: 'var(--color-surface-2)' }}
+        aria-hidden="true"
+      >
+        {dist.buckets.map((b) =>
+          b.count > 0 ? (
+            <div
+              key={b.id}
+              style={{
+                width: `${Math.max(4, b.percent)}%`,
+                backgroundColor: VAULT_TIER_COLORS[b.id],
+              }}
+              title={`${b.labelVi}: ${b.count} thẻ`}
+            />
+          ) : null,
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs">
+        {dist.buckets.map((b) => (
+          <div
+            key={b.id}
+            className="rounded-[var(--radius-sm)] border px-2 py-1.5 flex items-center justify-between gap-1"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border-subtle, var(--color-border))',
+            }}
+          >
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: VAULT_TIER_COLORS[b.id] }}
+              />
+              <span className="truncate" style={{ color: 'var(--color-text-dim)' }}>
+                {b.labelVi}
+              </span>
+            </span>
+            <span
+              className="font-bold tabular-nums shrink-0"
+              style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+            >
+              {b.count}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+};
 
 interface InterstitialBanner {
   title: string;
@@ -179,6 +280,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const [runState, setRunState] = useState<V1RunState | null>(null);
   const [skillLevel, setSkillLevel] = useState<number>(Math.max(1, level || 1));
   const [typedAnswer, setTypedAnswer] = useState<string>('');
+  const [minorTypoNotice, setMinorTypoNotice] = useState<string | null>(null);
   const [selectedChoiceIdx, setSelectedChoiceIdx] = useState<number | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState<boolean>(false);
   const [pendingAdvance, setPendingAdvance] = useState<boolean>(false);
@@ -207,6 +309,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const pendingSubmitRef = useRef<boolean>(false);
   const pendingAdvanceRef = useRef<boolean>(false);
   const queuedAdvanceRef = useRef<boolean>(false);
+  const typoRetriesUsedRef = useRef<number>(0);
   const sessionDoneSfxPlayedRef = useRef<boolean>(false);
   const revealTimerRef = useRef<number | null>(null);
   const interstitialTimerRef = useRef<number | null>(null);
@@ -351,11 +454,13 @@ export const V1DailyRun: React.FC<GameProps> = ({
     ) => {
       const now = new Date();
       const dayStart = startOfLocalDay(now);
-      const [extras, doneToday, recentAttempts] = await Promise.all([
+      const [extras, doneToday, recentAttempts, topBosses] = await Promise.all([
         loadV1Extras(cards, { now, dictations: content.dictations, vocab: content.vocab }),
         cardRepo.countNewCardsStartedSince(dayStart).catch(() => 0),
         attemptRepo.getSince(now.getTime() - 2 * 7 * DAY_MS, 'v1').catch(() => []),
+        getTopActiveBossesFromDb(1).catch(() => [] as ActiveBossSummary[]),
       ]);
+      const activeErrorBoss = topBosses[0] ?? null;
       const completedRunsToday = recentAttempts.filter(
         (a) => a.gameId === 'v1' && a.startedAt >= dayStart && a.status !== 'in_progress',
       ).length;
@@ -371,6 +476,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         lastWeekAccuracy,
         retention7d,
         absenceDays,
+        activeErrorBoss,
       };
       const run = createV1Run({
         cards,
@@ -385,6 +491,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         lastWeekAccuracy,
         retention7d,
         absenceDays,
+        activeErrorBoss,
         startOnMap: true,
       });
       void logMissingItems(run.missingItems);
@@ -535,11 +642,20 @@ export const V1DailyRun: React.FC<GameProps> = ({
     if (phase === 'boss' && prevPhaseRef.current && prevPhaseRef.current !== 'boss' && !isExam) {
       const mod = runState?.bossModifier;
       const modInfo = mod ? BOSS_MODIFIER_INFO[mod] : null;
+      const liveBoss = runState?.activeErrorBoss;
       setInterstitial({
-        title: modInfo ? `Pha Boss · Luật: ${modInfo.labelVi}` : 'Pha Boss · 5 thẻ khó nhất',
-        subtitle: modInfo?.descVi ?? 'Hạ 5 thẻ khó nhất của phiên để nhận thưởng Boss.',
+        title: liveBoss
+          ? `Pha Boss · ${liveBoss.mascotNameVi}${modInfo ? ` · ${modInfo.labelVi}` : ''}`
+          : modInfo
+          ? `Pha Boss · Luật: ${modInfo.labelVi}`
+          : 'Pha Boss · 5 thẻ khó nhất',
+        subtitle: liveBoss
+          ? `Tác chiến với Boss "${liveBoss.titleVi}". ${modInfo?.descVi ?? ''}`.trim()
+          : modInfo?.descVi ?? 'Hạ 5 thẻ khó nhất của phiên để nhận thưởng Boss.',
         mascotState: 'co-vu',
-        mascotSay: modInfo
+        mascotSay: liveBoss
+          ? `${liveBoss.mascotNameVi} đang xuất trận — hạ 5 thẻ Boss để làm suy yếu lỗi này nhé!`
+          : modInfo
           ? `Vào Boss rồi! Luật lần này: ${modInfo.labelVi} — bình tĩnh xử từng thẻ nhé!`
           : 'Tới chặng Boss rồi — tập trung hạ 5 thẻ khó nhất nhé!',
       });
@@ -632,8 +748,10 @@ export const V1DailyRun: React.FC<GameProps> = ({
     pendingSubmitRef.current = false;
     pendingAdvanceRef.current = false;
     queuedAdvanceRef.current = false;
+    typoRetriesUsedRef.current = 0;
     setPendingSubmit(false);
     setPendingAdvance(false);
+    setMinorTypoNotice(null);
     setSelectedChoiceIdx(null);
     setAudioFallbackNotice(null);
     setAudioMissing(false);
@@ -919,6 +1037,32 @@ export const V1DailyRun: React.FC<GameProps> = ({
     [activeNode, isExam, runState, scheduleAfterFirstPaint],
   );
 
+  const handleMuteDayZero = useCallback(() => {
+    if (!runState || !activeNode || runState.phase === 'boss' || pendingSubmitRef.current) return;
+    if (activeNode.face !== 'intro' && activeNode.card.reps > 0) return;
+    pendingSubmitRef.current = true;
+    setPendingSubmit(true);
+    const snapshotRun = runState;
+    const cardIdToMute = activeNode.card.id;
+    scheduleAfterFirstPaint(() => {
+      const nextMuted = muteActiveCardDayZero(snapshotRun);
+      latestRunRef.current = nextMuted;
+      pendingSubmitRef.current = false;
+      setPendingSubmit(false);
+      setMinorTypoNotice(null);
+      setProgressSweepKey((k) => k + 1);
+      playSfx('flip', { examMode: isExam });
+      haptic('tap', { examMode: isExam });
+      setRunState(nextMuted);
+      void cardRepo.muteDayZero(cardIdToMute).catch(() => undefined);
+    });
+  }, [activeNode, isExam, runState, scheduleAfterFirstPaint]);
+
+  const handleTypedAnswerChange = useCallback((val: string) => {
+    setTypedAnswer(val);
+    setMinorTypoNotice((prev) => (prev ? null : prev));
+  }, []);
+
   const handleSubmitAnswer = useCallback(
     (
       overrideAnswer?: string,
@@ -952,6 +1096,30 @@ export const V1DailyRun: React.FC<GameProps> = ({
           playSfx('tap', { examMode: isExam });
           haptic('tap', { examMode: isExam });
         }
+
+        // Tha lỗi trượt phím nhẹ (d=1, qua khiên ngữ pháp -s/-ed/phủ định): nhắc màu hổ phách & cho gõ lại không trừ combo/FSRS
+        if (
+          !isChoicePrompt(snapshotNode.prompt) &&
+          !isExam &&
+          answerToScore.trim().length > 0 &&
+          typoRetriesUsedRef.current < 2
+        ) {
+          const typoCheck = checkV1MinorTypoRetry(snapshotNode.prompt, answerToScore, {
+            examMode: isExam,
+          });
+          if (typoCheck.isMinorTypoRetry) {
+            typoRetriesUsedRef.current += 1;
+            pendingSubmitRef.current = false;
+            setPendingSubmit(false);
+            setMinorTypoNotice(
+              typoCheck.messageVi ?? 'Trượt phím nhẹ · Gõ lại chính xác nhé (không mất chuỗi!)',
+            );
+            playSfx('tap', { examMode: isExam });
+            haptic('tap', { examMode: isExam });
+            return;
+          }
+        }
+        setMinorTypoNotice(null);
 
         const prevCombo = snapshotRun.combo;
         const next = submitNodeAnswer(snapshotRun, answerToScore, elapsedMs);
@@ -1015,6 +1183,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
         };
 
         if (bossJustDefeated) {
+          if (snapshotRun.activeErrorBoss && !isExam && !snapshotRun.isExtraPractice) {
+            void applyArenaDamageInDb(snapshotRun.activeErrorBoss.code, 20).catch(() => undefined);
+          }
           // Hạ Boss: hit-stop 50ms + screenPunch ≤ 8px/300ms + hạt vỡ khiên + levelUp SFX
           playSfx('levelUp', { examMode: isExam });
           haptic('celebrate', { examMode: isExam });
@@ -1198,6 +1369,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         lastWeekAccuracy: ctx?.lastWeekAccuracy ?? null,
         retention7d: ctx?.retention7d ?? null,
         absenceDays: ctx?.absenceDays ?? 0,
+        activeErrorBoss: ctx?.activeErrorBoss ?? null,
         startOnMap: runState.phase === 'map_intro',
         now: new Date(),
       });
@@ -1315,6 +1487,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         bossHp={runState.bossHp}
         bossDefeated={runState.bossDefeated}
         bossModifier={runState.bossModifier}
+        bossTitleVi={runState.activeErrorBoss?.mascotNameVi ?? null}
         compact
         examMode={isExam}
       />
@@ -1328,6 +1501,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
     runState?.bossHp,
     runState?.bossDefeated,
     runState?.bossModifier,
+    runState?.activeErrorBoss?.mascotNameVi,
     isExam,
   ]);
 
@@ -1551,6 +1725,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   // 0. Màn bản đồ mở đầu run (V1-14)
   if (runState.phase === 'map_intro') {
     const newCount = runState.nodes.filter((n) => n.isNewCard).length;
+    const snapshotCards = Object.values(runState.allCardsSnapshot);
     return (
       <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
         <RunMap
@@ -1561,6 +1736,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
           isBossPhase={false}
           bossHp={runState.bossHp}
           bossDefeated={false}
+          bossTitleVi={runState.activeErrorBoss?.mascotNameVi ?? null}
           examMode={isExam}
         />
         <Card padding="lg" skillAccent="vocab" className="text-center space-y-4">
@@ -1572,15 +1748,26 @@ export const V1DailyRun: React.FC<GameProps> = ({
                   <Pill tone="info">{runState.recoveryReasonVi}</Pill>
                 </span>
               )}
+              {runState.activeErrorBoss && (
+                <span data-testid="v1-active-boss-badge">
+                  <Pill tone="speaking" icon={<Crown className="w-3.5 h-3.5" />}>
+                    Boss đang tác chiến: {runState.activeErrorBoss.mascotNameVi}
+                  </Pill>
+                </span>
+              )}
             </div>
             <h2 className="font-display text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
               Lượt chạy hôm nay: {runState.nodes.length} thẻ
             </h2>
             <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
               {newCount > 0 ? `${newCount} thẻ mới · ` : ''}
-              {runState.totalStages} chặng, cuối cùng là Boss 5 thẻ khó nhất.
+              {runState.totalStages} chặng, cuối cùng là Boss{' '}
+              {runState.activeErrorBoss
+                ? `${runState.activeErrorBoss.mascotNameVi} (${runState.activeErrorBoss.titleVi})`
+                : '5 thẻ khó nhất'}
+              .
             </p>
-            {runState.newCardsThrottleReasonVi && (
+            {runState.newCardsThrottleReasonVi && !runState.recoveryMode && (
               <p
                 data-testid="v1-new-card-valve-notice"
                 className="text-sm rounded-[var(--radius-sm)] border px-3 py-2 inline-block"
@@ -1617,6 +1804,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
             </Button>
           </div>
         </Card>
+        <StabilityVaultStrip cards={snapshotCards} recoveryMode={runState.recoveryMode} />
         {/* Làm ấm pipeline Skia Graphite trực tiếp trên bề mặt chính (không bọc opacity<1 tạo SaveLayer) lúc ở map_intro */}
         <div
           aria-hidden="true"
@@ -1731,16 +1919,23 @@ export const V1DailyRun: React.FC<GameProps> = ({
               style={{ color: 'var(--color-text-dim)' }}
             >
               <Calendar className="w-3.5 h-3.5" style={{ color: 'var(--color-info)' }} />
-              <span>Dự báo ngày mai</span>
+              <span>{runState.recoveryMode ? 'Chế độ phục hồi' : 'Dự báo ngày mai'}</span>
             </div>
             <div
               className="text-sm sm:text-base font-extrabold tabular-nums pt-1"
               style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-info)' }}
             >
-              Ngày mai: {recap.tomorrowDueForecast} thẻ
+              {runState.recoveryMode
+                ? 'Nhịp nhẹ · Không đếm nợ'
+                : `Ngày mai: ${recap.tomorrowDueForecast} thẻ`}
             </div>
           </Card>
         </div>
+
+        <StabilityVaultStrip
+          cards={Object.values(runState.allCardsSnapshot)}
+          recoveryMode={runState.recoveryMode}
+        />
 
         {(() => {
           const bonusParts: string[] = [];
@@ -2289,6 +2484,14 @@ export const V1DailyRun: React.FC<GameProps> = ({
                             </Pill>
                           )}
 
+                          {isBossPhase && runState.activeErrorBoss && (
+                            <span data-testid="v1-active-boss-badge">
+                              <Pill tone="speaking" icon={<Crown className="w-3.5 h-3.5" />}>
+                                {runState.activeErrorBoss.mascotNameVi} · {runState.activeErrorBoss.titleVi}
+                              </Pill>
+                            </span>
+                          )}
+
                           {activeNode.isThornyNode && !isBossPhase && (
                             <Pill tone="writing">Đường gai ×1,5</Pill>
                           )}
@@ -2314,12 +2517,14 @@ export const V1DailyRun: React.FC<GameProps> = ({
                       {renderFaceContent({
                         activeNode,
                         typedAnswer,
-                        setTypedAnswer,
+                        setTypedAnswer: handleTypedAnswerChange,
+                        minorTypoNotice,
                         selectedChoiceIdx,
                         onChoiceSelect: handleChoiceSelect,
                         onSubmit: () => handleSubmitAnswer(),
                         onIntroSeen: () => handleIntroAction('seen'),
                         onIntroKnowAlready: () => handleIntroAction('know_already'),
+                        onMuteDayZero: handleMuteDayZero,
                         introFlipped,
                         onToggleIntroFlip: handleToggleIntroFlip,
                         audioPlaying,
@@ -2343,7 +2548,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
                             paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0px))',
                           }}
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             {activeNode.prompt.face !== 'dict_full' && !hintsDisabledByBoss && (
                               <Button
                                 variant="secondary"
@@ -2362,6 +2567,19 @@ export const V1DailyRun: React.FC<GameProps> = ({
                             >
                               Không nhớ
                             </Button>
+
+                            {activeNode.card.reps === 0 && !isBossPhase && (
+                              <Button
+                                variant="secondary"
+                                className="min-h-[44px]"
+                                leftIcon={<EyeOff className="w-4 h-4" />}
+                                disabled={pendingSubmit}
+                                onClick={handleMuteDayZero}
+                                data-testid="v1-mute-day-zero-btn"
+                              >
+                                Đã thuộc · Bỏ qua
+                              </Button>
+                            )}
                           </div>
 
                           {!isChoicePrompt(activeNode.prompt) && (
@@ -2433,11 +2651,13 @@ interface RenderFaceContentParams {
   activeNode: NonNullable<ReturnType<typeof getActiveNode>>;
   typedAnswer: string;
   setTypedAnswer: (val: string) => void;
+  minorTypoNotice: string | null;
   selectedChoiceIdx: number | null;
   onChoiceSelect: (idx: number, origin?: { x: number; y: number }) => void;
   onSubmit: () => void;
   onIntroSeen: () => void;
   onIntroKnowAlready: () => void;
+  onMuteDayZero: () => void;
   introFlipped: boolean;
   onToggleIntroFlip: () => void;
   audioPlaying: boolean;
@@ -2460,11 +2680,13 @@ function renderFaceContent(params: RenderFaceContentParams): React.ReactNode {
     activeNode,
     typedAnswer,
     setTypedAnswer,
+    minorTypoNotice,
     selectedChoiceIdx,
     onChoiceSelect,
     onSubmit,
     onIntroSeen,
     onIntroKnowAlready,
+    onMuteDayZero,
     introFlipped,
     onToggleIntroFlip,
     audioPlaying,
@@ -2516,16 +2738,40 @@ function renderFaceContent(params: RenderFaceContentParams): React.ReactNode {
   );
 
   const renderTypedInput = (placeholder: string, ariaLabel: string) => (
-    <AnswerInput
-      value={typedAnswer}
-      onChange={setTypedAnswer}
-      onSubmit={onSubmit}
-      placeholder={placeholder}
-      status={hasFeedback ? feedbackStatus ?? 'idle' : 'idle'}
-      disabled={hasFeedback}
-      autoFocus
-      aria-label={ariaLabel}
-    />
+    <div className="space-y-2">
+      <AnswerInput
+        value={typedAnswer}
+        onChange={setTypedAnswer}
+        onSubmit={onSubmit}
+        placeholder={placeholder}
+        status={
+          hasFeedback
+            ? feedbackStatus ?? 'idle'
+            : minorTypoNotice
+            ? 'partial'
+            : 'idle'
+        }
+        disabled={hasFeedback}
+        autoFocus
+        aria-label={ariaLabel}
+      />
+      {!hasFeedback && minorTypoNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="v1-minor-typo-banner"
+          className="rounded-[var(--radius-sm)] border px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-2"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-partial) 14%, var(--color-surface-2))',
+            borderColor: 'var(--color-partial)',
+            color: 'var(--color-partial)',
+          }}
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{minorTypoNotice}</span>
+        </div>
+      )}
+    </div>
   );
 
   // 1. Face: intro — Thẻ lật 3D 2 mặt tách biệt bằng LiveCard (SR-45 WebKit-safe)
@@ -2664,25 +2910,37 @@ function renderFaceContent(params: RenderFaceContentParams): React.ReactNode {
         </LiveCard>
 
         <div
-          className="sticky bottom-0 z-10 md:static -mx-3.5 px-3.5 py-2 md:mx-0 md:px-0 md:py-0 flex flex-wrap items-center justify-end gap-2.5"
+          className="sticky bottom-0 z-10 md:static -mx-3.5 px-3.5 py-2 md:mx-0 md:px-0 md:py-0 flex flex-wrap items-center justify-between gap-2"
           style={{ backgroundColor: 'var(--color-surface)' }}
         >
           <Button
-            variant="secondary"
-            leftIcon={<Zap className="w-4 h-4" />}
-            onClick={onIntroKnowAlready}
+            variant="ghost"
+            className="min-h-[44px]"
+            leftIcon={<EyeOff className="w-4 h-4" />}
+            onClick={onMuteDayZero}
+            data-testid="v1-mute-day-zero-btn"
           >
-            Tôi biết rồi (Kiểm ngay)
+            Đã thuộc · Bỏ qua
           </Button>
-          <Button
-            variant="primary"
-            skill="vocab"
-            className="min-h-[52px] md:min-h-[44px]"
-            rightIcon={<ArrowRight className="w-4 h-4" />}
-            onClick={onIntroSeen}
-          >
-            Đã xem (Enter)
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            <Button
+              variant="secondary"
+              className="min-h-[44px]"
+              leftIcon={<Zap className="w-4 h-4" />}
+              onClick={onIntroKnowAlready}
+            >
+              Tôi biết rồi (Kiểm ngay)
+            </Button>
+            <Button
+              variant="primary"
+              skill="vocab"
+              className="min-h-[52px] md:min-h-[44px]"
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+              onClick={onIntroSeen}
+            >
+              Đã xem (Enter)
+            </Button>
+          </div>
         </div>
       </div>
     );

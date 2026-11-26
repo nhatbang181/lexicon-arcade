@@ -8,6 +8,8 @@ import {
   Hammer,
   Layers,
   Lightbulb,
+  Scale,
+  SlidersHorizontal,
   XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
@@ -52,6 +54,7 @@ import {
   setV2Kv,
 } from './loader';
 import { createProgressSaver } from './progressSaver';
+import { V2SubmodesPanel } from './V2SubmodesPanel';
 import {
   V2_NUNG_CARD_SEC,
   V2_NUNG_PREVIEW_COUNT,
@@ -234,6 +237,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   stateRef.current = state;
 
   // UI sub-states
+  const [activeSubmode, setActiveSubmode] = useState<'forge' | 'duel' | 'register'>('forge');
   const [nungPhase, setNungPhase] = useState<'preview' | 'quiz'>('preview');
   const [nungPreviewIdx, setNungPreviewIdx] = useState<number>(0);
   const [nungPreviewSec, setNungPreviewSec] = useState<number>(V2_NUNG_CARD_SEC);
@@ -810,7 +814,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
   // Global keyboard shortcuts (1-4, H, Enter) when not typing inside text inputs
   useEffect(() => {
-    if (!state || sheetOpen) return;
+    if (!state || sheetOpen || activeSubmode !== 'forge') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -1010,6 +1014,62 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   return (
     <div className="max-w-3xl lg:max-w-5xl mx-auto px-3 py-1.5 sm:p-5 space-y-2 sm:space-y-4">
       <style>{'@keyframes v2-forge-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'}</style>
+
+      {/* Thanh chọn 3 chế độ con V2: Lò rèn · Đấu Cặp Tinh Vi · Thang Trang Trọng */}
+      {!isExam && (
+        <div
+          role="tablist"
+          aria-label="Chọn chế độ Collocation Forge"
+          data-testid="v2-submode-tabs"
+          className="grid grid-cols-3 gap-1.5 p-1 rounded-[var(--radius-md)] border"
+          style={{
+            backgroundColor: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+          }}
+        >
+          {(
+            [
+              { id: 'forge', label: 'Lò rèn C1', Icon: Hammer },
+              { id: 'duel', label: 'Đấu Cặp', Icon: Scale },
+              { id: 'register', label: 'Thang Bậc', Icon: SlidersHorizontal },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = activeSubmode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`v2-tab-${id}`}
+                onClick={() => {
+                  playSfx('tap', { examMode: isExam });
+                  setActiveSubmode(id);
+                }}
+                className="min-h-[44px] px-2 py-1.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active
+                    ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface-2))'
+                    : 'transparent',
+                  color: active ? 'var(--color-writing)' : 'var(--color-text-dim)',
+                }}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeSubmode !== 'forge' ? (
+        <V2SubmodesPanel
+          submode={activeSubmode}
+          isExam={isExam}
+          onBackToForge={() => setActiveSubmode('forge')}
+        />
+      ) : (
+        <>
 
       {/* Thanh gọn 40px cho mobile < 640px khi đang làm quiz NUNG để nút Kiểm tra nằm trọn trong fold 375×667 */}
       {isMobileNungQuiz && (
@@ -2417,6 +2477,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           })}
         </div>
       </Sheet>
+        </>
+      )}
     </div>
   );
 };

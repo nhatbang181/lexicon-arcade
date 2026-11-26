@@ -10,6 +10,12 @@ import {
 } from '../../core/content/schemas';
 import { db, type LexiconV3DB } from '../../core/storage/db';
 import type { V2VocabLite } from './engine';
+import {
+  PrecisionDuelItemSchema,
+  RegisterTripleItemSchema,
+  type PrecisionDuelItem,
+  type RegisterTripleItem,
+} from './submodesEngine';
 
 let cachedCoreVocab: V2VocabLite[] | null = null;
 
@@ -142,4 +148,51 @@ export async function setV2Kv<T>(
   } catch {
     // Bỏ qua lỗi IndexedDB ở môi trường hạn chế
   }
+}
+
+let cachedPrecisionDuels: PrecisionDuelItem[] | null = null;
+let cachedRegisterTriples: RegisterTripleItem[] | null = null;
+
+export async function loadV2PrecisionDuels(
+  options: LoadContentOptions = {},
+): Promise<PrecisionDuelItem[]> {
+  if (cachedPrecisionDuels && cachedPrecisionDuels.length > 0 && !options.fetchImpl && !options.bypassCache) {
+    return cachedPrecisionDuels;
+  }
+  try {
+    const loaded = await loadContentArray(
+      'data/vocab/v2_precision_duels.json',
+      PrecisionDuelItemSchema,
+      options,
+    );
+    if (loaded.length > 0) {
+      if (!options.fetchImpl && !options.bypassCache) cachedPrecisionDuels = loaded;
+      return loaded;
+    }
+  } catch {
+    // Fallback nhẹ bên dưới nếu môi trường test không phục vụ static public/
+  }
+  return [];
+}
+
+export async function loadV2RegisterTriples(
+  options: LoadContentOptions = {},
+): Promise<RegisterTripleItem[]> {
+  if (cachedRegisterTriples && cachedRegisterTriples.length > 0 && !options.fetchImpl && !options.bypassCache) {
+    return cachedRegisterTriples;
+  }
+  try {
+    const loaded = await loadContentArray(
+      'data/vocab/v2_register_triples.json',
+      RegisterTripleItemSchema,
+      options,
+    );
+    if (loaded.length > 0) {
+      if (!options.fetchImpl && !options.bypassCache) cachedRegisterTriples = loaded;
+      return loaded;
+    }
+  } catch {
+    // Fallback rỗng
+  }
+  return [];
 }

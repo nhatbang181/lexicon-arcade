@@ -3,9 +3,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Ban,
+  Calendar,
   CheckCircle2,
   Crosshair,
   Flame,
+  Sprout,
+  Waves,
   XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
@@ -38,9 +41,11 @@ import {
   syncCharmUnlocks,
   useCharms,
 } from '../_shared/charms';
+import { HarvestSheet, type HarvestCandidate } from '../_shared/HarvestSheet';
 import type { GameProps } from '../registry';
 import { getV3Kv, loadV3Paraphrases, setV3Kv } from './loader';
 import { createProgressSaver } from './progressSaver';
+import { V3SubmodesPanel } from './V3SubmodesPanel';
 import {
   buildV3ProgressSnapshot,
   computeAvgResponseSec,
@@ -191,6 +196,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'radar' | 'daily' | 'pond'>('radar');
+  const [harvestOpen, setHarvestOpen] = useState(false);
+  const [harvestedCount, setHarvestedCount] = useState(0);
   const [allItems, setAllItems] = useState<ParaphraseItem[]>([]);
   const [existingCards, setExistingCards] = useState<SRSCard[]>([]);
   const [prevAvgSec, setPrevAvgSec] = useState<number | null>(null);
@@ -485,7 +493,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   // Keyboard shortcuts: N = KHÔNG CÓ TRONG ĐOẠN, Enter = Khoá / Tiếp, Escape = Bỏ chọn
   // 1 = Chắc (×1,5 XP), 2 = Thử (×1 XP) — tắt ở Exam (01-GAME §6.3)
   useEffect(() => {
-    if (!state || state.stage !== 'playing') return;
+    if (!state || state.stage !== 'playing' || activeTab !== 'radar') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -525,7 +533,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [state, isExam, handleLockAnswer, handleNextRound]);
+  }, [state, isExam, activeTab, handleLockAnswer, handleNextRound]);
 
   // Finalize session atomically on recap + cập nhật recentIds (V3-3) + reload cards
   useEffect(() => {
@@ -745,8 +753,34 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
 
     const charmEval = evaluateV3Charms(state);
     const totalXpWithCharms = (isExam || state.isRetry ? 0 : state.xp) + charmEval.bonusXp;
+    const radarHarvestCandidates: HarvestCandidate[] = state.items
+      .filter((it) => it.relation !== 'not_equivalent' && it.target.text.trim().length > 0)
+      .slice(0, 8)
+      .map((it) => ({
+        id: `para:radar_${it.id.replace(/[^a-z0-9]+/gi, '_')}`,
+        front: it.questionPhrase,
+        back: it.target.text,
+        noteVi: it.explanationVi,
+        kind: 'paraphrase',
+        contextHint: it.context,
+        source: 'v3_radar',
+      }));
     return (
-      <div className="max-w-3xl mx-auto p-4 sm:p-6">
+      <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
+        {!isExam && radarHarvestCandidates.length > 0 && (
+          <div className="flex justify-end">
+            <Button
+              variant="secondary"
+              leftIcon={<Sprout className="w-4 h-4" />}
+              onClick={() => setHarvestOpen(true)}
+              data-testid="v3-recap-harvest-btn"
+            >
+              {harvestedCount > 0
+                ? `Đã lưu ${harvestedCount} cặp vào Ao cặp`
+                : 'Thu hoạch ≤ 5 cặp hay vào Ao cặp'}
+            </Button>
+          </div>
+        )}
         <RecapScreen
           scoreLabel={`${state.correctCount}/${state.items.length}`}
           xpEarned={totalXpWithCharms}
@@ -774,6 +808,14 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             })
           }
         />
+        <HarvestSheet
+          open={harvestOpen}
+          onClose={() => setHarvestOpen(false)}
+          candidates={radarHarvestCandidates}
+          defaultSource="v3_radar"
+          title="Thu hoạch cặp Paraphrase vào Ao cặp"
+          onHarvested={(count) => setHarvestedCount(count)}
+        />
       </div>
     );
   }
@@ -792,6 +834,62 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   return (
     <div className="max-w-3xl mx-auto px-3 py-2 sm:p-6 space-y-2.5 sm:space-y-4">
       <style>{'@keyframes v3-radar-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'}</style>
+
+      {/* Thanh chuyển 3 chế độ V3: Radar · Câu đố hôm nay · Ao cặp */}
+      {!isExam && (
+        <div
+          role="tablist"
+          aria-label="Chọn chế độ Paraphrase Radar"
+          data-testid="v3-submode-tabs"
+          className="grid grid-cols-3 gap-1.5 p-1 rounded-[var(--radius-md)] border"
+          style={{
+            backgroundColor: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+          }}
+        >
+          {(
+            [
+              { id: 'radar', label: 'Radar', Icon: Crosshair },
+              { id: 'daily', label: 'Câu đố ngày', Icon: Calendar },
+              { id: 'pond', label: 'Ao cặp', Icon: Waves },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`v3-tab-${id}`}
+                onClick={() => {
+                  playSfx('tap', { examMode: isExam });
+                  setActiveTab(id);
+                }}
+                className="min-h-[44px] px-2 py-1.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active
+                    ? 'color-mix(in srgb, var(--color-vocab) 18%, var(--color-surface-2))'
+                    : 'transparent',
+                  color: active ? 'var(--color-vocab)' : 'var(--color-text-dim)',
+                }}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab !== 'radar' ? (
+        <V3SubmodesPanel
+          submode={activeTab}
+          isExam={isExam}
+          onBackToRadar={() => setActiveTab('radar')}
+        />
+      ) : (
+        <>
       {/* Thanh trạng thái phiên (không lặp nút thoát ✕ và tiêu đề của PlayScreen - U3) */}
       <div
         className="flex flex-wrap items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-[var(--radius-lg)] border"
@@ -1462,6 +1560,8 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           </motion.div>
         </motion.div>
       </AnimatePresence>
+        </>
+      )}
     </div>
   );
 };

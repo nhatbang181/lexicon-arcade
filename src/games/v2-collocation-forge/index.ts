@@ -16,4 +16,5 @@ export const V2_GAME_DEFINITION: GameDefinition = {
 };
 
 export * from './engine';
+export * from './submodesEngine';
 export default V2CollocationForge;
