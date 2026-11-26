@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Clock, Compass, FileText, Mic, Play } from 'lucide-react';
 import { Button, LiveCard, Mascot, Pill, Sheet } from '../../design/components';
+import { CharmsSheet, MAX_EQUIPPED_CHARMS, useCharms } from '../../games/_shared/charms';
 import {
   GAME_REGISTRY,
   type GameDefinition,
@@ -41,6 +42,8 @@ export const HubScreen: React.FC = () => {
   const [, navigate] = useLocation();
   const [selectedSkill, setSelectedSkill] = useState<FilterSkill>('all');
   const [activeGame, setActiveGame] = useState<GameDefinition | null>(null);
+  const [charmsSheetOpen, setCharmsSheetOpen] = useState(false);
+  const charms = useCharms();
   const baseUrl = import.meta.env.BASE_URL;
 
   const loadHubStats = useCallback(async (): Promise<HubStatsData> => {
@@ -254,6 +257,49 @@ export const HubScreen: React.FC = () => {
                 </span>
               ))}
             </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setCharmsSheetOpen(true)}
+                data-testid="open-charms-sheet-btn"
+                leftIcon={
+                  <img
+                    src={`${baseUrl}assets/icons/fluent/ui/xp.webp`}
+                    alt=""
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                }
+              >
+                <span className="inline-flex items-center gap-2">
+                  <span>
+                    {charms.charmsEnabledFlag
+                      ? `Bộ Bùa Học Tập · ${charms.rawEquippedIds.length}/${MAX_EQUIPPED_CHARMS}`
+                      : 'Bộ Bùa Học Tập (Đang tắt)'}
+                  </span>
+                  {charms.charmsEnabledFlag && charms.equippedCharms.length > 0 && (
+                    <span className="inline-flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                      {charms.equippedCharms.slice(0, MAX_EQUIPPED_CHARMS).map((c) => (
+                        <img
+                          key={c.id}
+                          src={`${baseUrl}${c.iconPath}`}
+                          alt=""
+                          width={20}
+                          height={20}
+                          loading="eager"
+                          decoding="async"
+                          className="w-5 h-5 object-contain"
+                        />
+                      ))}
+                    </span>
+                  )}
+                </span>
+              </Button>
+            </div>
           </div>
           <Mascot
             state="co-vu"
@@ -413,6 +459,12 @@ export const HubScreen: React.FC = () => {
           </div>
         )}
       </Sheet>
+
+      {/* Hệ Bùa Học Tập (01-GAME §6.2, tối đa 3 Bùa, tắt ở Exam) */}
+      <CharmsSheet
+        open={charmsSheetOpen}
+        onClose={() => setCharmsSheetOpen(false)}
+      />
     </div>
   );
 };

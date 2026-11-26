@@ -10,6 +10,7 @@ import {
   FileText,
   PenTool,
   Trash2,
+  X,
 } from 'lucide-react';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import {
@@ -37,7 +38,6 @@ import {
   Pill,
   Sheet,
   Skeleton,
-  Toast,
 } from '../../design/components';
 import { useFxTier } from '../../design/fx';
 import { GradingPanel, type GradingPanelGradedPayload } from '../../games/_shared';
@@ -494,6 +494,39 @@ export const PortfolioScreen: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Thông báo trạng thái trong luồng — không dùng Toast cố định đè thanh điều hướng đáy */}
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="portfolio-status-banner"
+          className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3.5 py-2 text-xs font-medium"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-correct) 12%, var(--color-surface))',
+            borderColor: 'color-mix(in srgb, var(--color-correct) 45%, var(--color-border))',
+            color: 'var(--color-text)',
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2
+              className="w-4 h-4 shrink-0"
+              style={{ color: 'var(--color-correct)' }}
+              aria-hidden="true"
+            />
+            <span className="leading-snug">{toastMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastMsg(null)}
+            aria-label="Đóng thông báo"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 -my-1 rounded-[var(--radius-sm)] cursor-pointer shrink-0"
+            style={{ color: 'var(--color-text-dim)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* 4 Thẻ KPI (mỗi thẻ có 1 icon Fluent 3D 32×32 ĐỘC NHẤT -> M2 >= 6 trong fold 375x667, M5 = 0, M7 = 0) */}
       {loading ? (
@@ -1228,12 +1261,6 @@ export const PortfolioScreen: React.FC = () => {
           </div>
         </div>
       </Modal>
-
-      {toastMsg && (
-        <div className="fixed bottom-4 right-4 max-w-sm" style={{ zIndex: 'var(--z-toast)' }}>
-          <Toast title={toastMsg} tone="correct" onDismiss={() => setToastMsg(null)} />
-        </div>
-      )}
     </div>
   );
 };

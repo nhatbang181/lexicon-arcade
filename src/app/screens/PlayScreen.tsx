@@ -14,6 +14,7 @@ import {
 } from '../../core/adaptive/sessionLevel';
 import { hasProgressSavers, runProgressSavers } from '../../core/adaptive/progressSaver';
 import type { GameId } from '../../core/planner/today';
+import { CharmHudStrip, ensureMilestoneBaseline } from '../../games/_shared/charms';
 
 export interface PlayScreenProps {
   gameId: string;
@@ -62,6 +63,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
   // Độ khó thích ứng (F6/G2): đọc level theo kỹ năng, cập nhật theo các phiên đã xong.
   useEffect(() => {
     if (!game) return;
+    void ensureMilestoneBaseline();
     let active = true;
     setLevel(null);
     setCalibrated(false);
@@ -160,15 +162,15 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--color-bg)' }}>
-      {/* Thanh trên 56px chuẩn 08 §4 & 09 §6 */}
+      {/* Thanh trên 56px chuẩn 08 §4 & 09 §6 — đặt dải Bùa gọn cùng hàng (không đổi cardTop 375×667) */}
       <header
-        className="h-14 px-4 border-b flex items-center justify-between gap-3 shrink-0"
+        className="h-14 px-3 sm:px-4 border-b flex items-center justify-between gap-2 sm:gap-3 shrink-0"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
         }}
       >
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={requestExit}
@@ -199,9 +201,11 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <CharmHudStrip gameId={game.id as GameId} examMode={mode === 'exam'} />
+
           <span
-            className="text-xs font-semibold tabular-nums px-2.5 py-1 rounded border whitespace-nowrap"
+            className="text-xs font-semibold tabular-nums px-2 sm:px-2.5 py-1 rounded border whitespace-nowrap"
             style={{
               fontFamily: 'var(--font-mono)',
               backgroundColor: 'var(--color-surface-2)',

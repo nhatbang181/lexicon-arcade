@@ -34,6 +34,7 @@ import {
 } from '../../core/storage/backup';
 import { db } from '../../core/storage/db';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
+import { readCharmsEnabled, writeCharmsEnabled } from '../../games/_shared/charms';
 import { downloadDailyReminderIcs } from '../today/icsReminder';
 
 const BAND_OPTIONS = [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0];
@@ -72,6 +73,7 @@ export const SettingsScreen: React.FC = () => {
   );
   const [displayName, setDisplayName] = useState('');
   const [reminderTime, setReminderTime] = useState('20:00');
+  const [charmsEnabled, setCharmsEnabled] = useState(true);
   const prefs: MotionPrefs = {
     reducedMotion: motionPref.prefReducedMotion,
     particlesOff: motionPref.disableParticles,
@@ -111,12 +113,14 @@ export const SettingsScreen: React.FC = () => {
       lastBackupRow,
       reminderStatus,
       storage,
+      charmsFlag,
     ] = await Promise.all([
       db.kv.get('display_name'),
       db.kv.get('study_reminder_time'),
       db.kv.get(LAST_BACKUP_KV_KEY),
       shouldRemindBackup(),
       estimateStorageUsage(),
+      readCharmsEnabled(),
     ]);
 
     if (typeof nameRow?.value === 'string') setDisplayName(nameRow.value);
@@ -126,6 +130,7 @@ export const SettingsScreen: React.FC = () => {
     setLastBackupAt(typeof lastBackupRow?.value === 'number' ? lastBackupRow.value : null);
     setBackupReminderDue(reminderStatus.due);
     setStorageInfo(storage);
+    setCharmsEnabled(charmsFlag);
   };
 
   useEffect(() => {
@@ -157,6 +162,12 @@ export const SettingsScreen: React.FC = () => {
       { key: k1, value: nextValue },
       { key: k2, value: nextValue },
     ]);
+  };
+
+  const handleToggleCharms = async () => {
+    const nextValue = !charmsEnabled;
+    setCharmsEnabled(nextValue);
+    await writeCharmsEnabled(nextValue);
   };
 
   const handleSaveReminderTime = async (value: string) => {
@@ -595,6 +606,35 @@ export const SettingsScreen: React.FC = () => {
               </div>
             );
           })}
+
+          {/* PB-16: Cờ tính năng cục bộ kv['flags'].charmsEnabled */}
+          <div className="py-3 flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                Bật hệ Bùa thưởng XP
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                Cho phép đeo tối đa 3 Bùa để nhận thêm XP khi học chuẩn. Bùa không cho đáp án và tự
+                tắt 100% ở chế độ Thi thử.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={charmsEnabled}
+              aria-label="Bật hệ Bùa thưởng XP"
+              data-testid="pref-charms-enabled"
+              onClick={() => void handleToggleCharms()}
+              className="inline-flex items-center justify-center min-w-[68px] min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer shrink-0 transition-colors"
+              style={{
+                backgroundColor: charmsEnabled ? 'var(--color-info)' : 'var(--color-surface-2)',
+                borderColor: charmsEnabled ? 'var(--color-info)' : 'var(--color-border)',
+                color: charmsEnabled ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+              }}
+            >
+              {charmsEnabled ? 'Bật' : 'Tắt'}
+            </button>
+          </div>
         </div>
       </Card>
 
@@ -680,20 +720,31 @@ export const SettingsScreen: React.FC = () => {
           <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
             Thời lượng mục tiêu mỗi ngày:
           </span>
-          <div className="flex flex-wrap items-center gap-2">
-            {[15, 30, 45, 60, 90].map((min) => (
-              <Button
-                key={min}
-                size="md"
-                variant={dailyGoalMin === min ? 'primary' : 'secondary'}
-                onClick={() => {
-                  setDailyGoalMin(min);
-                  void profileRepo.update({ dailyGoalMin: min });
-                }}
-              >
-                {min} phút
-              </Button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Thời lượng mục tiêu mỗi ngày">
+            {[15, 30, 45, 60, 90].map((min) => {
+              const active = dailyGoalMin === min;
+              return (
+                <button
+                  key={min}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setDailyGoalMin(min);
+                    void profileRepo.update({ dailyGoalMin: min });
+                  }}
+                  className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-sm font-semibold cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: active
+                      ? 'color-mix(in srgb, var(--color-info) 18%, var(--color-surface-2))'
+                      : 'var(--color-surface-2)',
+                    borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  {min} phút
+                </button>
+              );
+            })}
           </div>
         </div>
 

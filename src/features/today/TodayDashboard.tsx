@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
   CalendarPlus,
@@ -26,7 +27,22 @@ import {
   Skeleton,
   Toast,
 } from '../../design/components';
-import { celebrate } from '../../design/fx';
+import {
+  celebrate,
+  clearFxCanvas,
+  emit,
+  haptic,
+  numberPop,
+  useFxTier,
+} from '../../design/fx';
+import { dur, spring } from '../../design/motion';
+import { playSfx } from '../../core/audio/sfx';
+
+const LazyMilestoneRituals = React.lazy(() =>
+  import('../../games/_shared/charms/MilestoneRituals').then((m) => ({
+    default: m.MilestoneRituals,
+  })),
+);
 import { useTheme } from '../../app/providers';
 import {
   buildBusyDayPlan,
@@ -100,6 +116,7 @@ interface TodayPayload {
 
 export const TodayDashboard: React.FC = () => {
   const [, navigate] = useLocation();
+  const fx = useFxTier();
   const { targetBands, dailyGoalMin, setTargetBands, setDailyGoalMin } = useTheme();
   const [todayKey, setTodayKey] = useState(() => formatDateKey(new Date()));
   const [localPlan, setLocalPlan] = useState<DailyPlan | null>(null);
@@ -109,6 +126,7 @@ export const TodayDashboard: React.FC = () => {
   const [backupBannerHidden, setBackupBannerHidden] = useState(false);
   const [icsDownloaded, setIcsDownloaded] = useState(false);
   const celebratedTodayRef = useRef<string | null>(null);
+  const usedConfettiRef = useRef(false);
 
   const baseUrl = import.meta.env.BASE_URL;
 
@@ -426,7 +444,7 @@ export const TodayDashboard: React.FC = () => {
 
   const firstUnfinishedTask = activePlan?.tasks.find((t) => !t.completed && isGameReady(t.gameId));
 
-  // F9: gọi celebrate() một lần mỗi ngày khi đạt mục tiêu ngày (tự tôn trọng useMotionPref / fxTier)
+  // F9 & 03-ANIMATION §3 dòng 17: đủ ≥ 3 kênh khi đạt mục tiêu ngày (sessionDone + hạt/confetti + numberPop + motion + haptic), cleanup khi unmount
   useEffect(() => {
     if (!dailyGoalReached || celebratedTodayRef.current === todayKey) return;
     celebratedTodayRef.current = todayKey;
@@ -434,9 +452,41 @@ export const TodayDashboard: React.FC = () => {
       const row = await db.kv.get(GOAL_CELEBRATED_KV);
       if (row?.value === todayKey) return;
       await db.kv.put({ key: GOAL_CELEBRATED_KV, value: todayKey });
-      void celebrate('dailyGoal');
+      const cx = typeof window !== 'undefined' ? Math.round(window.innerWidth * 0.5) : 195;
+      playSfx('sessionDone', { examMode: false });
+      emit('star', { x: cx, y: 140, count: 24, examMode: false });
+      numberPop('✓ Xong mục tiêu ngày!', {
+        x: Math.max(24, cx - 80),
+        y: 108,
+        colorVar: 'var(--color-correct)',
+        examMode: false,
+      });
+      const nav =
+        typeof navigator !== 'undefined'
+          ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
+          : null;
+      if (nav && nav.userActivation?.hasBeenActive !== false) {
+        haptic('celebrate', { examMode: false });
+      }
+      const did = await celebrate('dailyGoal');
+      if (did) usedConfettiRef.current = true;
     })();
   }, [dailyGoalReached, todayKey]);
+
+  useEffect(() => {
+    return () => {
+      clearFxCanvas();
+      if (usedConfettiRef.current) {
+        usedConfettiRef.current = false;
+        void import('canvas-confetti')
+          .then((mod) => {
+            const c = mod.default as { reset?: () => void } | undefined;
+            c?.reset?.();
+          })
+          .catch(() => undefined);
+      }
+    };
+  }, []);
 
   // F12: Enter mở việc đầu chưa xong
   useEffect(() => {
@@ -493,6 +543,11 @@ export const TodayDashboard: React.FC = () => {
           onDismiss={() => setStreakToast(null)}
         />
       )}
+
+      {/* Nghi thức lên cấp & mở khoá huy hiệu mới (≥ 3 kênh) */}
+      <Suspense fallback={null}>
+        <LazyMilestoneRituals baselineWhenMissing="profile" triggerKey={totalXp} />
+      </Suspense>
 
       {/* Hero Hôm nay (M1 ≥ 15% diện tích + M3 Lexi + icon màu Fluent 3D) */}
       <div
@@ -768,38 +823,44 @@ export const TodayDashboard: React.FC = () => {
         </LiveCard>
       )}
 
-      {/* F9: Banner ăn mừng khi đạt mục tiêu ngày */}
+      {/* F9: Banner ăn mừng khi đạt mục tiêu ngày (motion spring.bouncy theo 03 §3 dòng 17) */}
       {!loading && dailyGoalReached && (
-        <Card
-          skillAccent="reading"
-          padding="md"
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          data-testid="today-goal-celebration"
+        <motion.div
+          initial={fx.allowE1Slide ? { opacity: 0, scale: 0.94, y: -6 } : false}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={fx.allowE1Slide ? spring.bouncy : { duration: dur.fast }}
         >
-          <div className="flex items-start gap-3">
-            <img
-              src={`${baseUrl}assets/icons/fluent/ui/party.webp`}
-              alt=""
-              width={40}
-              height={40}
-              loading="lazy"
-              decoding="async"
-              className="w-10 h-10 object-contain shrink-0"
-            />
-            <div className="space-y-0.5">
-              <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                Hoàn thành mục tiêu ngày hôm nay!
-              </h2>
-              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Bạn đã luyện {todayStats.minutesDone} phút ({todayStats.sessionsToday} phiên · +
-                {todayStats.todayXp} XP). Chuỗi hiện tại: {streakCount} ngày.
-              </p>
+          <Card
+            skillAccent="reading"
+            padding="md"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            data-testid="today-goal-celebration"
+          >
+            <div className="flex items-start gap-3">
+              <img
+                src={`${baseUrl}assets/icons/fluent/ui/party.webp`}
+                alt=""
+                width={40}
+                height={40}
+                loading="lazy"
+                decoding="async"
+                className="w-10 h-10 object-contain shrink-0"
+              />
+              <div className="space-y-0.5">
+                <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                  Hoàn thành mục tiêu ngày hôm nay!
+                </h2>
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  Bạn đã luyện {todayStats.minutesDone} phút ({todayStats.sessionsToday} phiên · +
+                  {todayStats.todayXp} XP). Chuỗi hiện tại: {streakCount} ngày.
+                </p>
+              </div>
             </div>
-          </div>
-          <Button variant="secondary" onClick={() => navigate('/stats')}>
-            Xem thống kê
-          </Button>
-        </Card>
+            <Button variant="secondary" onClick={() => navigate('/stats')}>
+              Xem thống kê
+            </Button>
+          </Card>
+        </motion.div>
       )}
 
       {/* PB-05: Nhắc sao lưu định kỳ nếu > 7 ngày chưa sao lưu */}
@@ -976,7 +1037,7 @@ export const TodayDashboard: React.FC = () => {
                         </Button>
                         <Button
                           size="md"
-                          variant={isPrimaryNext ? 'primary' : 'secondary'}
+                          variant={isPrimaryNext && !firstUnfinishedTask ? 'primary' : 'secondary'}
                           skill={task.skillGroup}
                           rightIcon={<Play className="w-3.5 h-3.5" />}
                           onClick={() => startTask(task)}
