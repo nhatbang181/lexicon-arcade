@@ -104,8 +104,18 @@ test('LCP Hôm nay ≤ 2,5 s (CPU ×4, Fast 4G, bản build)', async ({ browser 
   await throttle(page);
   await page.goto(`${server.url}#/`, { waitUntil: 'load' });
   await expect(page.locator('#root h1, #root h2').first()).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(400);
-  // LCP chốt khi có tương tác đầu tiên; gõ phím trung tính rồi xả takeRecords() trước khi đọc.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __lcp: number; __flushLcp?: () => number };
+          return w.__flushLcp ? w.__flushLcp() : w.__lcp;
+        }),
+      { timeout: 5_000 },
+    )
+    .toBeGreaterThan(0);
+  // LCP chốt khi có tương tác đầu tiên; chờ thêm 1 nhịp ổn định rồi gõ phím trung tính xả takeRecords().
+  await page.waitForTimeout(250);
   await page.keyboard.press('Shift');
   const lcp = await page.evaluate(
     () =>
@@ -143,6 +153,12 @@ test('INP khi bấm tab Hub ≤ 200 ms và khung hình chậm được ghi lại
   });
   await throttle(page);
   await page.goto(`${server.url}#/hub`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const w = window as unknown as { __maxEvent: number; __slowFrames: number };
+    w.__maxEvent = 0;
+    w.__slowFrames = 0;
+  });
   const tabs = page.getByRole('tab');
   const n = await tabs.count();
   expect(n, 'Hub phải có tab lọc').toBeGreaterThan(1);

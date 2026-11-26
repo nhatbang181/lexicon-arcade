@@ -64,31 +64,6 @@ const cspMeta = (): Plugin => ({
   ],
 });
 
-// Nạp trước 4 file font cốt lõi của Hero Hôm nay song song với JS để triệt tiêu trễ font-swap làm nhảy LCP trên mạng Fast 4G.
-const preloadHeroFonts = (): Plugin => ({
-  name: 'preload-hero-fonts',
-  apply: 'build',
-  transformIndexHtml: {
-    order: 'post',
-    handler(_html, ctx) {
-      if (!ctx.bundle) return [];
-      return Object.keys(ctx.bundle)
-        .filter((f) => /be-vietnam-pro-(vietnamese|latin)-(400|700)-normal-.*\.woff2$/.test(f))
-        .map((f) => ({
-          tag: 'link',
-          attrs: {
-            rel: 'preload',
-            as: 'font',
-            type: 'font/woff2',
-            crossorigin: '',
-            href: `./${f}`,
-          },
-          injectTo: 'head' as const,
-        }));
-    },
-  },
-});
-
 // Chunk nạp lười: 9 game, Placement, màn phụ, ChartRenderer/GradingPanel/Highlighter/MapView/PassageView, kho legacy, fixture test.
 const LAZY_CHUNK_GLOBS = [
   'assets/{v1,v2,v3,r1,r2,l1,l2,w1,w2}-*.js',
@@ -102,10 +77,19 @@ export default defineConfig(({ mode }) => ({
     __GIT_SHA__: JSON.stringify(GIT_SHA),
     __BUILD_DATE__: JSON.stringify(BUILD_DATE),
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'wouter'],
+          dexie: ['dexie'],
+        },
+      },
+    },
+  },
   plugins: [
     fontsourceWoff2Only(),
     cspMeta(),
-    preloadHeroFonts(),
     react(),
     tailwindcss(),
     VitePWA({
