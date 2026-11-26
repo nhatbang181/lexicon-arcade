@@ -1,8 +1,14 @@
-import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Clock, Compass, FileText, Mic, Play } from 'lucide-react';
-import { Button, LiveCard, Mascot, Pill, Sheet } from '../../design/components';
-import { CharmsSheet, MAX_EQUIPPED_CHARMS, useCharms } from '../../games/_shared/charms';
+import { Button } from '../../design/components/Button';
+import { Mascot } from '../../design/components/Mascot';
+import { Pill } from '../../design/components/Pill';
+import {
+  CHARM_BY_ID,
+  MAX_EQUIPPED_CHARMS,
+  type CharmDefinition,
+} from '../../games/_shared/charms/catalog';
 import {
   GAME_REGISTRY,
   type GameDefinition,
@@ -14,6 +20,30 @@ import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { useAsyncData } from '../../features/shared/useAsyncData';
 import { ScreenErrorState } from '../../features/shared/ScreenErrorState';
+
+const LazySheet = lazy(() =>
+  Promise.all([import('../MotionScope'), import('../../design/components/Sheet')]).then(
+    ([{ MotionScope }, { Sheet }]) => ({
+      default: (props: React.ComponentProps<typeof Sheet>) => (
+        <MotionScope>
+          <Sheet {...props} />
+        </MotionScope>
+      ),
+    }),
+  ),
+);
+
+const LazyCharmsSheet = lazy(() =>
+  Promise.all([import('../MotionScope'), import('../../games/_shared/charms/CharmsSheet')]).then(
+    ([{ MotionScope }, { CharmsSheet }]) => ({
+      default: (props: React.ComponentProps<typeof CharmsSheet>) => (
+        <MotionScope>
+          <CharmsSheet {...props} />
+        </MotionScope>
+      ),
+    }),
+  ),
+);
 
 type FilterSkill = 'all' | GameSkill;
 
@@ -42,8 +72,63 @@ export const HubScreen: React.FC = () => {
   const [, navigate] = useLocation();
   const [selectedSkill, setSelectedSkill] = useState<FilterSkill>('all');
   const [activeGame, setActiveGame] = useState<GameDefinition | null>(null);
+  const [sheetEverOpened, setSheetEverOpened] = useState(false);
   const [charmsSheetOpen, setCharmsSheetOpen] = useState(false);
-  const charms = useCharms();
+  const [charmsEverOpened, setCharmsEverOpened] = useState(false);
+  const [charmsSummary, setCharmsSummary] = useState<{
+    charmsEnabledFlag: boolean;
+    rawEquippedCount: number;
+    equippedCharms: CharmDefinition[];
+  }>({
+    charmsEnabledFlag: true,
+    rawEquippedCount: 0,
+    equippedCharms: [],
+  });
+
+  // Nạp lười storage Bùa (có zod) chỉ khi HubScreen thực sự mount, giữ `#/` nhẹ 0 KB zod.
+  useEffect(() => {
+    let active = true;
+    let cleanupListener: (() => void) | undefined;
+    void import('../../games/_shared/charms/storage')
+      .then((mod) => {
+        if (!active) return;
+        const refresh = () => {
+          void Promise.all([mod.readCharmsEnabled(), mod.syncCharmUnlocks()])
+            .then(([flag, synced]) => {
+              if (!active) return;
+              const ids = synced.state.equippedIds;
+              setCharmsSummary({
+                charmsEnabledFlag: flag,
+                rawEquippedCount: ids.length,
+                equippedCharms: ids
+                  .map((id) => CHARM_BY_ID[id])
+                  .filter((c): c is CharmDefinition => Boolean(c)),
+              });
+            })
+            .catch(() => undefined);
+        };
+        refresh();
+        if (typeof window !== 'undefined') {
+          window.addEventListener(mod.CHARMS_CHANGED_EVENT, refresh);
+          cleanupListener = () => window.removeEventListener(mod.CHARMS_CHANGED_EVENT, refresh);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      cleanupListener?.();
+    };
+  }, []);
+
+  const openGameSheet = useCallback((game: GameDefinition) => {
+    setSheetEverOpened(true);
+    setActiveGame(game);
+  }, []);
+
+  const openCharmsSheet = useCallback(() => {
+    setCharmsEverOpened(true);
+    setCharmsSheetOpen(true);
+  }, []);
   const baseUrl = import.meta.env.BASE_URL;
 
   const loadHubStats = useCallback(async (): Promise<HubStatsData> => {
@@ -107,12 +192,28 @@ export const HubScreen: React.FC = () => {
     const bandEst = levelToBand(level);
     const sessions = hubStats?.sessionsByGame[game.id] ?? 0;
 
+    const accent = `var(--color-${game.skill})`;
     return (
-      <LiveCard
+      <div
         key={game.id}
-        skill={game.skill}
-        onClick={() => setActiveGame(game)}
-        className={`h-full ${comingSoon ? 'opacity-80' : ''}`}
+        role="button"
+        tabIndex={0}
+        onClick={() => openGameSheet(game)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openGameSheet(game);
+          }
+        }}
+        className={`h-full rounded-[var(--radius-lg)] border p-4 sm:p-5 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-info)] ${comingSoon ? 'opacity-80' : ''}`}
+        style={{
+          backgroundColor: 'var(--color-surface)',
+          borderColor: `color-mix(in srgb, ${accent} 38%, var(--color-border))`,
+          borderLeftWidth: '3px',
+          borderLeftColor: accent,
+          boxShadow: 'var(--shadow-card)',
+        }}
       >
         <div
           className="flex flex-col justify-between gap-4 h-full"
@@ -202,7 +303,7 @@ export const HubScreen: React.FC = () => {
             </span>
           </div>
         </div>
-      </LiveCard>
+      </div>
     );
   };
 
@@ -282,7 +383,7 @@ export const HubScreen: React.FC = () => {
               <Button
                 variant="secondary"
                 size="md"
-                onClick={() => setCharmsSheetOpen(true)}
+                onClick={openCharmsSheet}
                 data-testid="open-charms-sheet-btn"
                 leftIcon={
                   <img
@@ -298,13 +399,13 @@ export const HubScreen: React.FC = () => {
               >
                 <span className="inline-flex items-center gap-2">
                   <span>
-                    {charms.charmsEnabledFlag
-                      ? `Bộ Bùa Học Tập · ${charms.rawEquippedIds.length}/${MAX_EQUIPPED_CHARMS}`
+                    {charmsSummary.charmsEnabledFlag
+                      ? `Bộ Bùa Học Tập · ${charmsSummary.rawEquippedCount}/${MAX_EQUIPPED_CHARMS}`
                       : 'Bộ Bùa Học Tập (Đang tắt)'}
                   </span>
-                  {charms.charmsEnabledFlag && charms.equippedCharms.length > 0 && (
+                  {charmsSummary.charmsEnabledFlag && charmsSummary.equippedCharms.length > 0 && (
                     <span className="inline-flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                      {charms.equippedCharms.slice(0, MAX_EQUIPPED_CHARMS).map((c) => (
+                      {charmsSummary.equippedCharms.slice(0, MAX_EQUIPPED_CHARMS).map((c) => (
                         <img
                           key={c.id}
                           src={`${baseUrl}${c.iconPath}`}
@@ -398,94 +499,102 @@ export const HubScreen: React.FC = () => {
         </section>
       )}
 
-      {/* U5: Sheet chọn chế độ Luyện / Thi / Tăng tốc */}
-      <Sheet
-        open={activeGame !== null}
-        onClose={() => setActiveGame(null)}
-        title={activeGame ? `${activeGame.code} · ${activeGame.title}` : ''}
-        subtitle={activeGame?.subtitleVi}
-        side="bottom"
-      >
-        {activeGame && (
-          <div className="space-y-4" data-testid="hub-mode-sheet">
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill tone={activeGame.skill}>{activeGame.skillLabelVi}</Pill>
-              <Pill tone="neutral" icon={<Clock className="w-3.5 h-3.5" />}>
-                {activeGame.estMinutes[0]}–{activeGame.estMinutes[1]} phút
-              </Pill>
-              {activeGame.status === 'ready' && (
-                <Pill tone="info">
-                  Band ≈ {levelToBand(hubStats?.skillLevels[activeGame.id] ?? 1).toFixed(1)}
-                </Pill>
-              )}
-              {activeGame.status !== 'ready' && <Pill tone="neutral">Sắp có</Pill>}
-            </div>
-
-            {activeGame.status === 'ready' ? (
-              <div className="space-y-2.5">
-                <p className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
-                  Chọn chế độ bắt đầu:
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {activeGame.modes.map((mode, idx) => (
-                    <div
-                      key={mode}
-                      className="p-3.5 rounded-[var(--radius-md)] border flex flex-col justify-between gap-3"
-                      style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor:
-                          idx === 0 ? `var(--color-${activeGame.skill})` : 'var(--color-border)',
-                      }}
-                    >
-                      <div className="space-y-1">
-                        <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                          {modeLabelVi(mode)}
-                        </div>
-                        <p
-                          className="text-xs leading-relaxed"
-                          style={{ color: 'var(--color-text-dim)' }}
-                        >
-                          {MODE_DESC_VI[mode]}
-                        </p>
-                      </div>
-                      <Button
-                        variant={idx === 0 ? 'primary' : 'secondary'}
-                        skill={activeGame.skill}
-                        rightIcon={<Play className="w-4 h-4" />}
-                        onClick={() => launchGame(activeGame, mode)}
-                        data-testid={`hub-launch-${activeGame.id}-${mode}`}
-                        className="w-full"
-                      >
-                        Bắt đầu · {modeLabelVi(mode)}
-                      </Button>
-                    </div>
-                  ))}
+      {/* U5: Sheet chọn chế độ Luyện / Thi / Tăng tốc (nạp lười khi bấm thẻ để giữ #/hub nhẹ & INP thấp) */}
+      {sheetEverOpened && (
+        <Suspense fallback={null}>
+          <LazySheet
+            open={activeGame !== null}
+            onClose={() => setActiveGame(null)}
+            title={activeGame ? `${activeGame.code} · ${activeGame.title}` : ''}
+            subtitle={activeGame?.subtitleVi}
+            side="bottom"
+          >
+            {activeGame && (
+              <div className="space-y-4" data-testid="hub-mode-sheet">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={activeGame.skill}>{activeGame.skillLabelVi}</Pill>
+                  <Pill tone="neutral" icon={<Clock className="w-3.5 h-3.5" />}>
+                    {activeGame.estMinutes[0]}–{activeGame.estMinutes[1]} phút
+                  </Pill>
+                  {activeGame.status === 'ready' && (
+                    <Pill tone="info">
+                      Band ≈ {levelToBand(hubStats?.skillLevels[activeGame.id] ?? 1).toFixed(1)}
+                    </Pill>
+                  )}
+                  {activeGame.status !== 'ready' && <Pill tone="neutral">Sắp có</Pill>}
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                  Chế độ này đang trong lộ trình phát triển tiếp theo. Bạn có thể xem trước mô tả
-                  hoặc chọn các chế độ đã sẵn sàng ở trên.
-                </p>
-                <Button
-                  variant="secondary"
-                  onClick={() => launchGame(activeGame, activeGame.modes[0] ?? 'training')}
-                  data-testid={`hub-preview-${activeGame.id}`}
-                >
-                  Xem màn giới thiệu
-                </Button>
+
+                {activeGame.status === 'ready' ? (
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
+                      Chọn chế độ bắt đầu:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeGame.modes.map((mode, idx) => (
+                        <div
+                          key={mode}
+                          className="p-3.5 rounded-[var(--radius-md)] border flex flex-col justify-between gap-3"
+                          style={{
+                            backgroundColor: 'var(--color-surface-2)',
+                            borderColor:
+                              idx === 0 ? `var(--color-${activeGame.skill})` : 'var(--color-border)',
+                          }}
+                        >
+                          <div className="space-y-1">
+                            <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                              {modeLabelVi(mode)}
+                            </div>
+                            <p
+                              className="text-xs leading-relaxed"
+                              style={{ color: 'var(--color-text-dim)' }}
+                            >
+                              {MODE_DESC_VI[mode]}
+                            </p>
+                          </div>
+                          <Button
+                            variant={idx === 0 ? 'primary' : 'secondary'}
+                            skill={activeGame.skill}
+                            rightIcon={<Play className="w-4 h-4" />}
+                            onClick={() => launchGame(activeGame, mode)}
+                            data-testid={`hub-launch-${activeGame.id}-${mode}`}
+                            className="w-full"
+                          >
+                            Bắt đầu · {modeLabelVi(mode)}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                      Chế độ này đang trong lộ trình phát triển tiếp theo. Bạn có thể xem trước mô tả
+                      hoặc chọn các chế độ đã sẵn sàng ở trên.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => launchGame(activeGame, activeGame.modes[0] ?? 'training')}
+                      data-testid={`hub-preview-${activeGame.id}`}
+                    >
+                      Xem màn giới thiệu
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-      </Sheet>
+          </LazySheet>
+        </Suspense>
+      )}
 
-      {/* Hệ Bùa Học Tập (01-GAME §6.2, tối đa 3 Bùa, tắt ở Exam) */}
-      <CharmsSheet
-        open={charmsSheetOpen}
-        onClose={() => setCharmsSheetOpen(false)}
-      />
+      {/* Hệ Bùa Học Tập (01-GAME §6.2, tối đa 3 Bùa, tắt ở Exam; nạp lười khi mở) */}
+      {charmsEverOpened && (
+        <Suspense fallback={null}>
+          <LazyCharmsSheet
+            open={charmsSheetOpen}
+            onClose={() => setCharmsSheetOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

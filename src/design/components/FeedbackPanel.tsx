@@ -50,7 +50,7 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: accentColor,
-        borderTopWidth: '3px',
+        borderLeftWidth: '3px',
         contain: 'layout style',
       }}
       role="region"

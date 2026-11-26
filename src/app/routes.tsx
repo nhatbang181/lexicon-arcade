@@ -1,11 +1,12 @@
 import React, { Suspense, lazy } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
 import { TodayScreen } from './screens/TodayScreen';
+import { HubScreen } from './screens/HubScreen';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Skeleton } from '../design/components/Skeleton';
 
-// X5: mọi route trừ Hôm nay tải theo nhu cầu để JS ở `#/` nhỏ.
-// Tải song song `MotionScope` + chunk màn hình trong cùng 1 Suspense để không có thác nước 2 nhịp.
+// X5: mọi route nặng (game, Thống kê, Cài đặt, Legacy...) tải theo nhu cầu để JS ở `#/` nhỏ;
+// HubScreen chỉ ~4,7 KB gzip (Sheet & CharmsSheet vẫn nạp lười bên trong) nên render đồng bộ tức thì.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function lazyWithMotion<T extends React.ComponentType<any>>(
   loader: () => Promise<{ default: T }>,
@@ -22,9 +23,6 @@ function lazyWithMotion<T extends React.ComponentType<any>>(
   );
 }
 
-const HubScreen = lazyWithMotion(() =>
-  import('./screens/HubScreen').then((m) => ({ default: m.HubScreen })),
-);
 const PlayScreen = lazyWithMotion(() =>
   import('./screens/PlayScreen').then((m) => ({ default: m.PlayScreen })),
 );

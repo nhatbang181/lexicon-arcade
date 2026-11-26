@@ -1,5 +1,4 @@
 /// <reference types="vite-plugin-pwa/client" />
-import './app/preloadHashRoute';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
@@ -36,12 +35,12 @@ const schedulePostLoadDiagnostics = () => {
     void import('./core/diagnostics/log')
       .then((m) => m.installGlobalDiagnostics())
       .catch(() => undefined);
-  }, 10_000);
+  }, 25_000);
   window.setTimeout(() => {
     void import('./core/storage/integrity')
       .then((m) => m.scheduleIdleIntegrityCheck())
       .catch(() => undefined);
-  }, 15_000);
+  }, 35_000);
 };
 if (document.readyState === 'complete') {
   schedulePostLoadDiagnostics();

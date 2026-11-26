@@ -272,6 +272,8 @@
 @keyframes lexi-idle-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
 @keyframes lexi-idle-hop { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(0, -8px, 0) scale(1.04); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
 @keyframes lexi-toast-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes lexi-card-in { from { opacity: 0; transform: translate3d(14px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes lexi-sweep { from { opacity: 0.65; transform: translate3d(-100%, 0, 0); } to { opacity: 0; transform: translate3d(320%, 0, 0); } }
 @keyframes lexi-choice-correct { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
 @keyframes lexi-choice-wrong { 0%, 100% { transform: translate3d(0, 0, 0); } 18% { transform: translate3d(-6px, 0, 0); } 36% { transform: translate3d(6px, 0, 0); } 54% { transform: translate3d(-4px, 0, 0); } 72% { transform: translate3d(4px, 0, 0); } }
 .lexi-idle-co-vu { animation: lexi-idle-co-vu 3s ease-in-out infinite; }
@@ -280,11 +282,13 @@
 .lexi-idle-ngu { animation: lexi-idle-breathe 4s ease-in-out infinite; }
 .lexi-idle-hop { animation: lexi-idle-hop 550ms ease-out 1; }
 .lexi-toast-in { animation: lexi-toast-in 180ms var(--ease-out) 1; }
+.lexi-card-in { animation: lexi-card-in 180ms var(--ease-out) 1; }
+.lexi-sweep { animation: lexi-sweep 400ms var(--ease-out) 1 forwards; }
 .lexi-choice-correct { animation: lexi-choice-correct 220ms var(--ease-out) 1; }
 .lexi-choice-wrong { animation: lexi-choice-wrong 300ms var(--ease-in-out) 1; }
 @media (prefers-reduced-motion: reduce) {
   .live-card-depth::before { transform: none; }
-  .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
+  .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 [data-reduced-motion="true"] .lexi-idle-co-vu,
@@ -293,6 +297,8 @@
 [data-reduced-motion="true"] .lexi-idle-ngu,
 [data-reduced-motion="true"] .lexi-idle-hop,
 [data-reduced-motion="true"] .lexi-toast-in,
+[data-reduced-motion="true"] .lexi-card-in,
+[data-reduced-motion="true"] .lexi-sweep,
 [data-reduced-motion="true"] .lexi-choice-correct,
 [data-reduced-motion="true"] .lexi-choice-wrong { animation: none !important; transform: none !important; }
 [data-reduced-motion="true"] *,

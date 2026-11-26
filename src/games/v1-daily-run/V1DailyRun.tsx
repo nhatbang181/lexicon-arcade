@@ -318,7 +318,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
           vocab: mergedVocab,
         };
         contextRef.current = { ...contextRef.current, content: mergedBundle };
-        setRunState((prev) => (prev ? hydrateRunContent(prev, mergedBundle) : prev));
+        React.startTransition(() => {
+          setRunState((prev) => (prev ? hydrateRunContent(prev, mergedBundle) : prev));
+        });
       })
       .catch(() => {
         detailsLoadedRef.current = false;
@@ -1976,7 +1978,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
                 data-node-id={activeNode.nodeId}
                 data-item-id={activeNode.itemId}
                 data-face={activeNode.face}
-                className={fx.allowE1Slide ? 'lexi-toast-in' : undefined}
+                className={fx.allowE1Slide ? 'lexi-card-in' : undefined}
                 style={{ contain: 'layout style' }}
               >
                 <Card

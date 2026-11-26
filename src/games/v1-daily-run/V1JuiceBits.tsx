@@ -42,16 +42,12 @@ export const ProgressSweepBar: React.FC<{
         }}
       />
       {allowSweep && sweepKey > 0 && (
-        <motion.div
+        <div
           key={sweepKey}
           aria-hidden="true"
-          initial={{ x: '-100%', opacity: 0.7 }}
-          animate={{ x: '220%', opacity: 0 }}
-          transition={{ duration: dur.slow, ease: [0.2, 0.8, 0.2, 1] }}
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full"
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full lexi-sweep"
           style={{
-            backgroundImage:
-              'linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 55%, transparent), transparent)',
+            backgroundColor: 'color-mix(in srgb, var(--color-text) 28%, transparent)',
           }}
         />
       )}
