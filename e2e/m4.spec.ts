@@ -74,11 +74,14 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     // -----------------------------------------------------------------------
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/#/play/w1', { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Essay Lab/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('w1-lobby')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Phòng luyện viết/i })).toBeVisible({
+      timeout: 15_000,
+    });
 
-    // Switch to Task 1 Visual tab and open first prompt
-    await page.getByRole('button', { name: /Task 1 · Visual/i }).click();
-    await page.getByRole('button', { name: /Viết đề này/i }).first().click();
+    // Switch to Task 1 Visual tab and start featured prompt via single primary Hero CTA (D6)
+    await page.getByTestId('w1-tab-task1').click();
+    await page.getByTestId('w1-start-selected-btn').click();
 
     // Verify ChartRenderer renders an SVG or table
     const chartFigure = page.getByTestId('chart-renderer');
@@ -92,35 +95,33 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     // -----------------------------------------------------------------------
     // 2. W1 Essay Lab — Task 2 + GradingPanel flow + #/portfolio
     // -----------------------------------------------------------------------
-    await page.getByRole('button', { name: /Chọn đề khác/i }).click();
-    await page.getByRole('button', { name: /Task 2 · Essay/i }).click();
-    await page.getByRole('button', { name: /Viết đề này/i }).first().click();
+    await page.getByTestId('w1-back-select-btn').click();
+    await page.getByTestId('w1-tab-task2').click();
+    await page.getByTestId('w1-start-selected-btn').click();
 
-    const essayBox = page.locator('textarea').last();
+    const essayBox = page.getByTestId('w1-essay-textarea');
     await expect(essayBox).toBeVisible({ timeout: 10_000 });
     await essayBox.fill(
       'Debate over secondary school curricula increasingly centres on whether computer coding should be compulsory alongside mathematics and languages. While I agree that introductory computational thinking ought to be taught to all pupils during early secondary years, I contend that advanced programming should remain an elective subject. Learning structured problem-solving builds transferable analytical habits and narrows digital literacy gaps across socio-economic groups. However, forcing every teenager to take examined software courses risks crowding out arts, history, and practical crafts in finite timetables. In conclusion, schools should balance foundational digital competence with broad educational choice.',
     );
 
     // Move to self-check / grading stage
-    const finishBtn = page.getByRole('button', { name: /Nộp bài|Tự chấm/i }).first();
+    const finishBtn = page.getByTestId('w1-submit-essay-btn');
     await expect(finishBtn).toBeEnabled();
     await finishBtn.click();
 
-    // Check GradingPanel step is accessible (either directly or after advancing from self-check)
-    const toClaudeBtn = page.getByRole('button', { name: /Chấm với Claude|Gói chấm|Tiếp tục/i }).first();
-    if (await toClaudeBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-      await toClaudeBtn.click();
-    }
-    const sampleBtn = page.getByRole('button', { name: /Dán kết quả mẫu/i }).first();
+    // Check GradingPanel step is accessible and DEV sample parses cleanly
+    const sampleBtn = page.getByTestId('grading-paste-sample-btn');
     if (await sampleBtn.isVisible({ timeout: 4_000 }).catch(() => false)) {
       await sampleBtn.click();
-      await expect(page.getByText(/Band|TR\/TA|CC|LR|GRA/i).first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId('grading-report')).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId('grading-band-estimate-label')).toContainText(/ước lượng/i);
     }
 
     // Visit Writing Portfolio route
     await page.goto('/#/portfolio', { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Portfolio|Hồ sơ bài viết|Bài viết/i).first()).toBeVisible({
+    await expect(page.getByTestId('portfolio-screen')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /Kho bài viết|Hồ sơ bài viết/i }).first()).toBeVisible({
       timeout: 10_000,
     });
 
@@ -130,14 +131,15 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/#/play/w2', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('w2-writing-sprints')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('w2-start-overview')).toBeVisible();
-    await expect(page.getByTestId('w2-start-idea')).toBeVisible();
-    await expect(page.getByTestId('w2-start-thesis')).toBeVisible();
-    await expect(page.getByTestId('w2-start-cliche')).toBeVisible();
-    await expect(page.getByTestId('w2-start-upgrade')).toBeVisible();
+    await expect(page.getByTestId('w2-select-overview')).toBeVisible();
+    await expect(page.getByTestId('w2-select-idea')).toBeVisible();
+    await expect(page.getByTestId('w2-select-thesis')).toBeVisible();
+    await expect(page.getByTestId('w2-select-cliche')).toBeVisible();
+    await expect(page.getByTestId('w2-select-upgrade')).toBeVisible();
 
-    // Start Overview Sprint
-    await page.getByTestId('w2-start-overview').click();
+    // Select Overview Sprint card & launch via single primary Hero CTA (D6)
+    await page.getByTestId('w2-select-overview').click();
+    await page.getByTestId('w2-start-selected-btn').click();
     await expect(page.getByTestId('chart-renderer')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('w2-overview-input')).toBeVisible();
 
@@ -150,18 +152,20 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     await page.getByTestId('w2-submit-btn').click();
     await expect(page.getByTestId('w2-selfcheck')).toBeVisible();
 
-    // Tick first 3 checklist items
-    const checkboxes = page.getByTestId('w2-selfcheck').locator('input[type="checkbox"]');
-    await checkboxes.nth(0).check();
-    await checkboxes.nth(1).check();
-    await checkboxes.nth(2).check();
-    await page.waitForTimeout(250);
+    // Toggle first 3 role="switch" self-check controls (D10: no raw checkbox)
+    const switches = page.getByTestId('w2-selfcheck').getByRole('switch');
+    await switches.nth(0).click();
+    await switches.nth(1).click();
+    await switches.nth(2).click();
+    await expect(switches.nth(0)).toHaveAttribute('aria-checked', 'true');
+    await expect(switches.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(switches.nth(2)).toHaveAttribute('aria-checked', 'true');
 
     // W2-04: Band 8 model must stay hidden until learner confirms self-check
     await expect(page.getByTestId('w2-overview-model')).toHaveCount(0);
     await page.getByTestId('w2-confirm-selfcheck-btn').click();
     await expect(page.getByTestId('w2-overview-model')).toBeVisible({ timeout: 5_000 });
-    await expect(checkboxes.nth(0)).toBeDisabled();
+    await expect(switches.nth(0)).toBeDisabled();
 
     await captureAllViewports(page, 'w2');
 
@@ -182,9 +186,9 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     await page.goto('/#/play/w1', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: /Phòng luyện viết/i })).toBeVisible({ timeout: 15_000 });
 
-    // Open first Task 2 prompt
-    await page.getByRole('button', { name: /Viết đề này/i }).first().click();
-    const essayBox = page.locator('textarea').last();
+    // Start featured Task 2 prompt via single Hero CTA
+    await page.getByTestId('w1-start-selected-btn').click();
+    const essayBox = page.getByTestId('w1-essay-textarea');
     await expect(essayBox).toBeVisible({ timeout: 10_000 });
 
     const draftText =
@@ -197,18 +201,18 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     // Reload and verify draft recovery banner appears (W1-01)
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.getByText(/Tiếp tục bài đang viết\?/i)).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('button', { name: /Tiếp tục viết/i }).click();
-    await expect(page.locator('textarea').last()).toHaveValue(draftText, { timeout: 10_000 });
+    await page.getByTestId('w1-resume-draft-btn').click();
+    await expect(page.getByTestId('w1-essay-textarea')).toHaveValue(draftText, { timeout: 10_000 });
 
     // Count user actions from Submit -> Grading Report (§4.5 <= 6 actions)
     let actions = 0;
 
     // Action 1: Submit essay
-    await page.getByRole('button', { name: /Nộp bài & Chấm/i }).click();
+    await page.getByTestId('w1-submit-essay-btn').click();
     actions += 1;
 
-    // Action 2: Copy packet (or Copy & Open Claude)
-    const copyBtn = page.getByRole('button', { name: /Copy gói/i }).first();
+    // Action 2: Copy grading packet
+    const copyBtn = page.getByTestId('grading-copy-packet-btn');
     await expect(copyBtn).toBeVisible({ timeout: 10_000 });
     await copyBtn.click();
     actions += 1;
@@ -220,7 +224,9 @@ test.describe('M4 Writing: W1 Essay Lab (ChartRenderer + GradingPanel + Portfoli
     actions += 1;
 
     // Verify report renders with PP-16 "ước lượng" label
-    await expect(page.getByText(/ước lượng/i).first()).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByTestId('grading-band-estimate-label')).toContainText(/ước lượng/i, {
+      timeout: 8_000,
+    });
     expect(actions).toBeLessThanOrEqual(6);
   });
 });

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -18,7 +20,7 @@ import {
   Star,
   Wand2,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   buildGradingPacket,
   isSpeakingResult,
@@ -35,7 +37,8 @@ import {
 } from '../../core/grading';
 import { Button, Card, Pill, Toast } from '../../design/components';
 import type { SkillColor } from '../../design/components/Button';
-import { dur, ease } from '../../design/motion';
+import { useFxTier } from '../../design/fx';
+import { dur, ease, spring } from '../../design/motion';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -48,27 +51,35 @@ export interface GradingPanelGradedPayload {
 }
 
 export interface GradingPanelProps {
-  /** Attempt payload used to generate the Markdown grading packet. */
+  /** Dữ liệu bài làm dùng để tạo gói chấm Markdown. */
   packetInput: GradingPacketInput;
-  /** Original learner text for post-checking quotes & word count (auto-derived if omitted). */
+  /** Văn bản gốc của người học để hậu kiểm trích dẫn & đếm từ. */
   sourceText?: string;
-  /** Optional sample Claude chat response to enable a 1-click "Dán kết quả mẫu" button. */
+  /** Câu trả lời mẫu ở bản DEV để bật nút "Dán kết quả mẫu (DEV)". */
   sampleResponse?: string;
-  /** Skill color accent. Defaults automatically based on packetInput.kind. */
+  /** Màu nhấn kỹ năng (mặc định tự suy từ packetInput.kind). */
   skill?: Extract<SkillColor, 'writing' | 'speaking'>;
-  /** Expected sprint refs for Sprint completeness checking (auto-derived if omitted). */
+  /** Danh sách ref kỳ vọng cho bài chấm gộp Sprint. */
   expectedSprintRefs?: string[];
-  /** Called once a Claude response passes Zod validation and post-checks. */
+  /** Gọi khi kết quả dán vào vượt qua kiểm tra lược đồ & hậu kiểm. */
   onGraded?: (payload: GradingPanelGradedPayload) => void;
-  /** Optional handler to add a suggested feedback item into the user's SRS queue. */
+  /** Lưu một mục gợi ý vào sổ ôn tập. */
   onAddSrsItem?: (item: SrsFeedbackItem) => void;
-  /** Optional already-graded payload to display immediately. */
+  /** Kết quả đã chấm sẵn để hiển thị ngay. */
   initialGraded?: GradingPanelGradedPayload | null;
+  /** Chế độ thi thử (tắt hiệu ứng chuyển động & ăn mừng theo B7/SR-24). */
+  examMode?: boolean;
+  /** Band nền để hiển thị mức chênh trượt số cũ → số mới (W1-10). */
+  baselineBand?: number | null;
+  /** Nhãn ngắn cho band nền, vd "Bản trước" hoặc "Mốc gần nhất". */
+  baselineLabelVi?: string;
+  /** Khi nhúng vào màn đã có 1 nút primary riêng (như Kho bài viết), giữ nút ở variant secondary (D6). */
+  hidePrimaryVariant?: boolean;
   className?: string;
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Helpers & Pure Vietnamese Mappings (D7)
 // ---------------------------------------------------------------------------
 
 const WRITING_CRITERIA_META: ReadonlyArray<{
@@ -77,10 +88,30 @@ const WRITING_CRITERIA_META: ReadonlyArray<{
   task1Label: string;
   task2Label: string;
 }> = [
-  { key: 'TR_TA', short: 'TR/TA', task1Label: 'Task Achievement (TA)', task2Label: 'Task Response (TR)' },
-  { key: 'CC', short: 'CC', task1Label: 'Coherence & Cohesion', task2Label: 'Coherence & Cohesion' },
-  { key: 'LR', short: 'LR', task1Label: 'Lexical Resource', task2Label: 'Lexical Resource' },
-  { key: 'GRA', short: 'GRA', task1Label: 'Grammatical Range & Accuracy', task2Label: 'Grammatical Range & Accuracy' },
+  {
+    key: 'TR_TA',
+    short: 'TR/TA',
+    task1Label: 'Hoàn thành yêu cầu (TA)',
+    task2Label: 'Trả lời đề bài (TR)',
+  },
+  {
+    key: 'CC',
+    short: 'CC',
+    task1Label: 'Mạch lạc & Liên kết (CC)',
+    task2Label: 'Mạch lạc & Liên kết (CC)',
+  },
+  {
+    key: 'LR',
+    short: 'LR',
+    task1Label: 'Từ vựng học thuật (LR)',
+    task2Label: 'Từ vựng học thuật (LR)',
+  },
+  {
+    key: 'GRA',
+    short: 'GRA',
+    task1Label: 'Ngữ pháp & Độ chính xác (GRA)',
+    task2Label: 'Ngữ pháp & Độ chính xác (GRA)',
+  },
 ];
 
 const SPEAKING_CRITERIA_META: ReadonlyArray<{
@@ -88,11 +119,59 @@ const SPEAKING_CRITERIA_META: ReadonlyArray<{
   short: string;
   label: string;
 }> = [
-  { key: 'FC', short: 'FC', label: 'Fluency & Coherence' },
-  { key: 'LR', short: 'LR', label: 'Lexical Resource' },
-  { key: 'GRA', short: 'GRA', label: 'Grammatical Range & Accuracy' },
-  { key: 'P', short: 'P', label: 'Pronunciation (ước tính gián tiếp)' },
+  { key: 'FC', short: 'FC', label: 'Trôi chảy & Mạch lạc (FC)' },
+  { key: 'LR', short: 'LR', label: 'Từ vựng học thuật (LR)' },
+  { key: 'GRA', short: 'GRA', label: 'Ngữ pháp & Độ chính xác (GRA)' },
+  { key: 'P', short: 'P', label: 'Phát âm · ước tính gián tiếp (P)' },
 ];
+
+const ERROR_TAG_VI: Record<string, string> = {
+  l1_collocation: 'Cụm từ dịch sát',
+  collocation: 'Kết hợp từ',
+  article: 'Mạo từ',
+  cohesion: 'Liên kết câu',
+  register: 'Văn phong học thuật',
+  overgeneralisation: 'Khái quát quá mức',
+  repetition: 'Lặp từ',
+  development: 'Phát triển ý',
+  grammar: 'Ngữ pháp',
+  spelling: 'Chính tả',
+  word_choice: 'Chọn từ',
+  tense: 'Thì động từ',
+  preposition: 'Giới từ',
+  punctuation: 'Dấu câu',
+  clarity: 'Độ rõ nghĩa',
+  task_response: 'Bám sát đề',
+};
+
+const SRS_KIND_VI: Record<string, string> = {
+  collocation: 'Cụm từ hay',
+  error: 'Lỗi cần tránh',
+  vocab: 'Từ học thuật',
+  grammar: 'Cấu trúc câu',
+};
+
+const SPRINT_CHECK_VI: Record<string, string> = {
+  overallTrend: 'Xu hướng chung',
+  keyComparison: 'So sánh nổi bật',
+  noDetail: 'Không nhồi số liệu',
+  accurate: 'Đúng dữ liệu',
+  clearStance: 'Lập trường rõ',
+  allParts: 'Đủ vế đề bài',
+  relevantIdeas: 'Ý bám trọng tâm',
+  developed: 'Có giải thích',
+  specificExample: 'Ví dụ cụ thể',
+};
+
+function formatErrorTagVi(tag: string): string {
+  return ERROR_TAG_VI[tag] ?? tag.replace(/_/g, ' ');
+}
+
+function severityLabelVi(sev: 'high' | 'medium' | 'low'): string {
+  if (sev === 'high') return 'Ưu tiên sửa';
+  if (sev === 'medium') return 'Cần lưu ý';
+  return 'Gợi ý nhẹ';
+}
 
 function deriveSourceText(input: GradingPacketInput): string {
   switch (input.kind) {
@@ -196,10 +275,10 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
-              className="font-mono text-xs font-bold px-2 py-0.5 rounded-[var(--radius-sm)]"
+              className="font-mono text-xs font-bold px-2 py-0.5 rounded-[var(--radius-sm)] shrink-0"
               style={{
                 backgroundColor: 'var(--color-surface)',
-                color: barColor,
+                color: 'var(--color-text)',
                 border: '1px solid var(--color-border)',
               }}
             >
@@ -210,17 +289,20 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono text-lg font-bold tabular-nums" style={{ color: barColor }}>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className="font-mono text-lg font-bold tabular-nums"
+            style={{ color: 'var(--color-text)' }}
+          >
             {feedback.band.toFixed(1)}
           </span>
-          <span className="text-xs font-mono" style={{ color: 'var(--color-text-faint)' }}>
+          <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
             /9.0
           </span>
         </div>
       </div>
 
-      {/* Score progress bar */}
+      {/* Thanh điểm tiêu chí */}
       <div
         className="w-full h-2 rounded-full overflow-hidden"
         style={{ backgroundColor: 'var(--color-surface)' }}
@@ -231,9 +313,9 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
         aria-label={`${label}: ${feedback.band.toFixed(1)}`}
       >
         <div
-          className="h-full rounded-full"
+          className="h-full rounded-full origin-left"
           style={{
-            width: `${pct}%`,
+            transform: `scaleX(${pct / 100})`,
             backgroundColor: barColor,
           }}
         />
@@ -248,10 +330,10 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="inline-flex items-center gap-1.5 min-h-[44px] py-2 text-xs font-medium cursor-pointer"
-            style={{ color: 'var(--color-info)' }}
+            className="inline-flex items-center gap-1.5 min-h-[44px] py-2 text-xs font-semibold cursor-pointer underline decoration-dotted underline-offset-4"
+            style={{ color: 'var(--color-text)' }}
           >
-            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             <span>
               {expanded ? 'Thu gọn trích dẫn' : 'Xem trích dẫn'} ({feedback.strengths.length} điểm mạnh ·{' '}
               {feedback.issues.length} lỗi)
@@ -259,25 +341,24 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
           </button>
 
           {expanded && (
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-2 space-y-2.5">
               {feedback.strengths.map((s, idx) => (
                 <div
                   key={`str-${idx}`}
                   className="rounded-[var(--radius-sm)] border p-3 space-y-1"
                   style={{
                     backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-border)',
+                    borderTopColor: 'var(--color-border)',
+                    borderRightColor: 'var(--color-border)',
+                    borderBottomColor: 'var(--color-border)',
                     borderLeftWidth: '3px',
                     borderLeftColor: 'var(--color-correct)',
                   }}
                 >
-                  <p
-                    className="text-xs font-mono italic"
-                    style={{ color: 'var(--color-correct)' }}
-                  >
+                  <p className="text-xs font-mono italic" style={{ color: 'var(--color-correct)' }}>
                     &ldquo;{s.quote}&rdquo;
                   </p>
-                  <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                     {s.whyVi}
                   </p>
                 </div>
@@ -289,7 +370,9 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
                   className="rounded-[var(--radius-sm)] border p-3 space-y-1.5"
                   style={{
                     backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-border)',
+                    borderTopColor: 'var(--color-border)',
+                    borderRightColor: 'var(--color-border)',
+                    borderBottomColor: 'var(--color-border)',
                     borderLeftWidth: '3px',
                     borderLeftColor:
                       iss.severity === 'high' ? 'var(--color-wrong)' : 'var(--color-partial)',
@@ -297,16 +380,16 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Pill tone={severityTone(iss.severity)} size="sm">
-                      {iss.severity}
+                      {severityLabelVi(iss.severity)}
                     </Pill>
                     <Pill tone="neutral" size="sm">
-                      {iss.errorTag}
+                      {formatErrorTagVi(iss.errorTag)}
                     </Pill>
                   </div>
                   <p className="text-xs font-mono" style={{ color: 'var(--color-text)' }}>
                     &ldquo;{iss.quote}&rdquo;
                   </p>
-                  <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                     {iss.problemVi}
                   </p>
                   {iss.fix && (
@@ -337,9 +420,13 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
   onGraded,
   onAddSrsItem,
   initialGraded = null,
+  examMode = false,
+  baselineBand = null,
+  baselineLabelVi = 'Mốc trước',
+  hidePrimaryVariant = false,
   className = '',
 }) => {
-  const prefersReduced = useReducedMotion();
+  const fx = useFxTier({ examMode });
   const accentSkill: Extract<SkillColor, 'writing' | 'speaking'> =
     skill ??
     (packetInput.kind === 'speaking' || packetInput.kind === 's2' ? 'speaking' : 'writing');
@@ -358,20 +445,26 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
   const [clipboardFallback, setClipboardFallback] = useState(false);
   const [copiedPacket, setCopiedPacket] = useState(false);
   const [copiedRepair, setCopiedRepair] = useState(false);
-  const [toastMsg, setToastMsg] = useState<{ title: string; description?: string; tone: 'correct' | 'partial' | 'info' } | null>(null);
+  const [toastMsg, setToastMsg] = useState<{
+    title: string;
+    description?: string;
+    tone: 'correct' | 'partial' | 'info';
+  } | null>(null);
 
   const [pastedText, setPastedText] = useState('');
   const [parseFailure, setParseFailure] = useState<ParseGradingFailure | null>(null);
   const [graded, setGraded] = useState<GradingPanelGradedPayload | null>(initialGraded);
   const [pendingMismatch, setPendingMismatch] = useState<GradingPanelGradedPayload | null>(null);
   const [addedSrsKeys, setAddedSrsKeys] = useState<Record<string, boolean>>({});
-  const [lastSavedRaw, setLastSavedRaw] = useState<string | null>(initialGraded?.rawResponse.trim() ?? null);
+  const [lastSavedRaw, setLastSavedRaw] = useState<string | null>(
+    initialGraded?.rawResponse.trim() ?? null,
+  );
 
   const pasteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const previewInputRef = useRef<HTMLTextAreaElement | null>(null);
   const copiedRecentlyRef = useRef(false);
 
-  // Reset state if attemptId changes
+  // Đặt lại trạng thái khi đổi bài làm
   useEffect(() => {
     setGraded(initialGraded);
     setPendingMismatch(null);
@@ -381,7 +474,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
     setLastSavedRaw(initialGraded?.rawResponse.trim() ?? null);
   }, [packetInput.attemptId, initialGraded]);
 
-  // Auto-focus paste box when returning from Claude tab (docs/games/W1 §10)
+  // Tự focus ô dán khi quay lại từ tab Claude (docs/games/W1 §10)
   useEffect(() => {
     const onVisibility = () => {
       if (
@@ -406,28 +499,27 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
       copiedRecentlyRef.current = true;
       setToastMsg({
         tone: 'correct',
-        title: 'Đã copy gói chấm!',
-        description: 'Dán vào Claude rồi bấm nút Copy ở cuối câu trả lời quay lại bước 2.',
+        title: 'Đã sao chép gói chấm!',
+        description: 'Dán vào Claude rồi bấm sao chép câu trả lời quay lại Bước 2.',
       });
       window.setTimeout(() => setCopiedPacket(false), 2000);
       return true;
-    } else {
-      setShowPreview(true);
-      setClipboardFallback(true);
-      setToastMsg({
-        tone: 'partial',
-        title: 'Trình duyệt chặn tự động copy',
-        description: 'Gói chấm đã mở sẵn bên dưới — nhấn Ctrl+C để copy thủ công.',
-      });
-      window.setTimeout(() => {
-        previewInputRef.current?.focus();
-        previewInputRef.current?.select();
-      }, 50);
-      return false;
     }
+    setShowPreview(true);
+    setClipboardFallback(true);
+    setToastMsg({
+      tone: 'partial',
+      title: 'Trình duyệt chặn tự động sao chép',
+      description: 'Nội dung đã mở sẵn bên dưới — nhấn Ctrl+C để sao chép thủ công.',
+    });
+    window.setTimeout(() => {
+      previewInputRef.current?.focus();
+      previewInputRef.current?.select();
+    }, 50);
+    return false;
   };
 
-  /** Gộp Copy gói + Mở Claude.ai trong 1 chạm (§4.5). */
+  /** Gộp Sao chép gói + Mở Claude.ai trong 1 chạm (§4.5). */
   const handleCopyAndOpenClaude = async () => {
     const ok = await handleCopyPacket();
     if (ok && typeof window !== 'undefined') {
@@ -440,7 +532,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
     setToastMsg({
       tone: 'info',
       title: `Đã tải ${packet.filename}`,
-      description: 'Bạn có thể tải file này lên Claude.ai hoặc dán nội dung vào khung chat.',
+      description: 'Bạn có thể tải tệp này lên Claude.ai hoặc dán nội dung vào khung chat.',
     });
   };
 
@@ -474,7 +566,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
     setParseFailure(null);
     setGraded(payload);
 
-    // G-01: Chặn tự động lưu khi lệch attemptId, yêu cầu người học xác nhận
+    // G-01: Chặn tự động lưu khi lệch mã bài, yêu cầu người học xác nhận
     if (postcheck.attemptIdMismatch) {
       setPendingMismatch(payload);
       return;
@@ -504,7 +596,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
       pasteInputRef.current?.focus();
       setToastMsg({
         tone: 'partial',
-        title: 'Trình duyệt chưa hỗ trợ đọc clipboard',
+        title: 'Trình duyệt chưa hỗ trợ đọc bộ nhớ tạm',
         description: 'Hãy nhấn Ctrl+V (hoặc giữ để dán) vào ô bên dưới.',
       });
       return;
@@ -514,8 +606,8 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
       if (!clip.trim()) {
         setToastMsg({
           tone: 'partial',
-          title: 'Clipboard đang trống',
-          description: 'Hãy bấm nút Copy ở cuối câu trả lời của Claude trước.',
+          title: 'Bộ nhớ tạm đang trống',
+          description: 'Hãy bấm sao chép ở cuối câu trả lời của Claude trước.',
         });
         return;
       }
@@ -525,8 +617,8 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
       pasteInputRef.current?.focus();
       setToastMsg({
         tone: 'partial',
-        title: 'Trình duyệt chặn đọc clipboard',
-        description: 'Hãy nhấn Ctrl+V trực tiếp vào ô dán — app sẽ tự phân tích ngay.',
+        title: 'Trình duyệt chặn đọc bộ nhớ tạm',
+        description: 'Hãy nhấn Ctrl+V trực tiếp vào ô dán — app tự phân tích ngay.',
       });
     }
   };
@@ -548,32 +640,40 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
       setCopiedRepair(true);
       setToastMsg({
         tone: 'info',
-        title: 'Đã copy lời nhắc sửa JSON',
-        description: 'Dán câu này gửi lại Claude rồi dán câu trả lời mới vào Bước 2.',
+        title: 'Đã sao chép lời nhắc sửa định dạng',
+        description: 'Gửi lại câu này cho Claude rồi dán kết quả mới vào Bước 2.',
       });
       window.setTimeout(() => setCopiedRepair(false), 2000);
     }
   };
 
   const activeStep: 1 | 2 | 3 = graded || parseFailure ? 3 : pastedText.trim() ? 2 : 1;
+  const computedBand = graded?.postcheck.computedOverallBand ?? null;
+  const bandDelta =
+    computedBand !== null && typeof baselineBand === 'number' && Number.isFinite(baselineBand)
+      ? Number((computedBand - baselineBand).toFixed(1))
+      : null;
 
   return (
-    <div className={`space-y-5 ${className}`} data-testid="grading-panel">
-      {/* Header & 3-Step Indicator */}
+    <div className={`space-y-4 ${className}`} data-testid="grading-panel">
+      {/* Thanh tiêu đề & tiến trình 3 bước */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={accentSkill} icon={<Sparkles className="w-3.5 h-3.5" />}>
-            Chấm qua Claude chat · 0đ
+            Chấm bài cùng Claude · Miễn phí
           </Pill>
-          <Pill tone="neutral">{packet.promptVersion}</Pill>
           <Pill tone="neutral">{packet.wordCount} từ</Pill>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs" aria-label="Tiến trình chấm 3 bước">
+        <div
+          className="flex flex-wrap items-center gap-1.5 text-xs"
+          role="group"
+          aria-label="Tiến trình chấm 3 bước"
+        >
           {([
-            [1, '1. Copy gói'],
+            [1, '1. Sao chép'],
             [2, '2. Dán kết quả'],
-            [3, '3. Báo cáo'],
+            [3, '3. Nhận xét'],
           ] as const).map(([stepNum, label]) => {
             const reached = activeStep >= stepNum;
             return (
@@ -595,7 +695,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
         </div>
       </div>
 
-      {/* Toast notification */}
+      {/* Thông báo nhanh */}
       <AnimatePresence>
         {toastMsg && (
           <Toast
@@ -607,38 +707,26 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
         )}
       </AnimatePresence>
 
-      {/* STEP 1: Copy / Download Grading Packet */}
+      {/* BƯỚC 1: Sao chép / Tải gói chấm */}
       <Card padding="md" skillAccent={accentSkill} className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-              Bước 1 · Gói chấm cho Claude
-            </h3>
-            <p className="text-xs mt-1" style={{ color: 'var(--color-text-dim)' }}>
-              Gói Markdown đã gắn sẵn rubric chuẩn (`{packet.promptVersion}`), đề bài, bài làm và định
-              dạng JSON. Không gọi API, không tốn phí.
-            </p>
-          </div>
-          <span
-            className="font-mono text-xs px-2 py-1 rounded-[var(--radius-sm)]"
-            style={{
-              backgroundColor: 'var(--color-surface-2)',
-              color: 'var(--color-text-faint)',
-            }}
-          >
-            {packet.attemptId}
-          </span>
+        <div className="space-y-1">
+          <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+            Bước 1 · Lấy gói chấm gửi Claude
+          </h3>
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+            Gói chấm đã gắn sẵn thang điểm 4 tiêu chí chuẩn, đề bài và bài làm của bạn. Không cần cài đặt, không tốn phí.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
-            variant="primary"
+            variant={hidePrimaryVariant ? 'secondary' : 'primary'}
             skill={accentSkill}
             leftIcon={copiedPacket ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             onClick={() => void handleCopyAndOpenClaude()}
             data-testid="grading-copy-open-btn"
           >
-            {copiedPacket ? '✓ Đã copy & mở Claude' : 'Copy gói & Mở Claude'}
+            {copiedPacket ? '✓ Đã sao chép & mở Claude' : 'Copy gói & Mở Claude'}
           </Button>
 
           <Button
@@ -656,7 +744,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
             onClick={handleDownloadPacket}
             data-testid="grading-download-md-btn"
           >
-            Tải .md
+            Tải tệp .md
           </Button>
 
           <a
@@ -690,15 +778,15 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
           <div className="space-y-1.5">
             {clipboardFallback && (
               <p className="text-xs font-medium" style={{ color: 'var(--color-partial)' }}>
-                Chọn tất cả (Ctrl+A) rồi nhấn Ctrl+C để copy gói chấm bên dưới:
+                Chọn tất cả (Ctrl+A) rồi nhấn Ctrl+C để sao chép gói chấm bên dưới:
               </p>
             )}
             <textarea
               ref={previewInputRef}
               readOnly
               value={packet.markdown}
-              rows={10}
-              aria-label="Nội dung gói chấm Markdown"
+              rows={9}
+              aria-label="Nội dung gói chấm"
               className="w-full rounded-[var(--radius-md)] border p-3 font-mono text-xs leading-relaxed resize-y"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
@@ -710,16 +798,15 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
         )}
       </Card>
 
-      {/* STEP 2: Paste Claude Response */}
+      {/* BƯỚC 2: Dán câu trả lời của Claude */}
       <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
               Bước 2 · Dán câu trả lời của Claude
             </h3>
-            <p className="text-xs mt-1" style={{ color: 'var(--color-text-dim)' }}>
-              Bấm nút <strong>Copy</strong> ở cuối câu trả lời của Claude rồi dán vào đây — app tự
-              tách khối JSON, kiểm schema và phân tích ngay.
+            <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+              Bấm nút <strong>Copy</strong> ở cuối câu trả lời của Claude rồi dán vào ô dưới — app tự tách điểm, kiểm trích dẫn và lưu ngay.
             </p>
           </div>
 
@@ -731,7 +818,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
               onClick={() => void handlePasteFromClipboard()}
               data-testid="grading-paste-clipboard-btn"
             >
-              Dán từ clipboard
+              Dán từ bộ nhớ tạm
             </Button>
             {import.meta.env.DEV && sampleResponse && (
               <Button
@@ -759,11 +846,11 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
               analyzeResponse(pasted);
             }
           }}
-          rows={7}
+          rows={6}
           placeholder="Dán toàn bộ câu trả lời của Claude vào đây (app tự phân tích ngay khi dán)..."
           aria-label="Ô dán câu trả lời từ Claude"
           data-testid="grading-paste-input"
-          className="w-full rounded-[var(--radius-md)] border p-3.5 text-sm leading-relaxed font-mono resize-y"
+          className="w-full rounded-[var(--radius-md)] border p-3.5 text-base sm:text-sm leading-relaxed font-mono resize-y"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -777,7 +864,10 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
             skill={accentSkill}
             leftIcon={<ClipboardCheck className="w-4 h-4" />}
             onClick={handleAnalyze}
-            disabled={!pastedText.trim() || (Boolean(graded) && lastSavedRaw === pastedText.trim() && !pendingMismatch)}
+            disabled={
+              !pastedText.trim() ||
+              (Boolean(graded) && lastSavedRaw === pastedText.trim() && !pendingMismatch)
+            }
             data-testid="grading-parse-btn"
           >
             {graded && lastSavedRaw === pastedText.trim() && !pendingMismatch
@@ -802,20 +892,23 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
         </div>
       </Card>
 
-      {/* STEP 3A: Parse Error + 1-click Repair Prompt */}
+      {/* BƯỚC 3A: Lỗi định dạng + Lời nhắc sửa 1 chạm */}
       <AnimatePresence mode="wait">
         {parseFailure && (
           <motion.div
             key="grading-error"
-            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            initial={fx.allowE1Slide ? { opacity: 0, y: 12 } : { opacity: 0 }}
+            animate={fx.allowE1Slide ? { opacity: 1, y: 0 } : { opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: dur.base, ease: ease.out }}
           >
-            <Card
-              padding="md"
-              className="space-y-4"
+            <div
+              className="rounded-[var(--radius-lg)] border p-5 space-y-4"
               style={{
+                backgroundColor: 'var(--color-surface)',
+                borderTopColor: 'var(--color-border)',
+                borderRightColor: 'var(--color-border)',
+                borderBottomColor: 'var(--color-border)',
                 borderLeftWidth: '4px',
                 borderLeftColor: 'var(--color-wrong)',
               }}
@@ -828,9 +921,9 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 />
                 <div className="space-y-1">
                   <h4 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                    JSON chưa đúng định dạng ({parseFailure.errorCode})
+                    Kết quả dán vào chưa đúng mẫu chuẩn
                   </h4>
-                  <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                     {parseFailure.messageVi}
                   </p>
                 </div>
@@ -864,7 +957,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 <p className="font-semibold" style={{ color: 'var(--color-text)' }}>
                   Lời nhắc sửa sẵn (gửi lại cho Claude):
                 </p>
-                <p className="font-mono" style={{ color: 'var(--color-text-dim)' }}>
+                <p className="font-mono leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                   {parseFailure.repairPrompt}
                 </p>
                 <Button
@@ -874,31 +967,31 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                   onClick={handleCopyRepairPrompt}
                   data-testid="grading-copy-repair-btn"
                 >
-                  {copiedRepair ? '✓ Đã copy lời nhắc sửa' : 'Copy lời nhắc sửa gửi lại Claude'}
+                  {copiedRepair ? '✓ Đã sao chép lời nhắc sửa' : 'Sao chép lời nhắc gửi lại Claude'}
                 </Button>
               </div>
-            </Card>
+            </div>
           </motion.div>
         )}
 
-        {/* STEP 3B: Parsed & Post-checked Report */}
+        {/* BƯỚC 3B: Báo cáo kết quả đã hậu kiểm */}
         {graded && (
           <motion.div
             key="grading-report"
-            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            initial={fx.allowE1Slide ? { opacity: 0, y: 12 } : { opacity: 0 }}
+            animate={fx.allowE1Slide ? { opacity: 1, y: 0 } : { opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: dur.base, ease: ease.out }}
             className="space-y-4"
             data-testid="grading-report"
           >
-            {/* Overview Header */}
+            {/* Tổng quan Band ước lượng + Tăng Band động (W1-10) */}
             <Card padding="lg" skillAccent={accentSkill} className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Pill tone="correct" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
-                      Đã phân tích & hậu kiểm
+                      Đã kiểm trích dẫn
                     </Pill>
                     {!isSprintResult(graded.postcheck.cleanedResult) && (
                       <>
@@ -916,16 +1009,19 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                     <Pill tone="neutral">{graded.postcheck.appWordCount} từ (app đếm)</Pill>
                   </div>
                   <h3 className="text-lg font-bold pt-1" style={{ color: 'var(--color-text)' }}>
-                    Bước 3 · Báo cáo kết quả chi tiết
+                    Bước 3 · Nhận xét chi tiết 4 tiêu chí
                   </h3>
                 </div>
 
-                {graded.postcheck.computedOverallBand !== null && (
+                {computedBand !== null && (
                   <div
-                    className="rounded-[var(--radius-md)] border px-4 py-2.5 text-center"
+                    className="rounded-[var(--radius-md)] border px-4 py-2.5 text-center min-w-[148px]"
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
-                      borderColor: 'var(--color-border)',
+                      borderColor:
+                        bandDelta !== null && bandDelta >= 0.5 && !examMode
+                          ? 'var(--color-correct)'
+                          : 'var(--color-border)',
                     }}
                   >
                     <p
@@ -933,20 +1029,79 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                       style={{ color: 'var(--color-text-dim)' }}
                       data-testid="grading-band-estimate-label"
                     >
-                      Band ước lượng (AI)
+                      Band ước lượng
                     </p>
-                    <p
-                      className="font-mono text-2xl font-extrabold tabular-nums"
-                      style={{ color: getBandColorVar(graded.postcheck.computedOverallBand) }}
-                      data-testid="grading-overall-band"
-                    >
-                      {graded.postcheck.computedOverallBand.toFixed(1)}
-                    </p>
+                    <div className="flex items-baseline justify-center gap-2 mt-0.5">
+                      {bandDelta !== null && baselineBand !== null && (
+                        <>
+                          <span
+                            className="font-mono text-sm font-semibold tabular-nums line-through"
+                            style={{ color: 'var(--color-text-faint)' }}
+                          >
+                            {baselineBand.toFixed(1)}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="text-sm font-bold"
+                            style={{
+                              color:
+                                bandDelta > 0
+                                  ? 'var(--color-correct)'
+                                  : bandDelta < 0
+                                    ? 'var(--color-wrong)'
+                                    : 'var(--color-text-dim)',
+                            }}
+                          >
+                            →
+                          </span>
+                        </>
+                      )}
+                      <motion.span
+                        key={`${computedBand}-${bandDelta ?? 'none'}`}
+                        initial={
+                          fx.allowE1Slide && !examMode ? { opacity: 0, x: -12 } : false
+                        }
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={fx.allowE1Slide && !examMode ? spring.bouncy : { duration: dur.instant }}
+                        className="font-display text-3xl font-extrabold tabular-nums inline-block"
+                        style={{ color: getBandColorVar(computedBand) }}
+                        data-testid="grading-overall-band"
+                      >
+                        {computedBand.toFixed(1)}
+                      </motion.span>
+                    </div>
+                    {bandDelta !== null && (
+                      <div
+                        data-testid="grading-band-delta"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-bold tabular-nums"
+                        style={{
+                          color:
+                            bandDelta > 0
+                              ? 'var(--color-correct)'
+                              : bandDelta < 0
+                                ? 'var(--color-wrong)'
+                                : 'var(--color-text-dim)',
+                        }}
+                      >
+                        {bandDelta > 0 ? (
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : bandDelta < 0 ? (
+                          <ArrowDownRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : null}
+                        <span>
+                          {bandDelta > 0
+                            ? `+${bandDelta.toFixed(1)} so với ${baselineLabelVi.toLowerCase()}`
+                            : bandDelta < 0
+                              ? `${bandDelta.toFixed(1)} so với ${baselineLabelVi.toLowerCase()}`
+                              : `Giữ mức ${baselineLabelVi.toLowerCase()}`}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* G-01: Blocking confirmation when attemptId mismatches */}
+              {/* G-01: Xác nhận khi mã bài không khớp */}
               {pendingMismatch && (
                 <div
                   className="rounded-[var(--radius-md)] border p-3.5 space-y-2.5"
@@ -956,9 +1111,8 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                   }}
                   data-testid="grading-mismatch-gate"
                 >
-                  <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
-                    Kết quả chưa được lưu vì mã bài không khớp. Nếu bạn chắc chắn đây là bài đang mở,
-                    bấm xác nhận bên dưới:
+                  <p className="text-xs font-semibold leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                    Kết quả chưa được lưu vì mã bài không khớp. Nếu bạn chắc chắn đây là bài đang mở, bấm xác nhận bên dưới:
                   </p>
                   <Button
                     variant="secondary"
@@ -971,7 +1125,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 </div>
               )}
 
-              {/* Post-check warnings */}
+              {/* Cảnh báo hậu kiểm */}
               {graded.postcheck.warnings.length > 0 && (
                 <div className="space-y-2" data-testid="grading-postcheck-warnings">
                   {graded.postcheck.warnings.map((w, idx) => {
@@ -985,10 +1139,12 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                     return (
                       <div
                         key={`${w.code}-${idx}`}
-                        className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border p-3 text-xs"
+                        className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border p-3 text-xs leading-relaxed"
                         style={{
                           backgroundColor: 'var(--color-surface-2)',
-                          borderColor: 'var(--color-border)',
+                          borderTopColor: 'var(--color-border)',
+                          borderRightColor: 'var(--color-border)',
+                          borderBottomColor: 'var(--color-border)',
                           borderLeftWidth: '3px',
                           borderLeftColor: color,
                           color: 'var(--color-text)',
@@ -1002,7 +1158,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 </div>
               )}
 
-              {/* Writing 4 Criteria */}
+              {/* 4 tiêu chí Writing */}
               {isWritingResult(graded.postcheck.cleanedResult) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {WRITING_CRITERIA_META.map((meta) => {
@@ -1024,7 +1180,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 </div>
               )}
 
-              {/* Speaking 4 Criteria */}
+              {/* 4 tiêu chí Speaking */}
               {isSpeakingResult(graded.postcheck.cleanedResult) && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1057,7 +1213,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                           }}
                         >
                           <span className="font-bold" style={{ color: 'var(--color-speaking)' }}>
-                            Part {pn.part}
+                            Phần {pn.part}
                           </span>
                           <p style={{ color: 'var(--color-text-dim)' }}>{pn.noteVi}</p>
                         </div>
@@ -1067,10 +1223,10 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                 </div>
               )}
 
-              {/* Sprint Items */}
+              {/* Kết quả chấm gộp Sprint */}
               {isSprintResult(graded.postcheck.cleanedResult) && (
                 <div className="space-y-3">
-                  {graded.postcheck.cleanedResult.items.map((item) => (
+                  {graded.postcheck.cleanedResult.items.map((item, idx) => (
                     <div
                       key={item.ref}
                       className="rounded-[var(--radius-md)] border p-4 space-y-2.5"
@@ -1081,13 +1237,14 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className="font-mono text-xs font-bold"
+                          className="text-xs font-bold"
                           style={{ color: 'var(--color-text)' }}
                         >
-                          {item.ref}
+                          Lượt {idx + 1}
                         </span>
                         <div
                           className="flex items-center gap-0.5"
+                          role="img"
                           aria-label={`${item.stars} trên 3 sao`}
                         >
                           {[1, 2, 3].map((n) => (
@@ -1109,12 +1266,12 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                       <div className="flex flex-wrap gap-1.5">
                         {Object.entries(item.checks).map(([k, ok]) => (
                           <Pill key={k} tone={ok ? 'correct' : 'wrong'} size="sm">
-                            {ok ? '✓' : '✗'} {k}
+                            {ok ? '✓' : '✗'} {SPRINT_CHECK_VI[k] ?? k}
                           </Pill>
                         ))}
                       </div>
 
-                      <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                         {item.tipVi}
                       </p>
 
@@ -1140,7 +1297,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
               )}
             </Card>
 
-            {/* Top 3 Priorities + Upgrades + SRS Items (Writing & Speaking) */}
+            {/* 3 Ưu tiên tăng band + Nâng cấp câu & Thẻ ôn tập */}
             {!isSprintResult(graded.postcheck.cleanedResult) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <Card padding="md" className="space-y-3">
@@ -1157,7 +1314,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                           borderColor: 'var(--color-border)',
                         }}
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Pill tone={accentSkill} size="sm">
                             #{idx + 1} · {p.criterion}
                           </Pill>
@@ -1165,7 +1322,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                             {p.titleVi}
                           </span>
                         </div>
-                        <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                        <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                           {p.actionVi}
                         </p>
                       </li>
@@ -1198,7 +1355,9 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                         <p className="font-mono font-medium" style={{ color: 'var(--color-correct)' }}>
                           Band 8: {u.upgraded}
                         </p>
-                        <p style={{ color: 'var(--color-text-dim)' }}>{u.noteVi}</p>
+                        <p className="leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                          {u.noteVi}
+                        </p>
                       </div>
                     ))}
 
@@ -1215,15 +1374,17 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                           }}
                         >
                           <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <Pill tone="vocab" size="sm">
-                                {item.kind}
+                                {SRS_KIND_VI[item.kind] ?? item.kind}
                               </Pill>
                               <span className="font-mono font-semibold" style={{ color: 'var(--color-text)' }}>
                                 {item.back}
                               </span>
                             </div>
-                            <p style={{ color: 'var(--color-text-dim)' }}>{item.noteVi}</p>
+                            <p className="leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                              {item.noteVi}
+                            </p>
                           </div>
 
                           {onAddSrsItem && (
@@ -1237,7 +1398,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                                 setAddedSrsKeys((prev) => ({ ...prev, [itemKey]: true }));
                               }}
                             >
-                              {added ? 'Đã thêm' : 'SRS'}
+                              {added ? 'Đã lưu' : 'Lưu ôn'}
                             </Button>
                           )}
                         </div>

@@ -10,6 +10,7 @@ export interface EssayDraftRecord {
   elapsedSec: number;
   revisionNumber: number;
   v1EssayId?: number | null;
+  progressAttemptId?: number | null;
   updatedAt: number;
 }
 
@@ -108,6 +109,7 @@ export const essayRepo = {
       elapsedSec: typeof draft.elapsedSec === 'number' && draft.elapsedSec >= 0 ? draft.elapsedSec : 0,
       revisionNumber: typeof draft.revisionNumber === 'number' ? draft.revisionNumber : 0,
       v1EssayId: typeof draft.v1EssayId === 'number' ? draft.v1EssayId : null,
+      progressAttemptId: typeof draft.progressAttemptId === 'number' ? draft.progressAttemptId : null,
       updatedAt: draft.updatedAt,
     };
   },

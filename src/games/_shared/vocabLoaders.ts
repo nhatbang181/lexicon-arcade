@@ -1,113 +1,211 @@
+import { z } from 'zod';
 import {
   loadContentArray,
   resolveAssetUrl,
   type LoadContentOptions,
 } from '../../core/content/loaders';
 import {
+  CEFRSchema,
   CollocationItemSchema,
   ParaphraseItemSchema,
+  PosSchema,
+  TopicSchema,
   VocabItemSchema,
   type CollocationItem,
   type ParaphraseItem,
   type VocabItem,
 } from '../../core/content/schemas';
 import { db, type LexiconV3DB } from '../../core/storage/db';
-import {
-  V2_FIXTURE_COLLOCATIONS,
-  V2_FIXTURE_VOCAB,
-  V3_FIXTURE_PARAPHRASES,
-} from '../../test/fixtures/v2v3_fixtures';
+
+const VocabCoreEntrySchema = z.object({
+  id: z
+    .string()
+    .min(7)
+    .refine((v): v is `vocab:${string}` => v.startsWith('vocab:')),
+  headword: z.string().min(1),
+  pos: z.array(PosSchema).min(1),
+  ipa: z.object({
+    uk: z.string().min(1),
+    us: z.string().min(1).optional(),
+  }),
+  meaningVi: z.string().min(1),
+  level: z.number().optional(),
+  cefr: CEFRSchema.optional(),
+  topics: z.array(TopicSchema).min(1),
+  audio: z.object({
+    uk: z.string().min(1),
+    us: z.string().min(1).optional(),
+  }),
+});
+
+let cachedCoreVocab: VocabItem[] | null = null;
+
+function hydrateCoreEntry(entry: z.infer<typeof VocabCoreEntrySchema>): VocabItem {
+  return {
+    id: entry.id,
+    headword: entry.headword,
+    pos: entry.pos,
+    ipa: entry.ipa,
+    meaningVi: entry.meaningVi,
+    definitionEn: entry.meaningVi,
+    examples: [
+      { en: `Academic use of "${entry.headword}".`, vi: entry.meaningVi },
+      { en: `Review "${entry.headword}" in context.`, vi: entry.meaningVi },
+    ],
+    collocationIds: [],
+    register: 'formal',
+    topics: entry.topics,
+    lists: ['AWL1'],
+    cefr: entry.cefr,
+    audio: entry.audio,
+    provenance: {
+      createdBy: 'import',
+      source: 'words.core.json',
+      license: 'own',
+      qa: { schema: 'pass' },
+    },
+  };
+}
 
 /**
- * Load vocabulary items from `public/data/vocab/words.json`, falling back to or merging
- * with `V2_FIXTURE_VOCAB` so V2 headwords (impact, issue, knowledge, policy) are always available.
+ * Tải từ vựng ưu tiên `public/data/vocab/words.core.json` (nhẹ hơn ~5×),
+ * dự phòng sang `public/data/vocab/words.json`.
+ * Chỉ nạp `v2v3_fixtures` động trong DEV/test để Rollup production build sạch 100% (HANDOFF T2-A / SR-73).
  */
 export async function loadVocabItems(
   options: LoadContentOptions = {},
 ): Promise<VocabItem[]> {
-  try {
-    const loaded = await loadContentArray(
-      'data/vocab/words.json',
-      VocabItemSchema,
-      options,
-    );
-    if (loaded.length === 0) {
-      return [...V2_FIXTURE_VOCAB];
-    }
-    const seen = new Set(loaded.map((w) => w.id));
-    const merged = [...loaded];
-    for (const fixture of V2_FIXTURE_VOCAB) {
-      if (!seen.has(fixture.id)) {
-        merged.push(fixture);
+  let loaded: VocabItem[] = [];
+
+  const canUseCache = !options.fetchImpl && !options.bypassCache;
+  if (canUseCache && cachedCoreVocab && cachedCoreVocab.length > 0) {
+    loaded = cachedCoreVocab;
+  } else {
+    const fetchFn =
+      options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+    if (fetchFn) {
+      try {
+        const res = await fetchFn(resolveAssetUrl('data/vocab/words.core.json', options.baseUrl));
+        if (res.ok) {
+          const raw = (await res.json()) as unknown;
+          if (Array.isArray(raw) && raw.length > 0) {
+            const parsed: VocabItem[] = [];
+            for (const item of raw) {
+              const check = VocabCoreEntrySchema.safeParse(item);
+              if (check.success) parsed.push(hydrateCoreEntry(check.data));
+            }
+            if (parsed.length > 0) {
+              loaded = parsed;
+              if (canUseCache) cachedCoreVocab = parsed;
+            }
+          }
+        }
+      } catch {
+        // Fallback xuống words.json bên dưới
       }
     }
-    return merged;
-  } catch {
-    return [...V2_FIXTURE_VOCAB];
+
+    if (loaded.length === 0) {
+      try {
+        loaded = await loadContentArray('data/vocab/words.json', VocabItemSchema, options);
+      } catch {
+        loaded = [];
+      }
+    }
   }
+
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+    if (loaded.length === 0) {
+      const { V2_FIXTURE_VOCAB } = await import('../../test/fixtures/v2v3_fixtures');
+      return [...V2_FIXTURE_VOCAB];
+    }
+    if (import.meta.env.MODE === 'test') {
+      const { V2_FIXTURE_VOCAB } = await import('../../test/fixtures/v2v3_fixtures');
+      const seen = new Set(loaded.map((w) => w.id));
+      const merged = [...loaded];
+      for (const fixture of V2_FIXTURE_VOCAB) {
+        if (!seen.has(fixture.id)) merged.push(fixture);
+      }
+      return merged;
+    }
+  }
+
+  return loaded;
 }
 
 /**
- * Load collocation items from `public/data/vocab/collocations.json`, falling back to
- * `V2_FIXTURE_COLLOCATIONS` if the JSON file is not merged yet or lacks >= 3 full headword forges.
+ * Tải collocations từ `public/data/vocab/collocations.json`.
+ * Chỉ nạp `v2v3_fixtures` động trong DEV/test để tránh rò vào production bundle.
  */
 export async function loadCollocations(
   options: LoadContentOptions = {},
 ): Promise<CollocationItem[]> {
+  let loaded: CollocationItem[] = [];
   try {
-    const loaded = await loadContentArray(
+    loaded = await loadContentArray(
       'data/vocab/collocations.json',
       CollocationItemSchema,
       options,
     );
+  } catch {
+    loaded = [];
+  }
+
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
     if (loaded.length === 0) {
+      const { V2_FIXTURE_COLLOCATIONS } = await import('../../test/fixtures/v2v3_fixtures');
       return [...V2_FIXTURE_COLLOCATIONS];
     }
-    const seen = new Set(loaded.map((c) => c.id));
-    const merged = [...loaded];
-    for (const fixture of V2_FIXTURE_COLLOCATIONS) {
-      if (!seen.has(fixture.id)) {
-        merged.push(fixture);
+    if (import.meta.env.MODE === 'test') {
+      const { V2_FIXTURE_COLLOCATIONS } = await import('../../test/fixtures/v2v3_fixtures');
+      const seen = new Set(loaded.map((c) => c.id));
+      const merged = [...loaded];
+      for (const fixture of V2_FIXTURE_COLLOCATIONS) {
+        if (!seen.has(fixture.id)) merged.push(fixture);
       }
+      return merged;
     }
-    return merged;
-  } catch {
-    return [...V2_FIXTURE_COLLOCATIONS];
   }
+
+  return loaded;
 }
 
 /**
- * Load paraphrase radar items from `public/data/vocab/paraphrases.json`, falling back to
- * `V3_FIXTURE_PARAPHRASES` if the JSON file is not merged yet or has fewer than 12 items.
+ * Tải paraphrases từ `public/data/vocab/paraphrases.json`.
+ * Chỉ nạp `v2v3_fixtures` động trong DEV/test để tránh rò vào production bundle.
  */
 export async function loadParaphrases(
   options: LoadContentOptions = {},
 ): Promise<ParaphraseItem[]> {
+  let loaded: ParaphraseItem[] = [];
   try {
-    const loaded = await loadContentArray(
+    loaded = await loadContentArray(
       'data/vocab/paraphrases.json',
       ParaphraseItemSchema,
       options,
     );
+  } catch {
+    loaded = [];
+  }
+
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
     if (loaded.length < 12) {
+      const { V3_FIXTURE_PARAPHRASES } = await import('../../test/fixtures/v2v3_fixtures');
       const seen = new Set(loaded.map((p) => p.id));
       const merged = [...loaded];
       for (const fixture of V3_FIXTURE_PARAPHRASES) {
-        if (!seen.has(fixture.id)) {
-          merged.push(fixture);
-        }
+        if (!seen.has(fixture.id)) merged.push(fixture);
       }
       return merged;
     }
-    return loaded;
-  } catch {
-    return [...V3_FIXTURE_PARAPHRASES];
   }
+
+  return loaded;
 }
 
 /**
- * Play pre-rendered offline learning audio (.mp3) via HTMLAudioElement.
- * Strictly obeys AGENTS.md §3: never uses speechSynthesis for learning content.
+ * Phát audio học đã render offline (.mp3) qua HTMLAudioElement.
+ * Tuân thủ AGENTS.md §3: không dùng speechSynthesis cho nội dung học.
  */
 let currentAudio: HTMLAudioElement | null = null;
 
@@ -165,6 +263,6 @@ export async function setGameKv<T>(
   try {
     await database.kv.put({ key, value });
   } catch {
-    // Ignore IndexedDB errors in constrained/test environments
+    // Bỏ qua lỗi IndexedDB ở môi trường hạn chế
   }
 }

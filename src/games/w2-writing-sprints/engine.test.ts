@@ -5,6 +5,7 @@ import {
   ACADEMIC_UPGRADE_BANK,
   applyClaudeSprintResult,
   buildClicheDrillItems,
+  buildNextTimeTipVi,
   buildW2SprintPacketInput,
   buildWinSentence,
   CLAUDE_SPRINT_BONUS_XP,
@@ -13,9 +14,14 @@ import {
   extractModelThesis,
   extractSpecificNumbers,
   formatSprintClock,
+  getComboAudioRate,
+  getComboMultiplier,
   getRoundDurationSec,
+  getStreakMilestoneRate,
   getTimerTone,
+  MAX_RETRY_MISTAKES,
   rankIdeaBankBySimilarity,
+  resolveLockedCompletionBonusXp,
   scoreClicheDrill,
   scoreIdeaSelfCheck,
   scoreOverviewSelfCheck,
@@ -24,6 +30,9 @@ import {
   selectAcademicUpgradeItems,
   selectIdeaPrompts,
   selectOverviewPrompts,
+  SESSION_COMPLETION_BONUS_XP,
+  SESSION_REPEAT_BONUS_XP,
+  sliceRetryMistakes,
   splitByKeyPhrases,
   updateSprintStreak,
   type CompletedSprintRound,
@@ -130,9 +139,35 @@ describe('W2 Writing Sprints engine — Timer, XP & Streak', () => {
     expect(formatSprintClock(7)).toBe('0:07');
   });
 
-  it('computes XP (10 * stars) and streak progression', () => {
-    expect(computeRoundXp(3)).toBe(30);
-    expect(computeRoundXp(0)).toBe(0);
+  it('computes production XP (15 × combo capped at ×2), audio rates, retry cap <=5 & 0 XP (01 §5, W2-09, G4)', () => {
+    expect(getComboMultiplier(0)).toBe(1.0);
+    expect(getComboMultiplier(5)).toBe(1.5);
+    expect(getComboMultiplier(10)).toBe(2.0);
+    expect(getComboMultiplier(25)).toBe(2.0);
+
+    expect(computeRoundXp(3, 0)).toBe(15);
+    expect(computeRoundXp(3, 5)).toBe(23);
+    expect(computeRoundXp(3, 10)).toBe(30);
+    expect(computeRoundXp(3, 18)).toBe(30);
+    expect(computeRoundXp(2, 5)).toBe(15);
+    expect(computeRoundXp(1, 5)).toBe(5);
+    expect(computeRoundXp(0, 5)).toBe(0);
+
+    expect(getComboAudioRate(1)).toBe(1.0);
+    expect(getComboAudioRate(3)).toBe(1.12);
+    expect(getComboAudioRate(5)).toBe(1.26);
+    expect(getComboAudioRate(9)).toBe(1.26);
+    expect(getStreakMilestoneRate(2)).toBeNull();
+    expect(getStreakMilestoneRate(3)).toBe(1.0);
+    expect(getStreakMilestoneRate(5)).toBe(1.12);
+    expect(getStreakMilestoneRate(10)).toBe(1.25);
+
+    expect(sliceRetryMistakes([1, 2, 3, 4, 5, 6, 7])).toHaveLength(MAX_RETRY_MISTAKES);
+    expect(buildNextTimeTipVi('cliche', { clichePhrase: 'in this day and age' })).toContain(
+      'in this day and age',
+    );
+    expect(buildNextTimeTipVi('upgrade', { upgradeSubKind: 'hedging' })).toContain('modal');
+
     const s1 = updateSprintStreak({ streak: 0, bestStreak: 0 }, 3);
     expect(s1).toEqual({ streak: 1, bestStreak: 1 });
     const s2 = updateSprintStreak(s1, 2);
@@ -384,6 +419,39 @@ describe('W2 Writing Sprints engine — 4. Cliché Surgery', () => {
     expect(wrong.correct).toBe(false);
     expect(wrong.stars).toBe(0);
   });
+
+  it('produces grammatical frames with zero stray space before punctuation (B #7)', () => {
+    const extraCliches: SprintClicheEntry[] = [
+      ...SAMPLE_CLICHES,
+      {
+        id: 'cliche:bone_of_contention',
+        phrase: 'bone of contention',
+        variants: [],
+        category: 'idiom',
+        severity: 'high',
+        betterAlternatives: ['a persistent source of disagreement'],
+        whyAvoidVi: 'Thành ngữ báo chí.',
+      },
+      {
+        id: 'cliche:in_a_nutshell',
+        phrase: 'in a nutshell',
+        variants: [],
+        category: 'idiom',
+        severity: 'high',
+        betterAlternatives: ['in conclusion'],
+        whyAvoidVi: 'Văn nói.',
+      },
+    ];
+    const drills = buildClicheDrillItems(extraCliches, extraCliches.length, 0);
+    for (const d of drills) {
+      const full = `${d.sentenceBefore}${d.entry.phrase}${d.sentenceAfter}`;
+      expect(full).not.toMatch(/\s[,.;:!?]/);
+    }
+    const nounDrill = drills.find((d) => d.entry.phrase === 'bone of contention');
+    expect(nounDrill?.sentenceBefore).toMatch(/\ba\s$/);
+    const openerDrill = drills.find((d) => d.entry.phrase === 'in a nutshell');
+    expect(openerDrill?.sentenceAfter.startsWith(',')).toBe(true);
+  });
 });
 
 describe('W2 Writing Sprints engine — 5. Academic Upgrade (Hedging & Cohesion)', () => {
@@ -453,7 +521,53 @@ describe('W2 Writing Sprints engine — Claude SprintResult mapping & Recap', ()
 
     const summary = computeSessionSummary(outcome.rounds, true);
     expect(summary.totalStars).toBe(5);
-    expect(summary.totalXp).toBe(50 + CLAUDE_SPRINT_BONUS_XP);
+    // Round 1 (3★, combo 1 -> round(15 * 1.1) = 17) + Round 2 (2★, combo 2 -> round(10 * 1.2) = 12) + 20 Claude = 49
+    expect(summary.baseXp).toBe(29);
+    expect(summary.totalXp).toBe(29 + CLAUDE_SPRINT_BONUS_XP);
     expect(buildWinSentence('overview', outcome.rounds)).toContain('2/2');
+
+    // G4: phiên Retry phải trả 0 XP
+    const retrySummary = computeSessionSummary(outcome.rounds, true, {
+      isRetry: true,
+      completionBonusXp: 20,
+    });
+    expect(retrySummary.totalXp).toBe(0);
+    expect(retrySummary.baseXp).toBe(0);
+  });
+
+  it('preserves locked +20 XP first-of-day completion bonus after Claude batch grading (A #1)', () => {
+    const lockedFirst = resolveLockedCompletionBonusXp(false, false);
+    expect(lockedFirst).toBe(SESSION_COMPLETION_BONUS_XP);
+    expect(resolveLockedCompletionBonusXp(false, true)).toBe(SESSION_REPEAT_BONUS_XP);
+    expect(resolveLockedCompletionBonusXp(true, false)).toBe(0);
+
+    const sampleRounds: CompletedSprintRound[] = [
+      {
+        ref: 'w1:001',
+        title: 'Chart 1',
+        promptText: 'Prompt 1',
+        responseText: 'Overall, all regions rose.',
+        durationSec: 65,
+        stars: 3,
+        xpEarned: 17,
+        checks: { overallTrend: true, keyComparison: true, noDetail: true, accurate: true },
+        gradedBy: 'self',
+      },
+    ];
+    const beforeClaude = computeSessionSummary(sampleRounds, false, {
+      isRetry: false,
+      completionBonusXp: lockedFirst,
+    });
+    const afterClaude = computeSessionSummary(sampleRounds, true, {
+      isRetry: false,
+      completionBonusXp: lockedFirst,
+    });
+    expect(beforeClaude.totalXp).toBe(17 + SESSION_COMPLETION_BONUS_XP);
+    expect(beforeClaude.rawBaseXp).toBe(15);
+    expect(beforeClaude.comboBonusXp).toBe(2);
+    expect(
+      beforeClaude.rawBaseXp + beforeClaude.comboBonusXp + beforeClaude.completionBonusXp,
+    ).toBe(beforeClaude.totalXp);
+    expect(afterClaude.totalXp - beforeClaude.totalXp).toBe(CLAUDE_SPRINT_BONUS_XP);
   });
 });

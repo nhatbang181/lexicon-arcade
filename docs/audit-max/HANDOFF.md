@@ -52,11 +52,11 @@
 |---|---|---|---|---|
 | 1 | `src/core/scoring/listeningAnswer.ts` (dòng 408, 708) | FX-0 | Vá regex số có dấu phẩy hàng nghìn ở cuối chuỗi + `(?:am\|pm)\b` | **ĐÃ XỬ LÝ (`FX-0`, `rv-fx` ĐẠT 381/381)** |
 
-## Từ T2-A (25/11/2026) — **CÒN MỞ CHO `T4-C`**
+## Từ T2-A (25/11/2026) — **ĐÃ ĐÓNG (T4-C Chặng 1)**
 
 | # | File | Chủ | Cần làm | Vì sao |
 |---|---|---|---|---|
-| 1 | `src/games/_shared/vocabLoaders.ts` và `src/games/_shared/index.ts` | **T4-C** (`src/games/_shared/**`) | **CHƯA ĐÓNG:** Bỏ import tĩnh `v2v3_fixtures` trong `vocabLoaders.ts` (chỉ nạp ở DEV/test hoặc tách khỏi barrel `_shared/index.ts`) | `PlacementScreen`, `w1`, `w2` import từ `../_shared` nên Rollup vẫn kéo `v2v3_fixtures` (~20 KB) vào `dist/assets/` |
+| 1 | `src/games/_shared/vocabLoaders.ts` và `src/games/_shared/index.ts` | **T4-C** (`src/games/_shared/**`) | **ĐÃ XỬ LÝ (T4-C Chặng 1):** Bỏ import tĩnh `v2v3_fixtures` trong `vocabLoaders.ts` (chỉ dynamic `await import` trong nhánh `DEV \|\| test`), ưu tiên `data/vocab/words.core.json` (fallback `words.json`); `dist/assets/*` còn 0 chuỗi rò | `PlacementScreen`, `w1`, `w2` không còn kéo `v2v3_fixtures` vào bản production (`size-budget.mjs --strict-leaks` báo 0 rò) |
 
 ## Từ T3-B (Chặng 2A, 25/11/2026)
 
@@ -67,11 +67,11 @@
 | 3 | `src/core/content/schemas.ts` (dòng 170) | Đợt PB / điều phối | Mở rộng `CollocationItemSchema.bandTarget` sang `4..9` nếu gộp collocation band 4–6 vào `collocations.json` | **CÒN MỞ (Đợt PB)** |
 | 4 | `public/data/speaking/part2.json` + `part3.json` | M5 (trước 01/01/2027) | Bổ sung ≥ 30 cặp thẻ `2027-Q1` kèm audio Speaking | **CHỜ M5** |
 
-## Từ T3-A (25/11/2026) — **MỤC 1 CÒN MỞ CHO `T4-C`**
+## Từ T3-A (25/11/2026) — **ĐÃ ĐÓNG (T4-C Chặng 1)**
 
 | # | File | Chủ | Cần làm | Trạng thái |
 |---|---|---|---|---|
-| 1 | `src/games/w1-essay-lab/W1EssayLab.tsx`, `src/features/portfolio/PortfolioScreen.tsx` | **T4-C** | **CHƯA ĐÓNG:** Đổi `var(--color-on-accent, #0f172a)` thành `var(--color-on-accent)` (token đã khai báo đủ 3 theme) | **CÒN MỞ (`T4-C`, D1)** |
+| 1 | `src/games/w1-essay-lab/W1EssayLab.tsx`, `src/features/portfolio/PortfolioScreen.tsx` | **T4-C** | Đổi 7 chỗ `var(--color-on-accent, #0f172a)` thành `var(--color-on-accent)` → `hardcoded-colors.mjs` báo 0 lỗi / 198 file toàn repo | **ĐÃ XỬ LÝ (T4-C Chặng 1)** |
 | 2 | `src/app/screens/DevComponentsScreen.tsx` (dòng 498) | T3-A | Bỏ chuỗi `#3B82F6` trong text mô tả | **ĐÃ XỬ LÝ (T3-A Chặng 3)** |
 | 3 | `vite.config.ts` (`workbox.globIgnores`) + `tokens.css` | điều phối + T3-A | Hạ precache PWA về 1 312 KiB, CSS về 70 KB | **ĐÃ XỬ LÝ (`0bfe9c6`)** |
 

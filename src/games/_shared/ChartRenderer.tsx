@@ -1,8 +1,7 @@
 import React, { useId, useState } from 'react';
 import { scaleBand, scaleLinear, scalePoint } from 'd3-scale';
 import { arc as d3Arc, line as d3Line, pie as d3Pie, type PieArcDatum } from 'd3-shape';
-import type { ChartKind, VisualSpec } from '../../core/content/schemas';
-import { MapView } from '../../design/components/MapView';
+import type { ChartKind, MapSpec, VisualSpec } from '../../core/content/schemas';
 
 export interface ChartRendererProps {
   visual: VisualSpec & { kind?: ChartKind };
@@ -175,8 +174,13 @@ const BarChartView: React.FC<{
   compact: boolean;
 }> = ({ chart, uid, compact }) => {
   const width = 640;
-  const height = compact ? 300 : 350;
-  const margin = { top: 26, right: 20, bottom: chart.xLabel ? 68 : 50, left: 58 };
+  const height = compact ? 255 : 350;
+  const margin = {
+    top: compact ? 20 : 26,
+    right: 20,
+    bottom: chart.xLabel ? (compact ? 62 : 68) : compact ? 44 : 50,
+    left: 58,
+  };
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
 
@@ -269,7 +273,7 @@ const BarChartView: React.FC<{
                   y={0}
                   textAnchor="end"
                   dominantBaseline="central"
-                  fontSize={11}
+                  fontSize={12}
                   style={{
                     fill: 'var(--color-text-dim)',
                     fontFamily: 'var(--font-mono)',
@@ -297,7 +301,7 @@ const BarChartView: React.FC<{
             <text
               transform={`translate(-44, ${innerH / 2}) rotate(-90)`}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -335,7 +339,7 @@ const BarChartView: React.FC<{
                           x={bx + bw / 2}
                           y={Math.max(8, by - 5)}
                           textAnchor="middle"
-                          fontSize={10}
+                          fontSize={12}
                           fontWeight={600}
                           style={{
                             fill: 'var(--color-text)',
@@ -355,7 +359,7 @@ const BarChartView: React.FC<{
                   x={x0.bandwidth() / 2}
                   y={innerH + 16}
                   textAnchor="middle"
-                  fontSize={11}
+                  fontSize={12}
                   fontWeight={500}
                   style={{ fill: 'var(--color-text)', fontFamily: 'var(--font-ui)' }}
                 >
@@ -375,7 +379,7 @@ const BarChartView: React.FC<{
               x={innerW / 2}
               y={innerH + 54}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -456,12 +460,22 @@ const LineChartView: React.FC<{
   compact: boolean;
 }> = ({ chart, compact }) => {
   const width = 640;
-  const height = compact ? 300 : 350;
+  const height = compact ? 250 : 350;
   const manyCategories = chart.categories.length > 8;
   const margin = {
-    top: 22,
+    top: compact ? 18 : 22,
     right: 24,
-    bottom: chart.xLabel ? (manyCategories ? 74 : 62) : manyCategories ? 58 : 44,
+    bottom: chart.xLabel
+      ? manyCategories
+        ? 72
+        : compact
+          ? 56
+          : 62
+      : manyCategories
+        ? 54
+        : compact
+          ? 36
+          : 44,
     left: 58,
   };
   const innerW = width - margin.left - margin.right;
@@ -557,7 +571,7 @@ const LineChartView: React.FC<{
                   y={0}
                   textAnchor="end"
                   dominantBaseline="central"
-                  fontSize={11}
+                  fontSize={12}
                   style={{
                     fill: 'var(--color-text-dim)',
                     fontFamily: 'var(--font-mono)',
@@ -578,7 +592,7 @@ const LineChartView: React.FC<{
             <text
               transform={`translate(-44, ${innerH / 2}) rotate(-90)`}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -600,7 +614,7 @@ const LineChartView: React.FC<{
                     y={manyCategories ? 14 : 18}
                     textAnchor={manyCategories ? 'end' : 'middle'}
                     transform={manyCategories ? 'rotate(-30 0 14)' : undefined}
-                    fontSize={11}
+                    fontSize={12}
                     fontWeight={500}
                     style={{
                       fill: 'var(--color-text)',
@@ -621,7 +635,7 @@ const LineChartView: React.FC<{
               x={innerW / 2}
               y={innerH + (manyCategories ? 60 : 48)}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontWeight={600}
               style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-ui)' }}
             >
@@ -803,7 +817,7 @@ const SinglePieSvg: React.FC<{
                       y={0.5}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize={10.5}
+                      fontSize={12}
                       fontWeight={700}
                       style={{
                         fill: 'var(--color-text)',
@@ -833,7 +847,7 @@ const SinglePieSvg: React.FC<{
                 y={lbl.ly}
                 textAnchor={lbl.side === 'right' ? 'start' : 'end'}
                 dominantBaseline="central"
-                fontSize={10.5}
+                fontSize={12}
                 fontWeight={700}
                 style={{
                   fill: 'var(--color-text)',
@@ -1103,7 +1117,7 @@ const ProcessView: React.FC<{
           {process.title}
         </h4>
         <span
-          className="text-[11px] font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+          className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
@@ -1185,7 +1199,7 @@ const ProcessView: React.FC<{
                 y={node.y + 12.5}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={10}
+                fontSize={12}
                 fontWeight={700}
                 style={{
                   fill: 'var(--color-surface)',
@@ -1201,7 +1215,7 @@ const ProcessView: React.FC<{
                 x={node.x + node.w / 2 + 4}
                 y={startY}
                 textAnchor="middle"
-                fontSize={11.5}
+                fontSize={12}
                 fontWeight={500}
                 style={{ fill: 'var(--color-text)', fontFamily: 'var(--font-ui)' }}
               >
@@ -1220,29 +1234,315 @@ const ProcessView: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
-// 6. Map Comparison (Before / After side-by-side reusing MapView)
+// 6. Map Comparison (Static responsive SVG — scales 100% cleanly without overflow)
 // ---------------------------------------------------------------------------
+
+type MapShapeSpec = MapSpec['shapes'][number];
+
+function parseMapViewBox(raw?: string): { x: number; y: number; w: number; h: number } {
+  const nums = (raw ?? '0 0 800 560')
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (nums.length === 4 && nums.every((n) => Number.isFinite(n)) && nums[2] > 0 && nums[3] > 0) {
+    return { x: nums[0], y: nums[1], w: nums[2], h: nums[3] };
+  }
+  return { x: 0, y: 0, w: 800, h: 560 };
+}
+
+function getMapShapeStyle(kind: MapShapeSpec['kind']): {
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  strokeDasharray?: string;
+  rx: number;
+  labelWeight: number;
+} {
+  switch (kind) {
+    case 'water':
+      return {
+        fill: 'color-mix(in srgb, var(--color-info) 20%, var(--color-surface))',
+        stroke: 'var(--color-info)',
+        strokeWidth: 1.8,
+        rx: 10,
+        labelWeight: 700,
+      };
+    case 'park':
+      return {
+        fill: 'color-mix(in srgb, var(--color-correct) 18%, var(--color-surface))',
+        stroke: 'var(--color-correct)',
+        strokeWidth: 1.8,
+        rx: 10,
+        labelWeight: 600,
+      };
+    case 'road':
+      return {
+        fill: 'color-mix(in srgb, var(--color-text) 14%, var(--color-surface))',
+        stroke: 'var(--color-border-strong)',
+        strokeWidth: 1.6,
+        rx: 4,
+        labelWeight: 700,
+      };
+    case 'path':
+      return {
+        fill: 'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface))',
+        stroke: 'var(--color-writing)',
+        strokeWidth: 1.6,
+        strokeDasharray: '6 4',
+        rx: 6,
+        labelWeight: 600,
+      };
+    case 'parking':
+      return {
+        fill: 'color-mix(in srgb, var(--color-partial) 16%, var(--color-surface))',
+        stroke: 'var(--color-partial)',
+        strokeWidth: 1.6,
+        rx: 6,
+        labelWeight: 600,
+      };
+    case 'entrance':
+      return {
+        fill: 'color-mix(in srgb, var(--color-writing) 22%, var(--color-surface))',
+        stroke: 'var(--color-writing)',
+        strokeWidth: 2,
+        rx: 6,
+        labelWeight: 700,
+      };
+    case 'building':
+    default:
+      return {
+        fill: 'var(--color-surface)',
+        stroke: 'var(--color-text)',
+        strokeWidth: 2,
+        rx: 8,
+        labelWeight: 700,
+      };
+  }
+}
+
+function layoutShapeLabel(shape: { w: number; h: number; label?: string }): {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+  rotateVertical: boolean;
+} {
+  const label = (shape.label ?? '').trim();
+  if (!label) {
+    return { lines: [], fontSize: 18, lineHeight: 21, rotateVertical: false };
+  }
+  const rotateVertical = shape.h > shape.w * 1.8 && shape.w <= 120;
+  const availW = Math.max(40, (rotateVertical ? shape.h : shape.w) - 14);
+  const availH = Math.max(20, (rotateVertical ? shape.w : shape.h) - 6);
+  const totalWords = label.split(/\s+/).length;
+
+  const candidates = [23, 21, 19, 17, 15];
+  for (const fontSize of candidates) {
+    const charW = fontSize * 0.56;
+    const lineHeight = Math.round(fontSize * 1.15);
+    const maxChars = Math.max(5, Math.floor(availW / charW));
+    const maxLines = Math.max(1, Math.min(3, Math.floor(availH / lineHeight)));
+    const lines = wrapText(label, maxChars, maxLines);
+    const preservedWords = lines.join(' ').trim().split(/\s+/).length;
+    const longestLinePx = Math.max(...lines.map((l) => l.length)) * charW;
+    if (
+      preservedWords >= totalWords &&
+      longestLinePx <= availW &&
+      lines.length * lineHeight <= availH
+    ) {
+      return { lines, fontSize, lineHeight, rotateVertical };
+    }
+  }
+
+  const fallbackFont = 15;
+  const fallbackLineH = 17;
+  const fallbackMaxChars = Math.max(5, Math.floor(availW / (fallbackFont * 0.56)));
+  const fallbackMaxLines = Math.max(1, Math.min(3, Math.floor(availH / fallbackLineH)));
+  return {
+    lines: wrapText(label, fallbackMaxChars, fallbackMaxLines),
+    fontSize: fallbackFont,
+    lineHeight: fallbackLineH,
+    rotateVertical,
+  };
+}
+
+const StaticTask1MapCard: React.FC<{
+  spec: MapSpec;
+  title: string;
+  badge: string;
+}> = ({ spec, title, badge }) => {
+  const vb = parseMapViewBox(spec.viewBox);
+  const compassX = vb.x + vb.w - 44;
+  const compassY = vb.y + 52;
+
+  return (
+    <div
+      data-testid="map-view"
+      className="rounded-[var(--radius-md)] border overflow-hidden"
+      style={{
+        backgroundColor: 'var(--color-surface-2)',
+        borderColor: 'var(--color-border)',
+      }}
+    >
+      <div
+        className="px-3 py-2 border-b flex items-center justify-between gap-2"
+        style={{
+          backgroundColor: 'var(--color-surface)',
+          borderColor: 'var(--color-border)',
+        }}
+      >
+        <span className="text-xs sm:text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+          {title}
+        </span>
+        <span
+          className="px-2 py-0.5 rounded-full text-xs font-mono font-bold tabular-nums border"
+          style={{
+            backgroundColor: 'var(--color-surface-2)',
+            borderColor: 'var(--color-border)',
+            color: 'var(--color-writing)',
+          }}
+        >
+          {badge}
+        </span>
+      </div>
+
+      <div className="p-2">
+        <svg
+          viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+          className="w-full h-auto block"
+          role="img"
+          aria-label={title}
+        >
+          <rect
+            x={vb.x + 2}
+            y={vb.y + 2}
+            width={vb.w - 4}
+            height={vb.h - 4}
+            rx={12}
+            fill="var(--color-surface-2)"
+            stroke="var(--color-border)"
+            strokeWidth={1.5}
+          />
+
+          {spec.shapes.map((shape) => {
+            const st = getMapShapeStyle(shape.kind);
+            const sx = shape.x ?? 0;
+            const sy = shape.y ?? 0;
+            const sw = shape.w ?? 0;
+            const sh = shape.h ?? 0;
+            if (sw <= 0 || sh <= 0) {
+              return shape.d ? (
+                <path
+                  key={shape.id}
+                  d={shape.d}
+                  fill={st.fill}
+                  stroke={st.stroke}
+                  strokeWidth={st.strokeWidth}
+                  strokeDasharray={st.strokeDasharray}
+                />
+              ) : null;
+            }
+            const layout = layoutShapeLabel({ w: sw, h: sh, label: shape.label });
+            const cx = sx + sw / 2;
+            const cy = sy + sh / 2;
+            const firstLineY =
+              cy - ((layout.lines.length - 1) * layout.lineHeight) / 2;
+
+            return (
+              <g key={shape.id}>
+                <rect
+                  x={sx}
+                  y={sy}
+                  width={sw}
+                  height={sh}
+                  rx={st.rx}
+                  fill={st.fill}
+                  stroke={st.stroke}
+                  strokeWidth={st.strokeWidth}
+                  strokeDasharray={st.strokeDasharray}
+                />
+                {layout.lines.length > 0 && (
+                  <text
+                    x={cx}
+                    y={firstLineY}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={layout.fontSize}
+                    fontWeight={st.labelWeight}
+                    transform={
+                      layout.rotateVertical ? `rotate(-90 ${cx} ${cy})` : undefined
+                    }
+                    style={{
+                      fill: 'var(--color-text)',
+                      fontFamily: 'var(--font-ui)',
+                    }}
+                  >
+                    {layout.lines.map((lineText, idx) => (
+                      <tspan
+                        key={idx}
+                        x={cx}
+                        dy={idx === 0 ? 0 : layout.lineHeight}
+                      >
+                        {lineText}
+                      </tspan>
+                    ))}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {spec.compass && (
+            <g transform={`translate(${compassX}, ${compassY})`} aria-hidden="true">
+              <circle
+                cx={0}
+                cy={0}
+                r={22}
+                fill="var(--color-surface)"
+                stroke="var(--color-border-strong)"
+                strokeWidth={1.6}
+              />
+              <polygon
+                points="0,-14 5,-2 0,-5 -5,-2"
+                fill="var(--color-writing)"
+              />
+              <polygon
+                points="0,14 4,2 0,5 -4,2"
+                fill="var(--color-border-strong)"
+              />
+              <text
+                x={0}
+                y={-27}
+                textAnchor="middle"
+                fontSize={15}
+                fontWeight={800}
+                style={{ fill: 'var(--color-text)', fontFamily: 'var(--font-mono)' }}
+              >
+                N
+              </text>
+            </g>
+          )}
+        </svg>
+      </div>
+    </div>
+  );
+};
 
 const MapComparisonView: React.FC<{
   maps: MapsData;
   compact: boolean;
 }> = ({ maps, compact }) => (
   <div
-    className="grid grid-cols-1 md:grid-cols-2 gap-4"
+    className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}
     data-testid="chart-map"
   >
-    <MapView
+    <StaticTask1MapCard
       spec={maps.before}
-      interactive={false}
-      showZoomControls={!compact}
-      title={`Before (${maps.before.year})`}
+      title={`Trước (${maps.before.year})`}
       badge={maps.before.year}
     />
-    <MapView
+    <StaticTask1MapCard
       spec={maps.after}
-      interactive={false}
-      showZoomControls={!compact}
-      title={`After (${maps.after.year})`}
+      title={`Sau (${maps.after.year})`}
       badge={maps.after.year}
     />
   </div>
@@ -1327,7 +1627,7 @@ export const ChartRenderer: React.FC<ChartRendererProps> = ({
 
   return (
     <figure
-      className={`rounded-[var(--radius-md)] border ${compact ? 'p-3' : 'p-4'} ${className}`}
+      className={`rounded-[var(--radius-md)] border ${compact ? 'p-2.5' : 'p-4'} ${className}`}
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',
