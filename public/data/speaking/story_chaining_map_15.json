@@ -1,0 +1,1166 @@
+{
+  "schemaVersion": "story_chaining_v2",
+  "totalMasterStories": 15,
+  "uniqueCueCardsCovered": 64,
+  "stories": [
+    {
+      "id": "MS-01",
+      "titleVi": "Người thầy / Mentor truyền cảm hứng tư duy",
+      "titleEn": "Inspiring Mentor or Teacher",
+      "primaryCategories": [
+        "person",
+        "experience"
+      ],
+      "personalizationSlotsVi": [
+        "Tên & vai trò người mentor",
+        "Ấn tượng ban đầu của Bang",
+        "Khoảnh khắc họ kiên nhẫn gỡ bí giúp Bang",
+        "Thói quen tư duy Bang vẫn giữ tới hôm nay",
+        "Cảm xúc hiện tại khi nhớ lại"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:001",
+          "cueCardPrompt": "Describe a teacher or mentor who had a lasting positive influence on you.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a teacher or mentor who had a lasting positive influence...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-01.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what made their way of teaching distinctive' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why their influence has stayed with you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:005",
+          "cueCardPrompt": "Describe a close friend who has helped you through a difficult period.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a close friend who has helped you through a difficult pe...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-01.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what they did to support you' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how that experience affected your friendship.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:041",
+          "cueCardPrompt": "Describe a colleague or teammate you enjoy collaborating with.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a colleague or teammate you enjoy collaborating with....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-01.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what personal habits make them easy to work with' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why collaborating with them has taught you a lot.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:058",
+          "cueCardPrompt": "Describe a time when you changed your mind after hearing a strong argument.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when you changed your mind after hearing a strong...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-01.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what evidence persuaded you to reconsider' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how that experience affected how you debate issues.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-02",
+      "titleVi": "Đồng nghiệp / Dự án công nghệ gỡ sự cố gấp",
+      "titleEn": "Collaborative Project & Crisis Rescue",
+      "primaryCategories": [
+        "person",
+        "event",
+        "experience"
+      ],
+      "personalizationSlotsVi": [
+        "Bối cảnh dự án/sự cố bất ngờ",
+        "Đồng đội cùng xử lý",
+        "Bước bình tĩnh khoanh vùng lỗi",
+        "Kết quả cứu thua phút chót",
+        "Bài học về tinh thần đồng đội"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:004",
+          "cueCardPrompt": "Describe a person from another culture or country whom you enjoyed meeting.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a person from another culture or country whom you enjoye...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-02.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what you learnt about their background or customs' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why the encounter was memorable for you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:022",
+          "cueCardPrompt": "Describe a live performance, concert, or talk that exceeded your expectations.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a live performance, concert, or talk that exceeded your ...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-02.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what happened on stage that surprised you' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why the experience left such a strong impression.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:044",
+          "cueCardPrompt": "Describe a friend who made an unusual or brave career change.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a friend who made an unusual or brave career change....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-02.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what challenges they faced during the transition' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how you feel about their decision.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:055",
+          "cueCardPrompt": "Describe a time when a trip or journey did not go according to plan.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when a trip or journey did not go according to pl...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-02.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you adapted to the delay' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain whether the detour ended up being memorable.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-03",
+      "titleVi": "Chuyến đi thiên nhiên / Đường xa ngoài kế hoạch",
+      "titleEn": "Unplanned Nature Escape & Detour",
+      "primaryCategories": [
+        "place",
+        "event",
+        "experience"
+      ],
+      "personalizationSlotsVi": [
+        "Địa điểm núi/biển và thời điểm đi",
+        "Sự cố lệch lịch trình nhỏ",
+        "Cảnh sắc & âm thanh đáng nhớ nhất",
+        "Bữa ăn/con người địa phương tình cờ gặp",
+        "Cảm giác nạp lại năng lượng"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:009",
+          "cueCardPrompt": "Describe an unusual or striking modern building you have visited.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an unusual or striking modern building you have visited....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-03.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you felt when you walked inside it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain whether you think it is a successful piece of architecture.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:012",
+          "cueCardPrompt": "Describe a café, bookshop, or local business you often recommend to others.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a café, bookshop, or local business you often recommend ...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-03.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you first discovered it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you are always eager to recommend it.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:046",
+          "cueCardPrompt": "Describe a street market or local neighbourhood you enjoy visiting.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a street market or local neighbourhood you enjoy visitin...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-03.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how often you visit it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what makes its atmosphere distinctive.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:059",
+          "cueCardPrompt": "Describe a piece of advice you received that turned out to be surprisingly helpful.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a piece of advice you received that turned out to be sur...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-03.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what exact advice they offered' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how applying it changed your approach.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-04",
+      "titleVi": "Góc thư viện / Quán cà phê yên tĩnh ruột",
+      "titleEn": "Quiet Productive Refuge in the City",
+      "primaryCategories": [
+        "place",
+        "activity"
+      ],
+      "personalizationSlotsVi": [
+        "Vị trí & không gian ánh sáng/âm thanh",
+        "Thức uống hoặc bàn ngồi quen thuộc",
+        "Việc Bang hay làm ở đó (đọc/viết/IELTS)",
+        "Vì sao hiệu suất cao hơn ở nhà",
+        "Kỷ niệm một buổi sáng đáng nhớ"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 5,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:007",
+          "cueCardPrompt": "Describe a quiet place in your city where you like to go to think or study.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a quiet place in your city where you like to go to think...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-04.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'why it stays peaceful despite being in a city' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how spending time there makes you feel.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:010",
+          "cueCardPrompt": "Describe a natural area outside a city that you enjoy visiting.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a natural area outside a city that you enjoy visiting....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-04.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what activities you usually do when you visit' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why this place is special to you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:039",
+          "cueCardPrompt": "Describe a daily habit you adopted that noticeably improved your routine.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a daily habit you adopted that noticeably improved your ...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-04.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you managed to stick with it during busy weeks' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what concrete benefits you have noticed since starting.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:047",
+          "cueCardPrompt": "Describe a natural place (mountain, coast, or forest) that impressed you.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a natural place (mountain, coast, or forest) that impres...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-04.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what activities you did there' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why it left such a strong impression on you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:062",
+          "cueCardPrompt": "Describe an indoor hobby or creative pastime you enjoy in your free time.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an indoor hobby or creative pastime you enjoy in your fr...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-04.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how much time you spend on it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you find it relaxing.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-05",
+      "titleVi": "Món đồ công nghệ / Công cụ học tập đắc lực",
+      "titleEn": "Indispensable Everyday Tech Tool",
+      "primaryCategories": [
+        "object",
+        "activity"
+      ],
+      "personalizationSlotsVi": [
+        "Tên thiết bị/ứng dụng (tai nghe chống ồn / app thẻ từ)",
+        "Lý do mua hoặc bắt đầu dùng",
+        "Tình huống sử dụng hàng ngày",
+        "Vấn đề nó giải quyết triệt để",
+        "Vì sao khó sống thiếu nó"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:013",
+          "cueCardPrompt": "Describe an everyday piece of technology that you would find hard to live without.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an everyday piece of technology that you would find hard...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-05.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what makes it better than older alternatives' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why your routine would feel noticeably harder without it.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:015",
+          "cueCardPrompt": "Describe a handmade item you gave to someone or received as a gift.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a handmade item you gave to someone or received as a gif...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-05.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how much time or effort went into making it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why this handmade gift meant so much.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:018",
+          "cueCardPrompt": "Describe a photograph you took or own that carries a meaningful memory.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a photograph you took or own that carries a meaningful m...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-05.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'where you keep it now' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why this particular image means so much to you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:050",
+          "cueCardPrompt": "Describe a useful item you bought that turned out to be great value for money.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a useful item you bought that turned out to be great val...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-05.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how frequently you use it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you consider it such a smart purchase.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-06",
+      "titleVi": "Kỹ năng khó tự rèn luyện tuổi trưởng thành",
+      "titleEn": "Challenging Adult Skill Mastered",
+      "primaryCategories": [
+        "experience",
+        "activity"
+      ],
+      "personalizationSlotsVi": [
+        "Tên kỹ năng (bơi / nấu ăn / thuyết trình / ngoại ngữ)",
+        "Khó khăn ê chề mấy tuần đầu",
+        "Mẹo chia nhỏ bài tập hoặc người hướng dẫn",
+        "Khoảnh khắc 'vỡ òa' làm được",
+        "Lợi ích dài lâu cho sự tự tin"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 5,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:025",
+          "cueCardPrompt": "Describe a challenging skill you learnt as a teenager or adult.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a challenging skill you learnt as a teenager or adult....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-06.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what difficulties you faced along the way' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how mastering it changed your confidence.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:027",
+          "cueCardPrompt": "Describe a journey that did not go according to plan.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a journey that did not go according to plan....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-06.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you and your companions handled the delay' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what you learnt from the experience.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:029",
+          "cueCardPrompt": "Describe a mistake you made that taught you a valuable lesson.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a mistake you made that taught you a valuable lesson....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-06.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you dealt with the consequences' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what lasting habit or lesson you took away from it.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:057",
+          "cueCardPrompt": "Describe a difficult skill you worked hard to learn as an adult.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a difficult skill you worked hard to learn as an adult....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-06.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what obstacles you faced along the way' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how mastering it has benefited you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:060",
+          "cueCardPrompt": "Describe a time when you helped a neighbour, colleague, or stranger.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when you helped a neighbour, colleague, or strang...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-06.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how the other person responded' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how the moment made you feel.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-07",
+      "titleVi": "Bữa cơm đoàn viên gia đình đa thế hệ",
+      "titleEn": "Multigenerational Family Feast & Ritual",
+      "primaryCategories": [
+        "event",
+        "person",
+        "place"
+      ],
+      "personalizationSlotsVi": [
+        "Dịp lễ/Tết hoặc cuối tuần đặc biệt",
+        "Món ăn chủ đạo & người đứng bếp",
+        "Câu chuyện giữa ông bà và thế hệ trẻ",
+        "Không khí âm thanh/mùi vị trong bếp",
+        "Ý nghĩa gắn kết giữa nhịp sống bận rộn"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:019",
+          "cueCardPrompt": "Describe a traditional festival or public celebration that you enjoy.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a traditional festival or public celebration that you en...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-07.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you and your family usually celebrate it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why this festival remains important to you.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:021",
+          "cueCardPrompt": "Describe a community event or neighbourhood project you took part in.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a community event or neighbourhood project you took part...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-07.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'who else participated alongside you' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what made taking part so rewarding.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:024",
+          "cueCardPrompt": "Describe a time when a sudden change in the weather disrupted your plans.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when a sudden change in the weather disrupted you...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-07.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what you did instead to salvage the day' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how you felt about how things turned out.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:054",
+          "cueCardPrompt": "Describe a community workshop, talk, or public event you attended recently.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a community workshop, talk, or public event you attended...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-07.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what stood out most during the session' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you found the experience worthwhile.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-08",
+      "titleVi": "Cuốn sách / Phim tài liệu làm đổi góc nhìn",
+      "titleEn": "Eye-Opening Book, Documentary or Podcast",
+      "primaryCategories": [
+        "media",
+        "experience"
+      ],
+      "personalizationSlotsVi": [
+        "Tên tác phẩm & chủ đề cốt lõi",
+        "Hoàn cảnh tình cờ xem/đọc",
+        "Chi tiết hoặc ví dụ thực tế ấn tượng nhất",
+        "Định kiến cũ của Bang bị lật ngược ra sao",
+        "Lý do hay giới thiệu cho bạn bè"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 5,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:031",
+          "cueCardPrompt": "Describe a book you read that changed how you look at a subject.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a book you read that changed how you look at a subject....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-08.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how long it took you to finish it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how it shifted your perspective on everyday life.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:032",
+          "cueCardPrompt": "Describe a documentary or film that taught you something surprising.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a documentary or film that taught you something surprisi...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-08.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what specific details or facts surprised you most' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you think more people should watch it.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:033",
+          "cueCardPrompt": "Describe a podcast, radio programme, or online channel you regularly follow.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a podcast, radio programme, or online channel you regula...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-08.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what makes the presenter's style engaging' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what you have gained from following it regularly.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:034",
+          "cueCardPrompt": "Describe an article or essay you read recently about science or health.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an article or essay you read recently about science or h...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-08.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'why you found it easy or engaging to read' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain whether it prompted you to change anything in your own life.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:063",
+          "cueCardPrompt": "Describe a documentary or educational video that taught you something memorable.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a documentary or educational video that taught you somet...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-08.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what surprising facts or stories it covered' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you would recommend it to others.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-09",
+      "titleVi": "Người lớn tuổi năng động & ham học hỏi",
+      "titleEn": "Active Curious Elder Role Model",
+      "primaryCategories": [
+        "person",
+        "experience"
+      ],
+      "personalizationSlotsVi": [
+        "Nhân vật (ông/bà/cô/chú hàng xóm)",
+        "Lịch sinh hoạt buổi sáng năng động",
+        "Kỹ năng công nghệ hoặc sở thích mới họ tự học",
+        "Tính cách hài hước không than vãn",
+        "Bài học về cách sống chủ động"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 3,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:002",
+          "cueCardPrompt": "Describe an older person you admire for the way they live their life.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an older person you admire for the way they live their l...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-09.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what personal qualities make them remarkable' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what you have learnt from observing them.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:006",
+          "cueCardPrompt": "Describe a creative person whose work or craft you respect.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a creative person whose work or craft you respect....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-09.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what makes their style or approach distinctive' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you admire their dedication.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:042",
+          "cueCardPrompt": "Describe someone who is very good at cooking or baking.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe someone who is very good at cooking or baking....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-09.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how they learnt to cook so well' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why people love eating their food.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-10",
+      "titleVi": "Thói quen rèn sức khỏe buổi tối / sáng sớm",
+      "titleEn": "Consistent Daily Fitness & Mind Habit",
+      "primaryCategories": [
+        "activity",
+        "experience"
+      ],
+      "personalizationSlotsVi": [
+        "Thói quen cụ thể (đi bộ 30 phút / chạy / cầu lông)",
+        "Cơ chế gắn với podcast/bạn đồng hành để không bỏ cuộc",
+        "Thay đổi rõ rệt về giấc ngủ & tập trung",
+        "Trở ngại thời tiết và cách lách",
+        "Kế hoạch duy trì dài hạn"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 5,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:036",
+          "cueCardPrompt": "Describe an outdoor activity you enjoy doing to stay healthy.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an outdoor activity you enjoy doing to stay healthy....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-10.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you first got started with it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why it works so well for both your body and mind.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:037",
+          "cueCardPrompt": "Describe a hobby or pastime that helps you switch off from work or study.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a hobby or pastime that helps you switch off from work o...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-10.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what makes it engrossing or calming for you' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why having an offline pastime is important in your life.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:038",
+          "cueCardPrompt": "Describe a meal you learnt how to cook from scratch.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a meal you learnt how to cook from scratch....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-10.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'who you cooked it for the first time it succeeded' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why mastering this dish gave you so much pleasure.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:040",
+          "cueCardPrompt": "Describe a team project or group activity you worked on with other people.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a team project or group activity you worked on with othe...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-10.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what challenges or disagreements came up along the way' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what the project taught you about working effectively with others.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:061",
+          "cueCardPrompt": "Describe a healthy daily habit you have recently built or want to maintain.",
+          "category": "activity",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a healthy daily habit you have recently built or want to...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-10.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what helped you stay consistent' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what positive changes you have noticed.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-11",
+      "titleVi": "Món đồ bền bỉ / Quà thủ công giàu kỷ niệm",
+      "titleEn": "Durable Smart Buy or Handmade Keepsake",
+      "primaryCategories": [
+        "object",
+        "person"
+      ],
+      "personalizationSlotsVi": [
+        "Món đồ cụ thể (chảo gang / cốc gốm tay / đồng hồ cũ)",
+        "Nguồn gốc mua hoặc người tặng",
+        "Chi tiết thiết kế hoặc dấu vết thời gian",
+        "Tần suất dùng hàng ngày",
+        "Giá trị vượt xa hàng đại trà"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:014",
+          "cueCardPrompt": "Describe an old object your family has kept for many years.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an old object your family has kept for many years....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-11.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what condition it is in today' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why your family values keeping it.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:016",
+          "cueCardPrompt": "Describe a piece of clothing you wear on special occasions.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a piece of clothing you wear on special occasions....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-11.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you feel when you put it on' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you prefer it over other formal outfits.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:049",
+          "cueCardPrompt": "Describe a piece of technology or software you find genuinely indispensable.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a piece of technology or software you find genuinely ind...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-11.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what daily tasks it helps you handle' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you would struggle without it.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:051",
+          "cueCardPrompt": "Describe an old object kept in your family that holds sentimental value.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an old object kept in your family that holds sentimental...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-11.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'where it is kept now' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why it means so much to your family.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-12",
+      "titleVi": "Khu chợ sớm / Công viên ven sông mới cải tạo",
+      "titleEn": "Vibrant Local Market or Renewed Public Space",
+      "primaryCategories": [
+        "place",
+        "event"
+      ],
+      "personalizationSlotsVi": [
+        "Tên/vị trí khu vực công cộng",
+        "Diện mạo trước và sau hoặc nhịp sống sáng sớm",
+        "Hoạt động đa dạng của người dân",
+        "Âm thanh, màu sắc và sự thân thiện",
+        "Vai trò với sức khỏe cộng đồng đô thị"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:008",
+          "cueCardPrompt": "Describe a historic town or neighbourhood that left a strong impression on you.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a historic town or neighbourhood that left a strong impr...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-12.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what you did while you were there' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why it stood out so vividly in your memory.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:011",
+          "cueCardPrompt": "Describe a noisy or lively public place that you still enjoy visiting.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a noisy or lively public place that you still enjoy visi...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-12.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what you like to see, hear, or buy when you visit' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you enjoy it despite the bustle.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:045",
+          "cueCardPrompt": "Describe a quiet cafe, library, or study spot where you feel productive.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a quiet cafe, library, or study spot where you feel prod...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-12.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what you usually do when you go there' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why this environment helps you focus so well.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:048",
+          "cueCardPrompt": "Describe a newly renovated building or public space in your city.",
+          "category": "place",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a newly renovated building or public space in your city....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-12.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what changes were made' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how local residents have reacted to it.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-13",
+      "titleVi": "Lời khuyên bước ngoặt & Lần đổi quan điểm",
+      "titleEn": "Turning-Point Advice & Changed Mind",
+      "primaryCategories": [
+        "experience",
+        "person"
+      ],
+      "personalizationSlotsVi": [
+        "Bối cảnh Bang đang rối hoặc giữ định kiến cũ",
+        "Người chia sẻ & câu nói/bằng chứng cốt lõi",
+        "Phản ứng ban đầu còn hoài nghi",
+        "Kết quả sau khi áp dụng thử",
+        "Cách Bang tiếp cận vấn đề mới ngày nay"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 5,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:026",
+          "cueCardPrompt": "Describe a time when you made a difficult decision that turned out well.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when you made a difficult decision that turned ou...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-13.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you finally made up your mind' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you are glad you chose that path.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:028",
+          "cueCardPrompt": "Describe a time when you helped a stranger or a neighbour.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when you helped a stranger or a neighbour....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-13.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what you did to help them' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how the interaction made you feel afterwards.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:030",
+          "cueCardPrompt": "Describe a time when you received unexpectedly helpful advice.",
+          "category": "experience",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when you received unexpectedly helpful advice....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-13.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'why their suggestion surprised you at first' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what difference following it made.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:035",
+          "cueCardPrompt": "Describe a piece of music or song that brings back a strong memory.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a piece of music or song that brings back a strong memor...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-13.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what specific memory or period of your life it recalls' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how you feel whenever you hear it today.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:064",
+          "cueCardPrompt": "Describe an article, book, or podcast about science or technology that fascinated you.",
+          "category": "media",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an article, book, or podcast about science or technology...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-13.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what key insight stood out most' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you still remember it.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-14",
+      "titleVi": "Buổi workshop cộng đồng & Hành động tử tế nhỏ",
+      "titleEn": "Community Workshop & Everyday Kindness",
+      "primaryCategories": [
+        "event",
+        "activity",
+        "person"
+      ],
+      "personalizationSlotsVi": [
+        "Sự kiện địa phương hoặc tình huống giúp hàng xóm",
+        "Những con người xa lạ nhưng cởi mở",
+        "Hành động nhỏ tạo kết nối bất ngờ",
+        "Phản hồi ấm áp nhận lại",
+        "Góc nhìn mới về sự thân thiện nơi phố thị"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:020",
+          "cueCardPrompt": "Describe an important family gathering that you remember vividly.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe an important family gathering that you remember vividly....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-14.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what happened during the event' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why that gathering stands out in your memory.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:023",
+          "cueCardPrompt": "Describe a sporting match or competition you watched or participated in.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a sporting match or competition you watched or participa...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-14.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what made the match dramatic or exciting' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you still remember it so clearly.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:053",
+          "cueCardPrompt": "Describe a time when you had to solve an unexpected problem calmly.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a time when you had to solve an unexpected problem calml...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-14.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what steps you took to fix it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain what you learnt from handling that situation.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:056",
+          "cueCardPrompt": "Describe a celebration or family dinner that brought generations together.",
+          "category": "event",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a celebration or family dinner that brought generations ...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-14.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what activities or conversations took place' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why gatherings like this matter to you.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    },
+    {
+      "id": "MS-15",
+      "titleVi": "Bạn thân rẽ hướng sự nghiệp dũng cảm",
+      "titleEn": "Friend's Bold Career Pivot & Craft",
+      "primaryCategories": [
+        "person",
+        "event",
+        "object"
+      ],
+      "personalizationSlotsVi": [
+        "Người bạn & nghề cũ ổn định",
+        "Lĩnh vực mới đầy đam mê (cà phê/thiết kế/giáo dục)",
+        "Giai đoạn đầu vất vả về vốn & thời gian",
+        "Thành quả đáng ngưỡng mộ hiện tại",
+        "Nguồn cảm hứng cho bản thân Bang"
+      ],
+      "universalC1Chunks": [
+        "what really stuck with me was...",
+        "at first glance it seemed daunting, yet...",
+        "looking back on it now...",
+        "it completely reshaped how I view...",
+        "far more rewarding than I'd ever anticipated"
+      ],
+      "universalGrammar": [
+        "Used to + V vs hiện tại đơn để tạo tương phản trước–sau tự nhiên",
+        "Not only did..., but... hoặc If it hadn't been for... (câu điều kiện hỗn hợp)"
+      ],
+      "mappedCueCardCount": 4,
+      "mappedCueCards": [
+        {
+          "cueCardId": "s2c:003",
+          "cueCardPrompt": "Describe someone you know who is remarkably good at solving practical problems.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe someone you know who is remarkably good at solving pract...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-15.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how they approached the issue differently from others' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you value having someone like them around.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:017",
+          "cueCardPrompt": "Describe something useful you bought after saving up for a long time.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe something useful you bought after saving up for a long t...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-15.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'how you use it in your daily life now' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why saving up made owning it more satisfying.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:043",
+          "cueCardPrompt": "Describe a public speaker, podcaster, or educator whose talks you admire.",
+          "category": "person",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a public speaker, podcaster, or educator whose talks you...' bằng 1 câu chốt nhân vật/sự việc từ khung MS-15.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what makes their speaking style engaging' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain how listening to them has influenced your thinking.' bằng 1 cụm C1 tự nhiên."
+          }
+        },
+        {
+          "cueCardId": "s2c:052",
+          "cueCardPrompt": "Describe a handmade gift or craft item you received or admired.",
+          "category": "object",
+          "pivot4Steps": {
+            "step1Hook": "Mở trực tiếp vào đề 'Describe a handmade gift or craft item you received or admired....' bằng 1 câu chốt nhân vật/sự việc từ khung MS-15.",
+            "step2Bridge": "Dẫn 2 câu bối cảnh thời gian–không gian thật từ trải nghiệm cá nhân đã điền trong khung.",
+            "step3FocusShift": "Xoay đèn chiếu đúng vào yêu cầu trọng tâm: 'what skills were needed to craft it' thay vì kể lan man.",
+            "step4Reflection": "Chốt 20 giây cuối trả lời thẳng 'and explain why you appreciate it more than a factory-made item.' bằng 1 cụm C1 tự nhiên."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aggregateTurnMetrics,
   computeLexicalDiversity,
+  computeNgramOverlap,
   computePronunciationProxy,
   computeSpeechMetrics,
   detectFillers,
@@ -208,5 +209,24 @@ describe('speech/metrics computeSpeechMetrics', () => {
     expect(agg.gradingMetrics.part2DurationSec).toBe(105);
     expect(agg.gradingMetrics.medianStartLatencySec).toBe(1.4);
     expect(agg.combined.wordCount).toBeGreaterThan(250);
+  });
+
+  it('flags rote memorization when 3-gram overlap >= 60% against model answers and clears original answers', () => {
+    const model =
+      'I would like to talk about my physics teacher Mr Minh who completely transformed how I approach unfamiliar problems with remarkable patience.';
+
+    const copied =
+      'I would like to talk about my physics teacher Mr Minh who completely transformed how I approach unfamiliar problems with great patience.';
+    const memorized = computeNgramOverlap(copied, [model], { n: 3, threshold: 0.6 });
+    expect(memorized.isMemorizedWarning).toBe(true);
+    expect(memorized.overlapRatio).toBeGreaterThanOrEqual(0.6);
+    expect(memorized.warningVi).toContain('học thuộc');
+
+    const original =
+      'Back in university I met a senior developer named Tuan who helped me debug our checkout service during a late Friday outage.';
+    const authentic = computeNgramOverlap(original, [model], { n: 3, threshold: 0.6 });
+    expect(authentic.isMemorizedWarning).toBe(false);
+    expect(authentic.overlapRatio).toBeLessThan(0.2);
+    expect(authentic.warningVi).toBeNull();
   });
 });

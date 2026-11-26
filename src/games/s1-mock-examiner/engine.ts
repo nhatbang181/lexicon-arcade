@@ -10,24 +10,54 @@ import type {
   SpeakingPart1Topic,
   SpeakingPart3Question,
   SpeakingPart3Set,
+  SpeakingPhrase,
 } from '../../core/content/schemas';
-import type {
-  LearnerContext,
-  SpeakingAttemptInput,
-  SpeakingMetricsInput,
-  SpeakingTurnInput,
-} from '../../core/grading/packet';
 import {
+  isValidErrorBossCode,
+  type DetectedOutputError,
+} from '../../core/boss';
+import {
+  awardMasteryXp,
+  type MasteryXpAwardResult,
+  type MasteryXpEventType,
+} from '../../core/gamification/xp';
+import {
+  computeCalibratedBandRange,
+  isSpeakingResultV2,
+  type ActiveErrorBossInput,
+  type CalibratedBandInterval,
+  type CueCardUpgradeHud,
+  type LearnerContext,
+  type SpeakingAttemptInput,
+  type SpeakingLocalMetricsInput,
+  type SpeakingMetricsInput,
+  type SpeakingResult,
+  type SpeakingTurnInput,
+} from '../../core/grading';
+import {
+  PRONUNCIATION_PROXY_DISCLAIMER_VI,
   aggregateTurnMetrics,
+  classifyPauseMarkers,
+  computeNgramOverlap,
   computeSpeechMetrics,
   evaluateMetricsAgainstBand8,
+  findHighestHesitationWindow,
   type AsrTranscriptSegment,
   type Band8Comparison,
+  type HesitationPauseMarker,
+  type HesitationWindow,
   type LowConfidenceWord,
+  type NgramOverlapResult,
   type SpeechMetrics,
   type VadSummary,
 } from '../../core/speech';
+import { db as defaultDb, type LexiconV3DB } from '../../core/storage/db';
+import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { countIeltsWords } from '../../core/text/tokenize';
+import type {
+  MasterStory,
+  MasterStoryMappedCueCard,
+} from './speakingLoader';
 
 // ---------------------------------------------------------------------------
 // Constants (docs/games/S1-MOCK-EXAMINER.md §3, §4, §4.1)
@@ -1270,11 +1300,37 @@ export function summarizeMockSession(
 // 0-Cost Claude Grading Packet Builder (`docs/grading/SPEAKING.md`)
 // ---------------------------------------------------------------------------
 
+export interface BuildSpeakingPacketOptions {
+  learnerContext?: LearnerContext;
+  activeErrorBosses?: ActiveErrorBossInput[];
+  audioAttached?: boolean;
+  verbatimSelfTranscript?: string;
+  verbatimWindowLabel?: string;
+}
+
+function isBuildPacketOptions(
+  arg: LearnerContext | BuildSpeakingPacketOptions | undefined,
+): arg is BuildSpeakingPacketOptions {
+  if (!arg || typeof arg !== 'object') return false;
+  return (
+    'learnerContext' in arg ||
+    'activeErrorBosses' in arg ||
+    'audioAttached' in arg ||
+    'verbatimSelfTranscript' in arg ||
+    'verbatimWindowLabel' in arg
+  );
+}
+
 export function buildSpeakingPacketInput(
   state: MockExamState,
-  learnerContext?: LearnerContext,
+  learnerContextOrOpts?: LearnerContext | BuildSpeakingPacketOptions,
 ): SpeakingAttemptInput {
+  const opts: BuildSpeakingPacketOptions = isBuildPacketOptions(learnerContextOrOpts)
+    ? learnerContextOrOpts
+    : { learnerContext: learnerContextOrOpts };
+
   const summary = summarizeMockSession(state);
+  const pauseOverview = extractSessionPauseMarkers(state);
 
   const turns: SpeakingTurnInput[] = state.completedTurns.map((t) => ({
     part: t.part,
@@ -1284,14 +1340,36 @@ export function buildSpeakingPacketInput(
     startLatencySec: t.startLatencySec ?? undefined,
   }));
 
+  const trimmedVerbatim = opts.verbatimSelfTranscript?.trim();
+  const baseLearnerCtx: LearnerContext = opts.learnerContext ?? {
+    currentBand: 6.0,
+    targetBand: 7.5,
+  };
+  const learnerNoteParts: string[] = [];
+  if (baseLearnerCtx.note) learnerNoteParts.push(baseLearnerCtx.note);
+  if (trimmedVerbatim) {
+    const label = opts.verbatimWindowLabel ? ` (${opts.verbatimWindowLabel})` : '';
+    learnerNoteParts.push(`Bản tự chép nguyên văn đoạn vấp 30s${label}: "${trimmedVerbatim}"`);
+  }
+
+  const minutes = Math.max(0.1, summary.totalDurationSec / 60);
+  const localMetrics: SpeakingLocalMetricsInput = {
+    pausesOver1s: summary.combined.pauseMetrics.pausesOver1s,
+    midClausePauseTimestampsSec: pauseOverview.midClauseTimestampsSec,
+    wpm: summary.combined.wpm,
+    hesitationRatePerMin: Number(
+      (pauseOverview.midClauseTimestampsSec.length / minutes).toFixed(1),
+    ),
+  };
+
   return {
     attemptId: state.attemptId,
     kind: 'speaking',
     mode: state.style,
     durationSec: Math.max(1, summary.totalDurationSec),
-    learnerContext: learnerContext ?? {
-      currentBand: 6.0,
-      targetBand: 7.5,
+    learnerContext: {
+      ...baseLearnerCtx,
+      note: learnerNoteParts.length > 0 ? learnerNoteParts.join(' | ') : undefined,
     },
     cueCard: state.cueCard
       ? {
@@ -1303,6 +1381,9 @@ export function buildSpeakingPacketInput(
       : undefined,
     turns,
     metrics: summary.gradingMetrics,
+    localMetrics,
+    activeErrorBosses: opts.activeErrorBosses?.slice(0, 3),
+    audioAttached: Boolean(opts.audioAttached),
     lowConfidenceWords: summary.lowConfidenceWords,
   };
 }
@@ -1358,4 +1439,817 @@ export function formatClockMMSS(totalSec: number): string {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Zero-AI v2 Helpers: Pause Markers, Verbatim 30s Window, Memorization, Boss,
+// Calibrated Band Interval, Take 2 HUD, 300-Recording Cap, Mastery XP, Master Stories, Reverse-S
+// ---------------------------------------------------------------------------
+
+export const MASTER_STORIES_KV_KEY = 's1_master_stories_user';
+export const MAX_RETAINED_AUDIO_RECORDINGS = 300;
+export const S1_DAILY_MASTERY_XP_KV_KEY = 's1_daily_mastery_xp';
+
+export type MasterStoryPersonalizationMap = Record<string, Record<string, string>>;
+
+export interface SessionPauseOverview {
+  primaryTurnId: string | null;
+  primaryTurnDurationSec: number;
+  markers: HesitationPauseMarker[];
+  midClauseTimestampsSec: number[];
+  worstWindow: HesitationWindow | null;
+}
+
+/**
+ * Pick the primary turn (prefer Part 2 long turn, otherwise longest completed turn with VAD)
+ * and extract mid-clause pause markers + worst 25–35s hesitation window for the Verbatim Gate.
+ */
+export function extractSessionPauseMarkers(state: MockExamState): SessionPauseOverview {
+  const turns = state.completedTurns;
+  if (turns.length === 0) {
+    return {
+      primaryTurnId: null,
+      primaryTurnDurationSec: 0,
+      markers: [],
+      midClauseTimestampsSec: [],
+      worstWindow: null,
+    };
+  }
+
+  const primaryTurn =
+    turns.find((t) => t.turnKind === 'part2_long') ??
+    [...turns].sort((a, b) => b.durationSec - a.durationSec)[0] ??
+    turns[0];
+
+  const allMidClauseTimestamps: number[] = [];
+  let runningOffsetSec = 0;
+  for (const turn of turns) {
+    const turnMarkers = classifyPauseMarkers(turn.vadSummary);
+    for (const m of turnMarkers) {
+      if (m.kind === 'mid_clause') {
+        allMidClauseTimestamps.push(Number((runningOffsetSec + m.startSec).toFixed(1)));
+      }
+    }
+    runningOffsetSec += Math.max(0, turn.durationSec);
+  }
+
+  const primaryMarkers = classifyPauseMarkers(primaryTurn.vadSummary);
+  let worstWindow = findHighestHesitationWindow(primaryTurn.vadSummary, {
+    minWindowSec: 25,
+    maxWindowSec: 35,
+    targetWindowSec: 30,
+  });
+
+  if (!worstWindow && primaryTurn.durationSec > 0) {
+    const endSec = Math.min(30, primaryTurn.durationSec);
+    worstWindow = {
+      startSec: 0,
+      endSec: Number(endSec.toFixed(1)),
+      durationSec: Number(endSec.toFixed(1)),
+      pauseCount: 0,
+      midClausePauseCount: 0,
+      totalHesitationSec: 0,
+      densityScore: 0,
+      pauseTimestampsSec: [],
+    };
+  }
+
+  return {
+    primaryTurnId: primaryTurn.turnId,
+    primaryTurnDurationSec: primaryTurn.durationSec,
+    markers: primaryMarkers,
+    midClauseTimestampsSec: allMidClauseTimestamps,
+    worstWindow,
+  };
+}
+
+/**
+ * Check candidate's transcript or self-transcription against all visible Band 8 model samples
+ * & phrases for rote memorization (`>= 60%` 3-gram overlap).
+ */
+export function checkTranscriptMemorization(
+  transcript: string,
+  state: MockExamState | null,
+  phrases: readonly SpeakingPhrase[] = [],
+): NgramOverlapResult {
+  const references: string[] = [];
+  if (state?.cueCard?.band8Sample.text) {
+    references.push(state.cueCard.band8Sample.text);
+  }
+  if (state) {
+    for (const turn of state.turns) {
+      if (turn.areSample) {
+        references.push(
+          `${turn.areSample.answer} ${turn.areSample.reason} ${turn.areSample.example}`,
+        );
+      }
+    }
+  }
+  for (const p of phrases) {
+    if (p.example) references.push(p.example);
+    if (p.phrase) references.push(p.phrase);
+  }
+  return computeNgramOverlap(transcript, references, { n: 3, threshold: 0.6 });
+}
+
+// ---------------------------------------------------------------------------
+// Boss Integration (`INV-PED-05`) & Calibrated Band Summary (`INV-PED-02`)
+// ---------------------------------------------------------------------------
+
+const SPEAKING_V1_TAG_TO_BOSS_CODE: Partial<Record<string, string>> = {
+  article: 'ART-MISSING-SG',
+  plural: 'MORPH-PLURAL-IRREG',
+  sva: 'SVA-THERE-ARE',
+  tense: 'TENSE-PAST-NARRATIVE',
+  word_form: 'MORPH-NOUN-VERB-CONF',
+  preposition: 'PREP-DEPEND-ON',
+  run_on: 'SYN-COMMA-SPLICE',
+  fragment: 'SYN-FRAGMENT-SUBORD',
+  l1_collocation: 'COL-MAKE-DO',
+};
+
+/**
+ * Extract canonical Error Boss detections from `SpeakingResult` (`s-2.0` or `s-1.0`)
+ * for `recordRealOutputInDb` (`INV-PED-05`: 3 consecutive clean real outputs to defeat a Boss).
+ */
+export function extractBossErrorsFromSpeakingResult(
+  result: SpeakingResult,
+): DetectedOutputError[] {
+  const detected: DetectedOutputError[] = [];
+  const countedCodes = new Set<string>();
+
+  if (isSpeakingResultV2(result)) {
+    for (const rec of result.bossRecurrence ?? []) {
+      if (!rec.recurred || !isValidErrorBossCode(rec.code)) continue;
+      countedCodes.add(rec.code);
+      const count = Math.max(1, rec.count);
+      for (let i = 0; i < count; i++) {
+        detected.push({ code: rec.code, quote: rec.quotes[i] ?? rec.quotes[0] });
+      }
+    }
+
+    const criteriaList = [
+      result.criteria.FC,
+      result.criteria.LR,
+      result.criteria.GRA,
+      result.criteria.P,
+    ];
+    for (const crit of criteriaList) {
+      for (const issue of crit.issues) {
+        if (issue.errorCode && isValidErrorBossCode(issue.errorCode) && !countedCodes.has(issue.errorCode)) {
+          detected.push({ code: issue.errorCode, quote: issue.quote });
+        } else if (!issue.errorCode) {
+          const fallback = SPEAKING_V1_TAG_TO_BOSS_CODE[issue.errorTag];
+          if (fallback && isValidErrorBossCode(fallback) && !countedCodes.has(fallback)) {
+            detected.push({ code: fallback, quote: issue.quote });
+          }
+        }
+      }
+    }
+    return detected;
+  }
+
+  // Legacy s-1.0 fallback mapping
+  const v1Criteria = [
+    result.criteria.FC,
+    result.criteria.LR,
+    result.criteria.GRA,
+    result.criteria.P,
+  ];
+  for (const crit of v1Criteria) {
+    for (const issue of crit.issues) {
+      const mapped = SPEAKING_V1_TAG_TO_BOSS_CODE[issue.errorTag];
+      if (mapped && isValidErrorBossCode(mapped)) {
+        detected.push({ code: mapped, quote: issue.quote });
+      }
+    }
+  }
+  return detected;
+}
+
+export interface SpeakingCalibratedEvaluation {
+  range: CalibratedBandInterval;
+  evidenceQuotes: string[];
+  meetsMinEvidence: boolean;
+  pronunciationConfidence: 'low' | 'medium' | 'high';
+  pronunciationNoteVi: string;
+}
+
+/**
+ * Build calibrated Speaking band range (`INV-PED-02`: e.g. "7.0 – 7.5 · ước lượng")
+ * with >= 3 verbatim evidence quotes and pronunciation proxy/multimodal disclaimer.
+ */
+export function buildSpeakingCalibratedEvaluation(
+  result: SpeakingResult,
+  overallBand: number,
+  rawAverage?: number,
+): SpeakingCalibratedEvaluation {
+  const bands = [
+    result.criteria.FC.band,
+    result.criteria.LR.band,
+    result.criteria.GRA.band,
+    result.criteria.P.band,
+  ];
+  const spread = Math.max(...bands) - Math.min(...bands);
+  const rawScore = rawAverage ?? bands.reduce((a, b) => a + b, 0) / 4;
+  const effectiveConfidence =
+    result.pronunciationConfidence === 'low' ? 'low' : result.confidence;
+
+  const range = computeCalibratedBandRange(rawScore || overallBand, {
+    confidence: effectiveConfidence,
+    criterionSpread: spread,
+  });
+
+  const quoteSet = new Set<string>();
+  const evidenceQuotes: string[] = [];
+  const pushQuote = (q: string | undefined) => {
+    const clean = q?.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (quoteSet.has(key)) return;
+    quoteSet.add(key);
+    evidenceQuotes.push(clean);
+  };
+
+  const criteriaList = [
+    result.criteria.FC,
+    result.criteria.LR,
+    result.criteria.GRA,
+    result.criteria.P,
+  ];
+  for (const crit of criteriaList) {
+    if ('evidenceSentences' in crit && Array.isArray(crit.evidenceSentences)) {
+      for (const s of crit.evidenceSentences) pushQuote(s);
+    }
+    for (const s of crit.strengths) pushQuote(s.quote);
+    for (const iss of crit.issues) pushQuote(iss.quote);
+  }
+
+  const pronunciationNoteVi =
+    result.pronunciationConfidence === 'high'
+      ? 'Phát âm được chấm trực tiếp từ file âm thanh (.m4a/.webm) với độ tin cậy cao.'
+      : result.pronunciationConfidence === 'medium'
+        ? 'Phát âm được chấm từ file âm thanh (.m4a/.webm) ở mức độ tin cậy trung bình. ' +
+          PRONUNCIATION_PROXY_DISCLAIMER_VI
+        : PRONUNCIATION_PROXY_DISCLAIMER_VI;
+
+  return {
+    range,
+    evidenceQuotes,
+    meetsMinEvidence: evidenceQuotes.length >= 3,
+    pronunciationConfidence: result.pronunciationConfidence,
+    pronunciationNoteVi,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Take 2 Cue Card Upgrade HUD & Delta Comparison
+// ---------------------------------------------------------------------------
+
+function shortenTrigger(raw: string, maxWords = 5): string {
+  const clean = raw.replace(/^[-•*\d.)\s]+/, '').replace(/\s+/g, ' ').trim();
+  const words = clean.split(' ').filter(Boolean);
+  if (words.length <= maxWords) return clean;
+  return `${words.slice(0, maxWords).join(' ')}…`;
+}
+
+/**
+ * Construct Take 2 Cue Card Upgrade HUD:
+ * ALWAYS enforces concise triggers (5 keywords + 3 C1 chunks + 2 grammar/ending reminders)
+ * and strips full scripts to prevent rote reading.
+ */
+export function buildTake2CueCardHud(
+  state: MockExamState,
+  options: {
+    gradedResult?: SpeakingResult | null;
+    phrases?: readonly SpeakingPhrase[];
+    masterStories?: readonly MasterStory[];
+    personalization?: MasterStoryPersonalizationMap;
+  } = {},
+): CueCardUpgradeHud {
+  if (options.gradedResult && isSpeakingResultV2(options.gradedResult)) {
+    const hud = options.gradedResult.cueCardUpgradeHud;
+    return {
+      keywords: hud.keywords.slice(0, 5).map((k) => shortenTrigger(k, 5)),
+      c1Chunks: hud.c1Chunks.slice(0, 3),
+      grammarReminders: hud.grammarReminders.slice(0, 3),
+    };
+  }
+
+  const keywords: string[] = [];
+  const pushKw = (raw: string) => {
+    const short = shortenTrigger(raw, 4);
+    if (short && !keywords.includes(short) && keywords.length < 5) {
+      keywords.push(short);
+    }
+  };
+
+  // 1. User's own Part 2 prep notes first
+  if (state.part2Notes.trim()) {
+    for (const line of state.part2Notes.split(/[\n,;•-]+/)) {
+      pushKw(line);
+    }
+  }
+
+  // 2. Recommended Master Story personalized slots
+  const recStories = findRecommendedMasterStories(
+    options.masterStories ?? [],
+    state.cueCard,
+  );
+  const topStory = recStories[0]?.story;
+  if (topStory && options.personalization?.[topStory.id]) {
+    for (const val of Object.values(options.personalization[topStory.id])) {
+      pushKw(val);
+    }
+  }
+
+  // 3. Cue card sample notes / bullets fallback
+  if (state.cueCard) {
+    for (const note of state.cueCard.sampleNotes) pushKw(note);
+    for (const bullet of state.cueCard.bullets) pushKw(bullet);
+  }
+  if (keywords.length < 5) {
+    for (const turn of state.completedTurns) {
+      pushKw(turn.questionText);
+    }
+  }
+  while (keywords.length < 5) {
+    const defaults = [
+      'Bối cảnh thật',
+      'Chi tiết cụ thể',
+      'Khoảnh khắc đáng nhớ',
+      'Cảm xúc cá nhân',
+      'Bài học đọng lại',
+    ];
+    pushKw(defaults[keywords.length] ?? 'Ý chính');
+  }
+
+  const c1Chunks: string[] = [];
+  if (topStory) {
+    for (const ch of topStory.universalC1Chunks) {
+      if (c1Chunks.length < 3) c1Chunks.push(ch);
+    }
+  }
+  for (const ph of options.phrases ?? []) {
+    if (c1Chunks.length >= 3) break;
+    if (!c1Chunks.includes(ph.phrase)) c1Chunks.push(ph.phrase);
+  }
+  const fallbackChunks = [
+    'what really stuck with me was...',
+    'looking back on it now...',
+    'far more rewarding than I expected',
+  ];
+  for (const ch of fallbackChunks) {
+    if (c1Chunks.length < 3) c1Chunks.push(ch);
+  }
+
+  const grammarReminders: string[] = [
+    'Giữ nhất quán thì Quá khứ đơn khi kể trải nghiệm đã qua',
+    'Bật rõ âm cuối /t/, /d/, /s/ và giữ mạch nói tránh khựng > 1 giây',
+  ];
+
+  return {
+    keywords: keywords.slice(0, 5),
+    c1Chunks: c1Chunks.slice(0, 3),
+    grammarReminders,
+  };
+}
+
+export interface Take2Comparison {
+  take1: SpeechMetrics;
+  take2: SpeechMetrics;
+  deltaWpm: number;
+  deltaPausesOver1s: number;
+  deltaLongPausesPerMin: number;
+  deltaMeanRunLength: number;
+  improved: boolean;
+  summaryVi: string;
+}
+
+export function compareTake2Metrics(
+  take1: SpeechMetrics,
+  take2: SpeechMetrics,
+): Take2Comparison {
+  const deltaWpm = Number((take2.wpm - take1.wpm).toFixed(1));
+  const deltaPausesOver1s =
+    take2.pauseMetrics.pausesOver1s - take1.pauseMetrics.pausesOver1s;
+  const deltaLongPausesPerMin = Number(
+    (take2.pauseMetrics.longPausesPerMin - take1.pauseMetrics.longPausesPerMin).toFixed(2),
+  );
+  const deltaMeanRunLength = Number(
+    (take2.pauseMetrics.meanRunLength - take1.pauseMetrics.meanRunLength).toFixed(1),
+  );
+
+  const highlights: string[] = [];
+  if (deltaPausesOver1s < 0) {
+    highlights.push(`giảm ${Math.abs(deltaPausesOver1s)} khoảng khựng > 1s`);
+  }
+  if (deltaLongPausesPerMin < 0) {
+    highlights.push(`giảm ngừng dài ${Math.abs(deltaLongPausesPerMin).toFixed(1)} lần/phút`);
+  }
+  if (deltaMeanRunLength > 0.5) {
+    highlights.push(`mạch nói dài thêm +${deltaMeanRunLength.toFixed(1)} từ/nhịp`);
+  }
+  if (deltaWpm > 5 && take1.wpm < 130) {
+    highlights.push(`tốc độ tăng +${deltaWpm.toFixed(0)} WPM`);
+  }
+
+  const improved = highlights.length > 0;
+  const summaryVi = improved
+    ? `Take 2 mượt rõ so với Lần 1: ${highlights.join(', ')}.`
+    : 'Đã hoàn tất Take 2 — nghe đối chiếu Lần 1 và Lần 2 để cảm nhận độ chắc giọng.';
+
+  return {
+    take1,
+    take2,
+    deltaWpm,
+    deltaPausesOver1s,
+    deltaLongPausesPerMin,
+    deltaMeanRunLength,
+    improved,
+    summaryVi,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Master Stories Personalization & Recommendation (`story_chaining_map_15.json`)
+// ---------------------------------------------------------------------------
+
+export function parseMasterStoryPersonalization(raw: unknown): MasterStoryPersonalizationMap {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: MasterStoryPersonalizationMap = {};
+  for (const [storyId, slots] of Object.entries(raw as Record<string, unknown>)) {
+    if (!slots || typeof slots !== 'object' || Array.isArray(slots)) continue;
+    const cleanSlots: Record<string, string> = {};
+    for (const [k, v] of Object.entries(slots as Record<string, unknown>)) {
+      if (typeof v === 'string') {
+        cleanSlots[k] = v;
+      }
+    }
+    out[storyId] = cleanSlots;
+  }
+  return out;
+}
+
+export async function loadMasterStoryPersonalization(
+  database: LexiconV3DB = defaultDb,
+): Promise<MasterStoryPersonalizationMap> {
+  try {
+    const row = await database.kv.get(MASTER_STORIES_KV_KEY);
+    return parseMasterStoryPersonalization(row?.value);
+  } catch {
+    return {};
+  }
+}
+
+export async function saveMasterStoryPersonalization(
+  map: MasterStoryPersonalizationMap,
+  database: LexiconV3DB = defaultDb,
+): Promise<void> {
+  await database.kv.put({ key: MASTER_STORIES_KV_KEY, value: map });
+}
+
+export interface RecommendedMasterStory {
+  story: MasterStory;
+  matchedCueCard: MasterStoryMappedCueCard | null;
+  isExactMatch: boolean;
+}
+
+/**
+ * Match the active Part 2 Cue Card against the 15 Master Stories:
+ * 1) Exact `cueCardId` match (includes tailored 4-step pivot instructions),
+ * 2) Category match (`primaryCategories` includes `cueCard.category`).
+ */
+export function findRecommendedMasterStories(
+  stories: readonly MasterStory[],
+  cueCard: SpeakingCueCard | null | undefined,
+): RecommendedMasterStory[] {
+  if (stories.length === 0) return [];
+  if (!cueCard) {
+    return stories.map((story) => ({
+      story,
+      matchedCueCard: null,
+      isExactMatch: false,
+    }));
+  }
+
+  const exact: RecommendedMasterStory[] = [];
+  const byCategory: RecommendedMasterStory[] = [];
+  const rest: RecommendedMasterStory[] = [];
+
+  for (const story of stories) {
+    const mapped = story.mappedCueCards.find((m) => m.cueCardId === cueCard.id) ?? null;
+    if (mapped) {
+      exact.push({ story, matchedCueCard: mapped, isExactMatch: true });
+    } else if (story.primaryCategories.includes(cueCard.category)) {
+      byCategory.push({
+        story,
+        matchedCueCard: story.mappedCueCards[0] ?? null,
+        isExactMatch: false,
+      });
+    } else {
+      rest.push({ story, matchedCueCard: null, isExactMatch: false });
+    }
+  }
+
+  return [...exact, ...byCategory, ...rest];
+}
+
+// ---------------------------------------------------------------------------
+// 300-Recording Retention Cap (`00-SPEC` §7 & `G5`)
+// Keeps at most 300 most recent recordings with `audioBlob`; strips oldest
+// blobs while preserving transcripts, metrics, and grading results.
+// ---------------------------------------------------------------------------
+
+export async function pruneExcessRecordingBlobs(
+  database: LexiconV3DB = defaultDb,
+  maxAudioRecordings = MAX_RETAINED_AUDIO_RECORDINGS,
+): Promise<{ prunedCount: number; freedBytes: number }> {
+  const safeCap = Math.max(1, Math.floor(maxAudioRecordings));
+  let prunedCount = 0;
+  let freedBytes = 0;
+
+  await database.transaction('rw', database.recordings, async () => {
+    const all = await database.recordings.toArray();
+    const withAudio = all
+      .filter((r) => r.id !== undefined && r.audioBlob != null)
+      .sort((a, b) => b.createdAt - a.createdAt || (b.id ?? 0) - (a.id ?? 0));
+
+    if (withAudio.length <= safeCap) return;
+
+    const toPrune = withAudio.slice(safeCap);
+    for (const rec of toPrune) {
+      if (rec.id === undefined) continue;
+      freedBytes += rec.audioBytes;
+      prunedCount += 1;
+      await database.recordings.update(rec.id, {
+        audioBlob: null,
+        audioBytes: 0,
+      });
+    }
+  });
+
+  return { prunedCount, freedBytes };
+}
+
+// ---------------------------------------------------------------------------
+// Mastery XP Persistence via `awardMasteryXp` (`D-MAX-06` / `INV-PED-04`)
+// ---------------------------------------------------------------------------
+
+interface DailyMasteryXpRecord {
+  date: string;
+  earned: number;
+}
+
+export async function awardS1MasteryXp(
+  event: MasteryXpEventType,
+  options: {
+    isRepeat?: boolean;
+    isRetry?: boolean;
+    database?: LexiconV3DB;
+    now?: Date;
+  } = {},
+): Promise<MasteryXpAwardResult> {
+  const database = options.database ?? defaultDb;
+  const now = options.now ?? new Date();
+  const todayKey = now.toISOString().slice(0, 10);
+
+  let dailyEarned = 0;
+  try {
+    const row = await database.kv.get(S1_DAILY_MASTERY_XP_KV_KEY);
+    const val = row?.value as DailyMasteryXpRecord | undefined;
+    if (val && val.date === todayKey && typeof val.earned === 'number') {
+      dailyEarned = Math.max(0, val.earned);
+    }
+  } catch {
+    dailyEarned = 0;
+  }
+
+  const result = awardMasteryXp({
+    event,
+    dailyXpEarnedSoFar: dailyEarned,
+    isRepeat: options.isRepeat,
+    isRetry: options.isRetry,
+  });
+
+  if (result.awardedXp > 0) {
+    try {
+      await database.kv.put({
+        key: S1_DAILY_MASTERY_XP_KV_KEY,
+        value: { date: todayKey, earned: result.nextDailyCappedXp },
+      });
+      const profile = await profileRepo.getOrCreate(database);
+      await profileRepo.update({ xp: profile.xp + result.awardedXp }, database);
+    } catch {
+      // Keep UI resilient in restricted storage
+    }
+  }
+
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Reverse Speaking (`Ngược-S · Học từ mẫu` & Phrase Harvest · §3.19)
+// 4 Steps:
+//   1. listen_model: Nghe/đọc câu trả lời mẫu Band 8 (văn nói)
+//   2. harvest_3_chunks: Lọc 3 cụm + đánh dấu khung triển khai ý
+//   3. speak_personal: Ẩn mẫu → trả lời bằng trải nghiệm thật dùng 3 cụm + ghi âm/nghe lại
+//   4. transfer_new_question: Câu hỏi khác dùng lại 3 cụm → Phrase Harvest vào V1
+// ---------------------------------------------------------------------------
+
+export type ReverseSpeakingStep =
+  | 'listen_model'
+  | 'harvest_3_chunks'
+  | 'speak_personal'
+  | 'transfer_new_question'
+  | 'completed';
+
+export interface ReverseSpeakingChunkOption {
+  id: string;
+  phrase: string;
+  band6Equivalent?: string;
+  usageVi: string;
+  example?: string;
+  audio?: string;
+}
+
+export interface ReverseSpeakingLesson {
+  id: string;
+  sourcePrompt: string;
+  sourceBullets: string[];
+  modelAnswerEn: string;
+  modelAudioPath?: string;
+  structureNotesVi: string[];
+  chunkOptions: ReverseSpeakingChunkOption[];
+  transferQuestion: string;
+  transferHintVi: string;
+}
+
+export interface ReverseSpeakingState {
+  lesson: ReverseSpeakingLesson;
+  step: ReverseSpeakingStep;
+  selectedChunkIds: string[];
+  selectedStructureNote: string;
+  personalTranscript: string;
+  transferTranscript: string;
+  hasPersonalRecording: boolean;
+  hasTransferRecording: boolean;
+  harvestedIds: string[];
+}
+
+export function buildReverseSpeakingLessons(
+  part2Cards: readonly SpeakingCueCard[],
+  phrases: readonly SpeakingPhrase[],
+  part3Sets: readonly SpeakingPart3Set[],
+): ReverseSpeakingLesson[] {
+  return part2Cards.slice(0, 12).map((card, idx) => {
+    const linkedP3 =
+      part3Sets.find((s) => s.id === card.linkedPart3Id || s.linkedCueCardId === card.id) ??
+      part3Sets[idx % Math.max(1, part3Sets.length)];
+    const transferQ =
+      linkedP3?.questions[0]?.text ??
+      card.roundingOffQs[0] ??
+      'How do experiences like this shape people in the long run?';
+
+    // Pick 6 natural phrases as harvest candidates (prefer phrases appearing in model or varied functions)
+    const lowerModel = card.band8Sample.text.toLowerCase();
+    const sortedPhrases = [...phrases].sort((a, b) => {
+      const aIn = lowerModel.includes(a.phrase.toLowerCase()) ? 0 : 1;
+      const bIn = lowerModel.includes(b.phrase.toLowerCase()) ? 0 : 1;
+      return aIn - bIn;
+    });
+
+    const chunkOptions: ReverseSpeakingChunkOption[] = sortedPhrases
+      .slice(0, 6)
+      .map((p) => ({
+        id: p.id,
+        phrase: p.phrase,
+        band6Equivalent: p.band6Equivalent,
+        usageVi: p.usageVi,
+        example: p.example,
+        audio: p.audio,
+      }));
+
+    return {
+      id: `rev-s:${card.id}`,
+      sourcePrompt: card.prompt,
+      sourceBullets: [...card.bullets, card.finalBullet],
+      modelAnswerEn: card.band8Sample.text,
+      modelAudioPath: card.audio,
+      structureNotesVi: [
+        'Mở thẳng chủ đề + bối cảnh thật (15 giây)',
+        'Kể 1 chi tiết cụ thể sống động thay vì nói chung chung (45 giây)',
+        'Chốt cảm nhận & góc nhìn hiện tại bằng 1 cụm C1 (20 giây)',
+      ],
+      chunkOptions,
+      transferQuestion: transferQ,
+      transferHintVi:
+        'Chuyển 3 cụm vừa lọc sang góc nhìn tổng quát hơn (không lặp lại câu chuyện cũ).',
+    };
+  });
+}
+
+export function createReverseSpeakingState(lesson: ReverseSpeakingLesson): ReverseSpeakingState {
+  return {
+    lesson,
+    step: 'listen_model',
+    selectedChunkIds: [],
+    selectedStructureNote: lesson.structureNotesVi[0] ?? '',
+    personalTranscript: '',
+    transferTranscript: '',
+    hasPersonalRecording: false,
+    hasTransferRecording: false,
+    harvestedIds: [],
+  };
+}
+
+export function toggleReverseChunkSelection(
+  state: ReverseSpeakingState,
+  chunkId: string,
+  maxChunks = 3,
+): ReverseSpeakingState {
+  const exists = state.selectedChunkIds.includes(chunkId);
+  if (exists) {
+    return {
+      ...state,
+      selectedChunkIds: state.selectedChunkIds.filter((id) => id !== chunkId),
+    };
+  }
+  if (state.selectedChunkIds.length >= maxChunks) {
+    return state;
+  }
+  return {
+    ...state,
+    selectedChunkIds: [...state.selectedChunkIds, chunkId],
+  };
+}
+
+export function advanceReverseSpeakingStep(state: ReverseSpeakingState): ReverseSpeakingState {
+  switch (state.step) {
+    case 'listen_model':
+      return { ...state, step: 'harvest_3_chunks' };
+    case 'harvest_3_chunks':
+      if (state.selectedChunkIds.length < 3) return state;
+      return { ...state, step: 'speak_personal' };
+    case 'speak_personal':
+      return { ...state, step: 'transfer_new_question' };
+    case 'transfer_new_question':
+      return { ...state, step: 'completed' };
+    case 'completed':
+      return state;
+  }
+}
+
+export interface ReverseChunkUsageCheck {
+  usedChunks: string[];
+  missingChunks: string[];
+  usedCount: number;
+  totalTarget: number;
+  memorization: NgramOverlapResult;
+}
+
+/**
+ * Evaluate how many of the 3 chosen C1 chunks were actively used in the learner's own answer,
+ * AND check for `>= 60%` 3-gram memorization overlap against the model answer.
+ */
+export function evaluateReverseSpeakingAnswer(
+  transcript: string,
+  chosenChunks: readonly ReverseSpeakingChunkOption[],
+  modelAnswerEn: string,
+): ReverseChunkUsageCheck {
+  const normAnswer = transcript.toLowerCase();
+  const usedChunks: string[] = [];
+  const missingChunks: string[] = [];
+
+  for (const ch of chosenChunks) {
+    const cleanPhrase = ch.phrase
+      .toLowerCase()
+      .replace(/\.{2,}/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const coreWords = cleanPhrase.split(' ').filter((w) => w.length >= 3);
+    const exactMatch = cleanPhrase.length > 0 && normAnswer.includes(cleanPhrase);
+    const fuzzyCoreMatch =
+      coreWords.length >= 2 &&
+      coreWords.filter((w) => normAnswer.includes(w)).length >= Math.ceil(coreWords.length * 0.75);
+
+    if (exactMatch || fuzzyCoreMatch) {
+      usedChunks.push(ch.phrase);
+    } else {
+      missingChunks.push(ch.phrase);
+    }
+  }
+
+  const memorization = computeNgramOverlap(transcript, [modelAnswerEn], {
+    n: 3,
+    threshold: 0.6,
+  });
+
+  return {
+    usedChunks,
+    missingChunks,
+    usedCount: usedChunks.length,
+    totalTarget: chosenChunks.length,
+    memorization,
+  };
 }

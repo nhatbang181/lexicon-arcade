@@ -751,3 +751,94 @@ export function aggregateTurnMetrics(turns: ReadonlyArray<SpeakingTurnMetricsInp
     gradingMetrics,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Speaking N-Gram Memorization Overlap Detection (>= 60% 3-gram warning)
+// ---------------------------------------------------------------------------
+
+export const SPEAKING_MEMORIZATION_NGRAM_SIZE = 3;
+export const SPEAKING_MEMORIZATION_THRESHOLD = 0.6;
+
+export interface NgramOverlapResult {
+  overlapRatio: number;
+  overlapPct: number;
+  isMemorizedWarning: boolean;
+  matchedNgrams: number;
+  totalNgrams: number;
+  matchedReferenceIndex: number | null;
+  warningVi: string | null;
+}
+
+function makeWordNgrams(tokens: readonly string[], n: number): string[] {
+  if (tokens.length < n || n <= 0) return [];
+  const out: string[] = [];
+  for (let i = 0; i <= tokens.length - n; i++) {
+    out.push(tokens.slice(i, i + n).join(' '));
+  }
+  return out;
+}
+
+/**
+ * Compute contiguous word n-gram overlap (default 3-gram) between a learner's
+ * spoken transcript and one or more reference model answers.
+ * Triggers `isMemorizedWarning: true` when overlap >= 60% (0.60).
+ */
+export function computeNgramOverlap(
+  candidateText: string,
+  referenceTexts: readonly string[],
+  options: { n?: number; threshold?: number } = {},
+): NgramOverlapResult {
+  const n = Math.max(2, Math.floor(options.n ?? SPEAKING_MEMORIZATION_NGRAM_SIZE));
+  const threshold = options.threshold ?? SPEAKING_MEMORIZATION_THRESHOLD;
+  const candidateTokens = tokenizeSpeechWords(candidateText);
+  const candidateNgrams = makeWordNgrams(candidateTokens, n);
+
+  if (candidateNgrams.length === 0 || referenceTexts.length === 0) {
+    return {
+      overlapRatio: 0,
+      overlapPct: 0,
+      isMemorizedWarning: false,
+      matchedNgrams: 0,
+      totalNgrams: candidateNgrams.length,
+      matchedReferenceIndex: null,
+      warningVi: null,
+    };
+  }
+
+  let bestRatio = 0;
+  let bestMatched = 0;
+  let bestRefIndex: number | null = null;
+
+  for (let idx = 0; idx < referenceTexts.length; idx++) {
+    const refTokens = tokenizeSpeechWords(referenceTexts[idx]);
+    const refSet = new Set(makeWordNgrams(refTokens, n));
+    if (refSet.size === 0) continue;
+
+    let matched = 0;
+    for (const gram of candidateNgrams) {
+      if (refSet.has(gram)) matched++;
+    }
+    const ratio = matched / candidateNgrams.length;
+    if (ratio > bestRatio) {
+      bestRatio = ratio;
+      bestMatched = matched;
+      bestRefIndex = idx;
+    }
+  }
+
+  const roundedRatio = round(bestRatio, 4);
+  const overlapPct = Math.round(roundedRatio * 100);
+  const isMemorizedWarning = roundedRatio >= threshold;
+
+  return {
+    overlapRatio: roundedRatio,
+    overlapPct,
+    isMemorizedWarning,
+    matchedNgrams: bestMatched,
+    totalNgrams: candidateNgrams.length,
+    matchedReferenceIndex: bestRefIndex,
+    warningVi: isMemorizedWarning
+      ? `Trùng ${overlapPct}% cụm câu mẫu (≥ ${Math.round(threshold * 100)}%) · Hãy kể bằng chi tiết thật của bạn để không bị giám khảo trừ điểm học thuộc.`
+      : null,
+  };
+}

@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   analyzeAudioBuffer,
+  classifyPauseMarkers,
   computeFrameEnergy,
   computeRms,
+  findHighestHesitationWindow,
+  MicVadMonitor,
   rmsToDbfs,
   VadProcessor,
   type VadSilenceTimeoutEvent,
   type VadSpeechStartEvent,
+  type VadSummary,
 } from './vad';
 
 const SAMPLE_RATE = 16_000;
@@ -211,5 +215,115 @@ describe('speech/vad VadProcessor & analyzeAudioBuffer', () => {
     expect(summary.longestPauseSec).toBe(0);
     expect(summary.silenceRatio).toBe(1);
     expect(summary.noisyEnvironment).toBe(false);
+  });
+
+  it('classifies mid-clause pauses (> 1.0s) vs natural clause pauses and slices worst 25-35s hesitation window', () => {
+    // 100s clip: fluent in 0..45s (only 1 short 0.6s pause), heavy mid-clause stalls in 52..78s
+    const summary: VadSummary = {
+      totalDurationSec: 100,
+      activeDurationSec: 98,
+      speechDurationSec: 86,
+      silenceDurationSec: 14,
+      internalSilenceDurationSec: 12,
+      silenceRatio: 0.14,
+      startLatencySec: 1.0,
+      pauseCount: 5,
+      midPauseCount: 2,
+      longPauseCount: 2,
+      pausesOver1s: 4,
+      longestPauseSec: 2.8,
+      noiseFloorRms: 0.004,
+      noiseFloorDbfs: -48,
+      thresholdRms: 0.018,
+      calibrated: true,
+      noisyEnvironment: false,
+      segments: [
+        { type: 'speech', startMs: 1000, endMs: 12000, durationMs: 11000 },
+        { type: 'silence', startMs: 12000, endMs: 12600, durationMs: 600, position: 'internal' },
+        { type: 'speech', startMs: 12600, endMs: 52000, durationMs: 39400 },
+        { type: 'silence', startMs: 52000, endMs: 54500, durationMs: 2500, position: 'internal' },
+        { type: 'speech', startMs: 54500, endMs: 58000, durationMs: 3500 },
+        { type: 'silence', startMs: 58000, endMs: 59600, durationMs: 1600, position: 'internal' },
+        { type: 'speech', startMs: 59600, endMs: 63000, durationMs: 3400 },
+        { type: 'silence', startMs: 63000, endMs: 65800, durationMs: 2800, position: 'internal' },
+        { type: 'speech', startMs: 65800, endMs: 69000, durationMs: 3200 },
+        { type: 'silence', startMs: 69000, endMs: 70400, durationMs: 1400, position: 'internal' },
+        { type: 'speech', startMs: 70400, endMs: 99000, durationMs: 28600 },
+      ],
+      internalPauses: [
+        { type: 'silence', startMs: 12000, endMs: 12600, durationMs: 600, position: 'internal' },
+        { type: 'silence', startMs: 52000, endMs: 54500, durationMs: 2500, position: 'internal' },
+        { type: 'silence', startMs: 58000, endMs: 59600, durationMs: 1600, position: 'internal' },
+        { type: 'silence', startMs: 63000, endMs: 65800, durationMs: 2800, position: 'internal' },
+        { type: 'silence', startMs: 69000, endMs: 70400, durationMs: 1400, position: 'internal' },
+      ],
+    };
+
+    const markers = classifyPauseMarkers(summary);
+    expect(markers).toHaveLength(5);
+    expect(markers[0].kind).toBe('clause_boundary'); // 0.6s natural pause
+    expect(markers.filter((m) => m.kind === 'mid_clause')).toHaveLength(4);
+
+    const win = findHighestHesitationWindow(summary, {
+      minWindowSec: 25,
+      maxWindowSec: 35,
+      targetWindowSec: 30,
+    });
+    expect(win).not.toBeNull();
+    expect(win!.durationSec).toBeGreaterThanOrEqual(25);
+    expect(win!.durationSec).toBeLessThanOrEqual(35);
+    // Must cover the 52s..70.4s dense hesitation cluster
+    expect(win!.startSec).toBeLessThanOrEqual(52);
+    expect(win!.endSec).toBeGreaterThanOrEqual(70.4);
+    expect(win!.midClausePauseCount).toBe(4);
+  });
+
+  it('closes every AudioContext cleanly across 10 MicVadMonitor start/stop cycles (0 leaks)', () => {
+    let createdContexts = 0;
+    let closedContexts = 0;
+
+    class FakeAudioContext {
+      public state: AudioContextState = 'running';
+      constructor() {
+        createdContexts += 1;
+      }
+      public createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+      public createAnalyser() {
+        return {
+          fftSize: 1024,
+          getFloatTimeDomainData: (arr: Float32Array) => arr.fill(0),
+        };
+      }
+      public close() {
+        if (this.state !== 'closed') {
+          this.state = 'closed';
+          closedContexts += 1;
+        }
+        return Promise.resolve();
+      }
+    }
+
+    const prevWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { AudioContext: FakeAudioContext },
+    });
+
+    try {
+      const monitor = new MicVadMonitor({ calibrationDurationMs: 0, pollIntervalMs: 50 });
+      for (let i = 0; i < 10; i++) {
+        monitor.start({} as MediaStream);
+        monitor.stop();
+      }
+      expect(createdContexts).toBe(10);
+      expect(closedContexts).toBe(10);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: prevWindow,
+      });
+    }
   });
 });

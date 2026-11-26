@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   AudioRecorder,
+  EXPORT_AUDIO_MIME_CANDIDATES,
+  buildExportAudioFile,
+  resolveAudioFileExtension,
   selectBestAudioMimeType,
+  selectExportAudioFormat,
   type MediaRecorderLike,
   type MediaStreamLike,
 } from './recorder';
@@ -89,5 +93,41 @@ describe('speech/recorder', () => {
     await expect(recorder.start()).rejects.toThrow('Permission denied');
     expect(recorder.getState().status).toBe('error');
     expect(recorder.getState().error?.code).toBe('permission_denied');
+  });
+
+  it('selects exact MIME + extension pair for iOS Safari (.m4a audio/mp4) vs non-AAC (.webm audio/webm) without faking .m4a', () => {
+    const iosFormat = selectExportAudioFormat((m) => m === 'audio/mp4');
+    expect(iosFormat).toEqual({
+      mimeType: 'audio/mp4',
+      extension: 'm4a',
+      isMp4Aac: true,
+    });
+
+    const firefoxFormat = selectExportAudioFormat((m) => m === 'audio/webm;codecs=opus');
+    expect(firefoxFormat).toEqual({
+      mimeType: 'audio/webm;codecs=opus',
+      extension: 'webm',
+      isMp4Aac: false,
+    });
+
+    expect(resolveAudioFileExtension('audio/mp4')).toBe('m4a');
+    expect(resolveAudioFileExtension('audio/webm;codecs=opus')).toBe('webm');
+    expect(resolveAudioFileExtension('audio/webm')).toBe('webm');
+
+    // Never attach .m4a to an audio/webm stream!
+    const webmFile = buildExportAudioFile(new Blob(['webm-bytes'], { type: 'audio/webm;codecs=opus' }), 'speaking-s1.m4a');
+    expect(webmFile.name).toBe('speaking-s1.webm');
+    expect(webmFile.type).toContain('audio/webm');
+
+    const mp4File = buildExportAudioFile(new Blob(['aac-bytes'], { type: 'audio/mp4' }), 'speaking-s1');
+    expect(mp4File.name).toBe('speaking-s1.m4a');
+    expect(mp4File.type).toBe('audio/mp4');
+
+    // AudioRecorder respects EXPORT_AUDIO_MIME_CANDIDATES when passed
+    const recorder = new AudioRecorder({
+      preferredMimeTypes: EXPORT_AUDIO_MIME_CANDIDATES,
+      isTypeSupported: (m) => m === 'audio/mp4' || m === 'audio/webm',
+    });
+    expect(recorder.getState().mimeType).toBe('audio/mp4');
   });
 });
