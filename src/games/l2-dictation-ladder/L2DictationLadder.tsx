@@ -23,6 +23,7 @@ import {
   type TrackPlayerState,
 } from '../../core/audio/trackPlayer';
 import { filterByAudioFile } from '../../core/audio/audioAvailability';
+import { warmAudio } from '../../core/audio/warmAudio';
 import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
@@ -55,6 +56,7 @@ import {
   spring,
 } from '../../design/motion';
 import { emitProfileUpdated, useCharms } from '../_shared/charms';
+import { ShadowPlayer } from '../_shared/shadow';
 import type { GameProps } from '../registry';
 import { loadDictationPool } from './dictationLoader';
 import {
@@ -73,19 +75,28 @@ import {
   canPlaySlow,
   clampL2Level,
   computeL2ComboMultiplier,
+  computeLiveWordSlots,
   createL2RetrySession,
   createL2Session,
+  declineSpeedTierUp,
+  evaluateDictogloss,
+  evaluateRetypeFix,
   getMaxPlaysForLevel,
   recordNormalPlay,
   recordSlowPlay,
   selectL2SessionItems,
   setDictationInput,
+  setL2MaskPercent,
   setL2SpeedTier,
+  setL2WagerMode,
+  setL2WrongRemedyChoice,
   startL2Session,
   submitCurrentSentence,
   summarizeL2Session,
   type DictationErrorType,
+  type DictoglossResult,
   type L2DiffToken,
+  type L2MaskPercent,
   type L2SessionState,
 } from './engine';
 
@@ -480,6 +491,11 @@ export const L2DictationLadder: React.FC<GameProps> = ({
   const [correctPulseKey, setCorrectPulseKey] = useState(0);
   const [hudPunchKey, setHudPunchKey] = useState(0);
   const [progressShimmerKey, setProgressShimmerKey] = useState(0);
+  const [retypeInput, setRetypeInput] = useState('');
+  const [retypeFeedback, setRetypeFeedback] = useState<{ passed: boolean; accuracyPct: number } | null>(null);
+  const [dictoglossPlays, setDictoglossPlays] = useState(0);
+  const [dictoglossInput, setDictoglossInput] = useState('');
+  const [dictoglossResult, setDictoglossResult] = useState<DictoglossResult | null>(null);
   const playerRef = useRef<TrackPlayerController | null>(null);
   const [trackState, setTrackState] = useState<TrackPlayerState>(createIdleTrackState);
   const trackStateRef = useRef<TrackPlayerState>(trackState);
@@ -656,9 +672,12 @@ export const L2DictationLadder: React.FC<GameProps> = ({
     const durationHintSec = estimateDurationSec(currentItem);
     controller.load(currentItem.audio, { durationHintSec });
     const nextItem = session.items[session.currentIndex + 1];
+    const warmTargets = [currentItem.audio];
     if (nextItem) {
       controller.preload(nextItem.audio);
+      warmTargets.push(nextItem.audio);
     }
+    void warmAudio(warmTargets);
   }, [currentItem, session?.currentIndex, session?.phase === 'intro' || session?.phase === 'recap']);
 
   // SR-42 / REVIEW-B #5: Cuộn về đầu trang mỗi khi chuyển pha (intro -> playing -> graded -> recap)
@@ -1070,6 +1089,8 @@ export const L2DictationLadder: React.FC<GameProps> = ({
     if (controller) controller.pause();
     sfxEngine.setBlocked(false);
     clearFallbackPops();
+    setRetypeInput('');
+    setRetypeFeedback(null);
     // 03 §3 dòng 8: flip rate ngẫu nhiên 0.95–1.05 + vệt sáng thanh tiến độ khi sang câu mới
     if (!examMode) {
       playSfx('flip', { rate: 0.95 + Math.random() * 0.1, examMode: false });
@@ -1515,18 +1536,47 @@ export const L2DictationLadder: React.FC<GameProps> = ({
             </div>
 
             <div
-              className="p-3 rounded-[var(--radius-md)] border text-xs space-y-1"
+              className="p-3 rounded-[var(--radius-md)] border text-xs space-y-2"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
                 color: 'var(--color-text-dim)',
               }}
             >
-              <div className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                Chấm thông minh theo từng từ:
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                  Bậc che từ (4 cấp bậc thang):
+                </span>
+                <div className="inline-flex items-center gap-1" role="group" aria-label="Tỷ lệ che từ">
+                  {([25, 50, 75, 100] as readonly L2MaskPercent[]).map((pct) => {
+                    const active = session.maskPercent === pct;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`l2-mask-pct-${pct}`}
+                        onClick={() =>
+                          setSession((prev) => (prev ? setL2MaskPercent(prev, pct) : prev))
+                        }
+                        className="min-h-[36px] px-2.5 rounded-full border text-xs font-bold tabular-nums cursor-pointer"
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          backgroundColor: active
+                            ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
+                            : 'var(--color-surface)',
+                          borderColor: active ? 'var(--color-listening)' : 'var(--color-border)',
+                          color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+                        }}
+                      >
+                        Che {pct}%
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <p>
-                • Bỏ qua dấu câu & viết hoa · Chấp nhận viết tắt (don&apos;t = do not), số chữ/số (fifteen = 15), từ ghép có/không gạch nối, chính tả Anh/Mỹ.
+                • Bỏ qua dấu câu &amp; viết hoa · Chấp nhận viết tắt (don&apos;t = do not), số chữ/số (fifteen = 15), từ ghép có/không gạch nối, chính tả Anh/Mỹ.
               </p>
             </div>
           </LiveCard>
@@ -1668,18 +1718,203 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               );
             })()}
 
-            {/* 5-error-type breakdown */}
+            {/* Đồ thị Độ đều (Consistency · CV kiểu Monkeytype) qua 10 câu */}
+            {summary.consistency.series.length > 0 && (
+              <Card padding="lg" className="space-y-3" data-testid="l2-consistency-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                      Độ đều chính xác (Consistency)
+                    </h2>
+                    <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                      Hệ số biến thiên CV: {summary.consistency.cv} · {summary.consistency.labelVi}
+                      {summary.consistency.meanWpm > 0
+                        ? ` · Tốc độ gõ TB: ${summary.consistency.meanWpm} WPM`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Pill
+                      tone={summary.consistency.consistencyPct >= 75 ? 'correct' : 'partial'}
+                      data-testid="l2-consistency-pct"
+                    >
+                      Độ đều: {summary.consistency.consistencyPct}%
+                    </Pill>
+                    {summary.oneShotWins > 0 && (
+                      <Pill tone="listening">Cược 1 lượt: {summary.oneShotWins} câu</Pill>
+                    )}
+                  </div>
+                </div>
+
+                <svg
+                  viewBox={`0 0 ${Math.max(240, summary.consistency.series.length * 36)} 92`}
+                  className="w-full h-24"
+                  role="img"
+                  aria-label="Biểu đồ độ đều chính xác qua từng câu"
+                >
+                  {/* Đường mốc 90% */}
+                  <line
+                    x1={0}
+                    y1={14}
+                    x2={Math.max(240, summary.consistency.series.length * 36)}
+                    y2={14}
+                    strokeDasharray="4 4"
+                    style={{ stroke: 'var(--color-border)', strokeWidth: 1 }}
+                  />
+                  {summary.consistency.series.map((pt, idx) => {
+                    const x = idx * 36 + 10;
+                    const h = Math.max(4, Math.round((pt.accuracyPct / 100) * 64));
+                    const y = 74 - h;
+                    const fillVar =
+                      pt.accuracyPct >= 90
+                        ? 'var(--color-correct)'
+                        : pt.accuracyPct >= 70
+                          ? 'var(--color-partial)'
+                          : 'var(--color-wrong)';
+                    return (
+                      <g key={pt.itemId + idx}>
+                        <rect
+                          x={x}
+                          y={y}
+                          width={18}
+                          height={h}
+                          rx={4}
+                          style={{ fill: fillVar, opacity: 0.78 }}
+                        />
+                        <text
+                          x={x + 9}
+                          y={88}
+                          textAnchor="middle"
+                          fontSize="9"
+                          style={{ fill: 'var(--color-text-dim)', fontFamily: 'var(--font-mono)' }}
+                        >
+                          #{pt.index}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {summary.consistency.series.length >= 2 && (
+                    <polyline
+                      fill="none"
+                      strokeWidth={2}
+                      points={summary.consistency.series
+                        .map((pt, idx) => `${idx * 36 + 19},${74 - Math.round((pt.accuracyPct / 100) * 64)}`)
+                        .join(' ')}
+                      style={{ stroke: 'var(--color-listening)' }}
+                    />
+                  )}
+                </svg>
+              </Card>
+            )}
+
+            {/* Dictogloss (từ L5+, 1 lần/phiên): nghe đoạn 2 lần -> viết lại ý -> so sánh */}
+            {session.level >= 5 && session.items[0] && (
+              <Card padding="lg" className="space-y-3" data-testid="l2-dictogloss-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+                      Thử thách Dictogloss (L5+ · 1 lần/phiên)
+                    </h2>
+                    <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                      Nghe tối đa 2 lần, sau đó viết lại trọn ý bằng từ của bạn rồi so sánh từ khóa chính.
+                    </p>
+                  </div>
+                  <Pill tone="info">Lượt nghe: {dictoglossPlays}/2</Pill>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-[44px]"
+                    disabled={dictoglossPlays >= 2}
+                    leftIcon={<Play className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      const target = session.items[0];
+                      if (!target || dictoglossPlays >= 2) return;
+                      playerRef.current?.unlock();
+                      playerRef.current?.load(target.audio, {
+                        durationHintSec: estimateDurationSec(target),
+                      });
+                      setDictoglossPlays((n) => n + 1);
+                      void playerRef.current?.play();
+                    }}
+                    data-testid="l2-dictogloss-play-btn"
+                  >
+                    {dictoglossPlays >= 2 ? 'Đã dùng 2/2 lượt' : `Nghe đoạn mẫu (${dictoglossPlays}/2)`}
+                  </Button>
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={dictoglossInput}
+                  onChange={(e) => setDictoglossInput(e.target.value)}
+                  placeholder="Viết lại ý chính bạn vừa nghe được..."
+                  data-testid="l2-dictogloss-input"
+                  className="w-full px-3 py-2 rounded-[var(--radius-md)] border text-sm resize-none"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text)',
+                  }}
+                />
+
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-[44px]"
+                    disabled={!dictoglossInput.trim()}
+                    onClick={() => {
+                      const target = session.items[0];
+                      if (!target) return;
+                      setDictoglossResult(evaluateDictogloss(target.text, dictoglossInput));
+                    }}
+                    data-testid="l2-dictogloss-check-btn"
+                  >
+                    So sánh ý chính
+                  </Button>
+                </div>
+
+                {dictoglossResult && (
+                  <div
+                    className="p-3 rounded-[var(--radius-sm)] border text-xs space-y-1.5"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor:
+                        dictoglossResult.coveragePct >= 75
+                          ? 'var(--color-correct)'
+                          : 'var(--color-partial)',
+                      color: 'var(--color-text)',
+                    }}
+                    data-testid="l2-dictogloss-result"
+                  >
+                    <p className="font-semibold">{dictoglossResult.feedbackVi}</p>
+                    <p style={{ color: 'var(--color-text-dim)' }}>
+                      Câu gốc: <strong style={{ color: 'var(--color-text)' }}>{session.items[0].text}</strong>
+                    </p>
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {/* 5-error-type + plural_s breakdown */}
             <Card padding="lg" className="space-y-4" data-testid="l2-error-stats">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                  Thống kê 5 loại lỗi chính tả &amp; nghe
+                  Thống kê loại lỗi chính tả &amp; nghe
                 </h2>
-                <span
-                  className="text-xs font-semibold tabular-nums"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
-                >
-                  Tổng: {summary.totalErrors} lỗi
-                </span>
+                <div className="flex items-center gap-2">
+                  {summary.pluralSCount > 0 && (
+                    <Pill tone="wrong">Số nhiều (-s): {summary.pluralSCount}</Pill>
+                  )}
+                  <span
+                    className="text-xs font-semibold tabular-nums"
+                    style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                  >
+                    Tổng: {summary.totalErrors} lỗi
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -2017,6 +2252,36 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               <Pill tone="listening">
                 Tầng {session.speedTierIndex + 1} · {session.examMode ? '1' : L2_SPEED_TIERS[session.speedTierIndex]}×
               </Pill>
+              {session.phase === 'playing' && !examMode && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSession((prev) =>
+                      prev
+                        ? setL2WagerMode(prev, prev.wagerMode === 'one_shot' ? 'safe' : 'one_shot')
+                        : prev,
+                    )
+                  }
+                  disabled={session.playsUsed > 1 || session.slowPlayUsed}
+                  data-testid="l2-wager-pill"
+                  className="px-2 py-0.5 rounded-full border text-xs font-semibold cursor-pointer disabled:cursor-default transition-colors"
+                  style={{
+                    backgroundColor:
+                      session.wagerMode === 'one_shot'
+                        ? 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface))'
+                        : 'var(--color-surface-2)',
+                    borderColor:
+                      session.wagerMode === 'one_shot' ? 'var(--color-correct)' : 'var(--color-border)',
+                    color:
+                      session.wagerMode === 'one_shot'
+                        ? 'var(--color-correct)'
+                        : 'var(--color-text-dim)',
+                  }}
+                  title="Cược 1 lượt cho cơ hội Mastery cao, hoặc chuyển An toàn 2–3 lượt"
+                >
+                  {session.wagerMode === 'one_shot' ? 'Cược 1 lượt' : 'An toàn 2–3 lượt'}
+                </button>
+              )}
             </div>
             {trackState.status === 'audio_missing' && (
               <span style={{ color: 'var(--color-wrong)' }} data-testid="l2-audio-missing">
@@ -2086,8 +2351,57 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           )}
         </div>
 
-        {/* Dictation input box */}
+        {/* Dictation input box + E1 live word-snap strip (chỉ mở khi đang gõ hoặc che < 100% để giữ fold 375x667) */}
         <div className="space-y-2">
+          {session.phase === 'playing' &&
+            currentItem &&
+            (session.currentInput.trim().length > 0 || session.maskPercent < 100) && (
+              <div
+                className="flex flex-wrap items-center gap-1 p-2 rounded-[var(--radius-sm)] border text-xs"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                }}
+                data-testid="l2-word-snap-strip"
+              >
+                {computeLiveWordSlots(
+                  currentItem.text,
+                  session.currentInput,
+                  session.maskPercent,
+                ).map((slot) => (
+                  <motion.span
+                    key={`${slot.index}-${slot.snapped ? 'hit' : 'wait'}`}
+                    initial={false}
+                    animate={
+                      !prefersReduced && slot.snapped
+                        ? { scale: [1, 1.09, 1] }
+                        : { scale: 1 }
+                    }
+                    transition={{ duration: 0.18, ease: ease.out }}
+                    className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border font-medium transition-colors"
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      backgroundColor: slot.snapped
+                        ? 'color-mix(in srgb, var(--color-correct) 16%, var(--color-surface))'
+                        : 'var(--color-surface)',
+                      borderColor: slot.snapped
+                        ? 'var(--color-correct)'
+                        : 'var(--color-border)',
+                      color: slot.snapped
+                        ? 'var(--color-correct)'
+                        : 'var(--color-text-dim)',
+                    }}
+                  >
+                    {slot.snapped
+                      ? slot.target
+                      : slot.revealed
+                        ? slot.target
+                        : slot.typedSoFar || '___'}
+                  </motion.span>
+                ))}
+              </div>
+            )}
+
           <label
             htmlFor="l2-dictation-input"
             className="block text-xs font-semibold"
@@ -2153,7 +2467,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               style={{ borderColor: 'var(--color-border)' }}
               data-testid="l2-graded-panel"
             >
-              {/* Banner ăn mừng mở tầng tốc độ mới trong phiên (01-GAME.md §6.3) */}
+              {/* Banner ăn mừng mở tầng tốc độ mới trong phiên (01-GAME.md §6.3 + có thể từ chối) */}
               {session.justLeveledUpTier && !examMode && (
                 <div
                   className="px-2.5 py-2 sm:p-3.5 rounded-[var(--radius-md)] border flex flex-wrap items-center justify-between gap-2"
@@ -2169,7 +2483,24 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                       Mở tầng tốc độ mới! Tầng {session.speedTierIndex + 1} · {L2_SPEED_TIERS[session.speedTierIndex]}×
                     </span>
                   </div>
-                  <Pill tone="correct">3 câu đúng liền</Pill>
+                  <div className="flex items-center gap-1.5">
+                    <Pill tone="correct">3 câu đúng liền</Pill>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSession((prev) => (prev ? declineSpeedTierUp(prev) : prev))
+                      }
+                      data-testid="l2-decline-tier-up-btn"
+                      className="min-h-[36px] px-2.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--color-surface)',
+                        borderColor: 'var(--color-border)',
+                        color: 'var(--color-text-dim)',
+                      }}
+                    >
+                      Giữ tốc độ cũ
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -2261,14 +2592,149 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                 ))}
               </div>
 
-              {/* Active error type tags for this sentence */}
-              {ALL_DICTATION_ERROR_TYPES.some((t) => graded.errorCounts[t] > 0) && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {ALL_DICTATION_ERROR_TYPES.filter((t) => graded.errorCounts[t] > 0).map((t) => (
-                    <Pill key={t} tone="wrong">
-                      {DICTATION_ERROR_LABELS_VI[t]}: {graded.errorCounts[t]}
-                    </Pill>
-                  ))}
+              {/* Active error type tags + plural_s + wager outcome */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!examMode && (
+                  <Pill tone={graded.wagerOutcome.won ? 'correct' : 'neutral'}>
+                    {graded.wagerOutcome.labelVi}
+                  </Pill>
+                )}
+                {graded.pluralSCount > 0 && (
+                  <Pill tone="wrong">Số nhiều (-s): {graded.pluralSCount}</Pill>
+                )}
+                {ALL_DICTATION_ERROR_TYPES.filter((t) => graded.errorCounts[t] > 0).map((t) => (
+                  <Pill key={t} tone="wrong">
+                    {DICTATION_ERROR_LABELS_VI[t]}: {graded.errorCounts[t]}
+                  </Pill>
+                ))}
+              </div>
+
+              {/* Câu sai -> chọn: Shadow (nghe-nhại 2 lần, mic tuỳ chọn) hoặc Chép lại (20-DANH-MUC-GAME.md §3.8) */}
+              {graded.effectiveScore < 0.9 && currentItem && !examMode && (
+                <div
+                  className="p-2.5 rounded-[var(--radius-md)] border space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                  data-testid="l2-wrong-remedy-chooser"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
+                      Sửa câu chưa đạt chuẩn (tuỳ chọn · 0 XP):
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-pressed={session.wrongRemedyChoice === 'shadow'}
+                        onClick={() =>
+                          setSession((prev) =>
+                            prev
+                              ? setL2WrongRemedyChoice(
+                                  prev,
+                                  prev.wrongRemedyChoice === 'shadow' ? 'none' : 'shadow',
+                                )
+                              : prev,
+                          )
+                        }
+                        data-testid="l2-choose-shadow-btn"
+                        className="min-h-[36px] px-2.5 rounded-full border text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor:
+                            session.wrongRemedyChoice === 'shadow'
+                              ? 'color-mix(in srgb, var(--color-listening) 18%, var(--color-surface))'
+                              : 'var(--color-surface)',
+                          borderColor:
+                            session.wrongRemedyChoice === 'shadow'
+                              ? 'var(--color-listening)'
+                              : 'var(--color-border)',
+                          color: 'var(--color-text)',
+                        }}
+                      >
+                        Nhại theo (Shadow 2×)
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={session.wrongRemedyChoice === 'retype'}
+                        onClick={() =>
+                          setSession((prev) =>
+                            prev
+                              ? setL2WrongRemedyChoice(
+                                  prev,
+                                  prev.wrongRemedyChoice === 'retype' ? 'none' : 'retype',
+                                )
+                              : prev,
+                          )
+                        }
+                        data-testid="l2-choose-retype-btn"
+                        className="min-h-[36px] px-2.5 rounded-full border text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor:
+                            session.wrongRemedyChoice === 'retype'
+                              ? 'color-mix(in srgb, var(--color-info) 18%, var(--color-surface))'
+                              : 'var(--color-surface)',
+                          borderColor:
+                            session.wrongRemedyChoice === 'retype'
+                              ? 'var(--color-info)'
+                              : 'var(--color-border)',
+                          color: 'var(--color-text)',
+                        }}
+                      >
+                        Chép lại chuẩn
+                      </button>
+                    </div>
+                  </div>
+
+                  {session.wrongRemedyChoice === 'shadow' && (
+                    <ShadowPlayer
+                      preset="l2-bottom-up"
+                      audioUrl={currentItem.audio}
+                      referenceText={currentItem.text}
+                      modelDurationSec={estimateDurationSec(currentItem)}
+                      compact={true}
+                    />
+                  )}
+
+                  {session.wrongRemedyChoice === 'retype' && (
+                    <div className="space-y-2" data-testid="l2-retype-panel">
+                      <input
+                        type="text"
+                        value={retypeInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRetypeInput(val);
+                          setRetypeFeedback(
+                            val.trim() ? evaluateRetypeFix(currentItem.text, val) : null,
+                          );
+                        }}
+                        placeholder="Chép lại đúng nguyên văn câu chuẩn..."
+                        data-testid="l2-retype-input"
+                        className="w-full min-h-[44px] px-3 rounded-[var(--radius-sm)] border text-sm"
+                        style={{
+                          backgroundColor: 'var(--color-surface)',
+                          borderColor: retypeFeedback?.passed
+                            ? 'var(--color-correct)'
+                            : 'var(--color-border)',
+                          color: 'var(--color-text)',
+                        }}
+                      />
+                      {retypeFeedback && (
+                        <p
+                          className="text-xs font-semibold"
+                          style={{
+                            color: retypeFeedback.passed
+                              ? 'var(--color-correct)'
+                              : 'var(--color-text-dim)',
+                          }}
+                          data-testid="l2-retype-feedback"
+                        >
+                          {retypeFeedback.passed
+                            ? 'Chuẩn 100%! Đã khoá đúng chính tả câu này.'
+                            : `Độ khớp hiện tại: ${retypeFeedback.accuracyPct}% — tiếp tục hoàn thiện câu chuẩn.`}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -10,15 +10,36 @@ import {
   type ListeningScoreResult,
 } from '../../core/scoring/listeningAnswer';
 import { scoreMCQ } from '../../core/scoring/readingAnswer';
+import {
+  awardMasteryXp,
+  type MasteryXpAwardResult,
+} from '../../core/gamification/xp';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { accuracyToBand } from '../../core/band/tables';
 import type { AttemptItem, BandSnapshotRecord } from '../../core/storage/db';
 import type { ProgressPayload, SessionSavePayload } from '../../core/storage/repos/attemptRepo';
 import type { UserItemInput } from '../../core/storage/repos/userItemRepo';
 import type { PlaybackRate } from '../../core/audio/trackPlayer';
+import type { RichAnswerExplanation } from '../_shared/ExplanationV2Card';
+import type { HarvestCandidate } from '../_shared/HarvestSheet';
+import type { PostMortemItem } from '../_shared/PostMortem';
+import type { SafeRedoItem } from '../_shared/SafeRedo';
+import type {
+  L1EpisodeV2Ext,
+  L1OptionParaphraseChoice,
+} from './listeningLoader';
 
 export type L1Mode = 'training' | 'exam';
 export type L1Phase = 'preview' | 'listening' | 'review' | 'debrief' | 'recap';
+
+/**
+ * Mở rộng nhãn bẫy Listening chuẩn Level-Max (20-DANH-MUC-GAME.md §3.7):
+ * thêm `agreement_two_speakers` và `time_marker` (originally / now / future).
+ */
+export type ExtendedListeningTrap =
+  | ListeningTrap
+  | 'agreement_two_speakers'
+  | 'time_marker';
 
 export type PredictionType =
   | 'number'
@@ -42,7 +63,7 @@ export const PREDICTION_OPTIONS: readonly PredictionOption[] = [
   { id: 'adjective', labelVi: 'Tính từ' },
 ] as const;
 
-export const LISTENING_TRAP_LABELS_VI: Record<ListeningTrap, string> = {
+export const LISTENING_TRAP_LABELS_VI: Record<ExtendedListeningTrap, string> = {
   self_correction: 'Tự sửa lời',
   changed_plan: 'Đổi kế hoạch / lịch trình',
   distractor_number: 'Số gây nhiễu',
@@ -56,9 +77,11 @@ export const LISTENING_TRAP_LABELS_VI: Record<ListeningTrap, string> = {
   homophone_minimal_pair: 'Từ đồng âm / dễ nhầm âm',
   signpost_skip: 'Lỡ tín hiệu chuyển ý',
   map_direction: 'Bẫy phương hướng bản đồ',
+  agreement_two_speakers: 'Đồng thuận 2 người nói',
+  time_marker: 'Mốc thời gian (cũ / nay / sau)',
 };
 
-export const ALL_LISTENING_TRAPS: readonly ListeningTrap[] = [
+export const ALL_LISTENING_TRAPS: readonly ExtendedListeningTrap[] = [
   'self_correction',
   'changed_plan',
   'distractor_number',
@@ -72,7 +95,15 @@ export const ALL_LISTENING_TRAPS: readonly ListeningTrap[] = [
   'homophone_minimal_pair',
   'signpost_skip',
   'map_direction',
+  'agreement_two_speakers',
+  'time_marker',
 ] as const;
+
+const ALL_TRAP_SET = new Set<string>(ALL_LISTENING_TRAPS);
+
+export function isExtendedListeningTrap(value: unknown): value is ExtendedListeningTrap {
+  return typeof value === 'string' && ALL_TRAP_SET.has(value);
+}
 
 export type L1ErrorCategory =
   | 'none'
@@ -80,7 +111,7 @@ export type L1ErrorCategory =
   | 'word_limit'
   | 'spelling'
   | 'plural'
-  | `trap:${ListeningTrap}`
+  | `trap:${ExtendedListeningTrap}`
   | 'wrong_content';
 
 export interface L1DifficultyConfig {
@@ -98,6 +129,9 @@ export interface L1DifficultyConfig {
   previewSec: number;
   reviewSec: number;
   countsForBand: boolean;
+  /** Thang giọng × tốc độ (20-DANH-MUC-GAME.md §3.7). */
+  accentTierVi: string;
+  targetWpmLabel: string;
 }
 
 export interface FlattenedListeningQuestion {
@@ -113,6 +147,20 @@ export interface ResolvedTimestampRange {
   lineId: string;
 }
 
+export interface L1ParaphrasePredictionChoice {
+  optionKey: string;
+  spokenPhrase: string;
+  noteVi: string;
+  isCorrect: boolean;
+}
+
+export interface ParaphrasePredictionGradeRecord {
+  chosenKey: string;
+  expectedKey: string;
+  matched: boolean;
+  xpAwarded: number;
+}
+
 export interface GradedListeningQuestion {
   qid: string;
   number: number;
@@ -123,12 +171,13 @@ export interface GradedListeningQuestion {
   acceptedAnswers: string[];
   correct: boolean;
   errorCategory: L1ErrorCategory;
-  primaryTrap: ListeningTrap | null;
-  trapTypes: ListeningTrap[];
+  primaryTrap: ExtendedListeningTrap | null;
+  trapTypes: ExtendedListeningTrap[];
   explanationVi: string;
   feedbackVi: string;
   evidence: ResolvedTimestampRange;
   primaryTrapClip: ResolvedTimestampRange | null;
+  explanationV2?: RichAnswerExplanation;
 }
 
 export const L1_PREDICTION_XP = 2;
@@ -141,14 +190,16 @@ export interface PredictionGradeRecord {
 }
 
 export interface SelfTrapLabelRecord {
-  chosen: ListeningTrap;
-  expected: ListeningTrap[];
+  chosen: ExtendedListeningTrap;
+  expected: ExtendedListeningTrap[];
   matched: boolean;
   xpAwarded: number;
 }
 
 export interface L1SessionState {
   episode: ListeningEpisode;
+  /** Dữ liệu mở rộng Level-Max từ `l1_v2_ext.json` (optionParaphrases, explanationV2, trapType mới). */
+  v2Ext: L1EpisodeV2Ext | null;
   mode: L1Mode;
   level: number;
   config: L1DifficultyConfig;
@@ -158,8 +209,12 @@ export interface L1SessionState {
   endedAt: number | null;
   /** User predictions during preview (Training only): qid -> PredictionType */
   predictions: Record<string, PredictionType>;
-  /** Graded predictions populated when entering debrief (L1-07) */
+  /** MCQ paraphrase predictions during preview (R6 D3): qid -> optionKey */
+  paraphrasePredictions: Record<string, string>;
+  /** Graded completion predictions populated when entering debrief (L1-07) */
   predictionResults: Record<string, PredictionGradeRecord>;
+  /** Graded MCQ paraphrase predictions populated when entering debrief */
+  paraphrasePredictionResults: Record<string, ParaphrasePredictionGradeRecord>;
   predictionMatchedCount: number;
   predictionTotalCount: number;
   predictionXp: number;
@@ -196,6 +251,7 @@ export interface CreateL1SessionOptions {
   alreadyDoneExam?: boolean;
   retryClipMap?: Record<string, { start: number; end: number }>;
   initialPhase?: L1Phase;
+  v2Ext?: L1EpisodeV2Ext | null;
 }
 
 export interface L1EngineEvent {
@@ -255,10 +311,12 @@ export function getL1DifficultyConfig(mode: L1Mode, level = 3): L1DifficultyConf
       previewSec: 30,
       reviewSec: 30,
       countsForBand: true,
+      accentTierVi: 'Thi chuẩn đa giọng (UK/US/AU/NZ)',
+      targetWpmLabel: '160–185 wpm · 1 lượt phát',
     };
   }
 
-  // Training levels (L1-TRAP-DETECTOR.md §5)
+  // Training levels (20-DANH-MUC-GAME.md §3.7 Ladder giọng × tốc độ)
   if (clampedLevel <= 2) {
     return {
       level: clampedLevel,
@@ -274,6 +332,8 @@ export function getL1DifficultyConfig(mode: L1Mode, level = 3): L1DifficultyConf
       previewSec: 30,
       reviewSec: 0,
       countsForBand: false,
+      accentTierVi: 'L1–3 · Giọng Anh chuẩn (RP)',
+      targetWpmLabel: '140 wpm · có tín hiệu',
     };
   }
   if (clampedLevel <= 4) {
@@ -291,6 +351,8 @@ export function getL1DifficultyConfig(mode: L1Mode, level = 3): L1DifficultyConf
       previewSec: 30,
       reviewSec: 0,
       countsForBand: false,
+      accentTierVi: clampedLevel === 3 ? 'L1–3 · Giọng Anh chuẩn (RP)' : 'L4–6 · +Bắc Anh / Úc',
+      targetWpmLabel: clampedLevel === 3 ? '140 wpm · có tín hiệu' : '150–160 wpm · tua giới hạn',
     };
   }
   if (clampedLevel <= 6) {
@@ -308,6 +370,8 @@ export function getL1DifficultyConfig(mode: L1Mode, level = 3): L1DifficultyConf
       previewSec: 30,
       reviewSec: 0,
       countsForBand: false,
+      accentTierVi: 'L4–6 · +Bắc Anh / Úc',
+      targetWpmLabel: '150–160 wpm · tua giới hạn',
     };
   }
   if (clampedLevel <= 8) {
@@ -325,6 +389,8 @@ export function getL1DifficultyConfig(mode: L1Mode, level = 3): L1DifficultyConf
       previewSec: 30,
       reviewSec: 0,
       countsForBand: false,
+      accentTierVi: 'L7–8 · Scotland / New Zealand',
+      targetWpmLabel: '170 wpm · không tín hiệu, không tua',
     };
   }
   // Level 9-10: exam-like training (no pause/seek, still no band)
@@ -342,6 +408,8 @@ export function getL1DifficultyConfig(mode: L1Mode, level = 3): L1DifficultyConf
     previewSec: 30,
     reviewSec: 0,
     countsForBand: false,
+    accentTierVi: 'L9–10 · 2 người nói chồng · Part 3 MCQ nhiều đáp án',
+    targetWpmLabel: '180–190 wpm · khóa tua/dừng',
   };
 }
 
@@ -492,6 +560,7 @@ export function createL1Session(
 
   return {
     episode,
+    v2Ext: options.v2Ext ?? null,
     mode,
     level: config.level,
     config,
@@ -500,7 +569,9 @@ export function createL1Session(
     gradedAt: null,
     endedAt: null,
     predictions: {},
+    paraphrasePredictions: {},
     predictionResults: {},
+    paraphrasePredictionResults: {},
     predictionMatchedCount: 0,
     predictionTotalCount: 0,
     predictionXp: 0,
@@ -611,6 +682,87 @@ export function setPrediction(
     next[qid] = prediction;
   }
   return { ...state, predictions: next };
+}
+
+/**
+ * R6 D3: Dự đoán câu nói paraphrase (1 trong 3 câu) cho câu hỏi MCQ ở pha Preview.
+ */
+export function setParaphrasePrediction(
+  state: L1SessionState,
+  qid: string,
+  optionKey: string | null,
+): L1SessionState {
+  if (state.phase !== 'preview' || !state.config.allowPredictions) {
+    return state;
+  }
+  const next = { ...state.paraphrasePredictions };
+  if (optionKey === null) {
+    delete next[qid];
+  } else {
+    next[qid] = optionKey;
+  }
+  return { ...state, paraphrasePredictions: next };
+}
+
+function deterministicHash(seed: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Trả về đúng 3 phương án dự đoán câu nói tương ứng (`optionParaphrases[3]`) cho câu MCQ ở pha Preview.
+ * Xáo trộn xác định theo `qid` để đáp án đúng không bao giờ luôn đứng vị trí đầu tiên và không lộ chữ cái đáp án.
+ */
+export function getQuestionParaphraseChoices(
+  question: ListeningQuestion,
+  group: ListeningQuestionGroup,
+  v2Ext: L1EpisodeV2Ext | null | undefined,
+): L1ParaphrasePredictionChoice[] {
+  const rawList: L1OptionParaphraseChoice[] =
+    v2Ext?.questions?.[question.qid]?.optionParaphrases ?? [];
+
+  let choices: L1ParaphrasePredictionChoice[];
+  if (rawList.length >= 3) {
+    choices = rawList.slice(0, 3).map((item, idx) => ({
+      optionKey: item.optionKey || `OPT_${idx}`,
+      spokenPhrase: item.scriptPhrase || item.optionPhrase,
+      noteVi: item.noteVi,
+      isCorrect: item.optionKey === 'KEY',
+    }));
+  } else {
+    // Fallback tạo 3 câu dự đoán paraphrase sạch cho fixture/bài chưa có ext
+    const { stem } = extractQuestionOptions(question, group);
+    const shortStem = stem.split(/\s+/).slice(0, 7).join(' ');
+    choices = [
+      {
+        optionKey: 'KEY',
+        spokenPhrase: `Diễn đạt đồng nghĩa chốt ý cuối cùng cho "${shortStem}..."`,
+        noteVi: 'Người nói thường chốt đáp án bằng từ đồng nghĩa sau tín hiệu nhấn mạnh.',
+        isCorrect: true,
+      },
+      {
+        optionKey: 'TRAP_A',
+        spokenPhrase: 'Lặp nguyên từ khóa ở câu hỏi rồi tự sửa bằng "actually / instead"',
+        noteVi: 'Bẫy từ khóa mồi xuất hiện trước rồi bị phủ định ngay sau đó.',
+        isCorrect: false,
+      },
+      {
+        optionKey: 'TRAP_B',
+        spokenPhrase: 'Ý kiến cũ (previously / used to) hoặc chỉ 1 người đề xuất rồi bị gạt bỏ',
+        noteVi: 'Bẫy mốc thời gian cũ hoặc chưa đạt đồng thuận 2 người nói.',
+        isCorrect: false,
+      },
+    ];
+  }
+
+  // Xáo trộn xác định theo qid (không đổi vị trí giữa các lần render)
+  const h = deterministicHash(question.qid);
+  const offset = h % choices.length;
+  return [...choices.slice(offset), ...choices.slice(0, offset)];
 }
 
 export function startListeningPhase(state: L1SessionState): L1TransitionResult {
@@ -933,7 +1085,7 @@ function defaultFeedbackForError(
     return `Sai chính tả nhẹ — IELTS chấm sai khi sai chính tả. Đáp án: "${accepted[0] ?? ''}".`;
   }
   if (errorCategory.startsWith('trap:')) {
-    const trapKey = errorCategory.slice(5) as ListeningTrap;
+    const trapKey = errorCategory.slice(5) as ExtendedListeningTrap;
     return `Bạn đã sập bẫy ${LISTENING_TRAP_LABELS_VI[trapKey] ?? trapKey}. Đáp án đúng: "${accepted[0] ?? ''}".`;
   }
   return `Chưa đúng nội dung. Đáp án đúng: "${accepted[0] ?? ''}".`;
@@ -1077,16 +1229,18 @@ export function inferExpectedPredictionTypes(
 }
 
 /**
- * L1-07: Chấm toàn bộ dự đoán loại đáp án người học đã chọn ở pha Preview.
- * Mỗi dự đoán khớp cộng +2 XP (0 XP ở chế độ Exam hoặc phiên Retry).
+ * L1-07 + R6 D3: Chấm toàn bộ dự đoán loại đáp án (completion) và dự đoán paraphrase (MCQ)
+ * người học đã chọn ở pha Preview. Mỗi dự đoán khớp cộng +2 XP (0 XP ở chế độ Exam hoặc phiên Retry).
  */
 export function gradePredictions(state: L1SessionState): {
   predictionResults: Record<string, PredictionGradeRecord>;
+  paraphrasePredictionResults: Record<string, ParaphrasePredictionGradeRecord>;
   predictionMatchedCount: number;
   predictionTotalCount: number;
   predictionXp: number;
 } {
   const predictionResults: Record<string, PredictionGradeRecord> = {};
+  const paraphrasePredictionResults: Record<string, ParaphrasePredictionGradeRecord> = {};
   let predictionMatchedCount = 0;
   let predictionTotalCount = 0;
   let predictionXp = 0;
@@ -1113,8 +1267,29 @@ export function gradePredictions(state: L1SessionState): {
     predictionXp += xpAwarded;
   }
 
+  for (const [qid, chosenKey] of Object.entries(state.paraphrasePredictions)) {
+    const entry = byQid.get(qid);
+    if (!entry) continue;
+    const choices = getQuestionParaphraseChoices(entry.question, entry.group, state.v2Ext);
+    const expectedChoice = choices.find((c) => c.isCorrect);
+    const expectedKey = expectedChoice?.optionKey ?? 'KEY';
+    const matched = chosenKey === expectedKey;
+    const xpAwarded = canAwardXp && matched ? L1_PREDICTION_XP : 0;
+
+    paraphrasePredictionResults[qid] = {
+      chosenKey,
+      expectedKey,
+      matched,
+      xpAwarded,
+    };
+    predictionTotalCount += 1;
+    if (matched) predictionMatchedCount += 1;
+    predictionXp += xpAwarded;
+  }
+
   return {
     predictionResults,
+    paraphrasePredictionResults,
     predictionMatchedCount,
     predictionTotalCount,
     predictionXp,
@@ -1132,6 +1307,63 @@ function computeBaseAndBonusXp(
     return { baseXp: 0, bonusXp: 0 };
   }
   return { baseXp: correctCount * 10, bonusXp: 0 };
+}
+
+function resolveMergedTrapTypes(
+  question: ListeningQuestion,
+  v2Ext: L1EpisodeV2Ext | null,
+): ExtendedListeningTrap[] {
+  const set = new Set<ExtendedListeningTrap>(question.traps.map((t) => t.type));
+  const v2Trap = v2Ext?.questions?.[question.qid]?.trapType;
+  if (isExtendedListeningTrap(v2Trap)) {
+    set.add(v2Trap);
+  }
+  return Array.from(set);
+}
+
+/**
+ * Dựng dữ liệu Giải thích 4 phần (`RichAnswerExplanation`) cho `ExplanationV2Card` trong Debrief L1.
+ */
+export function buildListeningExplanationV2(
+  question: ListeningQuestion,
+  evidence: ResolvedTimestampRange,
+  episode: ListeningEpisode,
+  v2Ext: L1EpisodeV2Ext | null,
+  mergedTraps: readonly ExtendedListeningTrap[],
+): RichAnswerExplanation {
+  const qExt = v2Ext?.questions?.[question.qid];
+  if (qExt?.explanationV2) {
+    return qExt.explanationV2;
+  }
+
+  const evLine = episode.script.find((l) => l.lineId === evidence.lineId);
+  const firstTrap = question.traps[0];
+  const primaryTrapType = mergedTraps[0];
+
+  return {
+    preScanHintVi: primaryTrapType
+      ? `Chú ý tín hiệu bẫy ${LISTENING_TRAP_LABELS_VI[primaryTrapType]} trước khi chốt đáp án câu ${question.number}.`
+      : `Bám từ khóa neo của câu ${question.number} và kiểm tra đúng giới hạn từ.`,
+    evidenceSpan: {
+      paragraphId: evidence.lineId,
+      start: Math.round(evidence.start),
+      end: Math.round(evidence.end),
+      quote: evLine?.text ?? '',
+    },
+    paraphrasePair:
+      evLine && question.answer.accepted[0]
+        ? {
+            questionPhrase: question.prompt.split('\n')[0].slice(0, 72),
+            passagePhrase: question.answer.accepted[0],
+            noteVi: firstTrap?.explanationVi ?? `Câu bằng chứng tại dòng ${evidence.lineId}.`,
+          }
+        : undefined,
+    distractorNotes: question.traps.map((t) => ({
+      optionKey: t.decoy || 'Bẫy nghe',
+      trapCode: LISTENING_TRAP_LABELS_VI[t.type] ?? t.type,
+      whyWrongVi: t.explanationVi,
+    })),
+  };
 }
 
 /**
@@ -1193,6 +1425,8 @@ export function submitAndGrade(
           scriptByLineId,
         );
         const primaryTrap = question.traps[0] ?? null;
+        const mergedTraps = resolveMergedTrapTypes(question, state.v2Ext);
+        const resolvedEvidence = resolveClipRange(question.evidence, lineTimings);
 
         results.push({
           qid: question.qid,
@@ -1204,12 +1438,19 @@ export function submitAndGrade(
           acceptedAnswers: [expectedDisplay],
           correct: isHit,
           errorCategory,
-          primaryTrap: primaryTrap?.type ?? null,
-          trapTypes: question.traps.map((t) => t.type),
+          primaryTrap: mergedTraps[0] ?? null,
+          trapTypes: mergedTraps,
           explanationVi: primaryTrap?.explanationVi ?? '',
           feedbackVi: defaultFeedbackForError(errorCategory, expectedKeys),
-          evidence: resolveClipRange(question.evidence, lineTimings),
+          evidence: resolvedEvidence,
           primaryTrapClip: primaryTrap ? resolveClipRange(primaryTrap, lineTimings) : null,
+          explanationV2: buildListeningExplanationV2(
+            question,
+            resolvedEvidence,
+            state.episode,
+            state.v2Ext,
+            mergedTraps,
+          ),
         });
       });
       continue;
@@ -1250,6 +1491,8 @@ export function submitAndGrade(
         scriptByLineId,
       );
       const primaryTrap = question.traps[0] ?? null;
+      const mergedTraps = resolveMergedTrapTypes(question, state.v2Ext);
+      const resolvedEvidence = resolveClipRange(question.evidence, lineTimings);
 
       results.push({
         qid: question.qid,
@@ -1261,16 +1504,23 @@ export function submitAndGrade(
         acceptedAnswers: [...acceptedAnswers],
         correct: scoreResult.correct,
         errorCategory,
-        primaryTrap: primaryTrap?.type ?? null,
-        trapTypes: question.traps.map((t) => t.type),
+        primaryTrap: mergedTraps[0] ?? null,
+        trapTypes: mergedTraps,
         explanationVi: primaryTrap?.explanationVi ?? '',
         feedbackVi: defaultFeedbackForError(
           errorCategory,
           acceptedAnswers,
           scoreResult.feedbackVi,
         ),
-        evidence: resolveClipRange(question.evidence, lineTimings),
+        evidence: resolvedEvidence,
         primaryTrapClip: primaryTrap ? resolveClipRange(primaryTrap, lineTimings) : null,
+        explanationV2: buildListeningExplanationV2(
+          question,
+          resolvedEvidence,
+          state.episode,
+          state.v2Ext,
+          mergedTraps,
+        ),
       });
     }
   }
@@ -1285,6 +1535,7 @@ export function submitAndGrade(
   );
   const {
     predictionResults,
+    paraphrasePredictionResults,
     predictionMatchedCount,
     predictionTotalCount,
     predictionXp,
@@ -1297,6 +1548,7 @@ export function submitAndGrade(
     gradedAt: nowMs,
     results,
     predictionResults,
+    paraphrasePredictionResults,
     predictionMatchedCount,
     predictionTotalCount,
     predictionXp,
@@ -1328,7 +1580,7 @@ export function submitAndGrade(
 export function submitTrapLabel(
   state: L1SessionState,
   qid: string,
-  chosenTrap: ListeningTrap,
+  chosenTrap: ExtendedListeningTrap,
 ): L1TransitionResult {
   if (state.phase !== 'debrief') {
     return { state, events: [] };
@@ -1421,7 +1673,7 @@ export function buildL1WinStatement(state: L1SessionState): string {
   }
 
   if (trappedQs.length > 0) {
-    const byType = new Map<ListeningTrap, { dodged: number; total: number }>();
+    const byType = new Map<ExtendedListeningTrap, { dodged: number; total: number }>();
     for (const r of trappedQs) {
       const t = r.trapTypes[0];
       const entry = byType.get(t) ?? { dodged: 0, total: 0 };
@@ -1679,3 +1931,124 @@ export function buildL1SessionSavePayload(
     bandEvidence: bandEvidence.length > 0 ? bandEvidence : undefined,
   };
 }
+
+/**
+ * Dựng danh sách câu sai cho `PostMortem` (Mổ đề 90 giây ≤ 2') trong Debrief L1.
+ */
+export function buildL1PostMortemItems(state: L1SessionState): PostMortemItem[] {
+  return state.results
+    .filter((r) => !r.correct)
+    .slice(0, 6)
+    .map((r) => ({
+      id: r.qid,
+      label: `Q${r.number}. ${r.prompt.split('\n')[0]}`,
+      status: 'wrong',
+      userAnswer: r.userAnswer || '(bỏ trống)',
+      correctAnswer: r.acceptedAnswers[0] ?? '',
+    }));
+}
+
+/**
+ * Dựng danh sách câu sai cho `SafeRedo` (0 XP, không ghi đè điểm lần đầu hay Elo — INV-PED-01/04).
+ */
+export function buildL1SafeRedoItems(state: L1SessionState): SafeRedoItem[] {
+  const flat = flattenEpisodeQuestions(state.episode);
+  const byQid = new Map(flat.map((f) => [f.question.qid, f]));
+
+  return state.results
+    .filter((r) => !r.correct)
+    .slice(0, L1_RETRY_MAX_QUESTIONS)
+    .map((r) => {
+      const entry = byQid.get(r.qid);
+      const isChoice = entry ? CHOICE_QUESTION_TYPES.has(entry.group.type) : false;
+      const extracted =
+        entry && isChoice ? extractQuestionOptions(entry.question, entry.group) : null;
+
+      return {
+        id: r.qid,
+        number: r.number,
+        prompt: extracted?.stem ?? r.prompt.split('\n')[0],
+        inputKind: isChoice && extracted && extracted.options.length > 0 ? 'choice' : 'text',
+        choices: extracted?.options.map((o) => ({ key: o.key, label: o.text })),
+        expectedDisplay: r.acceptedAnswers.join(' / '),
+        wordLimit: entry?.group.wordLimit?.words,
+        hintVi: r.primaryTrap
+          ? `Để ý bẫy: ${LISTENING_TRAP_LABELS_VI[r.primaryTrap]}`
+          : undefined,
+        explanationVi: r.explanationVi || r.feedbackVi,
+        checkAnswer: (rawAnswer: string) => {
+          if (isChoice && entry) {
+            const expected =
+              entry.question.answer.keys && entry.question.answer.keys.length > 0
+                ? entry.question.answer.keys
+                : entry.question.answer.accepted;
+            const res = scoreMCQ(rawAnswer, expected);
+            return { correct: res.correct, feedbackVi: res.correct ? 'Chính xác!' : r.feedbackVi };
+          }
+          const promptUnit = entry ? extractPromptUnit(entry.group, entry.question) : undefined;
+          const res = scoreListeningAnswer(rawAnswer, r.acceptedAnswers, {
+            wordLimit: entry?.group.wordLimit ?? entry?.group.instructions,
+            promptUnit,
+          });
+          return { correct: res.correct, feedbackVi: res.feedbackVi };
+        },
+      };
+    });
+}
+
+/**
+ * Dựng danh sách cụm paraphrase / cụm bẫy đáng thu hoạch cho `HarvestSheet` (tối đa 5 cụm → V3 Ao cặp).
+ */
+export function buildL1HarvestCandidates(state: L1SessionState): HarvestCandidate[] {
+  const out: HarvestCandidate[] = [];
+  const seen = new Set<string>();
+  const epSlug = stripEpisodePrefix(state.episode.id);
+
+  for (const r of state.results) {
+    const pair = r.explanationV2?.paraphrasePair;
+    if (pair && pair.questionPhrase.trim() && pair.passagePhrase.trim()) {
+      const key = `${pair.questionPhrase.toLowerCase()}|${pair.passagePhrase.toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({
+          id: `para:l1_${epSlug}_${r.qid}`,
+          front: pair.questionPhrase.trim(),
+          back: pair.passagePhrase.trim(),
+          noteVi: pair.noteVi || r.explanationVi || 'Cụm paraphrase rút từ bài nghe L1.',
+          kind: 'paraphrase',
+          cardFace: 'para_match',
+          contextHint: r.explanationV2?.evidenceSpan.quote,
+          source: 'listening_l1',
+        });
+      }
+    }
+    if (out.length >= 5) break;
+  }
+
+  return out;
+}
+
+/**
+ * Tính Mastery XP bền vững cho phiên L1 qua `awardMasteryXp` (INV-PED-04: trần 400/ngày,
+ * combo không nhân XP; retry / safe redo / exam luôn 0 Mastery XP).
+ */
+export function computeL1MasteryXpAward(
+  state: L1SessionState,
+  dailyXpEarnedSoFar: number,
+): MasteryXpAwardResult {
+  if (state.isRetry) {
+    return awardMasteryXp({ event: 'safe_redo', dailyXpEarnedSoFar, isRetry: true });
+  }
+  const wrongCount = state.results.filter((r) => !r.correct).length;
+  if (state.mode === 'training' && state.level >= 7 && state.totalQuestions >= 10 && wrongCount <= 5) {
+    return awardMasteryXp({
+      event: 'lr_section_tier3_budget',
+      dailyXpEarnedSoFar,
+    });
+  }
+  return awardMasteryXp({
+    event: 'session_complete',
+    dailyXpEarnedSoFar,
+  });
+}
+

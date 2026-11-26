@@ -3,6 +3,7 @@ import { alignTranscript, detectEndingError, type AlignedToken, type AlignTokenS
 import { normalizeTypography, slugifyWord } from '../../core/text/normalize';
 import { canonicalizeSpelling } from '../../core/text/spellingVariants';
 import type { DictationItem } from '../../core/content/schemas';
+import { awardMasteryXp, type MasteryXpAwardResult } from '../../core/gamification/xp';
 import {
   createNewCard,
   makeCardId,
@@ -213,6 +214,54 @@ const IRREGULAR_FINAL_TD_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['bend', 'bent'],
 ];
 
+export type L2WagerMode = 'one_shot' | 'safe';
+export type L2MaskPercent = 25 | 50 | 75 | 100;
+export type L2WrongRemedyChoice = 'none' | 'shadow' | 'retype';
+
+export interface L2WagerOutcome {
+  mode: L2WagerMode;
+  won: boolean;
+  scoreMultiplier: number;
+  matchPoints: number;
+  labelVi: string;
+}
+
+export interface L2LiveWordSlot {
+  index: number;
+  target: string;
+  revealed: boolean;
+  snapped: boolean;
+  typedSoFar: string;
+}
+
+export interface L2ConsistencyPoint {
+  index: number;
+  itemId: string;
+  accuracyPct: number;
+  wpm: number;
+  playsUsed: number;
+}
+
+export interface L2ConsistencyStats {
+  /** Độ đều tổng hợp (0..100, kiểu Monkeytype: 100% = ổn định tuyệt đối, 0% = dao động mạnh). */
+  consistencyPct: number;
+  accuracyConsistencyPct: number;
+  wpmConsistencyPct: number;
+  /** Hệ số biến thiên CV = std / mean. */
+  cv: number;
+  meanAccuracyPct: number;
+  meanWpm: number;
+  labelVi: string;
+  series: L2ConsistencyPoint[];
+}
+
+export interface DictoglossResult {
+  coveragePct: number;
+  matchedKeywords: string[];
+  missedKeywords: string[];
+  feedbackVi: string;
+}
+
 export interface L2DiffToken {
   status: AlignTokenStatus;
   expected?: string;
@@ -221,6 +270,8 @@ export interface L2DiffToken {
   hypIndex?: number;
   endingDetail?: string;
   errorType?: DictationErrorType;
+  /** Gắn cờ riêng cho lỗi số nhiều (-s / -es) bên cạnh nhóm final_consonant (20-DANH-MUC-GAME.md §3.8). */
+  isPluralS?: boolean;
 }
 
 export interface L2FocusTip {
@@ -248,6 +299,12 @@ export interface L2GradedSentence {
   isPerfect: boolean;
   xpEarned: number;
   errorCounts: Record<DictationErrorType, number>;
+  /** Số lỗi riêng thuộc nhóm số nhiều (-s / -es) trong câu. */
+  pluralSCount: number;
+  /** Tốc độ gõ WPM ước tính cho câu này (phục vụ đồ thị consistency kiểu Monkeytype). */
+  typingWpm: number;
+  /** Kết quả cược lượt nghe (1 lượt Mastery cao vs 2–3 lượt an toàn). */
+  wagerOutcome: L2WagerOutcome;
   spellingWrongWords: string[];
   focusTips: L2FocusTip[];
   srsRating: Grade;
@@ -264,6 +321,12 @@ export interface L2SessionState {
   playsUsed: number;
   maxPlays: number;
   slowPlayUsed: boolean;
+  /** Cược lượt nghe của câu hiện tại: 'one_shot' (1 lượt Mastery cao) hoặc 'safe' (2–3 lượt an toàn). */
+  wagerMode: L2WagerMode;
+  /** Bậc che từ (25% / 50% / 75% / 100% — mặc định 100% che hết). */
+  maskPercent: L2MaskPercent;
+  /** Lựa chọn sửa câu sai hiện tại: 'none' | 'shadow' | 'retype'. */
+  wrongRemedyChoice: L2WrongRemedyChoice;
   currentInput: string;
   lastGraded: L2GradedSentence | null;
   results: L2GradedSentence[];
@@ -311,6 +374,12 @@ export interface L2SessionSummary {
   nextRecommendedLevel: number;
   errorCounts: Record<DictationErrorType, number>;
   errorPercents: Record<DictationErrorType, number>;
+  /** Tổng lỗi số nhiều (-s/-es) trong phiên. */
+  pluralSCount: number;
+  /** Chỉ số độ đều (Consistency · CV kiểu Monkeytype) & chuỗi dữ liệu đồ thị qua 10 câu. */
+  consistency: L2ConsistencyStats;
+  /** Số câu thắng cược 1 lượt (Mastery cao). */
+  oneShotWins: number;
   totalErrors: number;
   listenSpellCandidates: string[];
   dictFullCardCount: number;
@@ -641,6 +710,26 @@ export function resolveFocusTips(
 }
 
 /**
+ * Kiểm tra lỗi thiếu/thừa đuôi số nhiều (-s / -es / -ies ↔ -y) giữa expected và actual.
+ */
+export function isPluralSError(
+  expected: string | undefined,
+  actual: string | undefined,
+): boolean {
+  if (!expected || !actual) return false;
+  const e = canonicalizeSpelling(expected);
+  const a = canonicalizeSpelling(actual);
+  if (e === a || Math.min(e.length, a.length) < 3) return false;
+
+  const isPair = (plural: string, singular: string): boolean => {
+    if (plural === `${singular}s` || plural === `${singular}es`) return true;
+    if (singular.endsWith('y') && plural === `${singular.slice(0, -1)}ies`) return true;
+    return false;
+  };
+  return isPair(e, a) || isPair(a, e);
+}
+
+/**
  * Grade a single dictation sentence against item.text (and optional acceptedVariants)
  * using word-level Levenshtein alignment from core/text/align.ts.
  */
@@ -652,6 +741,7 @@ export function gradeDictationSentence(
     playsUsed: number;
     slowPlayUsed: boolean;
     durationMs?: number;
+    wagerMode?: L2WagerMode;
   },
 ): L2GradedSentence {
   const candidates = [item.text, ...(item.acceptedVariants ?? [])];
@@ -685,9 +775,15 @@ export function gradeDictationSentence(
 
   const errorCounts = createEmptyErrorCounts();
   const spellingWrongWords: string[] = [];
+  let pluralSCount = 0;
 
   const tokens: L2DiffToken[] = bestAlign.tokens.map((tok) => {
     const errorType = classifyDictationError(tok);
+    const pluralFlag =
+      tok.status !== 'correct' && isPluralSError(tok.expected, tok.actual);
+    if (pluralFlag) {
+      pluralSCount += 1;
+    }
     if (errorType) {
       errorCounts[errorType] += 1;
       if (errorType === 'spelling' && tok.expected) {
@@ -697,6 +793,7 @@ export function gradeDictationSentence(
     return {
       ...tok,
       errorType,
+      isPluralS: pluralFlag || undefined,
     };
   });
 
@@ -719,6 +816,37 @@ export function gradeDictationSentence(
   const maxPlays = getMaxPlaysForLevel(options.level);
   const focusTips = resolveFocusTips(item, tokens);
   const srsRating = rateDictationScore(effectiveScore);
+  const durationMs = Math.max(0, Math.round(options.durationMs ?? 0));
+
+  // Tính tốc độ gõ WPM (để đo độ đều Consistency kiểu Monkeytype)
+  const typedWords = normHyp ? normHyp.split(/\s+/).filter(Boolean).length : 0;
+  const typingWpm =
+    durationMs >= 500 && typedWords > 0
+      ? Math.min(180, Math.round((typedWords / (durationMs / 1000)) * 60))
+      : 0;
+
+  // Đánh giá cược lượt nghe (1 lượt Mastery cao vs an toàn 2–3 lượt)
+  const resolvedWager: L2WagerMode =
+    options.wagerMode === 'safe' || options.playsUsed > 1 || options.slowPlayUsed
+      ? 'safe'
+      : 'one_shot';
+  const wonOneShot =
+    resolvedWager === 'one_shot' && effectiveScore >= L2_PROMOTION_SCORE_THRESHOLD;
+  const scoreMultiplier =
+    resolvedWager === 'one_shot' ? (wonOneShot ? 1.25 : 0.9) : options.slowPlayUsed ? 0.7 : 0.85;
+  const matchPoints = Math.round(effectiveScore * 100 * scoreMultiplier);
+  const wagerOutcome: L2WagerOutcome = {
+    mode: resolvedWager,
+    won: wonOneShot,
+    scoreMultiplier,
+    matchPoints,
+    labelVi:
+      resolvedWager === 'one_shot'
+        ? wonOneShot
+          ? 'Thắng cược 1 lượt · Mastery cao'
+          : 'Cược 1 lượt chưa đạt ≥ 90%'
+        : 'Chế độ an toàn (2–3 lượt nghe)',
+  };
 
   return {
     itemId: item.id,
@@ -736,10 +864,13 @@ export function gradeDictationSentence(
     isPerfect,
     xpEarned,
     errorCounts,
+    pluralSCount,
+    typingWpm,
+    wagerOutcome,
     spellingWrongWords,
     focusTips,
     srsRating,
-    durationMs: Math.max(0, Math.round(options.durationMs ?? 0)),
+    durationMs,
   };
 }
 
@@ -861,6 +992,7 @@ export interface CreateL2SessionOptions {
   examMode?: boolean;
   initialSpellingCounts?: Record<string, number>;
   initialSpeedTierIndex?: number;
+  maskPercent?: L2MaskPercent;
 }
 
 export function createL2Session(
@@ -889,6 +1021,9 @@ export function createL2Session(
     playsUsed: 0,
     maxPlays: getMaxPlaysForLevel(safeLevel),
     slowPlayUsed: false,
+    wagerMode: 'one_shot',
+    maskPercent: options.maskPercent ?? 100,
+    wrongRemedyChoice: 'none',
     currentInput: '',
     lastGraded: null,
     results: [],
@@ -923,6 +1058,8 @@ export function startL2Session(
     currentIndex: 0,
     playsUsed: 0,
     slowPlayUsed: false,
+    wagerMode: 'one_shot',
+    wrongRemedyChoice: 'none',
     currentInput: '',
     lastGraded: null,
     results: [],
@@ -976,6 +1113,46 @@ export function setL2SpeedTier(
   };
 }
 
+/**
+ * Từ chối lời mời mở tầng tốc độ mới sau 3 câu đúng liền (20-DANH-MUC-GAME.md §3.8).
+ */
+export function declineSpeedTierUp(state: L2SessionState): L2SessionState {
+  if (!state.justLeveledUpTier || state.speedTierIndex <= 0) return state;
+  return {
+    ...state,
+    speedTierIndex: Math.max(0, state.speedTierIndex - 1),
+    justLeveledUpTier: false,
+    tierUpsCount: Math.max(0, state.tierUpsCount - 1),
+    manualSpeedOverride: true,
+  };
+}
+
+export function setL2WagerMode(
+  state: L2SessionState,
+  wagerMode: L2WagerMode,
+): L2SessionState {
+  if (state.phase !== 'playing') return state;
+  if (wagerMode === 'one_shot' && (state.playsUsed > 1 || state.slowPlayUsed)) {
+    return state;
+  }
+  return { ...state, wagerMode };
+}
+
+export function setL2MaskPercent(
+  state: L2SessionState,
+  maskPercent: L2MaskPercent,
+): L2SessionState {
+  return { ...state, maskPercent };
+}
+
+export function setL2WrongRemedyChoice(
+  state: L2SessionState,
+  wrongRemedyChoice: L2WrongRemedyChoice,
+): L2SessionState {
+  if (state.phase !== 'graded') return state;
+  return { ...state, wrongRemedyChoice };
+}
+
 export function canPlayNormal(state: L2SessionState): boolean {
   return state.phase === 'playing' && state.playsUsed < state.maxPlays;
 }
@@ -986,9 +1163,11 @@ export function canPlaySlow(state: L2SessionState): boolean {
 
 export function recordNormalPlay(state: L2SessionState): L2SessionState {
   if (!canPlayNormal(state)) return state;
+  const nextPlays = state.playsUsed + 1;
   return {
     ...state,
-    playsUsed: state.playsUsed + 1,
+    playsUsed: nextPlays,
+    wagerMode: nextPlays > 1 ? 'safe' : state.wagerMode,
   };
 }
 
@@ -997,6 +1176,7 @@ export function recordSlowPlay(state: L2SessionState): L2SessionState {
   return {
     ...state,
     slowPlayUsed: true,
+    wagerMode: 'safe',
   };
 }
 
@@ -1024,6 +1204,7 @@ export function submitCurrentSentence(
     playsUsed: state.playsUsed,
     slowPlayUsed: state.slowPlayUsed,
     durationMs: Math.max(0, now - state.questionStartedAt),
+    wagerMode: state.wagerMode,
   });
 
   const isCorrect = rawGraded.effectiveScore >= L2_PROMOTION_SCORE_THRESHOLD;
@@ -1115,18 +1296,230 @@ export function advanceToNextSentence(
       endedAt: now,
     };
   }
-  return {
-    ...state,
-    phase: 'playing',
-    currentIndex: nextIndex,
-    playsUsed: 0,
-    slowPlayUsed: false,
-    currentInput: '',
-    lastGraded: null,
-    justLeveledUpTier: false,
-    prevComboBeforeBreak: 0,
-    questionStartedAt: now,
+    return {
+      ...state,
+      phase: 'playing',
+      currentIndex: nextIndex,
+      playsUsed: 0,
+      slowPlayUsed: false,
+      wagerMode: 'one_shot',
+      wrongRemedyChoice: 'none',
+      currentInput: '',
+      lastGraded: null,
+      justLeveledUpTier: false,
+      prevComboBeforeBreak: 0,
+      questionStartedAt: now,
+    };
+}
+
+/**
+ * E1 (20-DANH-MUC-GAME.md §3.8): Tính danh sách ô chữ snap theo thời gian thực khi gõ.
+ * - Khi người học gõ khớp từ đích (sau chuẩn hoá), ô chữ `snapped = true` để snap êm vào ô.
+ * - KHÔNG BAO GIỜ báo đỏ khi đang gõ dở một từ.
+ * - Hỗ trợ bậc che từ 25% / 50% / 75% / 100%.
+ */
+export function computeLiveWordSlots(
+  referenceText: string,
+  userInput: string,
+  maskPercent: L2MaskPercent = 100,
+): L2LiveWordSlot[] {
+  const refWords = normalizeDictationText(referenceText).split(/\s+/).filter(Boolean);
+  if (refWords.length === 0) return [];
+  const typedWords = normalizeDictationText(userInput).split(/\s+/).filter(Boolean);
+
+  return refWords.map((target, index) => {
+    // Che đều theo tỷ lệ maskPercent (100% = che hết, 25% = che 1/4 từ khóa)
+    const bucket = ((index * 37 + 13) % 100);
+    const masked = maskPercent >= 100 ? true : bucket < maskPercent;
+    const typed = typedWords[index] ?? '';
+    const snapped =
+      typed.length > 0 &&
+      canonicalizeSpelling(typed) === canonicalizeSpelling(target);
+
+    return {
+      index,
+      target,
+      revealed: !masked,
+      snapped,
+      typedSoFar: typed,
+    };
+  });
+}
+
+/**
+ * Đánh giá độ đều (Consistency · CV kiểu Monkeytype) qua các câu trong phiên L2.
+ */
+export function computeL2Consistency(
+  results: readonly L2GradedSentence[],
+): L2ConsistencyStats {
+  const series: L2ConsistencyPoint[] = results.map((r, idx) => ({
+    index: idx + 1,
+    itemId: r.itemId,
+    accuracyPct: Math.round(r.effectiveScore * 100),
+    wpm: r.typingWpm,
+    playsUsed: r.playsUsed,
+  }));
+
+  if (series.length === 0) {
+    return {
+      consistencyPct: 0,
+      accuracyConsistencyPct: 0,
+      wpmConsistencyPct: 0,
+      cv: 0,
+      meanAccuracyPct: 0,
+      meanWpm: 0,
+      labelVi: 'Chưa có dữ liệu',
+      series: [],
+    };
+  }
+
+  const calcCv = (values: readonly number[]): { mean: number; cv: number; consistencyPct: number } => {
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    if (mean <= 0) {
+      return { mean: 0, cv: 1, consistencyPct: 0 };
+    }
+    const variance =
+      values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / values.length;
+    const std = Math.sqrt(variance);
+    const cv = Number((std / mean).toFixed(3));
+    const consistencyPct = Math.round(Math.max(0, Math.min(100, (1 - cv) * 100)));
+    return { mean: Math.round(mean), cv, consistencyPct };
   };
+
+  const accStats = calcCv(series.map((p) => p.accuracyPct));
+  const wpmValues = series.map((p) => p.wpm).filter((w) => w > 0);
+  const wpmStats =
+    wpmValues.length >= 2
+      ? calcCv(wpmValues)
+      : { mean: wpmValues[0] ?? 0, cv: 0, consistencyPct: wpmValues.length === 1 ? 100 : accStats.consistencyPct };
+
+  const consistencyPct = accStats.consistencyPct;
+  const labelVi =
+    consistencyPct >= 88
+      ? 'Rất đều tay'
+      : consistencyPct >= 72
+        ? 'Khá ổn định'
+        : consistencyPct >= 55
+          ? 'Còn lên xuống'
+          : 'Dao động mạnh';
+
+  return {
+    consistencyPct,
+    accuracyConsistencyPct: accStats.consistencyPct,
+    wpmConsistencyPct: wpmStats.consistencyPct,
+    cv: accStats.cv,
+    meanAccuracyPct: accStats.mean,
+    meanWpm: wpmStats.mean,
+    labelVi,
+    series,
+  };
+}
+
+const DICTOGLOSS_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'with', 'this', 'from', 'have', 'were', 'been',
+  'will', 'would', 'could', 'should', 'into', 'over', 'they', 'their', 'there',
+  'about', 'after', 'before', 'while', 'which', 'where', 'when', 'some', 'more',
+  'than', 'then', 'very', 'just', 'also', 'only', 'such', 'each', 'other',
+]);
+
+/**
+ * Chấm thử thách Dictogloss (L5+, 1 lần/phiên): so sánh độ phủ từ khóa nội dung giữa ý người học viết và câu gốc.
+ */
+export function evaluateDictogloss(
+  referenceText: string,
+  learnerSummary: string,
+): DictoglossResult {
+  const refTokens = normalizeDictationText(referenceText)
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !DICTOGLOSS_STOP_WORDS.has(w))
+    .map((w) => canonicalizeSpelling(w));
+  const uniqueRef = Array.from(new Set(refTokens));
+
+  const hypSet = new Set(
+    normalizeDictationText(learnerSummary)
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => canonicalizeSpelling(w)),
+  );
+
+  if (uniqueRef.length === 0) {
+    return {
+      coveragePct: hypSet.size > 0 ? 100 : 0,
+      matchedKeywords: [],
+      missedKeywords: [],
+      feedbackVi: 'Hãy tóm tắt lại trọn vẹn ý chính của đoạn vừa nghe.',
+    };
+  }
+
+  const matchedKeywords: string[] = [];
+  const missedKeywords: string[] = [];
+  for (const kw of uniqueRef) {
+    // Khớp trực tiếp hoặc khớp gốc từ (stem >= 4 ký tự)
+    const stem = kw.slice(0, Math.max(4, kw.length - 2));
+    const hit =
+      hypSet.has(kw) || Array.from(hypSet).some((h) => h.startsWith(stem) || kw.startsWith(h.slice(0, Math.max(4, h.length - 2))));
+    if (hit) matchedKeywords.push(kw);
+    else missedKeywords.push(kw);
+  }
+
+  const coveragePct = Math.round((matchedKeywords.length / uniqueRef.length) * 100);
+  const feedbackVi =
+    coveragePct >= 80
+      ? `Tuyệt vời! Bạn tái tạo được ${coveragePct}% ý cốt lõi (${matchedKeywords.length}/${uniqueRef.length} từ khóa chính).`
+      : coveragePct >= 50
+        ? `Khá ổn (${coveragePct}%) — thử bổ sung các ý còn thiếu: ${missedKeywords.slice(0, 3).join(', ')}.`
+        : `Mới nắm được ${coveragePct}% ý chính — nghe lại và chú ý các từ khóa: ${missedKeywords.slice(0, 4).join(', ')}.`;
+
+  return {
+    coveragePct,
+    matchedKeywords,
+    missedKeywords,
+    feedbackVi,
+  };
+}
+
+/**
+ * Kiểm tra bài Chép lại cho câu sai ở L2 (0 XP bổ sung, chỉ luyện cơ tay & chính tả).
+ */
+export function evaluateRetypeFix(
+  referenceText: string,
+  attemptText: string,
+): { passed: boolean; accuracyPct: number } {
+  const aligned = alignTranscript(
+    normalizeDictationText(referenceText),
+    normalizeDictationText(attemptText),
+  );
+  const accuracyPct = Math.round(aligned.accuracy * 100);
+  return {
+    passed: aligned.accuracy >= 0.95 && aligned.counts.extra === 0,
+    accuracyPct,
+  };
+}
+
+/**
+ * Tính Mastery XP bền vững cho L2 qua `awardMasteryXp` (INV-PED-04: trần 400/ngày,
+ * combo không nhân Mastery XP, Retry/Safe Redo = 0 XP).
+ */
+export function computeL2MasteryXpAward(
+  state: L2SessionState,
+  dailyXpEarnedSoFar: number,
+): MasteryXpAwardResult {
+  if (state.isRetry) {
+    return awardMasteryXp({ event: 'safe_redo', dailyXpEarnedSoFar, isRetry: true });
+  }
+  const oneShotWins = state.results.filter((r) => r.wagerOutcome.won).length;
+  if (!state.examMode && state.tierUpsCount > 0 && oneShotWins >= 3) {
+    return awardMasteryXp({
+      event: 'lr_time_tier_unlock',
+      dailyXpEarnedSoFar,
+      comboCount: state.maxCombo,
+    });
+  }
+  return awardMasteryXp({
+    event: 'session_complete',
+    dailyXpEarnedSoFar,
+    comboCount: state.maxCombo,
+  });
 }
 
 export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
@@ -1231,6 +1624,10 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
     mascotSay = `Xong ${completedCount} câu (${bandLabel}), chính xác ${averageScorePct}%.`;
   }
 
+  const pluralSCount = results.reduce((sum, r) => sum + r.pluralSCount, 0);
+  const consistency = computeL2Consistency(results);
+  const oneShotWins = results.filter((r) => r.wagerOutcome.won).length;
+
   return {
     level: state.level,
     completedCount,
@@ -1252,6 +1649,9 @@ export function summarizeL2Session(state: L2SessionState): L2SessionSummary {
     nextRecommendedLevel,
     errorCounts,
     errorPercents,
+    pluralSCount,
+    consistency,
+    oneShotWins,
     totalErrors,
     listenSpellCandidates,
     dictFullCardCount,
