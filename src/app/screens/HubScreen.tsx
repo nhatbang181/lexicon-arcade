@@ -206,10 +206,13 @@ export const HubScreen: React.FC = () => {
             openGameSheet(game);
           }
         }}
-        className={`h-full rounded-[var(--radius-lg)] border p-4 sm:p-5 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-info)] ${comingSoon ? 'opacity-80' : ''}`}
+        className="h-full rounded-[var(--radius-lg)] border p-4 sm:p-5 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-info)]"
         style={{
           backgroundColor: 'var(--color-surface)',
-          borderColor: `color-mix(in srgb, ${accent} 38%, var(--color-border))`,
+          borderColor: comingSoon
+            ? 'var(--color-border)'
+            : `color-mix(in srgb, ${accent} 38%, var(--color-border))`,
+          borderStyle: comingSoon ? 'dashed' : 'solid',
           borderLeftWidth: '3px',
           borderLeftColor: accent,
           boxShadow: 'var(--shadow-card)',
@@ -447,7 +450,7 @@ export const HubScreen: React.FC = () => {
               role="tab"
               aria-selected={active}
               onClick={() => setSelectedSkill(tab.id)}
-              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 min-h-[44px] rounded-[var(--radius-md)] border text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
+              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 min-h-[44px] rounded-[var(--radius-md)] border text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer"
               style={{
                 backgroundColor: active
                   ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
