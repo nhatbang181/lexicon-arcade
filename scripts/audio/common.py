@@ -209,7 +209,7 @@ def process_audio(raw_audio_path: Path | str, output_path: Path | str) -> None:
         "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB,"
         "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB,areverse,"
         "apad=whole_dur=0.6,"
-        "loudnorm=I=-16:TP=-1.0:LRA=11"
+        "loudnorm=I=-16:TP=-1.5:LRA=11"
     )
 
     cmd = [

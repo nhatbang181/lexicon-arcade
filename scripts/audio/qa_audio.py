@@ -41,13 +41,16 @@ AUDIO_ROOT = REPO_ROOT / "public" / "audio"
 VOCAB_AUDIO_DIR = AUDIO_ROOT / "vocab"
 LISTENING_AUDIO_DIR = AUDIO_ROOT / "listening"
 DICTATION_AUDIO_DIR = AUDIO_ROOT / "dictation"
+SPEAKING_AUDIO_DIR = AUDIO_ROOT / "speaking"
 
 WORDS_JSON = REPO_ROOT / "public" / "data" / "vocab" / "words.json"
 EPISODES_DIR = REPO_ROOT / "public" / "data" / "listening" / "episodes"
 DICTATION_JSON = REPO_ROOT / "public" / "data" / "listening" / "dictation.json"
+SPEAKING_DATA_DIR = REPO_ROOT / "public" / "data" / "speaking"
 
 MAX_TOTAL_AUDIO_MB = 400.0
 MAX_VOCAB_DIR_MB = 40.0
+MAX_SPEAKING_DIR_MB = 75.0  # Full 1007 speaking bank (841 prompts/questions/phrases + 161 samples + 5 transitions) ~60.5 MB
 
 def run_vocab_qa(sample_size=20) -> bool:
     print("=" * 60)
@@ -302,9 +305,135 @@ def run_dictation_qa(sample_size=30) -> bool:
     print("  [PASS] Dictation audio satisfied 100% QA criteria.")
     return True
 
+def run_speaking_qa(sample_size=25) -> bool:
+    print("\n" + "=" * 60)
+    print("  AUDIO QA GATE 4: Speaking (public/audio/speaking/)")
+    print("=" * 60)
+
+    if not SPEAKING_AUDIO_DIR.exists():
+        print(f"[FAIL] Directory does not exist: {SPEAKING_AUDIO_DIR}")
+        return False
+
+    mp3_files = sorted(list(SPEAKING_AUDIO_DIR.rglob("*.mp3")))
+    total_files = len(mp3_files)
+    print(f"Found {total_files} Speaking MP3 files in {SPEAKING_AUDIO_DIR.relative_to(REPO_ROOT)}")
+
+    if total_files == 0:
+        print("[FAIL] No speaking MP3 files found!")
+        return False
+
+    total_bytes = sum(f.stat().st_size for f in mp3_files)
+    total_mb = total_bytes / (1024 * 1024)
+    print(f"1. Total Speaking Directory Size: {total_mb:.2f} MB / {MAX_SPEAKING_DIR_MB} MB limit")
+    if total_mb > MAX_SPEAKING_DIR_MB:
+        print(f"   [FAIL] Speaking directory exceeds limit: {total_mb:.2f} MB")
+        return False
+    print(f"   [PASS] Total size is within budget ({total_mb:.2f} MB)")
+
+    # File size check (> 1 KB)
+    small_files = [f for f in mp3_files if f.stat().st_size <= 1000]
+    if small_files:
+        print(f"   [FAIL] Found {len(small_files)} files with size <= 1 KB (e.g. {small_files[0].name})")
+        return False
+    print(f"   [PASS] All {total_files} files are > 1 KB")
+
+    # Verify priority coverage
+    errors = []
+    p1_file = SPEAKING_DATA_DIR / "part1.json"
+    p2_file = SPEAKING_DATA_DIR / "part2.json"
+    p3_file = SPEAKING_DATA_DIR / "part3.json"
+    ph_file = SPEAKING_DATA_DIR / "phrases.json"
+
+    # Check 3 first Part 1 topics
+    if p1_file.exists():
+        with open(p1_file, "r", encoding="utf-8") as f:
+            p1_topics = json.load(f)
+        for t in p1_topics[:3]:
+            for q in t.get("questions", []):
+                q_mp3 = REPO_ROOT / "public" / q["audio"]
+                if not q_mp3.exists() or q_mp3.stat().st_size <= 1000:
+                    errors.append(f"Missing or empty Part 1 question audio: {q['audio']}")
+
+    # Check 3 first Part 2 cue cards & linked Part 3 sets
+    linked_p3_ids = set()
+    if p2_file.exists():
+        with open(p2_file, "r", encoding="utf-8") as f:
+            p2_cards = json.load(f)
+        for c in p2_cards[:3]:
+            linked_p3_ids.add(c.get("linkedPart3Id"))
+            c_mp3 = REPO_ROOT / "public" / c["audio"]
+            if not c_mp3.exists() or c_mp3.stat().st_size <= 1000:
+                errors.append(f"Missing or empty Part 2 cue card audio: {c['audio']}")
+
+    # Check corresponding Part 3 sets
+    if p3_file.exists():
+        with open(p3_file, "r", encoding="utf-8") as f:
+            p3_sets = json.load(f)
+        target_sets = [s for s in p3_sets if s.get("id") in linked_p3_ids] or p3_sets[:3]
+        for s in target_sets:
+            for q in s.get("questions", []):
+                q_mp3 = REPO_ROOT / "public" / q["audio"]
+                if not q_mp3.exists() or q_mp3.stat().st_size <= 1000:
+                    errors.append(f"Missing or empty Part 3 question audio: {q['audio']}")
+                for fu in q.get("followUps", []):
+                    fu_mp3 = REPO_ROOT / "public" / fu["audio"]
+                    if not fu_mp3.exists() or fu_mp3.stat().st_size <= 1000:
+                        errors.append(f"Missing or empty Part 3 follow-up audio: {fu['audio']}")
+
+    # Check 20 first Speaking Phrases
+    if ph_file.exists():
+        with open(ph_file, "r", encoding="utf-8") as f:
+            phrases = json.load(f)
+        for p in phrases[:20]:
+            p_mp3 = REPO_ROOT / "public" / p["audio"]
+            if not p_mp3.exists() or p_mp3.stat().st_size <= 1000:
+                errors.append(f"Missing or empty Speaking phrase audio: {p['audio']}")
+
+    # Check transitions
+    transitions_dir = SPEAKING_AUDIO_DIR / "transitions"
+    if not transitions_dir.exists() or len(list(transitions_dir.glob("*.mp3"))) < 3:
+        errors.append("Missing transition MP3s in public/audio/speaking/transitions/")
+
+    if errors:
+        print(f"2. Priority Audio Coverage: [FAIL] {len(errors)} issues:")
+        for err in errors[:5]:
+            print(f"   - {err}")
+        return False
+    print("2. Priority Audio Coverage: [PASS] (Part 1, Part 2, Part 3, phrases, transitions verified)")
+
+    # Sample loudness check
+    sample_files = random.sample(mp3_files, min(sample_size, total_files))
+    lufs_list = []
+    tp_list = []
+    loudness_errors = []
+    for f in sample_files:
+        try:
+            m = measure_loudness(f)
+            lufs = m["lufs"]
+            tp = m["true_peak"]
+            lufs_list.append(lufs)
+            tp_list.append(tp)
+            if lufs < -20.0 or lufs > -12.0:
+                loudness_errors.append(f"{f.name}: LUFS={lufs}")
+            if tp > -0.9:
+                loudness_errors.append(f"{f.name}: TP={tp} dBTP")
+        except Exception as e:
+            loudness_errors.append(f"{f.name}: {e}")
+
+    avg_lufs = sum(lufs_list) / len(lufs_list) if lufs_list else 0
+    max_tp = max(tp_list) if tp_list else 0
+    print(f"3. Sample Loudness ({len(sample_files)} files): Mean LUFS = {avg_lufs:.2f} (target -16), Max TP = {max_tp:.2f} dBTP")
+    if loudness_errors:
+        print(f"   [FAIL] Loudness errors: {loudness_errors[:3]}")
+        return False
+    print("   [PASS] Speaking sample loudness verified")
+
+    print("  [PASS] Speaking audio satisfied 100% QA criteria.")
+    return True
+
 def run_total_budget_qa() -> bool:
     print("\n" + "=" * 60)
-    print("  AUDIO QA GATE 4: Total Audio Budget Check")
+    print("  AUDIO QA GATE 5: Total Audio Budget Check")
     print("=" * 60)
 
     if not AUDIO_ROOT.exists():
@@ -334,6 +463,7 @@ def main():
     parser.add_argument("--vocab-only", action="store_true", help="Only run vocab QA")
     parser.add_argument("--listening-only", action="store_true", help="Only run listening QA")
     parser.add_argument("--dictation-only", action="store_true", help="Only run dictation QA")
+    parser.add_argument("--speaking-only", action="store_true", help="Only run speaking QA")
     args = parser.parse_args()
 
     passes = []
@@ -343,10 +473,13 @@ def main():
         passes.append(run_listening_qa())
     elif args.dictation_only:
         passes.append(run_dictation_qa())
+    elif args.speaking_only:
+        passes.append(run_speaking_qa())
     else:
         passes.append(run_vocab_qa())
         passes.append(run_listening_qa())
         passes.append(run_dictation_qa())
+        passes.append(run_speaking_qa())
         passes.append(run_total_budget_qa())
 
     if all(passes):
