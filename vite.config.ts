@@ -1,9 +1,28 @@
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
+  version?: string;
+};
+const APP_VERSION = pkgJson.version ?? '3.4.0';
+const GIT_SHA = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'dev';
+  } catch {
+    return 'dev';
+  }
+})();
+const BUILD_DATE = (() => {
+  const now = new Date();
+  const d = String(now.getDate()).padStart(2, '0');
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${d}/${m}/${now.getFullYear()}`;
+})();
 
 const realNodeModules = (() => {
   try {
@@ -48,11 +67,16 @@ const cspMeta = (): Plugin => ({
 // Chunk nạp lười: 9 game, Placement, màn phụ, ChartRenderer/GradingPanel/Highlighter/MapView/PassageView, kho legacy, fixture test.
 const LAZY_CHUNK_GLOBS = [
   'assets/{v1,v2,v3,r1,r2,l1,l2,w1,w2}-*.js',
-  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry}-*.{js,css}',
+  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry}-*.{js,css}',
   'assets/*_fixtures-*.js',
 ];
 export default defineConfig(({ mode }) => ({
   base: mode === 'production' ? '/lexicon-arcade/' : '/',
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __GIT_SHA__: JSON.stringify(GIT_SHA),
+    __BUILD_DATE__: JSON.stringify(BUILD_DATE),
+  },
   plugins: [
     fontsourceWoff2Only(),
     cspMeta(),
@@ -102,7 +126,7 @@ export default defineConfig(({ mode }) => ({
           {
             // Workbox chỉ chép thân hàm vào sw.js nên regex phải nằm trong hàm (biến ngoài → ReferenceError trong SW).
             urlPattern: ({ url }) =>
-              /\/assets\/((v[123]|r[12]|l[12]|w[12])-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|[a-z0-9]+_fixtures-)/.test(
+              /\/assets\/((v[123]|r[12]|l[12]|w[12])-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|[a-z0-9]+_fixtures-)/.test(
                 url.pathname,
               ),
             handler: 'CacheFirst',

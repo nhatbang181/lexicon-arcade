@@ -27,6 +27,11 @@ import '@fontsource/jetbrains-mono/latin-700.css';
 import '@fontsource/jetbrains-mono/vietnamese-700.css';
 import './design/tokens.css';
 import { App } from './app/App';
+import { installGlobalDiagnostics } from './core/diagnostics/log';
+import { scheduleIdleIntegrityCheck } from './core/storage/integrity';
+
+installGlobalDiagnostics();
+scheduleIdleIntegrityCheck();
 
 // X9: sau mỗi lần deploy, chunk cũ bị xoá khỏi server. Nếu một import động thất bại thì
 // tải lại (chỉ chặn tải lặp trong vòng 10 s bằng timestamp trong sessionStorage để các lần deploy sau vẫn tự hồi phục).

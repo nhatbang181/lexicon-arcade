@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 import { Card, Button } from '../design/components';
+import { recordDiagnosticError } from '../core/diagnostics/log';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -21,6 +22,14 @@ export class ErrorBoundary extends React.Component<
       hasError: true,
       errorMessage: error instanceof Error ? error.message : 'Lỗi không xác định',
     };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    void recordDiagnosticError({
+      kind: 'boundary',
+      message: error?.message || 'React ErrorBoundary caught error',
+      stack: [error?.stack, info?.componentStack].filter(Boolean).join('\n'),
+    });
   }
 
   private handleReset = () => {

@@ -349,9 +349,11 @@ export async function exportBackup(
   const checksum = computeChecksum(JSON.stringify(data));
   await recordBackupTimestamp(now, database);
 
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.4.0';
+
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
-    appVersion: '3.1.0',
+    appVersion,
     exportedAt: now.toISOString(),
     checksum,
     data,

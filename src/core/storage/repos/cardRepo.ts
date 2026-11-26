@@ -19,7 +19,7 @@ export const cardRepo = {
     return database.cards
       .where('due')
       .belowOrEqual(nowMs)
-      .filter((c) => c.unlocked)
+      .filter((c) => c.unlocked && !c.suspended)
       .toArray();
   },
 

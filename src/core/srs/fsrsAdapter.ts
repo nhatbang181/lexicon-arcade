@@ -60,6 +60,8 @@ export interface SRSCard {
   lastReviewCorrect?: boolean;
   /** Epoch ms khi người học đã xem thẻ giới thiệu (V1-1). Có giá trị = không hiện intro nữa. */
   introSeenAt?: number;
+  /** PB-18: cờ tạm dừng an toàn khi kiểm toàn vẹn phát hiện thẻ thiếu nội dung hoặc due hỏng (không xoá dữ liệu). */
+  suspended?: boolean;
 }
 
 export interface ReviewScheduleResult {
