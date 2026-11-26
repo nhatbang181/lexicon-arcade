@@ -247,6 +247,8 @@ test.describe('T4-C · Juice, Luật im lặng & Mobile Fold (W1 Essay Lab & W2 
     // Chuyển sang màn Tổng kết Balatro (RecapScreen)
     await page.getByTestId('w1-open-recap-btn').click();
     await expect(page.getByTestId('w1-recap-screen')).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByTestId('w1-recap-screen')).toContainText(/Hoàn thành bài viết \(\d+ XP\)/);
+    await expect(page.getByTestId('w1-recap-screen')).not.toContainText('Đúng 1 câu');
     await expect(page.getByTestId('w1-recap-screen')).toContainText(/XP/);
 
     expect(consoleErrors).toEqual([]);
