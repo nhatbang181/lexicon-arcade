@@ -16,4 +16,5 @@ export const V3_GAME_DEFINITION: GameDefinition = {
 };
 
 export * from './engine';
+export * from './dailyPuzzleEngine';
 export default V3ParaphraseRadar;

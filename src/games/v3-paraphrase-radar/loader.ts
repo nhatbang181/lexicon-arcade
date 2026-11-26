@@ -7,6 +7,10 @@ import {
   type ParaphraseItem,
 } from '../../core/content/schemas';
 import { db, type LexiconV3DB } from '../../core/storage/db';
+import {
+  DailyParaphrasePuzzleSchema,
+  type DailyParaphrasePuzzle,
+} from './dailyPuzzleEngine';
 
 /**
  * Tải dữ liệu Paraphrase Radar từ `public/data/vocab/paraphrases.json`.
@@ -58,4 +62,28 @@ export async function setV3Kv<T>(
   } catch {
     // Bỏ qua lỗi IndexedDB ở môi trường hạn chế
   }
+}
+
+let cachedDailyPuzzles: DailyParaphrasePuzzle[] | null = null;
+
+export async function loadV3DailyPuzzles(
+  options: LoadContentOptions = {},
+): Promise<DailyParaphrasePuzzle[]> {
+  if (cachedDailyPuzzles && cachedDailyPuzzles.length > 0 && !options.fetchImpl && !options.bypassCache) {
+    return cachedDailyPuzzles;
+  }
+  try {
+    const loaded = await loadContentArray(
+      'data/vocab/v3_daily_puzzles.json',
+      DailyParaphrasePuzzleSchema,
+      options,
+    );
+    if (loaded.length > 0) {
+      if (!options.fetchImpl && !options.bypassCache) cachedDailyPuzzles = loaded;
+      return loaded;
+    }
+  } catch {
+    // Fallback rỗng
+  }
+  return [];
 }

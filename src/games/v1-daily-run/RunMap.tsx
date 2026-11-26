@@ -18,6 +18,7 @@ export interface RunMapProps {
   bossHp: number;
   bossDefeated: boolean;
   bossModifier?: V1BossModifier | null;
+  bossTitleVi?: string | null;
   compact?: boolean;
   examMode?: boolean;
   className?: string;
@@ -64,6 +65,7 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
   bossHp,
   bossDefeated,
   bossModifier = null,
+  bossTitleVi = null,
   compact = false,
   examMode = false,
   className = '',
@@ -251,7 +253,8 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
             <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--color-wrong)' }}>
               <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
-                BOSS{bossModifier ? ` · ${BOSS_MODIFIER_INFO[bossModifier].labelVi}` : ''}
+                {bossTitleVi ? `BOSS · ${bossTitleVi}` : 'BOSS'}
+                {bossModifier ? ` · ${BOSS_MODIFIER_INFO[bossModifier].labelVi}` : ''}
               </span>
             </span>
             <span
