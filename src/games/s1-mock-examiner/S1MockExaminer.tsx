@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  BookMarked,
   BookOpen,
   Check,
   CheckCircle2,
@@ -21,6 +22,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
   Sparkles,
   Square,
   Volume2,
@@ -29,21 +31,26 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { SpeakingPhrase } from '../../core/content/schemas';
 import {
+  getTopActiveBossesFromDb,
+  recordRealOutputInDb,
+  type ActiveBossSummary,
+} from '../../core/boss';
+import {
+  buildGradingPacket,
   isSpeakingResult,
+  type ActiveErrorBossInput,
+  type SpeakingResult,
   type SrsFeedbackItem,
 } from '../../core/grading';
 import {
   BAND8_SPEAKING_BENCHMARKS,
+  EXPORT_AUDIO_MIME_CANDIDATES,
   PRONUNCIATION_PROXY_DISCLAIMER_VI,
-  createAsrController,
   createAudioRecorder,
   createMicVadMonitor,
   isAudioRecordingSupported,
-  isSpeechRecognitionSupported,
   stopMediaStream,
   toRecordingMetrics,
-  type AsrController,
-  type AsrState,
   type AudioRecorder,
   type BenchmarkStatus,
   type MediaStreamLike,
@@ -55,11 +62,11 @@ import type { RecordingRecord } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { bandRepo } from '../../core/storage/repos/bandRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
-import { profileRepo } from '../../core/storage/repos/profileRepo';
 import {
   AUDIO_STORAGE_WARNING_BYTES,
   speakingRepo,
 } from '../../core/storage/repos/recordingRepo';
+import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import {
   Button,
   Card,
@@ -74,7 +81,6 @@ import { dur, ease } from '../../design/motion';
 import { GradingPanel, type GradingPanelGradedPayload } from '../_shared';
 import type { GameProps } from '../registry';
 import {
-  CLAUDE_GRADE_BONUS_XP,
   PART2_MIN_WARN_SEC,
   PART2_PREP_SEC,
   PART_EST_MINUTES,
@@ -82,15 +88,23 @@ import {
   XP_BY_MODE,
   adaptSpeakingSampleResponse,
   advanceFromPartTransition,
+  awardS1MasteryXp,
   beginMockExam,
+  buildSpeakingCalibratedEvaluation,
   buildSpeakingPacketInput,
+  buildTake2CueCardHud,
+  checkTranscriptMemorization,
   createMockExamState,
   enterMicCheck,
+  extractBossErrorsFromSpeakingResult,
+  extractSessionPauseMarkers,
   finishExaminerPrompt,
   formatClockMMSS,
   getCurrentRotation,
   getCurrentTurn,
   getPartTransitionCopy,
+  loadMasterStoryPersonalization,
+  pruneExcessRecordingBlobs,
   replaceTurnTranscript,
   requestRepeatQuestion,
   retryTurnWithResult,
@@ -101,16 +115,24 @@ import {
   toggleRevealQuestionText,
   updatePart2Notes,
   type HistoricalSpeakingBaseline,
+  type MasterStoryPersonalizationMap,
   type MockExamState,
   type MockMode,
   type MockSessionStyle,
   type RetryComparison,
+  type SpeakingCalibratedEvaluation,
 } from './engine';
+import { MasterStoriesDrawer } from './MasterStoriesDrawer';
+import { MultimodalExportCard } from './MultimodalExportCard';
+import { ReverseSpeakingFlow } from './ReverseSpeakingFlow';
 import {
   loadAllSpeakingContent,
   resolveSpeakingAudioUrl,
   type SpeakingContentBundle,
 } from './speakingLoader';
+import { Take2Hud } from './Take2Hud';
+import { VerbatimGate } from './VerbatimGate';
+import { WaveformPauseStrip } from './WaveformPauseStrip';
 
 // ---------------------------------------------------------------------------
 // Constants & Small Pure UI Helpers
@@ -358,6 +380,23 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   const [loadError, setLoadError] = useState<string | null>(null);
   const [historyRecords, setHistoryRecords] = useState<RecordingRecord[]>([]);
 
+  // Zero-AI v2 features: Ngược-S mode (?reverse=1), Master Stories personalization, Top 3 Active Error Bosses
+  const [reverseMode, setReverseMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const search = new URLSearchParams(window.location.search);
+      if (search.get('reverse') === '1') return true;
+      const hashQuery = window.location.hash.split('?')[1];
+      if (hashQuery && new URLSearchParams(hashQuery).get('reverse') === '1') return true;
+    } catch {
+      // ignore URL parse error
+    }
+    return false;
+  });
+  const [storiesDrawerOpen, setStoriesDrawerOpen] = useState(false);
+  const [storyPersonalization, setStoryPersonalization] = useState<MasterStoryPersonalizationMap>({});
+  const [activeBosses, setActiveBosses] = useState<ActiveBossSummary[]>([]);
+
   // Setup selections
   const [selectedMode, setSelectedMode] = useState<MockMode>('full');
   const [sessionStyle, setSessionStyle] = useState<MockSessionStyle>(
@@ -370,7 +409,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   // Core pure engine state
   const [examState, setExamState] = useState<MockExamState | null>(null);
 
-  // Audio / Mic / VAD / ASR runtime state
+  // Audio / Mic / VAD runtime state (Zero-AI: NO automatic Web Speech API per NC-SR-20 & D-MAX-03!)
   const [manualOnlyMode, setManualOnlyMode] = useState(false);
   const [micPermissionError, setMicPermissionError] = useState<string | null>(null);
   const [micCheckState, setMicCheckState] = useState<'idle' | 'testing' | 'passed' | 'noisy'>('idle');
@@ -386,17 +425,23 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   const [examinerPlaying, setExaminerPlaying] = useState(false);
   const [audioFallbackNotice, setAudioFallbackNotice] = useState(false);
 
-  // Transcript state during active turn
-  const [asrState, setAsrState] = useState<AsrState | null>(null);
+  // Transcript notes during active turn (manual optional only — zero cloud ASR!)
   const [turnTranscript, setTurnTranscript] = useState('');
-  const [manualTranscriptEdited, setManualTranscriptEdited] = useState(false);
   const [showLiveTranscriptInExam, setShowLiveTranscriptInExam] = useState(false);
   const [showIdeaHints, setShowIdeaHints] = useState(false);
   const [showSampleNotes, setShowSampleNotes] = useState(false);
 
-  // Recorded Audio Blobs keyed by turnId (kept in memory for playback & Dexie save)
+  // Recorded Audio Blobs keyed by turnId (kept in memory for playback, Step 3 export & Dexie save)
   const [turnAudioUrls, setTurnAudioUrls] = useState<Record<string, string>>({});
+  const [primaryAudioBlob, setPrimaryAudioBlob] = useState<Blob | null>(null);
   const turnBlobsRef = useRef<Record<string, Blob>>({});
+
+  // Zero-AI Step 2 (Verbatim 30s Gate) & Step 3/4 (Multimodal Grade + Take 2 HUD)
+  const [verbatimDone, setVerbatimDone] = useState(false);
+  const [verbatimText, setVerbatimText] = useState('');
+  const [gradedResult, setGradedResult] = useState<SpeakingResult | null>(null);
+  const [calibratedEval, setCalibratedEval] = useState<SpeakingCalibratedEvaluation | null>(null);
+  const [bossFeedbackBanner, setBossFeedbackBanner] = useState<string | null>(null);
 
   // Recap & Persistence state
   const [savedRecordingId, setSavedRecordingId] = useState<number | null>(null);
@@ -420,7 +465,6 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   const streamRef = useRef<MediaStreamLike | null>(null);
   const recorderRef = useRef<AudioRecorder | null>(null);
   const vadMonitorRef = useRef<MicVadMonitor | null>(null);
-  const asrRef = useRef<AsrController | null>(null);
   const examinerAudioRef = useRef<HTMLAudioElement | null>(null);
   const phraseAudioRef = useRef<HTMLAudioElement | null>(null);
   const turnStartPerfRef = useRef<number>(0);
@@ -428,29 +472,30 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   const persistedAttemptRef = useRef<string | null>(null);
   const examStateRef = useRef<MockExamState | null>(null);
   const turnTranscriptRef = useRef<string>('');
-  const manualTranscriptEditedRef = useRef<boolean>(false);
   const finishActiveTurnRef = useRef<(forceFinish?: boolean) => Promise<void>>(async () => undefined);
 
   examStateRef.current = examState;
   turnTranscriptRef.current = turnTranscript;
-  manualTranscriptEditedRef.current = manualTranscriptEdited;
 
-  const asrSupported = useMemo(() => isSpeechRecognitionSupported(), []);
   const recordingSupported = useMemo(() => isAudioRecordingSupported(), []);
   const currentRotation = useMemo(() => getCurrentRotation(), []);
 
-  // Load speaking datasets & recent recordings on mount
+  // Load speaking datasets, recent recordings, Master Stories personalization & Top 3 Error Bosses on mount
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [bundle, recent] = await Promise.all([
+        const [bundle, recent, savedStories, topBosses] = await Promise.all([
           loadAllSpeakingContent(),
           speakingRepo.list().catch(() => [] as RecordingRecord[]),
+          loadMasterStoryPersonalization().catch(() => ({})),
+          getTopActiveBossesFromDb(3).catch(() => [] as ActiveBossSummary[]),
         ]);
         if (!active) return;
         setContent(bundle);
         setHistoryRecords(recent);
+        setStoryPersonalization(savedStories);
+        setActiveBosses(topBosses);
       } catch (err) {
         if (!active) return;
         setLoadError(
@@ -484,14 +529,6 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         // ignore
       }
       vadMonitorRef.current = null;
-    }
-    if (asrRef.current) {
-      try {
-        asrRef.current.destroy();
-      } catch {
-        // ignore
-      }
-      asrRef.current = null;
     }
     if (recorderRef.current) {
       try {
@@ -569,6 +606,12 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     setMicCheckState('idle');
     setSavedRecordingId(null);
     setHasClaudeGrade(false);
+    setVerbatimDone(false);
+    setVerbatimText('');
+    setGradedResult(null);
+    setCalibratedEval(null);
+    setBossFeedbackBanner(null);
+    setPrimaryAudioBlob(null);
     persistedAttemptRef.current = null;
     turnBlobsRef.current = {};
     setTurnAudioUrls({});
@@ -583,6 +626,12 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     setMicPermissionError(null);
     setSavedRecordingId(null);
     setHasClaudeGrade(false);
+    setVerbatimDone(false);
+    setVerbatimText('');
+    setGradedResult(null);
+    setCalibratedEval(null);
+    setBossFeedbackBanner(null);
+    setPrimaryAudioBlob(null);
     persistedAttemptRef.current = null;
     turnBlobsRef.current = {};
     setTurnAudioUrls({});
@@ -734,7 +783,6 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     setShowIdeaHints(false);
     setShowSampleNotes(false);
     setTurnTranscript('');
-    setManualTranscriptEdited(false);
     playExaminerAudio(currentTurn.audioPath, true);
 
     return () => {
@@ -761,7 +809,6 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       if (!activeTurn) return;
 
       const latestTranscript = turnTranscriptRef.current;
-      const latestManualEdited = manualTranscriptEditedRef.current;
       const elapsedReal =
         turnStartPerfRef.current > 0
           ? (performance.now() - turnStartPerfRef.current) / 1000
@@ -792,8 +839,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
       submittingTurnRef.current = true;
       let vadSummary: VadSummary | null = null;
-      let asrSegments = asrState?.segments ?? [];
-      let finalTranscript = latestTranscript;
+      const finalTranscript = latestTranscript;
       let audioBytes = 0;
       let hasAudio = false;
 
@@ -801,16 +847,6 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         if (vadMonitorRef.current) {
           vadSummary = vadMonitorRef.current.stop();
           vadMonitorRef.current = null;
-        }
-        if (asrRef.current) {
-          asrRef.current.stop({ commitInterim: true });
-          const finalAsr = asrRef.current.getState();
-          asrSegments = finalAsr.segments;
-          if (!latestManualEdited && finalAsr.combinedTranscript.trim()) {
-            finalTranscript = finalAsr.combinedTranscript;
-          }
-          asrRef.current.destroy();
-          asrRef.current = null;
         }
         if (recorderRef.current) {
           try {
@@ -840,7 +876,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         transcript: finalTranscript,
         durationSec: Math.max(1, effectiveDuration),
         vadSummary,
-        asrSegments,
+        asrSegments: [],
         hasAudio,
         audioBytes,
         forceFinish: true,
@@ -848,29 +884,27 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
       setExamState(outcome.state);
       setTurnTranscript('');
-      setManualTranscriptEdited(false);
       submittingTurnRef.current = false;
 
       if (outcome.state.phase === 'recap') {
         stopAllCaptureHardware(true);
       }
     },
-    [asrState?.segments, showToast, stopAllCaptureHardware],
+    [showToast, stopAllCaptureHardware],
   );
 
   finishActiveTurnRef.current = finishActiveTurn;
 
-  // Start Recorder + VAD + ASR when entering candidate_speaking
+  // Start Local Recorder (prefer audio/mp4 for iOS Safari / multimodal) + Local WebAudio VAD (ZERO cloud ASR per NC-SR-20!)
   useEffect(() => {
     if (!examState || examState.phase !== 'candidate_speaking' || !currentTurn) return;
 
     turnStartPerfRef.current = performance.now();
     submittingTurnRef.current = false;
     setTurnTranscript('');
-    setManualTranscriptEdited(false);
 
     if (manualOnlyMode || !recordingSupported) {
-      setVadStatusLabel('Chế độ nhập transcript (không dùng mic)');
+      setVadStatusLabel('Chế độ nhập chữ (không dùng mic)');
       setIsRecording(false);
       return;
     }
@@ -896,11 +930,14 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         }
 
         if (!stream) {
-          setVadStatusLabel('Không có micro — nhập transcript bên dưới');
+          setVadStatusLabel('Không có micro — nhập câu trả lời bên dưới');
           return;
         }
 
-        const recorder = createAudioRecorder({ stopStreamOnStop: false });
+        const recorder = createAudioRecorder({
+          stopStreamOnStop: false,
+          preferredMimeTypes: EXPORT_AUDIO_MIME_CANDIDATES,
+        });
         recorderRef.current = recorder;
         await recorder.start(stream);
         if (cancelled) {
@@ -909,7 +946,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         }
         setIsRecording(true);
 
-        // Start VAD with per-part silence rules (P1: 2.5s, P3: 3.0s, P2: disabled/after 60s)
+        // Start local WebAudio RMS/VAD with per-part silence rules (P1: 2.5s, P3: 3.0s, P2: disabled before 60s)
         const vad = createMicVadMonitor({
           calibrationDurationMs: 600,
           silenceTimeoutMs: currentTurn.silenceTimeoutMs,
@@ -920,7 +957,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             setLiveRmsLevels((prev) => [...prev.slice(1), Math.max(0.08, visual)]);
             setIsVoiceActive(snap.isSpeaking);
             if (snap.status === 'calibrating') setVadStatusLabel('Đang hiệu chỉnh nền...');
-            else if (snap.status === 'speaking') setVadStatusLabel('Đang nói');
+            else if (snap.status === 'speaking') setVadStatusLabel('Đang thu âm & đo nhịp cục bộ');
             else if (snap.status === 'silent') setVadStatusLabel('Đang lắng nghe...');
           },
           onCalibrationComplete: (ev) => {
@@ -933,23 +970,8 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         });
         vadMonitorRef.current = vad;
         vad.start(stream as unknown as MediaStream);
-
-        // Start browser ASR (en-GB, seamless auto-restart)
-        const asr = createAsrController({ lang: 'en-GB', autoRestart: true });
-        asrRef.current = asr;
-        asr.onStateChange((nextAsr) => {
-          setAsrState(nextAsr);
-          if (nextAsr.combinedTranscript && !manualTranscriptEditedRef.current) {
-            setTurnTranscript(nextAsr.combinedTranscript);
-          }
-        });
-        const started = asr.start({ resetTranscript: true });
-        setAsrState(asr.getState());
-        if (!started) {
-          setVadStatusLabel('Đang ghi âm (trình duyệt không có ASR — hãy gõ/dán transcript)');
-        }
       } catch {
-        setVadStatusLabel('Không mở được micro — chuyển sang nhập transcript');
+        setVadStatusLabel('Không mở được micro — chuyển sang nhập chữ');
         setIsRecording(false);
       }
     })();
@@ -963,14 +985,6 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
           // ignore
         }
         vadMonitorRef.current = null;
-      }
-      if (asrRef.current) {
-        try {
-          asrRef.current.destroy();
-        } catch {
-          // ignore
-        }
-        asrRef.current = null;
       }
       if (recorderRef.current) {
         try {
@@ -1078,6 +1092,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             primaryBlob = allBlobs.sort((a, b) => b.size - a.size)[0] ?? null;
           }
         }
+        setPrimaryAudioBlob(primaryBlob);
 
         const partField: RecordingRecord['part'] =
           examState.mode === 'full'
@@ -1109,6 +1124,9 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
           createdAt: examState.endedAtMs ?? Date.now(),
         });
         setSavedRecordingId(recId);
+
+        // Enforce 300-recording audio blob cap (`00-SPEC` §7 / G5) while preserving transcripts & scores
+        await pruneExcessRecordingBlobs();
 
         await attemptRepo.saveSession({
           attempt: {
@@ -1147,13 +1165,64 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   }, [examState, sessionSummary, showToast]);
 
   // -------------------------------------------------------------------------
-  // Recap Handlers: GradingPanel, Retry Turn, Phrases SRS
+  // Recap Handlers: Zero-AI Pause Analysis, s-2.0 Packet, Boss N1, Take 2 HUD, Phrases SRS
   // -------------------------------------------------------------------------
+
+  const pauseOverview = useMemo(() => {
+    if (!examState || examState.phase !== 'recap') return null;
+    return extractSessionPauseMarkers(examState);
+  }, [examState]);
+
+  const activeBossInputs: ActiveErrorBossInput[] = useMemo(
+    () =>
+      activeBosses.slice(0, 3).map((b) => ({
+        code: b.code,
+        titleVi: b.titleVi,
+        ruleVi: b.ruleVi,
+        hp: b.hp,
+        status: b.status,
+      })),
+    [activeBosses],
+  );
 
   const gradingPacketInput = useMemo(() => {
     if (!examState || examState.phase !== 'recap') return null;
-    return buildSpeakingPacketInput(examState);
-  }, [examState]);
+    const windowLabel = pauseOverview?.worstWindow
+      ? `${formatClockMMSS(pauseOverview.worstWindow.startSec)}–${formatClockMMSS(pauseOverview.worstWindow.endSec)}`
+      : undefined;
+    return buildSpeakingPacketInput(examState, {
+      activeErrorBosses: activeBossInputs,
+      audioAttached: Boolean(primaryAudioBlob && primaryAudioBlob.size > 0),
+      verbatimSelfTranscript: verbatimText || undefined,
+      verbatimWindowLabel: windowLabel,
+    });
+  }, [examState, pauseOverview, activeBossInputs, primaryAudioBlob, verbatimText]);
+
+  const builtGradingPacket = useMemo(() => {
+    if (!gradingPacketInput) return null;
+    return buildGradingPacket(gradingPacketInput);
+  }, [gradingPacketInput]);
+
+  const recapMemorizationCheck = useMemo(() => {
+    if (!examState || examState.phase !== 'recap') return null;
+    const combined = [
+      ...examState.completedTurns.map((t) => t.transcript),
+      verbatimText,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return checkTranscriptMemorization(combined, examState, content?.phrases ?? []);
+  }, [examState, verbatimText, content?.phrases]);
+
+  const take2HudData = useMemo(() => {
+    if (!examState || examState.phase !== 'recap') return null;
+    return buildTake2CueCardHud(examState, {
+      gradedResult,
+      phrases: content?.phrases ?? [],
+      masterStories: content?.masterStories ?? [],
+      personalization: storyPersonalization,
+    });
+  }, [examState, gradedResult, content?.phrases, content?.masterStories, storyPersonalization]);
 
   const [devSampleResponse, setDevSampleResponse] = useState<string | undefined>(undefined);
 
@@ -1180,7 +1249,15 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       const result = payload.postcheck.cleanedResult;
       if (!isSpeakingResult(result)) return;
 
+      setGradedResult(result);
       const overallBand = payload.postcheck.computedOverallBand ?? 6.0;
+      const evaluation = buildSpeakingCalibratedEvaluation(
+        result,
+        overallBand,
+        payload.postcheck.rawAverageBand ?? undefined,
+      );
+      setCalibratedEval(evaluation);
+
       const criteriaBands = {
         FC: result.criteria.FC.band,
         LR: result.criteria.LR.band,
@@ -1199,41 +1276,80 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         });
       }
 
-      await bandRepo.add({
-        skill: 'S',
-        mode: examState?.style === 'exam' ? 'exam' : 'training',
-        ts: Date.now(),
-        band: overallBand,
-        sourceGameId: 's1',
-      });
+      if (payload.postcheck.allowBandEvidence) {
+        await bandRepo.add({
+          skill: 'S',
+          mode: examState?.style === 'exam' ? 'exam' : 'training',
+          ts: Date.now(),
+          band: evaluation.range.lowerBound,
+          sourceGameId: 's1',
+        });
+      }
+
+      // Connect N1 Error Bosses (`INV-PED-05`: 3 consecutive clean real outputs defeat a Boss)
+      let bossNotice: string | null = null;
+      if (examState?.attemptId) {
+        try {
+          const detectedErrors = extractBossErrorsFromSpeakingResult(result);
+          const bossTransition = await recordRealOutputInDb({
+            attemptId: examState.attemptId,
+            kind: 'speaking',
+            detectedErrors,
+          });
+          const refreshedBosses = await getTopActiveBossesFromDb(3);
+          setActiveBosses(refreshedBosses);
+
+          if (!bossTransition.skippedDuplicateAttempt) {
+            if (bossTransition.defeatedCodes.length > 0) {
+              for (let i = 0; i < bossTransition.defeatedCodes.length; i++) {
+                await awardS1MasteryXp('boss_defeated');
+              }
+              bossNotice = `Hạ gục Boss ${bossTransition.defeatedCodes.join(', ')} (+${bossTransition.masteryXpEarned} Mastery XP)!`;
+            } else if (bossTransition.healedCodes.length > 0) {
+              bossNotice = `Boss tái phát (${bossTransition.healedCodes.join(', ')}) đã hồi +50% máu — hãy vào N1 xử lý lại.`;
+            } else if (bossTransition.spawnedCodes.length > 0) {
+              bossNotice = `Triệu hồi Boss mới ở N1: ${bossTransition.spawnedCodes.join(', ')}.`;
+            }
+          }
+        } catch {
+          // Keep grading resilient in restricted storage
+        }
+      }
+      setBossFeedbackBanner(bossNotice);
 
       if (!hasClaudeGrade) {
         setHasClaudeGrade(true);
-        const profile = await profileRepo.getOrCreate();
-        await profileRepo.update({ xp: profile.xp + CLAUDE_GRADE_BONUS_XP });
+        await awardS1MasteryXp('calibration_accurate');
       }
 
-      // Auto-add error items to SRS per S1 §8
+      // Auto-add error items to V1 SRS via userItemRepo + cardRepo
       const errorItems = result.srsItems.filter((item) => item.kind === 'error');
       for (const errItem of errorItems) {
         const itemId = `err:s1_${makeSimpleHash(errItem.front + errItem.back)}`;
-        await cardRepo.upsert(
-          createNewCard(itemId, 'err_fix', {
-            unlocked: true,
+        await userItemRepo.upsertWithCard(
+          {
+            id: itemId,
+            kind: 'error',
+            front: errItem.front,
+            back: errItem.back,
+            noteVi: errItem.noteVi,
             source: 'speaking_feedback',
-          }),
+          },
+          'err_fix',
+          { cardSource: 'speaking_feedback', unlocked: true },
         );
       }
 
       showToast(
-        `Đã lưu Band ${overallBand.toFixed(1)} (+${CLAUDE_GRADE_BONUS_XP} XP)!`,
-        errorItems.length > 0
-          ? `Tự động thêm ${errorItems.length} lỗi vào hàng đợi ôn tập SRS.`
-          : 'Kết quả 4 tiêu chí đã được lưu vào Dexie.',
+        `Đã lưu khoảng Band ${evaluation.range.displayVi}!`,
+        bossNotice ??
+          (errorItems.length > 0
+            ? `Tự động thêm ${errorItems.length} lỗi vào hàng đợi ôn tập V1 · Bước 4 Take 2 HUD đã sẵn sàng.`
+            : 'Bước 4 Take 2 Cue Card HUD đã được nâng cấp theo nhận xét mới nhất.'),
         'correct',
       );
     },
-    [savedRecordingId, examState?.style, hasClaudeGrade, showToast],
+    [savedRecordingId, examState?.attemptId, examState?.style, hasClaudeGrade, showToast],
   );
 
   const handleAddSrsItem = useCallback(
@@ -1241,11 +1357,17 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       const prefix = item.kind === 'error' ? 'err' : 'col';
       const face = item.kind === 'error' ? 'err_fix' : 'col_gap';
       const itemId = `${prefix}:s1_${makeSimpleHash(item.front + item.back)}`;
-      await cardRepo.upsert(
-        createNewCard(itemId, face, {
-          unlocked: true,
+      await userItemRepo.upsertWithCard(
+        {
+          id: itemId,
+          kind: item.kind === 'error' ? 'error' : 'collocation',
+          front: item.front,
+          back: item.back,
+          noteVi: item.noteVi,
           source: 'speaking_feedback',
-        }),
+        },
+        face,
+        { cardSource: 'speaking_feedback', unlocked: true },
       );
       showToast(`Đã lưu "${item.front}" vào SRS!`, undefined, 'correct');
     },
@@ -1254,6 +1376,18 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
   const handleSavePhraseToSrs = useCallback(
     async (phrase: SpeakingPhrase) => {
+      await userItemRepo.upsertWithCard(
+        {
+          id: phrase.id,
+          kind: 'collocation',
+          front: phrase.band6Equivalent || phrase.usageVi,
+          back: phrase.phrase,
+          noteVi: phrase.usageVi,
+          source: 'speaking_feedback',
+        },
+        'col_gap',
+        { cardSource: 'speaking_feedback', unlocked: true },
+      );
       await cardRepo.upsert(
         createNewCard(phrase.id, 'col_gap', {
           unlocked: true,
@@ -1357,64 +1491,106 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   }
 
   // -------------------------------------------------------------------------
+  // Render Reverse Speaking (`Ngược-S · Học từ mẫu`) when toggled or `?reverse=1`
+  // -------------------------------------------------------------------------
+
+  if (reverseMode) {
+    return (
+      <ReverseSpeakingFlow
+        content={content}
+        onExitReverse={() => setReverseMode(false)}
+      />
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // Render Phase 1: Setup Screen
   // -------------------------------------------------------------------------
 
   if (!examState || examState.phase === 'setup') {
+    const activePreviewCueCard =
+      selectedCueCardId !== 'auto'
+        ? content.part2Cards.find((c) => c.id === selectedCueCardId) ?? null
+        : content.part2Cards[0] ?? null;
+
     return (
-      <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6" data-testid="s1-setup">
+      <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 overflow-x-hidden" data-testid="s1-setup">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone="speaking" size="sm">
-                S1 · Mock Examiner
+                S1 · Mock Examiner · Zero-AI s-2.0
               </Pill>
               <Pill tone="neutral" size="sm">
                 Đợt {currentRotation} · {content.part1Topics.length} Part 1 · {content.part2Cards.length} Cue Card · {content.part3Sets.length} Part 3
               </Pill>
             </div>
             <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-              Phòng thi thử Speaking & Chấm Claude 0đ
+              Phòng thi thử Speaking 4 bước &amp; Kho 15 Master Stories
             </h1>
             <p className="text-sm max-w-2xl" style={{ color: 'var(--color-text-dim)' }}>
-              Mô phỏng đúng nhịp giám khảo IELTS Academic: thu âm offline, đo chỉ số trôi chảy
-              (WPM, pause, latency, MATTR) và xuất gói chấm sang Claude chat.
+              (1) Thu âm &amp; đo nhịp ngập ngừng cục bộ → (2) Tự chép 30 giây đoạn vấp → (3) Xuất file `.m4a`/`.webm` + Prompt s-2.0 chấm đa phương thức 0đ → (4) Take 2 Cue Card HUD.
             </p>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => onExit()}
-          >
-            Thoát
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Sparkles className="w-4 h-4" />}
+              onClick={() => setReverseMode(true)}
+              data-testid="s1-toggle-reverse-btn"
+            >
+              Học từ mẫu (Ngược)
+            </Button>
+
+            {content.masterStories.length > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<BookMarked className="w-4 h-4" />}
+                onClick={() => setStoriesDrawerOpen(true)}
+                data-testid="s1-open-stories-btn"
+              >
+                15 Master Stories ({content.masterStories.length})
+              </Button>
+            )}
+
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
+              onClick={() => onExit()}
+            >
+              Thoát
+            </Button>
+          </div>
         </div>
 
-        {/* Browser ASR notice */}
-        {!asrSupported && (
-          <Card
-            padding="sm"
-            className="flex items-start gap-3"
-            style={{
-              borderLeftWidth: '4px',
-              borderLeftColor: 'var(--color-partial)',
-            }}
-          >
-            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'var(--color-partial)' }} />
-            <div className="text-xs space-y-1" style={{ color: 'var(--color-text-dim)' }}>
-              <p className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                Trình duyệt hiện tại không có Web Speech API (ASR tự động)
-              </p>
-              <p>
-                Bạn vẫn ghi âm, đo VAD/pause và tự nhập hoặc chỉnh sửa transcript bình thường. Dùng
-                Chrome/Edge nếu muốn nhận dạng giọng nói trực tiếp.
-              </p>
-            </div>
+        {/* Active Error Bosses strip if any */}
+        {activeBosses.length > 0 && (
+          <Card padding="sm" className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: 'var(--color-wrong)' }}>
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              Boss lỗi N1 đang theo dõi (sẽ chèn vào Prompt s-2.0):
+            </span>
+            {activeBosses.slice(0, 3).map((b) => (
+              <Pill key={b.code} tone={b.status === 'stunned' ? 'partial' : 'wrong'} size="sm">
+                {b.code} · {b.titleVi}
+              </Pill>
+            ))}
           </Card>
         )}
+
+        <MasterStoriesDrawer
+          open={storiesDrawerOpen}
+          onClose={() => setStoriesDrawerOpen(false)}
+          stories={content.masterStories}
+          activeCueCard={activePreviewCueCard}
+          personalization={storyPersonalization}
+          onPersonalizationChange={setStoryPersonalization}
+        />
 
         {/* 4 Modes Selection */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1786,12 +1962,22 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
     const showTranscriptBox =
       manualOnlyMode ||
-      !asrSupported ||
       examState.style === 'training' ||
       showLiveTranscriptInExam;
 
     return (
-      <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5" data-testid="s1-active-room">
+      <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5 overflow-x-hidden" data-testid="s1-active-room">
+        <MasterStoriesDrawer
+          open={storiesDrawerOpen}
+          onClose={() => setStoriesDrawerOpen(false)}
+          stories={content.masterStories}
+          activeCueCard={examState.cueCard}
+          personalization={storyPersonalization}
+          onPersonalizationChange={setStoryPersonalization}
+          onInsertNotes={(notesText) =>
+            setExamState((prev) => (prev ? updatePart2Notes(prev, notesText) : prev))
+          }
+        />
         {/* Toast (warnings only, no XP/reward SFX during active test per S1 §10) */}
         <AnimatePresence>
           {toastMsg && (
@@ -1895,13 +2081,26 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             </Card>
 
             <Card padding="lg" className="space-y-3 flex flex-col">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
                   Ghi chú chuẩn bị ({isPrep ? 'đang ghi' : 'tham khảo khi nói'})
                 </h3>
-                <span className="text-xs font-mono" style={{ color: 'var(--color-text-faint)' }}>
-                  {isPrep ? '1 phút chuẩn bị' : `${formatClockMMSS(examState.turnElapsedSec)} / 02:00`}
-                </span>
+                <div className="flex items-center gap-2">
+                  {content.masterStories.length > 0 && examState.style === 'training' && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<BookMarked className="w-3.5 h-3.5" />}
+                      onClick={() => setStoriesDrawerOpen(true)}
+                      data-testid="s1-part2-stories-btn"
+                    >
+                      Master Story (4 bước)
+                    </Button>
+                  )}
+                  <span className="text-xs font-mono" style={{ color: 'var(--color-text-faint)' }}>
+                    {isPrep ? '1 phút chuẩn bị' : `${formatClockMMSS(examState.turnElapsedSec)} / 02:00`}
+                  </span>
+                </div>
               </div>
 
               <textarea
@@ -2094,13 +2293,9 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
                       {vadStatusLabel}
                     </span>
-                    {asrState && !manualOnlyMode && (
-                      <Pill
-                        tone={asrState.status === 'listening' ? 'correct' : 'neutral'}
-                        size="sm"
-                      >
-                        ASR: {asrState.status}
-                        {asrState.restartCount > 0 ? ` (nối ${asrState.restartCount}×)` : ''}
+                    {!manualOnlyMode && (
+                      <Pill tone="info" size="sm">
+                        Zero-AI · Ghi âm &amp; VAD cục bộ
                       </Pill>
                     )}
                     {isNoisyRoom && (
@@ -2149,7 +2344,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
               />
             )}
 
-            {/* Transcript Box (auto-filled by ASR or manually editable for Firefox/Safari/Playwright) */}
+            {/* Optional manual transcript notes (Zero-AI: NO browser Web Speech API sending voice out) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label
@@ -2157,19 +2352,19 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                   className="text-xs font-semibold"
                   style={{ color: 'var(--color-text-dim)' }}
                 >
-                  {manualOnlyMode || !asrSupported
-                    ? 'Nhập câu trả lời tiếng Anh của bạn (tính WPM, MATTR & xuất gói chấm Claude)'
-                    : 'Transcript trực tiếp (có thể sửa tay nếu ASR nghe nhầm)'}
+                  {manualOnlyMode
+                    ? 'Nhập câu trả lời tiếng Anh của bạn (tính WPM, MATTR & xuất gói chấm s-2.0)'
+                    : 'Ghi chú câu trả lời (tuỳ chọn — ở Bước 2 bạn sẽ tự chép 30s đoạn vấp từ file ghi âm)'}
                 </label>
 
-                {examState.style === 'exam' && !manualOnlyMode && asrSupported && (
+                {examState.style === 'exam' && !manualOnlyMode && (
                   <button
                     type="button"
                     onClick={() => setShowLiveTranscriptInExam((v) => !v)}
                     className="text-xs font-medium cursor-pointer"
                     style={{ color: 'var(--color-info)' }}
                   >
-                    {showLiveTranscriptInExam ? 'Ẩn transcript' : 'Hiện transcript'}
+                    {showLiveTranscriptInExam ? 'Ẩn ô ghi chú' : 'Hiện ô ghi chú'}
                   </button>
                 )}
               </div>
@@ -2180,10 +2375,9 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                   value={turnTranscript}
                   onChange={(e) => {
                     setTurnTranscript(e.target.value);
-                    setManualTranscriptEdited(true);
                   }}
                   rows={isPart2Long ? 5 : 3}
-                  placeholder="Nói vào micro hoặc gõ câu trả lời tiếng Anh tại đây..."
+                  placeholder="Nói tự nhiên vào micro (hoặc gõ nháp câu trả lời tiếng Anh nếu muốn)..."
                   data-testid="s1-transcript-input"
                   className="w-full rounded-[var(--radius-md)] border p-3 text-sm leading-relaxed resize-y"
                   style={{
@@ -2201,7 +2395,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     color: 'var(--color-text-faint)',
                   }}
                 >
-                  Transcript đang ẩn khi nói để giữ tập trung (chế độ Exam). Toàn bộ văn bản sẽ hiện ở màn Báo cáo.
+                  Chế độ Exam ẩn khung chữ để giữ tập trung. File ghi âm và nhịp khựng cục bộ sẽ mở ở Bước 2 &amp; 3 ngay khi kết thúc.
                 </div>
               )}
             </div>
@@ -2486,11 +2680,152 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         </div>
       </Card>
 
-      {/* 0-Cost Claude Grading Panel */}
+      {/* Rote Memorization Warning (>= 60% 3-gram overlap against model samples) */}
+      {recapMemorizationCheck?.isMemorizedWarning && recapMemorizationCheck.warningVi && (
+        <div
+          role="alert"
+          className="rounded-[var(--radius-md)] border p-3.5 flex items-start gap-2.5 text-xs"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-partial) 14%, var(--color-surface-2))',
+            borderColor: 'var(--color-partial)',
+            color: 'var(--color-text)',
+          }}
+          data-testid="s1-recap-memorization-warning"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-partial)' }} />
+          <p className="leading-relaxed font-medium">{recapMemorizationCheck.warningVi}</p>
+        </div>
+      )}
+
+      {/* Step 2: 30s Verbatim Self-Transcription Noticing Gate (Lynch 2007) */}
+      {!verbatimDone && pauseOverview && (
+        <VerbatimGate
+          audioUrl={
+            pauseOverview.primaryTurnId ? turnAudioUrls[pauseOverview.primaryTurnId] ?? null : null
+          }
+          durationSec={Math.max(1, pauseOverview.primaryTurnDurationSec || sessionSummary.totalDurationSec)}
+          markers={pauseOverview.markers}
+          worstWindow={pauseOverview.worstWindow}
+          referenceTexts={[
+            ...(examState.cueCard?.band8Sample.text ? [examState.cueCard.band8Sample.text] : []),
+            ...content.phrases.map((p) => p.example),
+          ]}
+          initialValue={verbatimText}
+          onComplete={(text) => {
+            setVerbatimText(text);
+            setVerbatimDone(true);
+            showToast(
+              'Đã lưu bản tự chép 30s đoạn vấp',
+              'Bản tự chép đã được chèn sẵn vào Prompt chấm s-2.0 ở Bước 3.',
+              'correct',
+            );
+          }}
+          onSkip={() => setVerbatimDone(true)}
+        />
+      )}
+
+      {verbatimDone && (
+        <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--color-correct)' }} />
+            <span style={{ color: 'var(--color-text-dim)' }}>
+              {verbatimText
+                ? `Bước 2 hoàn tất · Đã đính kèm bản tự chép (${verbatimText.split(/\s+/).filter(Boolean).length} từ) vào Prompt s-2.0.`
+                : 'Bước 2 đã bỏ qua nhanh — bạn vẫn có thể mở lại bất cứ lúc nào.'}
+            </span>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => setVerbatimDone(false)}>
+            Mở lại Cổng 30s tự chép
+          </Button>
+        </Card>
+      )}
+
+      {/* Local Acoustic Pause Timeline (Step 1 result) */}
+      {pauseOverview && (
+        <WaveformPauseStrip
+          durationSec={Math.max(1, pauseOverview.primaryTurnDurationSec || sessionSummary.totalDurationSec)}
+          markers={pauseOverview.markers}
+          worstWindow={pauseOverview.worstWindow}
+        />
+      )}
+
+      {/* Step 3: 2-Tap Synchronous Multimodal Export Card (iOS Safari Bẫy B3) + GradingPanel */}
+      {builtGradingPacket && (
+        <MultimodalExportCard
+          fullPromptMarkdown={builtGradingPacket.markdown}
+          audioBlob={primaryAudioBlob}
+          fileBaseName={`speaking-${examState.attemptId}`}
+          activeBosses={activeBossInputs}
+          midClauseTimestampsSec={pauseOverview?.midClauseTimestampsSec ?? []}
+          onCopied={() => showToast('Đã chép Prompt chấm s-2.0!', undefined, 'correct')}
+        />
+      )}
+
+      {/* Calibrated Band Range & Evidence Quotes Banner (INV-PED-02) */}
+      {calibratedEval && (
+        <Card padding="md" skillAccent="speaking" className="space-y-3" data-testid="s1-calibrated-band-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-speaking)' }}>
+                Khoảng Band Speaking hiệu chỉnh (INV-PED-02)
+              </span>
+              <p className="text-2xl font-extrabold font-mono" style={{ color: 'var(--color-text)' }}>
+                {calibratedEval.range.displayVi}
+              </p>
+            </div>
+            <Pill
+              tone={
+                calibratedEval.pronunciationConfidence === 'high'
+                  ? 'correct'
+                  : calibratedEval.pronunciationConfidence === 'medium'
+                    ? 'info'
+                    : 'partial'
+              }
+              size="sm"
+            >
+              Độ tin cậy Phát âm: {calibratedEval.pronunciationConfidence}
+            </Pill>
+          </div>
+
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+            {calibratedEval.pronunciationNoteVi}
+          </p>
+
+          {calibratedEval.evidenceQuotes.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
+                Trích dẫn minh chứng ({calibratedEval.evidenceQuotes.length} câu):
+              </p>
+              <ul className="space-y-1 text-xs italic pl-4 list-disc" style={{ color: 'var(--color-text-dim)' }}>
+                {calibratedEval.evidenceQuotes.slice(0, 5).map((q, idx) => (
+                  <li key={idx}>&ldquo;{q}&rdquo;</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {bossFeedbackBanner && (
+            <div
+              className="rounded-[var(--radius-sm)] border p-2.5 text-xs font-semibold flex items-center gap-2"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-speaking)',
+                color: 'var(--color-text)',
+              }}
+              data-testid="s1-boss-feedback-banner"
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: 'var(--color-speaking)' }} />
+              <span>{bossFeedbackBanner}</span>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* 0-Cost Claude / Gemini Multimodal Grading Panel */}
       {gradingPacketInput && (
         <div className="space-y-2">
           <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-            Chấm chi tiết 4 tiêu chí (FC · LR · GRA · P) qua Claude chat
+            Dán JSON kết quả chấm 4 tiêu chí (FC · LR · GRA · P)
           </h2>
           <GradingPanel
             packetInput={gradingPacketInput}
@@ -2500,6 +2835,20 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             onAddSrsItem={handleAddSrsItem}
           />
         </div>
+      )}
+
+      {/* Step 4: Take 2 Cue Card Upgrade HUD (Immediate 60–90s re-recording) */}
+      {take2HudData && (
+        <Take2Hud
+          hud={take2HudData}
+          take1Metrics={combined}
+          take1AudioUrl={
+            pauseOverview?.primaryTurnId ? turnAudioUrls[pauseOverview.primaryTurnId] ?? null : null
+          }
+          onTake2Complete={(comp) => {
+            showToast('Hoàn tất Take 2!', comp.summaryVi, comp.improved ? 'correct' : 'info');
+          }}
+        />
       )}
 
       {/* Per-Turn Transcript, Audio Playback, Retry & Band 8.0 Samples */}

@@ -683,6 +683,167 @@ export function analyzeAudioBuffer(
   return processor.flush(totalMs);
 }
 
+export interface HesitationPauseMarker {
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  /** 'mid_clause' = ngập ngừng > 1.0s giữa cụm (chấm cam), 'clause_boundary' = ngừng tự nhiên cuối câu (chấm xám). */
+  kind: 'mid_clause' | 'clause_boundary';
+}
+
+export interface HesitationWindow {
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  pauseCount: number;
+  midClausePauseCount: number;
+  totalHesitationSec: number;
+  densityScore: number;
+  pauseTimestampsSec: number[];
+}
+
+export interface HesitationWindowOptions {
+  /** Minimum clip length in seconds (default 25s). */
+  minWindowSec?: number;
+  /** Maximum clip length in seconds (default 35s). */
+  maxWindowSec?: number;
+  /** Preferred clip length in seconds (default 30s). */
+  targetWindowSec?: number;
+}
+
+/**
+ * Classify internal pauses from local acoustic VAD summary into:
+ * - `mid_clause` (orange dot): pauses > 1.0s occurring mid-phrase (lexical search / L1 translation).
+ * - `clause_boundary` (grey dot): shorter pauses (<= 1.0s) or brief natural breath after a long fluent run (>= 5.5s speech + pause <= 1.35s).
+ */
+export function classifyPauseMarkers(
+  vadSummary: VadSummary | null | undefined,
+): HesitationPauseMarker[] {
+  if (!vadSummary || vadSummary.internalPauses.length === 0) return [];
+
+  const speechSegments = vadSummary.segments.filter((s) => s.type === 'speech');
+  const markers: HesitationPauseMarker[] = [];
+
+  for (const pause of vadSummary.internalPauses) {
+    const startSec = round3(pause.startMs / 1000);
+    const endSec = round3(pause.endMs / 1000);
+    const durationSec = round3(pause.durationMs / 1000);
+
+    if (pause.durationMs <= 1000) {
+      markers.push({ startSec, endSec, durationSec, kind: 'clause_boundary' });
+      continue;
+    }
+
+    // Check preceding speech run length to distinguish natural end-of-sentence breath vs mid-clause stall
+    let prevSpeechDurationMs = 0;
+    for (let i = speechSegments.length - 1; i >= 0; i--) {
+      if (speechSegments[i].endMs <= pause.startMs + 25) {
+        prevSpeechDurationMs = speechSegments[i].durationMs;
+        break;
+      }
+    }
+
+    const isNaturalClauseBreath =
+      prevSpeechDurationMs >= 5500 && pause.durationMs <= 1350;
+
+    markers.push({
+      startSec,
+      endSec,
+      durationSec,
+      kind: isNaturalClauseBreath ? 'clause_boundary' : 'mid_clause',
+    });
+  }
+
+  return markers;
+}
+
+/**
+ * Locate the 25–35s window with the highest hesitation density for the Lynch (2007)
+ * 30-second verbatim self-transcription gate (Zero-AI, pure acoustic VAD).
+ */
+export function findHighestHesitationWindow(
+  vadSummary: VadSummary | null | undefined,
+  options: HesitationWindowOptions = {},
+): HesitationWindow | null {
+  if (!vadSummary || vadSummary.totalDurationSec <= 0) return null;
+
+  const minWindowSec = Math.max(5, options.minWindowSec ?? 25);
+  const maxWindowSec = Math.max(minWindowSec, options.maxWindowSec ?? 35);
+  const targetWindowSec = Math.min(
+    maxWindowSec,
+    Math.max(minWindowSec, options.targetWindowSec ?? 30),
+  );
+
+  const totalSec = vadSummary.totalDurationSec;
+  const markers = classifyPauseMarkers(vadSummary);
+
+  const scoreRange = (startSec: number, endSec: number): HesitationWindow => {
+    const inside = markers.filter((m) => m.startSec >= startSec && m.endSec <= endSec);
+    let midClausePauseCount = 0;
+    let totalHesitationSec = 0;
+    let densityScore = 0;
+    const pauseTimestampsSec: number[] = [];
+
+    for (const m of inside) {
+      totalHesitationSec += m.durationSec;
+      if (m.kind === 'mid_clause') {
+        midClausePauseCount += 1;
+        // Weight mid-clause pauses > 1s and long stalls (> 2s) strongly
+        densityScore += m.durationSec * (m.durationSec > 2 ? 2.4 : 1.7) + 1.2;
+        pauseTimestampsSec.push(round3(m.startSec));
+      } else {
+        densityScore += m.durationSec * 0.4;
+      }
+    }
+
+    return {
+      startSec: round3(startSec),
+      endSec: round3(endSec),
+      durationSec: round3(Math.max(0, endSec - startSec)),
+      pauseCount: inside.length,
+      midClausePauseCount,
+      totalHesitationSec: round3(totalHesitationSec),
+      densityScore: round3(densityScore),
+      pauseTimestampsSec,
+    };
+  };
+
+  // If the entire clip is already <= maxWindowSec, return the full clip
+  if (totalSec <= maxWindowSec) {
+    return scoreRange(0, totalSec);
+  }
+
+  const winLen = Math.min(totalSec, targetWindowSec);
+  const maxStart = Math.max(0, totalSec - winLen);
+
+  // Evaluate candidate window starts on 1-second grid + exact pause anchors
+  const candidateStarts = new Set<number>();
+  for (let s = 0; s <= maxStart; s += 1) {
+    candidateStarts.add(s);
+  }
+  candidateStarts.add(maxStart);
+  for (const m of markers) {
+    const anchored = Math.min(maxStart, Math.max(0, Math.floor(m.startSec - 2)));
+    candidateStarts.add(anchored);
+  }
+
+  let best: HesitationWindow | null = null;
+  for (const start of candidateStarts) {
+    const end = Math.min(totalSec, start + winLen);
+    const candidate = scoreRange(start, end);
+    if (
+      !best ||
+      candidate.densityScore > best.densityScore ||
+      (candidate.densityScore === best.densityScore &&
+        candidate.midClausePauseCount > best.midClausePauseCount)
+    ) {
+      best = candidate;
+    }
+  }
+
+  return best ?? scoreRange(0, winLen);
+}
+
 // ---------------------------------------------------------------------------
 // Browser AnalyserNode live monitor wrapper
 // ---------------------------------------------------------------------------
@@ -729,25 +890,32 @@ export class MicVadMonitor {
     }
 
     const ctx = new AudioCtxCtor();
-    const source = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = this.fftSize;
-    source.connect(analyser);
+    try {
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = this.fftSize;
+      source.connect(analyser);
 
-    this.audioCtx = ctx;
-    this.sourceNode = source;
-    this.analyser = analyser;
-    this.frameBuffer = new Float32Array(new ArrayBuffer(analyser.fftSize * 4));
-    this.startPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    this.running = true;
+      this.audioCtx = ctx;
+      this.sourceNode = source;
+      this.analyser = analyser;
+      this.frameBuffer = new Float32Array(new ArrayBuffer(analyser.fftSize * 4));
+      this.startPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      this.running = true;
 
-    this.timer = setInterval(() => {
-      if (!this.running || !this.analyser || !this.frameBuffer) return;
-      this.analyser.getFloatTimeDomainData(this.frameBuffer);
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const elapsed = Math.max(0, now - this.startPerfMs);
-      this.processor.processFrame(this.frameBuffer, elapsed, this.pollIntervalMs);
-    }, this.pollIntervalMs);
+      this.timer = setInterval(() => {
+        if (!this.running || !this.analyser || !this.frameBuffer) return;
+        this.analyser.getFloatTimeDomainData(this.frameBuffer);
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const elapsed = Math.max(0, now - this.startPerfMs);
+        this.processor.processFrame(this.frameBuffer, elapsed, this.pollIntervalMs);
+      }, this.pollIntervalMs);
+    } catch (err) {
+      if (ctx.state !== 'closed') {
+        void ctx.close().catch(() => undefined);
+      }
+      throw err;
+    }
   }
 
   public stop(): VadSummary {

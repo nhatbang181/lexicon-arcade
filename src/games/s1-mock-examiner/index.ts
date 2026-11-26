@@ -18,5 +18,15 @@ export const S1_GAME_DEFINITION: GameDefinition = {
 
 export * from './engine';
 export * from './speakingLoader';
+export { WaveformPauseStrip } from './WaveformPauseStrip';
+export { VerbatimGate } from './VerbatimGate';
+export {
+  MultimodalExportCard,
+  triggerSyncCopyPrompt,
+  triggerSyncShareOrDownloadAudio,
+} from './MultimodalExportCard';
+export { Take2Hud } from './Take2Hud';
+export { MasterStoriesDrawer } from './MasterStoriesDrawer';
+export { ReverseSpeakingFlow } from './ReverseSpeakingFlow';
 export { S1MockExaminer };
 export default S1MockExaminer;

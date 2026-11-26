@@ -11,6 +11,23 @@ export const AUDIO_MIME_CANDIDATES = [
   'audio/mp4',
 ] as const;
 
+/**
+ * Multimodal export MIME priority (Bẫy B3 / iOS Safari):
+ * Check `audio/mp4` (AAC -> `.m4a`) first so iOS Safari/Chrome AAC exports cleanly,
+ * falling back to `audio/webm;codecs=opus` / `audio/webm` (`.webm`).
+ */
+export const EXPORT_AUDIO_MIME_CANDIDATES = [
+  'audio/mp4',
+  'audio/webm;codecs=opus',
+  'audio/webm',
+] as const;
+
+export interface ExportAudioFormat {
+  mimeType: string;
+  extension: 'm4a' | 'webm';
+  isMp4Aac: boolean;
+}
+
 export type PreferredAudioMimeType = (typeof AUDIO_MIME_CANDIDATES)[number];
 
 export type RecorderStatus =
@@ -91,6 +108,11 @@ export interface AudioRecorderOptions {
    * Defaults to true when the recorder acquired the stream itself, and false when an external stream was passed in.
    */
   stopStreamOnStop?: boolean;
+  /**
+   * Optional ordered MIME preference list. Defaults to `AUDIO_MIME_CANDIDATES`.
+   * S1 multimodal export passes `EXPORT_AUDIO_MIME_CANDIDATES` to prefer `audio/mp4` (`.m4a`) when supported.
+   */
+  preferredMimeTypes?: readonly string[];
   /** Injectable MIME support checker for unit testing. */
   isTypeSupported?: (mimeType: string) => boolean;
   /** Injectable MediaRecorder factory for unit testing. */
@@ -112,6 +134,7 @@ export type RecorderStateListener = (state: RecorderState) => void;
  */
 export function selectBestAudioMimeType(
   isTypeSupported?: (mimeType: string) => boolean,
+  candidates: readonly string[] = AUDIO_MIME_CANDIDATES,
 ): string {
   const checker =
     isTypeSupported ??
@@ -121,7 +144,7 @@ export function selectBestAudioMimeType(
 
   if (!checker) return '';
 
-  for (const candidate of AUDIO_MIME_CANDIDATES) {
+  for (const candidate of candidates) {
     try {
       if (checker(candidate)) {
         return candidate;
@@ -131,6 +154,62 @@ export function selectBestAudioMimeType(
     }
   }
   return '';
+}
+
+/**
+ * Resolve true file extension matching actual container MIME type (Bẫy B3).
+ * NEVER attaches `.m4a` to an `audio/webm` stream.
+ */
+export function resolveAudioFileExtension(mimeType: string): 'm4a' | 'webm' {
+  const clean = mimeType.trim().toLowerCase();
+  if (clean.includes('mp4') || clean.includes('aac') || clean.includes('m4a')) {
+    return 'm4a';
+  }
+  return 'webm';
+}
+
+/**
+ * Inspect `MediaRecorder.isTypeSupported('audio/mp4')` first to pick the exact
+ * multimodal export pair (`.m4a` `audio/mp4` on iOS Safari / AAC-capable Chrome,
+ * `.webm` `audio/webm` fallback elsewhere).
+ */
+export function selectExportAudioFormat(
+  isTypeSupported?: (mimeType: string) => boolean,
+): ExportAudioFormat {
+  const chosen = selectBestAudioMimeType(isTypeSupported, EXPORT_AUDIO_MIME_CANDIDATES);
+  if (chosen && resolveAudioFileExtension(chosen) === 'm4a') {
+    return {
+      mimeType: chosen,
+      extension: 'm4a',
+      isMp4Aac: true,
+    };
+  }
+  return {
+    mimeType: chosen || 'audio/webm',
+    extension: 'webm',
+    isMp4Aac: false,
+  };
+}
+
+/**
+ * Wrap a recorded audio Blob into a `File` whose filename extension ALWAYS matches
+ * the true container MIME type (`speaking-s1.m4a` for `audio/mp4`, `speaking-s1.webm` for `audio/webm`).
+ */
+export function buildExportAudioFile(blob: Blob, baseName = 'speaking-s1'): File {
+  const rawType = (blob.type || '').trim();
+  const ext = resolveAudioFileExtension(rawType);
+  const normalizedMime = ext === 'm4a' ? 'audio/mp4' : rawType || 'audio/webm';
+  const safeBase = baseName.replace(/\.(m4a|webm|mp4|ogg)$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '-') || 'speaking-s1';
+  const fileName = `${safeBase}.${ext}`;
+
+  if (typeof File !== 'undefined') {
+    return new File([blob], fileName, { type: normalizedMime });
+  }
+  // Fallback for minimal environments without global File constructor
+  return Object.assign(new Blob([blob], { type: normalizedMime }), {
+    name: fileName,
+    lastModified: Date.now(),
+  }) as unknown as File;
 }
 
 /**
@@ -221,6 +300,7 @@ export class AudioRecorder {
   private readonly timesliceMs: number;
   private readonly audioConstraints: MediaTrackConstraints | boolean;
   private readonly stopStreamOnStopOverride?: boolean;
+  private readonly preferredMimeTypes?: readonly string[];
   private readonly isTypeSupported?: (mimeType: string) => boolean;
   private readonly mediaRecorderFactory: (
     stream: MediaStreamLike,
@@ -249,6 +329,7 @@ export class AudioRecorder {
       autoGainControl: true,
     };
     this.stopStreamOnStopOverride = options.stopStreamOnStop;
+    this.preferredMimeTypes = options.preferredMimeTypes;
     this.isTypeSupported = options.isTypeSupported;
     this.mediaRecorderFactory = options.mediaRecorderFactory ?? defaultMediaRecorderFactory;
     this.getUserMediaFn = options.getUserMedia ?? defaultGetUserMedia;
@@ -256,7 +337,7 @@ export class AudioRecorder {
 
     this.state = {
       status: 'idle',
-      mimeType: selectBestAudioMimeType(this.isTypeSupported),
+      mimeType: selectBestAudioMimeType(this.isTypeSupported, this.preferredMimeTypes),
       startedAt: null,
       durationMs: 0,
       error: null,
@@ -325,7 +406,7 @@ export class AudioRecorder {
     this.pausedAccumMs = 0;
     this.pausedAtMs = null;
 
-    const chosenMime = selectBestAudioMimeType(this.isTypeSupported);
+    const chosenMime = selectBestAudioMimeType(this.isTypeSupported, this.preferredMimeTypes);
     try {
       const rec = this.mediaRecorderFactory(streamToUse, {
         mimeType: chosenMime || undefined,
