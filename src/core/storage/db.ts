@@ -30,6 +30,8 @@ export interface UserProfile {
   musicVolume: number;
   legacyMigrated: boolean;
   writingBiasOffset: number;
+  /** Mảng 21 tham số FSRS-6 cá nhân hóa (tối ưu offline qua `optimize_fsrs_backup.mjs`, D-MAX-10). */
+  fsrsParams?: number[];
 }
 
 export interface ReviewRecord {
@@ -69,8 +71,17 @@ export interface AttemptRecord {
   xpApplied?: number;
 }
 
-/** Nội dung học do người dùng/producer tạo (lỗi tự viết, câu bẫy Listening…) – nguồn nội dung của thẻ SRS `err:user_*` v.v. */
-export type UserItemKind = 'error' | 'collocation' | 'tfng' | 'head' | 'ltrap' | 'dict' | 'other';
+/** Nội dung học do người dùng/producer tạo (lỗi tự viết, câu bẫy Listening, cặp paraphrase, Boss N1…) – nguồn nội dung của thẻ SRS `err:user_*` v.v. */
+export type UserItemKind =
+  | 'error'
+  | 'collocation'
+  | 'tfng'
+  | 'head'
+  | 'ltrap'
+  | 'dict'
+  | 'paraphrase'
+  | 'boss'
+  | 'other';
 
 export interface UserItemAudioClip {
   /** Đường dẫn tương đối tới file audio (vd `audio/listening/p1_001.mp3`). */
@@ -161,6 +172,44 @@ export interface KvRecord {
   value: unknown;
 }
 
+/** Bộ nhớ đệm cục bộ cho chỉ mục cột & các shard 250 mục (không xuất vào file backup JSON). */
+export interface ShardCacheRecord {
+  /** Khóa chính: vd `'lex-idx'`, `'lex-shard-000'`, `'reading-shard-001'`. */
+  id: string;
+  /** Phân vùng dữ liệu: `'index' | 'lex' | 'reading' | 'listening' | 'writing' | 'speaking' | 'lexpack'`. */
+  domain: string;
+  /** Nội dung shard/index đã giải mã (JSON object/array). */
+  payload: unknown;
+  /** Mã băm SHA-256 tùy chọn để đối chiếu phiên bản. */
+  sha256?: string;
+  /** Thời điểm cập nhật (epoch ms). */
+  updatedAt: number;
+}
+
+/** Hàng đợi luyện viết lại cụm/câu N3 (Chunk Diff Rewrite). */
+export interface N3QueueRecord {
+  id: string;
+  sourceText: string;
+  targetText: string;
+  sourceId?: string;
+  noteVi?: string;
+  dueAt: number;
+  status: 'pending' | 'practiced' | 'mastered' | 'dismissed';
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Lịch sử chạm mặt từ vựng trong N4 Vườn Input (tính tần suất tự nhiên & Known-Word Meter). */
+export interface N4EncounterRecord {
+  /** Khóa chính: lemma chữ thường đã chuẩn hóa. */
+  lemma: string;
+  count: number;
+  passageIds?: string[];
+  harvested?: boolean;
+  firstSeenAt: number;
+  updatedAt: number;
+}
+
 export const PRE_UPGRADE_SNAPSHOTS_KV_KEY = 'pre_upgrade_snapshots';
 
 export interface PreUpgradeSnapshot {
@@ -193,6 +242,9 @@ export class LexiconV3DB extends Dexie {
   events!: EntityTable<AppEventRecord, 'id'>;
   kv!: EntityTable<KvRecord, 'key'>;
   userItems!: EntityTable<UserItemRecord, 'id'>;
+  shardCache!: EntityTable<ShardCacheRecord, 'id'>;
+  n3Queue!: EntityTable<N3QueueRecord, 'id'>;
+  n4Encounters!: EntityTable<N4EncounterRecord, 'lemma'>;
 
   constructor(name = 'LexiconV3DB') {
     super(name);
@@ -258,6 +310,53 @@ export class LexiconV3DB extends Dexie {
           .modify((attempt: AttemptRecord) => {
             if (attempt.status === undefined) attempt.status = 'final';
           });
+      });
+
+    // v3 (Chặng 3A · PB-06): thêm shardCache (đệm shard cục bộ), n3Queue (hàng đợi viết lại N3),
+    // n4Encounters (lịch sử chạm từ N4); chụp snapshot an toàn trước nâng cấp vào kv['pre_upgrade_snapshots'].
+    this.version(3)
+      .stores({
+        shardCache: 'id, domain, updatedAt',
+        n3Queue: 'id, dueAt, status',
+        n4Encounters: 'lemma, count, updatedAt',
+      })
+      .upgrade(async (tx) => {
+        const [profileRows, cardRows, attemptRows, kvRows] = await Promise.all([
+          tx.table('profile').toArray() as Promise<UserProfile[]>,
+          tx.table('cards').toArray() as Promise<SRSCard[]>,
+          tx.table('attempts').toArray() as Promise<AttemptRecord[]>,
+          tx.table('kv').toArray() as Promise<KvRecord[]>,
+        ]);
+
+        const existingSnapRow = kvRows.find((r) => r.key === PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+        const prevSnaps = Array.isArray(existingSnapRow?.value)
+          ? (existingSnapRow.value as PreUpgradeSnapshot[])
+          : [];
+        const cleanKv = kvRows.filter((r) => r.key !== PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+
+        if (profileRows.length > 0 || cardRows.length > 0 || attemptRows.length > 0) {
+          const snap: PreUpgradeSnapshot = {
+            fromVersion: 2,
+            toVersion: 3,
+            createdAt: new Date().toISOString(),
+            counts: {
+              profile: profileRows.length,
+              cards: cardRows.length,
+              attempts: attemptRows.length,
+              kv: cleanKv.length,
+            },
+            tables: {
+              profile: profileRows,
+              cards: cardRows,
+              attempts: attemptRows,
+              kv: cleanKv,
+            },
+          };
+          await tx.table('kv').put({
+            key: PRE_UPGRADE_SNAPSHOTS_KV_KEY,
+            value: [...prevSnaps, snap].slice(-2),
+          });
+        }
       });
   }
 }

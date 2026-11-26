@@ -6,8 +6,10 @@ import { detectEndingError } from '../text/align';
 export interface WordLimitSpec {
   maxWords: number;
   maxNumbers: number;
-  /** 'words_only' | 'number_only' | 'and_or' | 'xor' */
-  mode: 'words_only' | 'number_only' | 'and_or' | 'xor';
+  /** 'words_only' | 'number_only' | 'and_or' | 'xor' | 'letter_only' */
+  mode: 'words_only' | 'number_only' | 'and_or' | 'xor' | 'letter_only';
+  /** Phạm vi chữ cái hợp lệ cho `word_bank_letter` (mặc định A–J). */
+  letterRange?: readonly [string, string];
 }
 
 export type WordLimitInput =
@@ -180,6 +182,25 @@ const WORD_COUNT_MAP: Record<string, number> = {
  */
 export function parseWordLimit(instruction: string): WordLimitSpec | null {
   const s = instruction.toUpperCase();
+
+  if (/\bWORD_BANK_LETTER\b/.test(s)) {
+    const rangeMatch = s.match(/([A-Z])\s*[-–—]\s*([A-Z])\b/);
+    return {
+      maxWords: 1,
+      maxNumbers: 0,
+      mode: 'letter_only',
+      letterRange: rangeMatch ? [rangeMatch[1], rangeMatch[2]] : ['A', 'J'],
+    };
+  }
+  const letterRangeOnly = s.match(/\bLETTER\s+([A-Z])\s*[-–—]\s*([A-Z])\b/);
+  if (letterRangeOnly) {
+    return {
+      maxWords: 1,
+      maxNumbers: 0,
+      mode: 'letter_only',
+      letterRange: [letterRangeOnly[1], letterRangeOnly[2]],
+    };
+  }
 
   if (/\bA\s+NUMBER\s+ONLY\b/.test(s) || /\bONE\s+NUMBER\s+ONLY\b/.test(s)) {
     return { maxWords: 0, maxNumbers: 1, mode: 'number_only' };
@@ -521,7 +542,224 @@ export function checkWordLimit(
       );
     case 'and_or':
       return wordCount <= limit.maxWords && numberCount <= limit.maxNumbers;
+    case 'letter_only':
+      return wordCount === 1 && numberCount === 0;
   }
+}
+
+/**
+ * Từ điển bổ sung chính tả Anh–Anh ↔ Anh–Mỹ chuẩn Cambridge IELTS (`INV-DATA-01`)
+ * cho các từ chưa nằm trong bảng cơ sở (vd `fertilisers/fertilizers`, `endeavour/endeavor`...).
+ */
+const EXTRA_UK_TO_US: Record<string, string> = {
+  fertiliser: 'fertilizer',
+  fertilisers: 'fertilizers',
+  fertilise: 'fertilize',
+  fertilised: 'fertilized',
+  fertilising: 'fertilizing',
+  endeavour: 'endeavor',
+  endeavours: 'endeavors',
+  armour: 'armor',
+  parlour: 'parlor',
+  splendour: 'splendor',
+  labourer: 'laborer',
+  labourers: 'laborers',
+  colouring: 'coloring',
+  flavouring: 'flavoring',
+  favouring: 'favoring',
+  honouring: 'honoring',
+  meagre: 'meager',
+  manoeuvres: 'maneuvers',
+  enquire: 'inquire',
+  enquired: 'inquired',
+  enquiring: 'inquiring',
+  enquiry: 'inquiry',
+  enquiries: 'inquiries',
+  mediaeval: 'medieval',
+  foetus: 'fetus',
+  oestrogen: 'estrogen',
+  diarrhoea: 'diarrhea',
+  leukaemia: 'leukemia',
+  chequered: 'checkered',
+  omelette: 'omelet',
+  omelettes: 'omelets',
+  ploughed: 'plowed',
+  ploughing: 'plowing',
+  moulded: 'molded',
+  moulding: 'molding',
+  smouldering: 'smoldering',
+  focussed: 'focused',
+  focussing: 'focusing',
+  benefitted: 'benefited',
+  benefitting: 'benefiting',
+  quarrelled: 'quarreled',
+  dialled: 'dialed',
+  rivalled: 'rivaled',
+  equalled: 'equaled',
+  marvelled: 'marveled',
+  channelled: 'channeled',
+  channelling: 'channeling',
+  tunnelled: 'tunneled',
+  tunnelling: 'tunneling',
+  totalled: 'totaled',
+  totalling: 'totaling',
+  worshipped: 'worshiped',
+  kidnapped: 'kidnaped',
+  programmed: 'programed',
+  synthesise: 'synthesize',
+  synthesised: 'synthesized',
+  synthesising: 'synthesizing',
+  hypothesise: 'hypothesize',
+  hypothesised: 'hypothesized',
+  monopolise: 'monopolize',
+  monopolised: 'monopolized',
+  catalysed: 'catalyzed',
+  catalysing: 'catalyzing',
+  paralysing: 'paralyzing',
+  subsidised: 'subsidized',
+  subsidising: 'subsidizing',
+  standardised: 'standardized',
+  standardising: 'standardizing',
+  characterised: 'characterized',
+  characterising: 'characterizing',
+  mechanised: 'mechanized',
+  industrialised: 'industrialized',
+  urbanised: 'urbanized',
+  commercialised: 'commercialized',
+  customised: 'customized',
+  visualised: 'visualized',
+  finalised: 'finalized',
+  optimised: 'optimized',
+  optimising: 'optimizing',
+  prioritising: 'prioritizing',
+  polarised: 'polarized',
+  neutralised: 'neutralized',
+  stabilised: 'stabilized',
+  pasteurised: 'pasteurized',
+  sterilised: 'sterilized',
+  immunised: 'immunized',
+  fossilised: 'fossilized',
+  mineralised: 'mineralized',
+  synchronised: 'synchronized',
+  colonised: 'colonized',
+  criticising: 'criticizing',
+  emphasising: 'emphasizing',
+  minimising: 'minimizing',
+  maximising: 'maximizing',
+  apologising: 'apologizing',
+};
+
+const NON_IZE_EXCEPTIONS = new Set([
+  'advise',
+  'advised',
+  'adviser',
+  'advisers',
+  'advising',
+  'advertise',
+  'advertised',
+  'advertiser',
+  'advertisers',
+  'advertising',
+  'appraise',
+  'appraised',
+  'appraising',
+  'arise',
+  'arising',
+  'bruise',
+  'bruised',
+  'chastise',
+  'chastised',
+  'clockwise',
+  'comprise',
+  'comprised',
+  'comprising',
+  'compromise',
+  'compromised',
+  'compromising',
+  'concise',
+  'cruise',
+  'cruised',
+  'cruiser',
+  'cruising',
+  'demise',
+  'despise',
+  'despised',
+  'devise',
+  'devised',
+  'devising',
+  'disguise',
+  'disguised',
+  'disguising',
+  'enterprise',
+  'enterprises',
+  'excise',
+  'exercise',
+  'exercised',
+  'exercising',
+  'expertise',
+  'franchise',
+  'franchised',
+  'guise',
+  'improvise',
+  'improvised',
+  'improvising',
+  'incise',
+  'incised',
+  'likewise',
+  'merchandise',
+  'noise',
+  'otherwise',
+  'paradise',
+  'poise',
+  'praise',
+  'praised',
+  'praising',
+  'precise',
+  'premise',
+  'promise',
+  'promised',
+  'promising',
+  'raise',
+  'raised',
+  'raising',
+  'revise',
+  'revised',
+  'revising',
+  'rise',
+  'rising',
+  'sunrise',
+  'supervise',
+  'supervised',
+  'supervising',
+  'surprise',
+  'surprised',
+  'surprising',
+  'televise',
+  'televised',
+  'treatise',
+  'wise',
+]);
+
+/**
+ * Chuẩn hóa chính tả Anh–Anh ↔ Anh–Mỹ hai chiều cho bộ chấm IELTS (`INV-DATA-01`).
+ */
+export function canonicalizeCambridgeSpelling(word: string): string {
+  const w = word.toLowerCase();
+  const base = canonicalizeSpelling(w);
+  if (base !== w) return base;
+  if (w in EXTRA_UK_TO_US) return EXTRA_UK_TO_US[w];
+  if (NON_IZE_EXCEPTIONS.has(w)) return w;
+
+  // Quy tắc mở rộng an toàn cho nhóm hậu tố học thuật UK `-ise/-ised/-ising/-iser/-isers` → US `-ize*`
+  if (w.length >= 6) {
+    if (w.endsWith('isers')) return `${w.slice(0, -5)}izers`;
+    if (w.endsWith('iser')) return `${w.slice(0, -4)}izer`;
+    if (w.endsWith('ising')) return `${w.slice(0, -5)}izing`;
+    if (w.endsWith('ised')) return `${w.slice(0, -4)}ized`;
+    if (w.endsWith('ises')) return `${w.slice(0, -4)}izes`;
+    if (w.endsWith('ise')) return `${w.slice(0, -3)}ize`;
+  }
+  return w;
 }
 
 /**
@@ -544,6 +782,89 @@ export function expandOptionalParentheses(answer: string): string[] {
   const withOpt = expandOptionalParentheses(`${before} ${inner} ${after}`);
 
   return Array.from(new Set([...withoutOpt, ...withOpt]));
+}
+
+const PRESERVED_SLASH_TOKENS = new Set(['and/or', 'km/h', 'km/hr', 'm/s', 'n/a', 'w/o', 'a/c']);
+
+function splitTopLevelSlashAlternatives(raw: string): string[] {
+  // Tách các phương án phân tách bằng ` / ` ở ngoài ngoặc đơn (vd "19 / nineteen", "(the) 19th century / nineteenth century")
+  const parts: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+
+    if (
+      depth === 0 &&
+      ch === '/' &&
+      i > 0 &&
+      i < raw.length - 1 &&
+      /\s/.test(raw[i - 1]) &&
+      /\s/.test(raw[i + 1])
+    ) {
+      const trimmed = normalizeWhitespace(current);
+      if (trimmed) parts.push(trimmed);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  const tail = normalizeWhitespace(current);
+  if (tail) parts.push(tail);
+  return parts.length > 0 ? parts : [normalizeWhitespace(raw)];
+}
+
+function expandInlineTokenSlashes(phrase: string): string[] {
+  // Mở rộng dạng gạch chéo liền từ như "19/nineteen", "colour/color", "19th/nineteenth century"
+  // mà KHÔNG tách ngày tháng (14/05/2026), phân số (1/2) hay đơn vị (km/h).
+  const tokens = phrase.split(' ');
+  let variants: string[] = [''];
+  for (const tok of tokens) {
+    const low = tok.toLowerCase();
+    const shouldSplit =
+      tok.includes('/') &&
+      !PRESERVED_SLASH_TOKENS.has(low) &&
+      !/^\d+(?:\/\d+)+$/.test(tok) &&
+      tok.split('/').every((p) => p.length > 0) &&
+      tok.split('/').some((p) => /[a-z]{2,}/i.test(p));
+
+    const options = shouldSplit ? tok.split('/') : [tok];
+    const next: string[] = [];
+    for (const prefix of variants) {
+      for (const opt of options) {
+        next.push(prefix ? `${prefix} ${opt}` : opt);
+      }
+    }
+    variants = next;
+  }
+  return Array.from(new Set(variants.map(normalizeWhitespace).filter(Boolean)));
+}
+
+/**
+ * Mở rộng trọn vẹn khóa đáp án chuẩn Cambridge (`INV-DATA-01`):
+ * - Tách phương án gạch chéo (`19 / nineteen`, `colour/color`, `(the) 19th/nineteenth century`)
+ * - Mở rộng phần tùy chọn trong ngoặc đơn (`(the) 19th century` → `["19th century", "the 19th century"]`)
+ */
+export function expandCambridgeAnswerKey(raw: string): Array<{ candidate: string; fromOptional: boolean }> {
+  const branches = splitTopLevelSlashAlternatives(raw);
+  const out: Array<{ candidate: string; fromOptional: boolean }> = [];
+  const seen = new Set<string>();
+
+  for (const branch of branches) {
+    const hasOpt = /\([^()]+\)/.test(branch);
+    for (const optVariant of expandOptionalParentheses(branch)) {
+      for (const slashVariant of expandInlineTokenSlashes(optVariant)) {
+        const key = slashVariant.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ candidate: slashVariant, fromOptional: hasOpt });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -694,7 +1015,7 @@ export function canonicalizeIeltsExpression(
       }
     }
 
-    const canonWord = canonicalizeSpelling(tok);
+    const canonWord = canonicalizeCambridgeSpelling(tok);
     if (canonWord !== tok) {
       usedSpellingVariant = true;
     }
@@ -785,6 +1106,39 @@ export function scoreListeningAnswer(
   }
 
   const limit = normalizeWordLimit(options.wordLimit);
+
+  // Chế độ word_bank_letter (vd A–J): chỉ chấp nhận đúng 1 chữ cái trong khung cho phép
+  if (limit?.mode === 'letter_only') {
+    const [minL, maxL] = limit.letterRange ?? ['A', 'J'];
+    const cleanedLetter = trimmed.replace(/[.)]+$/, '').trim().toUpperCase();
+    const isSingleLetterInRange =
+      cleanedLetter.length === 1 &&
+      cleanedLetter >= minL.toUpperCase() &&
+      cleanedLetter <= maxL.toUpperCase();
+    if (!isSingleLetterInRange) {
+      return {
+        correct: false,
+        reason: 'word_limit_exceeded',
+        wordCount: countIeltsTokens(trimmed).wordCount,
+        numberCount: countIeltsTokens(trimmed).numberCount,
+        withinWordLimit: false,
+        feedbackVi: `Chỉ được điền 1 chữ cái trong bảng từ (${minL.toUpperCase()}–${maxL.toUpperCase()}).`,
+      };
+    }
+    const normalizedAccepted = acceptedAnswers.flatMap((a) =>
+      expandCambridgeAnswerKey(a).map((v) => v.candidate.replace(/[.)]+$/, '').trim().toUpperCase()),
+    );
+    const matched = normalizedAccepted.includes(cleanedLetter);
+    return {
+      correct: matched,
+      reason: matched ? 'exact' : 'wrong_answer',
+      matchedAnswer: matched ? cleanedLetter : undefined,
+      wordCount: 1,
+      numberCount: 0,
+      withinWordLimit: true,
+    };
+  }
+
   // L1-06: under "NO MORE THAN N WORDS" (no number allowed) "second floor" is two ordinary words.
   const { wordCount, numberCount } = countIeltsTokens(trimmed, {
     numberWordsAsWords: limit?.mode === 'words_only',
@@ -802,12 +1156,11 @@ export function scoreListeningAnswer(
     };
   }
 
-  // Expand all accepted answers with optional parenthetical words
+  // Expand all accepted answers with Cambridge slash alternatives & optional parenthetical words
   const expanded: Array<{ original: string; candidate: string; fromOptional: boolean }> = [];
   for (const acc of acceptedAnswers) {
-    const hasOpt = /\([^()]+\)/.test(acc);
-    for (const variant of expandOptionalParentheses(acc)) {
-      expanded.push({ original: acc, candidate: variant, fromOptional: hasOpt });
+    for (const item of expandCambridgeAnswerKey(acc)) {
+      expanded.push({ original: acc, candidate: item.candidate, fromOptional: item.fromOptional });
     }
   }
 

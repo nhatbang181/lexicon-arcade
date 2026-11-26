@@ -1,17 +1,20 @@
 import { State } from 'ts-fsrs';
 import { diffCalendarDays, formatDateKey } from '../gamification/streak';
 import { isCardRetired } from './faces';
-import { getCardRetrievability, type SRSCard } from './fsrsAdapter';
+import { getCardRetrievability, muteCardDayZero, type SRSCard } from './fsrsAdapter';
+
+export { muteCardDayZero };
 
 export const DEFAULT_NEW_CARDS_LIMIT = 15;
 export const NEW_CARDS_PAUSE_DUE_THRESHOLD = 150;
 export const RETENTION_TARGET_7D = 0.8;
 export const RECOVERY_ABSENCE_DAYS = 3;
 export const RECOVERY_DUE_THRESHOLD = 50;
+export const RECOVERY_BACKLOG_DUE_THRESHOLD = 80;
 export const RECOVERY_SESSION_CAP = 50;
 
 export type QueueBucket = 'overdue' | 'leech' | 'new';
-export type NewCardThrottleReason = 'due_overload' | 'low_retention' | null;
+export type NewCardThrottleReason = 'due_overload' | 'low_retention' | 'recovery_mode' | null;
 
 export interface NewCardValveInput {
   /** Hạn mức thẻ mới/ngày theo cài đặt (mặc định 15). */
@@ -104,18 +107,21 @@ export function computeAbsenceDays(
 }
 
 /**
- * Kiểm tra điều kiện Vòng phục hồi (FX-2 · PP-02):
- * quay lại sau ≥ 3 ngày vắng và số thẻ đến hạn > 50 → giới hạn phiên ≤ 50 thẻ.
+ * Kiểm tra điều kiện Vòng phục hồi (FX-2 · PP-02 · D-MAX-07):
+ * - Quay lại sau ≥ 3 ngày vắng và số thẻ đến hạn > 50, HOẶC
+ * - Tồn đọng quá hạn > 80 thẻ (bất kể số ngày vắng).
  */
 export function isRecoveryRoundEligible(params: {
   absenceDays: number;
   dueCount: number;
   recoveryAbsenceDays?: number;
   recoveryDueThreshold?: number;
+  recoveryBacklogDueThreshold?: number;
 }): boolean {
   const minAbsence = params.recoveryAbsenceDays ?? RECOVERY_ABSENCE_DAYS;
   const minDue = params.recoveryDueThreshold ?? RECOVERY_DUE_THRESHOLD;
-  return params.absenceDays >= minAbsence && params.dueCount > minDue;
+  const backlogDue = params.recoveryBacklogDueThreshold ?? RECOVERY_BACKLOG_DUE_THRESHOLD;
+  return (params.absenceDays >= minAbsence && params.dueCount > minDue) || params.dueCount > backlogDue;
 }
 
 export interface QueuedCard {
@@ -147,10 +153,14 @@ export interface ReviewQueueOptions {
   pauseNewCardsDueThreshold?: number;
   /** Số ngày vắng gần nhất theo mốc 04:00 giờ địa phương (vòng phục hồi PP-02). */
   absenceDays?: number;
+  /** Alias cho `absenceDays` (D-MAX-07). */
+  daysAway?: number;
   /** Số ngày vắng tối thiểu để bật vòng phục hồi (mặc định 3). */
   recoveryAbsenceDays?: number;
-  /** Số thẻ đến hạn tối thiểu để bật vòng phục hồi (mặc định 50). */
+  /** Số thẻ đến hạn tối thiểu để bật vòng phục hồi khi vắng >= 3 ngày (mặc định 50). */
   recoveryDueThreshold?: number;
+  /** Ngưỡng thẻ tồn đọng tự động bật vòng phục hồi kể cả khi không vắng (mặc định 80, D-MAX-07). */
+  recoveryBacklogDueThreshold?: number;
   /** Giới hạn số thẻ trong vòng phục hồi (mặc định 50). */
   recoverySessionLimit?: number;
   /** Lấy chủ đề (`topic`/`domain`) của thẻ mới để gom theo khối chủ đề (L-5 / PP-05). */
@@ -265,16 +275,25 @@ export function buildReviewQueue(
     sessionLimit,
     retention7d,
     pauseNewCardsDueThreshold = NEW_CARDS_PAUSE_DUE_THRESHOLD,
-    absenceDays = 0,
+    absenceDays,
+    daysAway,
     recoveryAbsenceDays = RECOVERY_ABSENCE_DAYS,
     recoveryDueThreshold = RECOVERY_DUE_THRESHOLD,
+    recoveryBacklogDueThreshold = RECOVERY_BACKLOG_DUE_THRESHOLD,
     recoverySessionLimit = RECOVERY_SESSION_CAP,
     getNewCardTopic,
   } = options;
 
+  const effectiveAbsenceDays = absenceDays ?? daysAway ?? 0;
   const nowMs = now.getTime();
+  // Bỏ qua hoàn toàn các thẻ chưa mở khóa, bị mute (Ngày 0 "Đã thuộc · Bỏ qua"), bị suspended, intro, hoặc đã nghỉ hưu.
   const eligible = cards.filter(
-    (c) => c.unlocked && c.face !== 'intro' && !isCardRetired(c),
+    (c) =>
+      c.unlocked &&
+      c.muted !== true &&
+      c.suspended !== true &&
+      c.face !== 'intro' &&
+      !isCardRetired(c),
   );
 
   const overdue: QueuedCard[] = [];
@@ -300,21 +319,53 @@ export function buildReviewQueue(
     }
   }
 
-  // Sort overdue & leeches by lowest retrievability first, tie-break by oldest due date
-  const sortByUrgency = (a: QueuedCard, b: QueuedCard) => {
-    if (Math.abs(a.retrievability - b.retrievability) > 1e-6) {
-      return a.retrievability - b.retrievability;
-    }
-    return a.card.due - b.card.due;
-  };
-  overdue.sort(sortByUrgency);
-  leeches.sort(sortByUrgency);
+  const dueTotal = overdue.length + leeches.length;
+  const backlogWarning = dueTotal > backlogWarningThreshold;
+
+  // Vòng phục hồi (PP-02 & D-MAX-07): vắng >= 3 ngày && due > 50, HOẶC due > 80.
+  const recoveryMode = isRecoveryRoundEligible({
+    absenceDays: effectiveAbsenceDays,
+    dueCount: dueTotal,
+    recoveryAbsenceDays,
+    recoveryDueThreshold,
+    recoveryBacklogDueThreshold,
+  });
+  const recoveryReasonVi = recoveryMode
+    ? `Vòng phục hồi · tối đa ${recoverySessionLimit} thẻ`
+    : null;
+
+  const isInProgressLearning = (c: SRSCard) =>
+    c.state === State.Learning || c.state === State.Relearning;
+
+  if (recoveryMode) {
+    // D-MAX-07: Trong chế độ Phục hồi, giữ thẻ Learning/Relearning đang học dở lên trước
+    // để không bị chôn cuối hàng, sau đó xếp thẻ quá hạn theo `retrievability` GIẢM DẦN
+    // (cứu thẻ R ~ 0.70–0.89 sắp rơi trước thay vì thẻ R ~ 0.15 gây nản).
+    const sortForRecovery = (a: QueuedCard, b: QueuedCard) => {
+      const aLearning = isInProgressLearning(a.card);
+      const bLearning = isInProgressLearning(b.card);
+      if (aLearning !== bLearning) return aLearning ? -1 : 1;
+      if (Math.abs(a.retrievability - b.retrievability) > 1e-6) {
+        return b.retrievability - a.retrievability;
+      }
+      return a.card.due - b.card.due;
+    };
+    overdue.sort(sortForRecovery);
+    leeches.sort(sortForRecovery);
+  } else {
+    // Chế độ thường: xếp theo retrievability tăng dần, tie-break theo hạn cũ nhất
+    const sortByUrgency = (a: QueuedCard, b: QueuedCard) => {
+      if (Math.abs(a.retrievability - b.retrievability) > 1e-6) {
+        return a.retrievability - b.retrievability;
+      }
+      return a.card.due - b.card.due;
+    };
+    overdue.sort(sortByUrgency);
+    leeches.sort(sortByUrgency);
+  }
 
   // Gom thẻ mới theo khối chủ đề (L-5 / PP-05)
   const orderedNewPool = groupNewCardsByTopic(newPool, getNewCardTopic);
-
-  const dueTotal = overdue.length + leeches.length;
-  const backlogWarning = dueTotal > backlogWarningThreshold;
 
   // Van tải thẻ mới (PP-02 + PP-C4 + L-11)
   const valve = computeEffectiveNewCardsLimit({
@@ -324,16 +375,20 @@ export function buildReviewQueue(
     pauseDueThreshold: pauseNewCardsDueThreshold,
   });
 
-  // Vòng phục hồi (PP-02): vắng >= 3 ngày và > 50 thẻ đến hạn -> giới hạn phiên <= 50 thẻ
-  const recoveryMode = isRecoveryRoundEligible({
-    absenceDays,
-    dueCount: dueTotal,
-    recoveryAbsenceDays,
-    recoveryDueThreshold,
-  });
-  const recoveryReasonVi = recoveryMode
-    ? `Vòng phục hồi · tối đa ${recoverySessionLimit} thẻ`
-    : null;
+  // D-MAX-07: Ép newCardsAllowance = 0 trong suốt Recovery Mode (vẫn giữ due_overload khi due > 150)
+  const effectiveNewCardsLimit = recoveryMode ? 0 : valve.effectiveLimit;
+  const newCardsThrottleReason: NewCardThrottleReason =
+    valve.reason === 'due_overload'
+      ? 'due_overload'
+      : recoveryMode && newCardsLimit > 0
+      ? 'recovery_mode'
+      : valve.reason;
+  const newCardsThrottleReasonVi: string | null =
+    valve.reason === 'due_overload'
+      ? valve.reasonVi
+      : recoveryMode && newCardsLimit > 0
+      ? 'Đang trong Vòng phục hồi — tạm dừng thẻ mới để cứu thẻ sắp rơi trước.'
+      : valve.reasonVi;
 
   // Priority: overdue -> leeches
   let reviewList = [...overdue, ...leeches];
@@ -341,7 +396,9 @@ export function buildReviewQueue(
     reviewList = reviewList.slice(0, maxBacklog);
   }
 
-  const remainingNewAllowance = Math.max(0, valve.effectiveLimit - newCardsDoneToday);
+  const remainingNewAllowance = recoveryMode
+    ? 0
+    : Math.max(0, effectiveNewCardsLimit - newCardsDoneToday);
   const selectedNew = orderedNewPool.slice(0, remainingNewAllowance);
 
   // Interleave: 1 new card after every `reviewsPerNew` (4) review cards
@@ -387,9 +444,9 @@ export function buildReviewQueue(
       leechCount,
       newCount,
       backlogWarning,
-      effectiveNewCardsLimit: valve.effectiveLimit,
-      newCardsThrottleReason: valve.reason,
-      newCardsThrottleReasonVi: valve.reasonVi,
+      effectiveNewCardsLimit,
+      newCardsThrottleReason,
+      newCardsThrottleReasonVi,
       recoveryMode,
       recoveryReasonVi,
     },

@@ -1205,6 +1205,8 @@ function buildErrUserPrompt(
     head: 'Câu hỏi Reading cần ôn lại',
     ltrap: 'Bẫy Listening cần ôn lại',
     dict: 'Chép chính tả cần ôn lại',
+    paraphrase: 'Cặp paraphrase cần ghi nhớ',
+    boss: 'Lỗi Boss cần xử lý dứt điểm',
     other: 'Ôn lại',
   };
   return {

@@ -221,7 +221,53 @@ export function scoreMCQ(
 }
 
 /**
+ * Score Reading Summary Completion with a Word Bank (chữ cái A–J, `word_bank_letter`).
+ * Từ chối gõ cả từ hoặc chữ cái ngoài phạm vi cho phép (`INV-DATA-01`).
+ */
+export function scoreWordBankLetter(
+  userAnswer: string,
+  expectedKey: string,
+  validLetters?: readonly string[],
+): ReadingScoreResult {
+  const cleaned = cleanChoice(userAnswer).toUpperCase();
+  const exp = cleanChoice(expectedKey).toUpperCase();
+  if (!cleaned) {
+    return { correct: false, reason: 'empty', normalizedExpected: exp };
+  }
+
+  const allowedSet = new Set(
+    (validLetters && validLetters.length > 0
+      ? validLetters
+      : ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']
+    ).map((l) => cleanChoice(l).toUpperCase()),
+  );
+  if (/^[A-Z]$/.test(exp)) {
+    allowedSet.add(exp);
+  }
+
+  if (!allowedSet.has(cleaned)) {
+    return {
+      correct: false,
+      reason: 'invalid_choice',
+      normalizedUser: cleaned,
+      normalizedExpected: exp,
+      feedbackVi: 'Dạng bài này chỉ điền 1 chữ cái trong bảng từ (A–J), không gõ cả từ.',
+    };
+  }
+
+  const correct = cleaned === exp;
+  return {
+    correct,
+    reason: correct ? 'exact' : 'wrong_answer',
+    normalizedUser: cleaned,
+    normalizedExpected: exp,
+  };
+}
+
+/**
  * Score Reading Gap-Fill / Completion / Short-Answer using official IELTS word-limit & spelling rules.
+ * Hỗ trợ đầy đủ: Anh–Anh ↔ Anh–Mỹ, ngoặc tùy chọn `(the) 19th century`, gạch chéo `19 / nineteen`,
+ * kiểm cứng `wordLimit` (`ONE WORD ONLY`, `NO MORE THAN TWO WORDS AND/OR A NUMBER`, `word_bank_letter`).
  */
 export function scoreGapFill(
   userAnswer: string,
@@ -243,6 +289,7 @@ export type ReadingQuestionScoringInput =
   | { type: 'ynng'; expectedKey: string }
   | { type: 'headings'; expectedKey: string }
   | { type: 'mcq_single' | 'mcq_multi' | 'matching_info' | 'matching_features' | 'sentence_endings'; expectedKeys: string | readonly string[] }
+  | { type: 'word_bank_letter'; expectedKey: string; validLetters?: readonly string[] }
   | { type: 'gap_fill'; accepted: readonly string[]; wordLimit?: WordLimitInput };
 
 export function scoreReadingAnswer(
@@ -262,6 +309,8 @@ export function scoreReadingAnswer(
     case 'matching_features':
     case 'sentence_endings':
       return scoreMCQ(userAnswer, question.expectedKeys);
+    case 'word_bank_letter':
+      return scoreWordBankLetter(String(userAnswer), question.expectedKey, question.validLetters);
     case 'gap_fill':
       return scoreGapFill(String(userAnswer), question.accepted, question.wordLimit);
   }

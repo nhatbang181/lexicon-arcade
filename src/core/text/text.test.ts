@@ -12,7 +12,14 @@ import {
   getSpellingVariant,
 } from './spellingVariants';
 import { alignTranscript, detectEndingError } from './align';
-import { isMinorTypo, levenshteinDistance, matchAnswer } from './answerMatch';
+import {
+  checkMinorTypo,
+  isIrregularMorphologyPair,
+  isMinorTypo,
+  isNegationPrefixDifference,
+  levenshteinDistance,
+  matchAnswer,
+} from './answerMatch';
 
 describe('src/core/text', () => {
   describe('normalize & tokenize', () => {
@@ -137,8 +144,70 @@ describe('src/core/text', () => {
       const softTypo = matchAnswer('curiculum', ['curriculum'], { allowMinorTypo: true });
       expect(softTypo.matched).toBe(true);
       expect(softTypo.isTypo).toBe(true);
+      expect(softTypo.status).toBe('minor_typo_retry');
+      expect(strictTypo.status).toBe('minor_typo_retry');
 
       expect(matchAnswer('', ['curriculum']).matched).toBe(false);
+    });
+
+    it('checkMinorTypo accepts d===1 keyboard slips on words >= 5 chars and emits minor_typo_retry', () => {
+      expect(checkMinorTypo('curriculum', 'curiculum')).toBe(true);
+      expect(checkMinorTypo('receive', 'recieve')).toBe(true);
+      expect(checkMinorTypo('accommodation', 'accomodation')).toBe(true);
+      expect(checkMinorTypo('environment', 'enviroment')).toBe(true);
+
+      // Từ ngắn < 5 ký tự bị từ chối ở checkMinorTypo
+      expect(checkMinorTypo('form', 'from')).toBe(false);
+      expect(checkMinorTypo('book', 'cook')).toBe(false);
+      // d >= 2 bị từ chối
+      expect(checkMinorTypo('curriculum', 'curiclm')).toBe(false);
+
+      const retryRes = matchAnswer('enviroment', ['environment'], { allowMinorTypo: false });
+      expect(retryRes.matched).toBe(false);
+      expect(retryRes.isTypo).toBe(true);
+      expect(retryRes.status).toBe('minor_typo_retry');
+    });
+
+    it('grammatical shield blocks -s/-es/-ed/-ing endings, irregular plurals/verbs, and negation prefixes', () => {
+      // Đuôi ngữ pháp -s/-es/-ed/-ing/'s không bao giờ được tha là trượt phím
+      expect(checkMinorTypo('students', 'student')).toBe(false);
+      expect(checkMinorTypo('student', 'students')).toBe(false);
+      expect(checkMinorTypo('walked', 'walk')).toBe(false);
+      expect(checkMinorTypo('developed', 'develop')).toBe(false);
+      expect(checkMinorTypo('managed', 'manage')).toBe(false);
+      expect(checkMinorTypo('playing', 'play')).toBe(false);
+      expect(isMinorTypo('books', 'book')).toBe(false);
+      expect(isMinorTypo('moved', 'move')).toBe(false);
+
+      const endingMatch = matchAnswer('student', ['students'], { allowMinorTypo: true });
+      expect(endingMatch.matched).toBe(false);
+      expect(endingMatch.isTypo).toBe(false);
+      expect(endingMatch.status).toBe('ending_error');
+
+      // Số ít / số nhiều & thì bất quy tắc (d=1 nhưng khác nghĩa ngữ pháp)
+      expect(isIrregularMorphologyPair('woman', 'women')).toBe(true);
+      expect(checkMinorTypo('woman', 'women')).toBe(false);
+      expect(checkMinorTypo('analysis', 'analyses')).toBe(false);
+      expect(checkMinorTypo('crisis', 'crises')).toBe(false);
+      expect(checkMinorTypo('thesis', 'theses')).toBe(false);
+      expect(checkMinorTypo('began', 'begun')).toBe(false);
+      expect(checkMinorTypo('wrote', 'write')).toBe(false);
+      expect(matchAnswer('women', ['woman'], { allowMinorTypo: true }).matched).toBe(false);
+
+      // Tiền tố phủ định un-/in-/dis-/a-
+      expect(isNegationPrefixDifference('moral', 'amoral')).toBe(true);
+      expect(isNegationPrefixDifference('inaccurate', 'unaccurate')).toBe(true);
+      expect(isNegationPrefixDifference('happy', 'unhappy')).toBe(true);
+      expect(isNegationPrefixDifference('agree', 'disagree')).toBe(true);
+      expect(checkMinorTypo('moral', 'amoral')).toBe(false);
+      expect(checkMinorTypo('typical', 'atypical')).toBe(false);
+      expect(checkMinorTypo('inaccurate', 'unaccurate')).toBe(false);
+    });
+
+    it('blocks grammatical ending differences inside multi-word phrases while allowing genuine mid-word slips', () => {
+      expect(checkMinorTypo('modern cities', 'modern city')).toBe(false);
+      expect(checkMinorTypo('urban centres', 'urban centre')).toBe(false);
+      expect(checkMinorTypo('academic research', 'acadmic research')).toBe(true);
     });
   });
 });

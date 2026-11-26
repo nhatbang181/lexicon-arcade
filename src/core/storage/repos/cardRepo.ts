@@ -21,8 +21,34 @@ export const cardRepo = {
     return database.cards
       .where('due')
       .belowOrEqual(nowMs)
-      .filter((c) => c.unlocked && !c.suspended)
+      .filter((c) => c.unlocked && !c.suspended && !c.muted)
       .toArray();
+  },
+
+  /** Đánh dấu thẻ Ngày 0 "Đã thuộc · Bỏ qua" (`muted = true`). */
+  async muteDayZero(
+    id: string,
+    now: Date = new Date(),
+    database: LexiconV3DB = defaultDb,
+  ): Promise<SRSCard | undefined> {
+    const card = await database.cards.get(id);
+    if (!card) return undefined;
+    const updated: SRSCard = {
+      ...card,
+      muted: true,
+      introSeenAt: card.introSeenAt ?? now.getTime(),
+    };
+    await database.cards.put(updated);
+    return updated;
+  },
+
+  /** Bỏ ẩn thẻ đã mute để đưa trở lại hàng đợi ôn. */
+  async unmute(id: string, database: LexiconV3DB = defaultDb): Promise<SRSCard | undefined> {
+    const card = await database.cards.get(id);
+    if (!card) return undefined;
+    const updated: SRSCard = { ...card, muted: false };
+    await database.cards.put(updated);
+    return updated;
   },
 
   async upsert(card: SRSCard, database: LexiconV3DB = defaultDb): Promise<string> {

@@ -5,6 +5,7 @@ import {
   scoreMCQ,
   scoreReadingAnswer,
   scoreTFNG,
+  scoreWordBankLetter,
   scoreYNNG,
 } from './readingAnswer';
 
@@ -97,6 +98,58 @@ describe('readingAnswer — IELTS Reading scoring', () => {
       ).toBe(true);
       expect(
         scoreGapFill('rapid urbanization', ['urbanisation'], 'ONE WORD ONLY').reason,
+      ).toBe('word_limit_exceeded');
+    });
+
+    it('INV-DATA-01: supports bidirectional UK/US spelling (fertilisers/fertilizers, colour/color, centre/center, analyse/analyze)', () => {
+      const pairs: Array<[string, string]> = [
+        ['fertilisers', 'fertilizers'],
+        ['fertilizers', 'fertilisers'],
+        ['colour', 'color'],
+        ['color', 'colour'],
+        ['organisation', 'organization'],
+        ['travelling', 'traveling'],
+        ['centre', 'center'],
+        ['analyse', 'analyze'],
+      ];
+      for (const [typed, key] of pairs) {
+        const res = scoreGapFill(typed, [key], 'ONE WORD ONLY');
+        expect(res.correct).toBe(true);
+        expect(res.reason).toBe('spelling_variant');
+      }
+      // Không chấp nhận viết sai "-ize" trên ngoại lệ bắt buộc "-ise"
+      expect(scoreGapFill('exercize', ['exercise'], 'ONE WORD ONLY').correct).toBe(false);
+    });
+
+    it('INV-DATA-01: supports Cambridge optional parentheses "(the) 19th century" and slash keys "19 / nineteen"', () => {
+      const limit = 'NO MORE THAN TWO WORDS AND/OR A NUMBER';
+      expect(scoreGapFill('19th century', ['(the) 19th century'], limit).correct).toBe(true);
+      expect(scoreGapFill('the 19th century', ['(the) 19th century'], limit).correct).toBe(true);
+      expect(scoreGapFill('the nineteenth century', ['(the) 19th century'], limit).correct).toBe(true);
+      expect(scoreGapFill('in the 19th century', ['(the) 19th century'], limit).reason).toBe(
+        'word_limit_exceeded',
+      );
+
+      expect(scoreGapFill('19', ['19 / nineteen'], limit).correct).toBe(true);
+      expect(scoreGapFill('nineteen', ['19 / nineteen'], limit).correct).toBe(true);
+    });
+
+    it('INV-DATA-01: enforces word_bank_letter A–J strictly in scoreWordBankLetter & scoreGapFill', () => {
+      expect(scoreWordBankLetter('c', 'C').correct).toBe(true);
+      expect(scoreWordBankLetter('J.', 'J').correct).toBe(true);
+      expect(scoreWordBankLetter('B', 'C').reason).toBe('wrong_answer');
+      expect(scoreWordBankLetter('photosynthesis', 'C').reason).toBe('invalid_choice');
+      expect(scoreWordBankLetter('Z', 'C').reason).toBe('invalid_choice');
+      expect(scoreWordBankLetter('', 'C').reason).toBe('empty');
+
+      expect(
+        scoreReadingAnswer({ type: 'word_bank_letter', expectedKey: 'F' }, 'f').correct,
+      ).toBe(true);
+      expect(
+        scoreGapFill('D', ['D'], 'word_bank_letter').correct,
+      ).toBe(true);
+      expect(
+        scoreGapFill('economy', ['D'], 'word_bank_letter').reason,
       ).toBe('word_limit_exceeded');
     });
 

@@ -8,6 +8,8 @@ import {
   type EssayRecord,
   type KvRecord,
   type LexiconV3DB,
+  type N3QueueRecord,
+  type N4EncounterRecord,
   type PreUpgradeSnapshot,
   type RecordingRecord,
   type ReviewRecord,
@@ -17,7 +19,7 @@ import {
 import type { SRSCard } from '../srs/fsrsAdapter';
 import type { DailyPlan } from '../planner/today';
 
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 export const LAST_BACKUP_KV_KEY = 'last_backup_at';
 export const BACKUP_REMINDER_DAYS = 7;
 
@@ -37,6 +39,10 @@ export interface BackupDataPayload {
   kv: KvRecord[];
   /** Có từ audit-max T1-A (Dexie v2). Backup cũ không có trường này vẫn đọc được. */
   userItems?: UserItemRecord[];
+  /** Có từ Chặng 3A (Dexie v3). Backup v1/v2 không có trường này vẫn đọc được. */
+  n3Queue?: N3QueueRecord[];
+  /** Có từ Chặng 3A (Dexie v3). Backup v1/v2 không có trường này vẫn đọc được. (Không sao lưu `shardCache` tạm). */
+  n4Encounters?: N4EncounterRecord[];
 }
 
 export interface BackupEnvelope {
@@ -157,6 +163,27 @@ const UserItemRowSchema = z
   })
   .passthrough();
 
+const N3QueueRowSchema = z
+  .object({
+    id: z.string().min(1),
+    sourceText: z.string(),
+    targetText: z.string(),
+    dueAt: z.number(),
+    status: z.enum(['pending', 'practiced', 'mastered', 'dismissed']),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+  })
+  .passthrough();
+
+const N4EncounterRowSchema = z
+  .object({
+    lemma: z.string().min(1),
+    count: z.number().int().min(0),
+    firstSeenAt: z.number(),
+    updatedAt: z.number(),
+  })
+  .passthrough();
+
 const BackupEnvelopeSchema = z.object({
   schemaVersion: z.number().int().min(1),
   appVersion: z.string().min(1),
@@ -174,6 +201,8 @@ const BackupEnvelopeSchema = z.object({
     events: z.array(EventRowSchema),
     kv: z.array(KvRowSchema),
     userItems: z.array(UserItemRowSchema).optional(),
+    n3Queue: z.array(N3QueueRowSchema).optional(),
+    n4Encounters: z.array(N4EncounterRowSchema).optional(),
   }),
 });
 
@@ -311,6 +340,8 @@ export async function exportBackup(
     events,
     kv,
     userItems,
+    n3Queue,
+    n4Encounters,
   ] = await Promise.all([
     database.profile.toArray(),
     database.cards.toArray(),
@@ -323,10 +354,13 @@ export async function exportBackup(
     database.events.toArray(),
     database.kv.toArray(),
     database.userItems.toArray(),
+    database.n3Queue.toArray(),
+    database.n4Encounters.toArray(),
   ]);
 
   const recordings = rawRecordings.map(({ audioBlob: _omit, ...rest }) => rest);
 
+  // Không sao lưu `shardCache` tạm để giữ file backup gọn nhẹ
   const data: BackupDataPayload = {
     profile,
     cards,
@@ -339,6 +373,8 @@ export async function exportBackup(
     events,
     kv,
     userItems,
+    n3Queue,
+    n4Encounters,
   };
 
   const checksum = computeChecksum(JSON.stringify(data));
@@ -436,6 +472,7 @@ function mergeProfiles(existing: UserProfile, incoming: UserProfile): UserProfil
     skillLevels: mergedLevels,
     streak: mergedStreak,
     placementDoneAt: existing.placementDoneAt ?? incoming.placementDoneAt,
+    fsrsParams: incoming.fsrsParams ?? existing.fsrsParams,
     id: 'me',
   };
 }
@@ -486,6 +523,8 @@ export async function importBackup(
       events: 0,
       kv: 0,
       userItems: 0,
+      n3Queue: 0,
+      n4Encounters: 0,
     };
 
     await database.transaction(
@@ -502,6 +541,8 @@ export async function importBackup(
         database.events,
         database.kv,
         database.userItems,
+        database.n3Queue,
+        database.n4Encounters,
       ],
       async () => {
         if (mode === 'replace') {
@@ -517,6 +558,8 @@ export async function importBackup(
             database.events.clear(),
             database.kv.clear(),
             database.userItems.clear(),
+            database.n3Queue.clear(),
+            database.n4Encounters.clear(),
           ]);
 
           if (data.profile.length > 0) await database.profile.bulkPut(data.profile);
@@ -536,6 +579,12 @@ export async function importBackup(
           if (data.userItems && data.userItems.length > 0) {
             await database.userItems.bulkPut(data.userItems);
           }
+          if (data.n3Queue && data.n3Queue.length > 0) {
+            await database.n3Queue.bulkPut(data.n3Queue);
+          }
+          if (data.n4Encounters && data.n4Encounters.length > 0) {
+            await database.n4Encounters.bulkPut(data.n4Encounters);
+          }
 
           counts.profile = data.profile.length;
           counts.cards = data.cards.length;
@@ -548,6 +597,8 @@ export async function importBackup(
           counts.events = data.events.length;
           counts.kv = data.kv.length;
           counts.userItems = data.userItems?.length ?? 0;
+          counts.n3Queue = data.n3Queue?.length ?? 0;
+          counts.n4Encounters = data.n4Encounters?.length ?? 0;
           return;
         }
 
@@ -564,6 +615,8 @@ export async function importBackup(
           exEvents,
           exKv,
           exUserItems,
+          exN3Queue,
+          exN4Encounters,
         ] = await Promise.all([
           database.profile.get('me'),
           database.cards.toArray(),
@@ -576,6 +629,8 @@ export async function importBackup(
           database.events.toArray(),
           database.kv.toArray(),
           database.userItems.toArray(),
+          database.n3Queue.toArray(),
+          database.n4Encounters.toArray(),
         ]);
 
         // 1. Profile
@@ -727,6 +782,42 @@ export async function importBackup(
         }
         if (uiToPut.length > 0) await database.userItems.bulkPut(uiToPut);
         counts.userItems = uiToPut.length;
+
+        // 12. N3 Queue (by id, keep newer updatedAt)
+        const n3Map = new Map(exN3Queue.map((q) => [q.id, q]));
+        const n3ToPut: N3QueueRecord[] = [];
+        for (const q of data.n3Queue ?? []) {
+          const cur = n3Map.get(q.id);
+          if (!cur || q.updatedAt > cur.updatedAt) {
+            n3ToPut.push(q);
+          }
+        }
+        if (n3ToPut.length > 0) await database.n3Queue.bulkPut(n3ToPut);
+        counts.n3Queue = n3ToPut.length;
+
+        // 13. N4 Encounters (by lemma, merge count/passageIds/harvested)
+        const n4Map = new Map(exN4Encounters.map((e) => [e.lemma, e]));
+        const n4ToPut: N4EncounterRecord[] = [];
+        for (const e of data.n4Encounters ?? []) {
+          const cur = n4Map.get(e.lemma);
+          if (!cur) {
+            n4ToPut.push(e);
+          } else {
+            const mergedPassages = Array.from(
+              new Set([...(cur.passageIds ?? []), ...(e.passageIds ?? [])]),
+            );
+            n4ToPut.push({
+              ...cur,
+              count: Math.max(cur.count, e.count),
+              passageIds: mergedPassages.length > 0 ? mergedPassages : undefined,
+              harvested: Boolean(cur.harvested || e.harvested),
+              firstSeenAt: Math.min(cur.firstSeenAt, e.firstSeenAt),
+              updatedAt: Math.max(cur.updatedAt, e.updatedAt),
+            });
+          }
+        }
+        if (n4ToPut.length > 0) await database.n4Encounters.bulkPut(n4ToPut);
+        counts.n4Encounters = n4ToPut.length;
       },
     );
 
@@ -764,6 +855,8 @@ export async function clearAllUserData(
     database.events,
     database.kv,
     database.userItems,
+    database.n3Queue,
+    database.n4Encounters,
     ...(keepRecordings ? [] : [database.recordings]),
   ];
 

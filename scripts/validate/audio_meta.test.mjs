@@ -1,11 +1,77 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mp3Info, mp3InfoFromBuffer } from './audio_meta.mjs';
+import {
+  audioInfoFromBuffer,
+  m4aInfo,
+  m4aInfoFromBuffer,
+  mp3Info,
+  mp3InfoFromBuffer,
+} from './audio_meta.mjs';
 
 const ROOT = process.cwd();
 const VOCAB_SAMPLE = path.join(ROOT, 'public/audio/vocab/abandon.uk.mp3');
 const LISTENING_SAMPLE = path.join(ROOT, 'public/audio/listening/p1_001.mp3');
+const REAL_VAULT_M4A_SAMPLE = 'D:/English-vault/04_dist_shards/audio/dictation/dict2_0001.m4a';
+
+function makeIsoBox(type, payload) {
+  const buf = Buffer.alloc(8 + payload.length);
+  buf.writeUInt32BE(buf.length, 0);
+  buf.write(type, 4, 'latin1');
+  payload.copy(buf, 8);
+  return buf;
+}
+
+/** Tạo buffer `.m4a` ISO BMFF AAC hợp lệ phục vụ unit test không phụ thuộc file ngoài repo. */
+function buildSyntheticM4a({
+  majorBrand = 'M4A ',
+  timescale = 1000,
+  duration = 2500,
+  sampleRate = 24000,
+  mdatBytes = 15000,
+  includeMdat = true,
+} = {}) {
+  const ftypPayload = Buffer.alloc(16);
+  ftypPayload.write(majorBrand, 0, 'latin1');
+  ftypPayload.writeUInt32BE(0, 4);
+  ftypPayload.write('isom', 8, 'latin1');
+  ftypPayload.write('mp42', 12, 'latin1');
+  const ftyp = makeIsoBox('ftyp', ftypPayload);
+
+  // mvhd v0 (100 bytes payload)
+  const mvhdPayload = Buffer.alloc(100, 0);
+  mvhdPayload.writeUInt32BE(timescale, 12);
+  mvhdPayload.writeUInt32BE(duration, 16);
+  const mvhd = makeIsoBox('mvhd', mvhdPayload);
+
+  // mdhd v0 (24 bytes payload)
+  const mdhdPayload = Buffer.alloc(24, 0);
+  mdhdPayload.writeUInt32BE(sampleRate, 12);
+  mdhdPayload.writeUInt32BE(Math.round((duration / timescale) * sampleRate), 16);
+  const mdhd = makeIsoBox('mdhd', mdhdPayload);
+
+  // stsd with mp4a AudioSampleEntry
+  const entry = Buffer.alloc(36, 0);
+  entry.writeUInt32BE(36, 0);
+  entry.write('mp4a', 4, 'latin1');
+  entry.writeUInt16BE(1, 24); // mono
+  entry.writeUInt16BE(sampleRate, 32);
+  const stsdHeader = Buffer.alloc(8, 0);
+  stsdHeader.writeUInt32BE(1, 4);
+  const stsd = makeIsoBox('stsd', Buffer.concat([stsdHeader, entry]));
+
+  const stbl = makeIsoBox('stbl', stsd);
+  const minf = makeIsoBox('minf', stbl);
+  const mdia = makeIsoBox('mdia', Buffer.concat([mdhd, minf]));
+  const trak = makeIsoBox('trak', mdia);
+  const moov = makeIsoBox('moov', Buffer.concat([mvhd, trak]));
+
+  const boxes = [ftyp, moov];
+  if (includeMdat) {
+    boxes.push(makeIsoBox('mdat', Buffer.alloc(mdatBytes, 0x21)));
+  }
+  return Buffer.concat(boxes);
+}
 
 /** Tạo buffer MP3 MPEG-2 Layer 3 (64 kbps, 24 kHz, 192 B/khung, 576 mẫu/khung) có hoặc không có header Info. */
 function buildSyntheticMp3({ declaredFrames, actualAudioFrames, withInfo = true, includeBytesField = false }) {
@@ -82,5 +148,41 @@ describe('audio_meta (D3)', () => {
     // Gắn thêm 500 byte rác cuối (> 10% dung lượng)
     const corrupted = Buffer.concat([cbr, Buffer.alloc(500, 0xaa)]);
     expect(mp3InfoFromBuffer(corrupted)).toBeNull();
+  });
+
+  it('INV-DATA-02: đọc đúng hộp chứa .m4a (ftyp/moov/mvhd/stsd/mdat) và auto-dispatch qua audioInfoFromBuffer', () => {
+    const validM4a = buildSyntheticM4a({ duration: 2500, timescale: 1000, sampleRate: 24000, mdatBytes: 15000 });
+    const info = m4aInfoFromBuffer(validM4a);
+    expect(info).not.toBeNull();
+    expect(info.container).toBe('m4a');
+    expect(info.codec).toBe('aac');
+    expect(info.durationSec).toBeCloseTo(2.5, 2);
+    expect(info.sampleRate).toBe(24000);
+    expect(info.bitrateKbps).toBe(48);
+
+    // Auto-dispatch cả M4A lẫn MP3
+    expect(audioInfoFromBuffer(validM4a)?.container).toBe('m4a');
+    expect(audioInfoFromBuffer(fs.readFileSync(VOCAB_SAMPLE))?.container).toBe('mp3');
+
+    if (fs.existsSync(REAL_VAULT_M4A_SAMPLE)) {
+      const realInfo = m4aInfo(REAL_VAULT_M4A_SAMPLE);
+      expect(realInfo).not.toBeNull();
+      expect(realInfo.durationSec).toBeGreaterThan(0.4);
+      expect(realInfo.codec).toBe('aac');
+    }
+  });
+
+  it('INV-DATA-02: từ chối file .m4a bị cắt cụt, thiếu ftyp, thiếu mdat hoặc thời lượng = 0', () => {
+    const validM4a = buildSyntheticM4a();
+    // Cắt cụt 1/2 file
+    expect(m4aInfoFromBuffer(validM4a.subarray(0, Math.floor(validM4a.length / 2)))).toBeNull();
+    // Thiếu mdat
+    expect(m4aInfoFromBuffer(buildSyntheticM4a({ includeMdat: false }))).toBeNull();
+    // Thời lượng = 0
+    expect(m4aInfoFromBuffer(buildSyntheticM4a({ duration: 0 }))).toBeNull();
+    // Sai brand ftyp
+    expect(m4aInfoFromBuffer(buildSyntheticM4a({ majorBrand: 'XXXX' }))).not.toBeNull(); // vẫn có isom trong compat
+    const noFtyp = Buffer.from('not-an-mp4-container-at-all-bytes');
+    expect(m4aInfoFromBuffer(noFtyp)).toBeNull();
   });
 });

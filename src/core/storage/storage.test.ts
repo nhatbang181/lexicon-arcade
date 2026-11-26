@@ -13,7 +13,14 @@ import {
 } from './repos';
 import { createNewCard, scheduleCard } from '../srs/fsrsAdapter';
 import { buildTodayPlan } from '../planner/today';
-import { exportBackupJson, importBackup, verifyBackup } from './backup';
+import {
+  BACKUP_SCHEMA_VERSION,
+  computeChecksum,
+  exportBackup,
+  exportBackupJson,
+  importBackup,
+  verifyBackup,
+} from './backup';
 
 describe('src/core/storage — Dexie repos & backup/restore', () => {
   let testDb: LexiconV3DB;
@@ -190,5 +197,134 @@ describe('src/core/storage — Dexie repos & backup/restore', () => {
     } finally {
       await restoredDb.delete();
     }
+  });
+
+  it('supports Backup v3 roundtrip (n3Queue, n4Encounters, fsrsParams), excludes shardCache, and stays backward compatible with v2 backups', async () => {
+    const now = Date.now();
+    const customW = Array.from({ length: 21 }, (_, i) => Number((0.2 + i * 0.1).toFixed(2)));
+    await profileRepo.update({ xp: 820, fsrsParams: customW }, testDb);
+
+    // Seed card & test Day-0 mute/unmute via cardRepo
+    const muteTarget = createNewCard('vocab:known_b2', 'recog', { now: new Date(now - 10_000) });
+    await cardRepo.upsert(muteTarget, testDb);
+    await cardRepo.muteDayZero(muteTarget.id, new Date(now), testDb);
+    expect((await cardRepo.getDue(now + 1000, testDb)).some((c) => c.id === muteTarget.id)).toBe(false);
+    await cardRepo.unmute(muteTarget.id, testDb);
+    expect((await cardRepo.getDue(now + 1000, testDb)).some((c) => c.id === muteTarget.id)).toBe(true);
+
+    // Seed v3 tables: n3Queue, n4Encounters, and temporary shardCache
+    await testDb.n3Queue.put({
+      id: 'n3:chunk_1',
+      sourceText: 'make pollution less',
+      targetText: 'curb environmental degradation',
+      dueAt: now + 86_400_000,
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await testDb.n4Encounters.put({
+      lemma: 'mitigate',
+      count: 4,
+      passageIds: ['garden:01', 'garden:02'],
+      harvested: true,
+      firstSeenAt: now - 5000,
+      updatedAt: now,
+    });
+    await testDb.shardCache.put({
+      id: 'lex-shard-000',
+      domain: 'lex',
+      payload: [{ id: 'vocab:heavy' }],
+      updatedAt: now,
+    });
+
+    const env = await exportBackup(testDb, new Date(now));
+    expect(env.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(env.schemaVersion).toBe(3);
+    expect(env.data.n3Queue).toHaveLength(1);
+    expect(env.data.n4Encounters).toHaveLength(1);
+    // shardCache tạm không nằm trong payload backup
+    expect('shardCache' in (env.data as unknown as Record<string, unknown>)).toBe(false);
+
+    // Roundtrip restore (replace & merge)
+    const freshDb = new LexiconV3DB(`LexiconV3Backup_${Math.random().toString(36).slice(2)}`);
+    await freshDb.open();
+    try {
+      const json = JSON.stringify(env);
+      const res = await importBackup(json, freshDb, { mode: 'replace' });
+      expect(res.restoredCounts.n3Queue).toBe(1);
+      expect(res.restoredCounts.n4Encounters).toBe(1);
+      expect((await profileRepo.get(freshDb))?.fsrsParams).toEqual(customW);
+      expect((await freshDb.n3Queue.get('n3:chunk_1'))?.targetText).toBe('curb environmental degradation');
+      expect((await freshDb.n4Encounters.get('mitigate'))?.count).toBe(4);
+
+      // Merge mode combines n4Encounters count & passageIds without losing local data
+      await freshDb.n4Encounters.put({
+        lemma: 'mitigate',
+        count: 6,
+        passageIds: ['garden:03'],
+        harvested: false,
+        firstSeenAt: now - 9000,
+        updatedAt: now + 1000,
+      });
+      await importBackup(json, freshDb, { mode: 'merge' });
+      const mergedEnc = await freshDb.n4Encounters.get('mitigate');
+      expect(mergedEnc?.count).toBe(6);
+      expect(mergedEnc?.harvested).toBe(true);
+      expect(mergedEnc?.passageIds?.sort()).toEqual(['garden:01', 'garden:02', 'garden:03']);
+
+      // Backward compatibility: v2 backup envelope (no n3Queue / n4Encounters) imports cleanly
+      const v2Data = {
+        profile: [],
+        cards: [],
+        reviews: [],
+        attempts: [],
+        essays: [],
+        recordings: [],
+        dailyPlans: [],
+        bandSnapshots: [],
+        events: [],
+        kv: [{ key: 'legacy_v2', value: 'ok' }],
+        userItems: [],
+      };
+      const v2Envelope = {
+        schemaVersion: 2,
+        appVersion: '3.4.0',
+        exportedAt: new Date(now).toISOString(),
+        checksum: computeChecksum(JSON.stringify(v2Data)),
+        data: v2Data,
+      };
+      expect(verifyBackup(v2Envelope).valid).toBe(true);
+      const v2Import = await importBackup(v2Envelope, freshDb, { mode: 'replace' });
+      expect(v2Import.restoredCounts.n3Queue).toBe(0);
+      expect(v2Import.restoredCounts.n4Encounters).toBe(0);
+      expect((await freshDb.kv.get('legacy_v2'))?.value).toBe('ok');
+    } finally {
+      await freshDb.delete();
+    }
+  });
+
+  it('rejects backup envelopes with schemaVersion newer than BACKUP_SCHEMA_VERSION (3)', () => {
+    const futureData = {
+      profile: [],
+      cards: [],
+      reviews: [],
+      attempts: [],
+      essays: [],
+      recordings: [],
+      dailyPlans: [],
+      bandSnapshots: [],
+      events: [],
+      kv: [],
+    };
+    const futureEnvelope = {
+      schemaVersion: BACKUP_SCHEMA_VERSION + 1,
+      appVersion: '9.0.0',
+      exportedAt: new Date().toISOString(),
+      checksum: computeChecksum(JSON.stringify(futureData)),
+      data: futureData,
+    };
+    const check = verifyBackup(futureEnvelope);
+    expect(check.valid).toBe(false);
+    expect(check.error).toContain(String(BACKUP_SCHEMA_VERSION + 1));
   });
 });

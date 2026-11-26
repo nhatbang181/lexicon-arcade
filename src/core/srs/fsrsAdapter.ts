@@ -20,6 +20,71 @@ export const DEFAULT_FSRS_PARAMS: Partial<FSRSParameters> = {
   enable_fuzz: true,
 };
 
+/** FSRS-6 phân tầng mục tiêu ghi nhớ (Desired Retention — DR, 02 §1). */
+export const DR_RECOGNITION = 0.88;
+export const DR_PRODUCTION = 0.91;
+export const DR_SPRINT = 0.93;
+export const FSRS6_WEIGHT_COUNT = 21;
+
+export type StabilityVaultTierId = 'seed' | 'rooting' | 'steady' | 'fluent' | 'diamond';
+
+export interface StabilityVaultTier {
+  id: StabilityVaultTierId;
+  labelVi: string;
+  minDays: number;
+  maxDays: number | null;
+}
+
+/** Sổ tay Độ bền 5 cấp (5-Tier Stability Vault, 02 §1). */
+export const STABILITY_VAULT_TIERS: readonly StabilityVaultTier[] = [
+  { id: 'seed', labelVi: 'Mầm mới', minDays: 0, maxDays: 3 },
+  { id: 'rooting', labelVi: 'Đang bén rễ', minDays: 3, maxDays: 14 },
+  { id: 'steady', labelVi: 'Vững vàng', minDays: 15, maxDays: 45 },
+  { id: 'fluent', labelVi: 'Thuần thục', minDays: 46, maxDays: 120 },
+  { id: 'diamond', labelVi: 'Kho Kim Cương', minDays: 120, maxDays: null },
+];
+
+/**
+ * Phân loại thẻ vào 5 cấp Sổ tay Độ bền theo chỉ số `card.stability` (ngày):
+ * - `< 3d`      → `'seed'` (Mầm mới)
+ * - `3–14d`     → `'rooting'` (Đang bén rễ)
+ * - `15–45d`    → `'steady'` (Vững vàng)
+ * - `46–120d`   → `'fluent'` (Thuần thục)
+ * - `> 120d`    → `'diamond'` (Kho Kim Cương)
+ */
+export function getStabilityVaultTier(stabilityDays: number): StabilityVaultTier {
+  const days = Number.isFinite(stabilityDays) ? Math.max(0, stabilityDays) : 0;
+  if (days < 3) return STABILITY_VAULT_TIERS[0];
+  if (days < 15) return STABILITY_VAULT_TIERS[1];
+  if (days < 46) return STABILITY_VAULT_TIERS[2];
+  if (days <= 120) return STABILITY_VAULT_TIERS[3];
+  return STABILITY_VAULT_TIERS[4];
+}
+
+export function isValidFsrsWeights(weights: unknown): weights is number[] {
+  return (
+    Array.isArray(weights) &&
+    weights.length === FSRS6_WEIGHT_COUNT &&
+    weights.every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+
+const PRODUCTION_FACES: ReadonlySet<Face> = new Set<Face>([
+  'recall_meaning',
+  'recall_cloze',
+  'col_gap',
+  'err_fix',
+  'use',
+  'listen_spell',
+  'dict_full',
+]);
+
+const PRODUCTION_SOURCES: ReadonlySet<CardSource> = new Set<CardSource>([
+  'essay_feedback',
+  'speaking_feedback',
+  'dictation',
+]);
+
 export type CardSource =
   | 'curriculum'
   | 'placement'
@@ -62,6 +127,10 @@ export interface SRSCard {
   introSeenAt?: number;
   /** PB-18: cờ tạm dừng an toàn khi kiểm toàn vẹn phát hiện thẻ thiếu nội dung hoặc due hỏng (không xoá dữ liệu). */
   suspended?: boolean;
+  /** Ngày 0 "Đã thuộc · Bỏ qua": ẩn hoàn toàn thẻ khỏi hàng đợi ôn mà không xoá dữ liệu. */
+  muted?: boolean;
+  /** Mục tiêu ghi nhớ riêng cho thẻ (vd 0.88 thẻ nhận diện, 0.91 thẻ sản xuất / Boss / spelling 807). */
+  desiredRetention?: number;
 }
 
 export interface ReviewScheduleResult {
@@ -77,22 +146,107 @@ export interface CreateCardOptions {
   unlocked?: boolean;
   starred?: boolean;
   source?: CardSource;
+  muted?: boolean;
+  desiredRetention?: number;
+}
+
+export interface CreateSchedulerOptions extends Partial<FSRSParameters> {
+  /** Mảng 21 tham số FSRS-6 cá nhân hóa (từ `UserProfile.fsrsParams`). */
+  customWeights?: readonly number[];
+  /** Tiện ích viết gọn tương đương `request_retention`. */
+  desiredRetention?: number;
 }
 
 export function makeCardId(itemId: string, face: Face): string {
   return `${itemId}#${face}`;
 }
 
-export function createFSRSScheduler(overrides: Partial<FSRSParameters> = {}): FSRS {
-  return fsrs(
-    generatorParameters({
-      ...DEFAULT_FSRS_PARAMS,
-      ...overrides,
-    }),
-  );
+export function createFSRSScheduler(overrides: CreateSchedulerOptions = {}): FSRS {
+  const { customWeights, desiredRetention, ...rest } = overrides;
+  const merged: Partial<FSRSParameters> = {
+    ...DEFAULT_FSRS_PARAMS,
+    ...rest,
+  };
+  if (
+    desiredRetention !== undefined &&
+    rest.request_retention === undefined &&
+    Number.isFinite(desiredRetention) &&
+    desiredRetention > 0.5 &&
+    desiredRetention < 1
+  ) {
+    merged.request_retention = desiredRetention;
+  }
+  if (isValidFsrsWeights(customWeights)) {
+    merged.w = [...customWeights];
+  }
+  return fsrs(generatorParameters(merged));
+}
+
+/**
+ * Xác định mục tiêu ghi nhớ (`Desired Retention`) theo tầng sư phạm:
+ * - Thẻ nhận diện nghĩa đọc/nghe: `0.88`
+ * - Thẻ sản xuất (cụm C1, Boss lỗi, chính tả 807, viết/nói): `0.91`
+ * - Giai đoạn nước rút (`sprintMode`): `0.93`
+ */
+export function getDesiredRetentionForCard(
+  card: Pick<SRSCard, 'face' | 'source' | 'desiredRetention'>,
+  options: { sprintMode?: boolean; isSpelling807?: boolean; isBoss?: boolean } = {},
+): number {
+  if (
+    card.desiredRetention !== undefined &&
+    Number.isFinite(card.desiredRetention) &&
+    card.desiredRetention > 0.5 &&
+    card.desiredRetention < 1
+  ) {
+    return card.desiredRetention;
+  }
+  if (options.sprintMode) {
+    return DR_SPRINT;
+  }
+  if (
+    options.isSpelling807 ||
+    options.isBoss ||
+    PRODUCTION_FACES.has(card.face) ||
+    PRODUCTION_SOURCES.has(card.source)
+  ) {
+    return DR_PRODUCTION;
+  }
+  return DR_RECOGNITION;
+}
+
+/**
+ * Đánh dấu thẻ Ngày 0 "Đã thuộc · Bỏ qua" (`muted = true`), không xoá thẻ.
+ */
+export function muteCardDayZero(card: SRSCard, now: Date = new Date()): SRSCard {
+  return {
+    ...card,
+    muted: true,
+    introSeenAt: card.introSeenAt ?? now.getTime(),
+  };
+}
+
+/**
+ * Bỏ ẩn thẻ đã mute để đưa trở lại hàng đợi ôn tập.
+ */
+export function unmuteCard(card: SRSCard): SRSCard {
+  return {
+    ...card,
+    muted: false,
+  };
 }
 
 const defaultScheduler = createFSRSScheduler();
+const retentionSchedulerCache = new Map<number, FSRS>();
+
+function getSchedulerForRetention(dr: number): FSRS {
+  const key = Math.round(dr * 1000);
+  let cached = retentionSchedulerCache.get(key);
+  if (!cached) {
+    cached = createFSRSScheduler({ request_retention: dr });
+    retentionSchedulerCache.set(key, cached);
+  }
+  return cached;
+}
 
 export function toTsFsrsCard(card: SRSCard): Card {
   return {
@@ -115,7 +269,7 @@ export function createNewCard(
 ): SRSCard {
   const now = options.now ?? new Date();
   const empty = createEmptyCard(now);
-  return {
+  const card: SRSCard = {
     id: makeCardId(itemId, face),
     itemId,
     face,
@@ -135,21 +289,36 @@ export function createNewCard(
     createdAt: now.getTime(),
     streak: 0,
   };
+  if (options.muted !== undefined) {
+    card.muted = options.muted;
+  }
+  if (options.desiredRetention !== undefined) {
+    card.desiredRetention = options.desiredRetention;
+  }
+  return card;
 }
 
 export function scheduleCard(
   card: SRSCard,
   rating: Grade,
   now: Date = new Date(),
-  scheduler: FSRS = defaultScheduler,
+  scheduler?: FSRS,
 ): ReviewScheduleResult {
+  const effectiveScheduler =
+    scheduler ??
+    (card.desiredRetention !== undefined &&
+    Number.isFinite(card.desiredRetention) &&
+    card.desiredRetention > 0.5 &&
+    card.desiredRetention < 1
+      ? getSchedulerForRetention(card.desiredRetention)
+      : defaultScheduler);
   const prevState = card.state;
   const elapsedDays =
     card.last_review !== undefined
       ? Math.max(0, (now.getTime() - card.last_review) / 86_400_000)
       : 0;
 
-  const { card: nextTsCard } = scheduler.next(toTsFsrsCard(card), now, rating);
+  const { card: nextTsCard } = effectiveScheduler.next(toTsFsrsCard(card), now, rating);
   const wasCorrect = rating !== Rating.Again;
 
   const updated: SRSCard = {

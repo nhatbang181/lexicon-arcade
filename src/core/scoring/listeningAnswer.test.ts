@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkWordLimit,
   countIeltsTokens,
+  expandCambridgeAnswerKey,
   expandOptionalParentheses,
   parseWordLimit,
   scoreListeningAnswer,
@@ -367,6 +368,43 @@ describe('listeningAnswer — IELTS Listening scoring engine', () => {
       const res = scoreListeningAnswer('museum', ['library']);
       expect(res.correct).toBe(false);
       expect(res.reason).toBe('wrong_answer');
+    });
+  });
+
+  describe('INV-DATA-01 · Cambridge slash keys, fertilisers/fertilizers, and word_bank_letter', () => {
+    it('54. expands Cambridge slash alternatives "19 / nineteen" and "(the) 19th century"', () => {
+      const expanded = expandCambridgeAnswerKey('19 / nineteen').map((e) => e.candidate);
+      expect(expanded).toEqual(['19', 'nineteen']);
+
+      expect(scoreListeningAnswer('19', ['19 / nineteen']).correct).toBe(true);
+      expect(scoreListeningAnswer('nineteen', ['19 / nineteen']).correct).toBe(true);
+      expect(scoreListeningAnswer('19th century', ['(the) 19th century']).correct).toBe(true);
+      expect(scoreListeningAnswer('the 19th century', ['(the) 19th century']).correct).toBe(true);
+    });
+
+    it('55. accepts fertilisers <-> fertilizers bidirectionally', () => {
+      const r1 = scoreListeningAnswer('fertilisers', ['fertilizers'], { wordLimit: 'ONE WORD ONLY' });
+      const r2 = scoreListeningAnswer('fertilizers', ['fertilisers'], { wordLimit: 'ONE WORD ONLY' });
+      expect(r1.correct).toBe(true);
+      expect(r1.reason).toBe('spelling_variant');
+      expect(r2.correct).toBe(true);
+      expect(r2.reason).toBe('spelling_variant');
+    });
+
+    it('56. enforces word_bank_letter (A–J) wordLimit cleanly', () => {
+      expect(parseWordLimit('word_bank_letter')).toEqual({
+        maxWords: 1,
+        maxNumbers: 0,
+        mode: 'letter_only',
+        letterRange: ['A', 'J'],
+      });
+      expect(scoreListeningAnswer('e', ['E'], { wordLimit: 'word_bank_letter' }).correct).toBe(true);
+      expect(scoreListeningAnswer('K', ['E'], { wordLimit: 'word_bank_letter' }).reason).toBe(
+        'word_limit_exceeded',
+      );
+      expect(scoreListeningAnswer('fertilizer', ['E'], { wordLimit: 'word_bank_letter' }).reason).toBe(
+        'word_limit_exceeded',
+      );
     });
   });
 });

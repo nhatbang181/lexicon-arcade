@@ -139,6 +139,191 @@ export function mp3Info(file) {
   return mp3InfoFromBuffer(fs.readFileSync(file));
 }
 
+const MP4_CONTAINER_BOXES = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl']);
+const VALID_M4A_BRANDS = new Set([
+  'M4A ',
+  'M4B ',
+  'mp42',
+  'mp41',
+  'isom',
+  'iso2',
+  'iso5',
+  'iso6',
+  'qt  ',
+  'dash',
+]);
+
+function readBoxHeader(buf, offset, end) {
+  if (offset + 8 > end) return null;
+  let size = buf.readUInt32BE(offset);
+  const type = buf.toString('latin1', offset + 4, offset + 8);
+  let headerSize = 8;
+
+  if (size === 1) {
+    if (offset + 16 > end) return null;
+    const big = buf.readBigUInt64BE(offset + 8);
+    if (big > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    size = Number(big);
+    headerSize = 16;
+  } else if (size === 0) {
+    size = end - offset;
+  }
+
+  if (size < headerSize || offset + size > end) return null;
+  return { type, size, headerSize, payloadStart: offset + headerSize, boxEnd: offset + size };
+}
+
+function parseTimeDurationBox(buf, start, end) {
+  if (start + 4 > end) return null;
+  const version = buf[start];
+  if (version === 0) {
+    if (start + 20 > end) return null;
+    const timescale = buf.readUInt32BE(start + 12);
+    const duration = buf.readUInt32BE(start + 16);
+    if (timescale === 0) return null;
+    return { timescale, duration, durationSec: duration / timescale };
+  }
+  if (version === 1) {
+    if (start + 32 > end) return null;
+    const timescale = buf.readUInt32BE(start + 20);
+    const duration = Number(buf.readBigUInt64BE(start + 24));
+    if (timescale === 0) return null;
+    return { timescale, duration, durationSec: duration / timescale };
+  }
+  return null;
+}
+
+function parseStsdAudio(buf, start, end) {
+  // stsd fullbox: 4 bytes version+flags + 4 bytes entryCount + first SampleEntry
+  if (start + 16 > end) return null;
+  const entryCount = buf.readUInt32BE(start + 4);
+  if (entryCount < 1) return null;
+  const entryOff = start + 8;
+  const entrySize = buf.readUInt32BE(entryOff);
+  if (entrySize < 36 || entryOff + entrySize > end) return null;
+  const codec = buf.toString('latin1', entryOff + 4, entryOff + 8);
+  // AudioSampleEntry: 8 header + 6 reserved + 2 dataRefIdx + 8 reserved + 2 channels + 2 sampleSize + 4 preDefined/reserved + 2 sampleRate(hi)
+  const channels = buf.readUInt16BE(entryOff + 24);
+  const sampleRate = buf.readUInt16BE(entryOff + 32);
+  return { codec, channels, sampleRate };
+}
+
+/**
+ * Đọc thông tin hộp chứa `.m4a` (ISO BMFF / MP4 AAC) không cần thư viện ngoài (`INV-DATA-02`):
+ * - Bắt buộc có hộp `ftyp` hợp lệ (M4A/MP4/isom), `moov` (mvhd/mdhd/stsd) và `mdat` không rỗng.
+ * - Kiểm chặt toàn vẹn biên hộp: mọi hộp cấp 1 phải vừa khít chiều dài buffer (phát hiện cắt cụt).
+ * @returns {{container:'m4a', codec:string, durationSec:number, bitrateKbps:number, sampleRate:number, vbr:boolean}|null}
+ */
+export function m4aInfoFromBuffer(buf) {
+  if (!buf || buf.length < 16) return null;
+
+  let hasFtyp = false;
+  let hasValidBrand = false;
+  let hasMoov = false;
+  let mdatPayloadBytes = 0;
+
+  let mvhdDurationSec = 0;
+  let audioMdhdDurationSec = 0;
+  let audioSampleRate = 0;
+  let audioCodec = null;
+  let hasVbrSamples = false;
+
+  function walkMoov(start, end) {
+    let off = start;
+    while (off < end) {
+      const box = readBoxHeader(buf, off, end);
+      if (!box) return false;
+
+      if (box.type === 'mvhd') {
+        const parsed = parseTimeDurationBox(buf, box.payloadStart, box.boxEnd);
+        if (parsed && parsed.durationSec > 0) {
+          mvhdDurationSec = parsed.durationSec;
+        }
+      } else if (box.type === 'mdhd') {
+        const parsed = parseTimeDurationBox(buf, box.payloadStart, box.boxEnd);
+        if (parsed && parsed.durationSec > 0 && parsed.timescale >= 8000) {
+          audioMdhdDurationSec = parsed.durationSec;
+          if (audioSampleRate === 0) audioSampleRate = parsed.timescale;
+        }
+      } else if (box.type === 'stsd') {
+        const stsd = parseStsdAudio(buf, box.payloadStart, box.boxEnd);
+        if (stsd) {
+          audioCodec = stsd.codec;
+          if (stsd.sampleRate > 0) audioSampleRate = stsd.sampleRate;
+        }
+      } else if (box.type === 'stsz' && box.payloadStart + 12 <= box.boxEnd) {
+        const constantSampleSize = buf.readUInt32BE(box.payloadStart + 4);
+        if (constantSampleSize === 0) hasVbrSamples = true;
+      } else if (MP4_CONTAINER_BOXES.has(box.type)) {
+        if (!walkMoov(box.payloadStart, box.boxEnd)) return false;
+      }
+
+      off = box.boxEnd;
+    }
+    return true;
+  }
+
+  let off = 0;
+  while (off < buf.length) {
+    const box = readBoxHeader(buf, off, buf.length);
+    if (!box) return null;
+
+    if (box.type === 'ftyp') {
+      if (off !== 0 || box.boxEnd - box.payloadStart < 8) return null;
+      hasFtyp = true;
+      const majorBrand = buf.toString('latin1', box.payloadStart, box.payloadStart + 4);
+      if (VALID_M4A_BRANDS.has(majorBrand)) hasValidBrand = true;
+      for (let b = box.payloadStart + 8; b + 4 <= box.boxEnd; b += 4) {
+        const compat = buf.toString('latin1', b, b + 4);
+        if (VALID_M4A_BRANDS.has(compat)) hasValidBrand = true;
+      }
+    } else if (box.type === 'moov') {
+      hasMoov = true;
+      if (!walkMoov(box.payloadStart, box.boxEnd)) return null;
+    } else if (box.type === 'mdat') {
+      mdatPayloadBytes += box.boxEnd - box.payloadStart;
+    }
+
+    off = box.boxEnd;
+  }
+
+  if (!hasFtyp || !hasValidBrand || !hasMoov || mdatPayloadBytes <= 0) return null;
+
+  const durationSec = mvhdDurationSec > 0 ? mvhdDurationSec : audioMdhdDurationSec;
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return null;
+
+  const bitrateKbps = Math.round((mdatPayloadBytes * 8) / (durationSec * 1000));
+  return {
+    container: 'm4a',
+    codec: audioCodec === 'mp4a' ? 'aac' : (audioCodec ?? 'aac'),
+    durationSec,
+    bitrateKbps,
+    sampleRate: audioSampleRate || 24000,
+    vbr: hasVbrSamples,
+  };
+}
+
+/** @returns {{container:'m4a', codec:string, durationSec:number, bitrateKbps:number, sampleRate:number, vbr:boolean}|null} */
+export function m4aInfo(file) {
+  return m4aInfoFromBuffer(fs.readFileSync(file));
+}
+
+/**
+ * Tự động nhận diện & đọc metadata cho cả `.m4a` (ISO BMFF `ftyp`) và `.mp3` (`INV-DATA-02`).
+ */
+export function audioInfoFromBuffer(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf.toString('latin1', 4, 8) === 'ftyp') {
+    return m4aInfoFromBuffer(buf);
+  }
+  const mp3 = mp3InfoFromBuffer(buf);
+  return mp3 ? { container: 'mp3', codec: 'mp3', ...mp3 } : null;
+}
+
+export function audioInfo(file) {
+  return audioInfoFromBuffer(fs.readFileSync(file));
+}
+
 export function sha256File(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
