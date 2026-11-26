@@ -15,6 +15,9 @@ import {
   RotateCw,
   Shield,
   Swords,
+  Check,
+  X,
+  XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -177,6 +180,8 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const [skillLevel, setSkillLevel] = useState<number>(Math.max(1, level || 1));
   const [typedAnswer, setTypedAnswer] = useState<string>('');
   const [selectedChoiceIdx, setSelectedChoiceIdx] = useState<number | null>(null);
+  const [pendingSubmit, setPendingSubmit] = useState<boolean>(false);
+  const [pendingAdvance, setPendingAdvance] = useState<boolean>(false);
   const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
   const [audioFallbackNotice, setAudioFallbackNotice] = useState<string | null>(null);
   const [audioMissing, setAudioMissing] = useState<boolean>(false);
@@ -195,6 +200,14 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const fallbackTimerRef = useRef<number | null>(null);
   const hitStopTimerRef = useRef<number | null>(null);
   const hitStopRafRef = useRef<number | null>(null);
+  const submitRafRef = useRef<number | null>(null);
+  const submitTimerRef = useRef<number | null>(null);
+  const advanceRafRef = useRef<number | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
+  const pendingSubmitRef = useRef<boolean>(false);
+  const pendingAdvanceRef = useRef<boolean>(false);
+  const queuedAdvanceRef = useRef<boolean>(false);
+  const sessionDoneSfxPlayedRef = useRef<boolean>(false);
   const revealTimerRef = useRef<number | null>(null);
   const interstitialTimerRef = useRef<number | null>(null);
   const mountedRef = useRef<boolean>(true);
@@ -274,6 +287,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const resetPersistence = useCallback(() => {
     saverRef.current.reset();
     setSessionSaved(false);
+    sessionDoneSfxPlayedRef.current = false;
   }, []);
 
   const getVisibleElement = useCallback(
@@ -383,26 +397,53 @@ export const V1DailyRun: React.FC<GameProps> = ({
     [ensureVocabDetailsLoaded, initialRunMode, isExam, resetPersistence],
   );
 
+  // Làm ấm nhẹ font, JIT ts-fsrs và audio manifest ở requestIdleCallback khi mở V1 (ngoài sự kiện click đáp án).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const warmUp = () => {
+      if (typeof document !== 'undefined' && document.fonts?.load) {
+        const sample = 'AaBb01 ăâđêôơưáàảãạ — “”';
+        void document.fonts.load('400 14px "Source Serif 4"', sample).catch(() => undefined);
+        void document.fonts.load('500 14px "JetBrains Mono"', sample).catch(() => undefined);
+        void document.fonts.load('700 14px "JetBrains Mono"', sample).catch(() => undefined);
+      }
+      try {
+        const now = new Date();
+        const dummy = createNewCard('vocab:__warmup', 'recog', { now, source: 'fixture' });
+        scheduleCard(dummy, 3, now);
+      } catch {
+        // ignore
+      }
+      if (!isExam) {
+        void sfxEngine.syncManifest().catch(() => undefined);
+        sfxEngine.init();
+      }
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      idleId = w.requestIdleCallback(warmUp, { timeout: 1200 });
+    } else {
+      timerId = window.setTimeout(warmUp, 150);
+    }
+    return () => {
+      if (idleId !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [isExam]);
+
   useEffect(() => {
     mountedRef.current = true;
     const token = ++initTokenRef.current;
     const isCurrent = () => mountedRef.current && token === initTokenRef.current;
-
-    // Nạp sẵn đủ subset Việt/Latin-ext cho font serif/mono dùng trong FeedbackPanel và làm nóng JIT ts-fsrs
-    // lúc đang ở màn bản đồ (0 ghi DB) để cú bấm đáp án đầu tiên không phải tải font hay biên dịch JIT giữa chừng.
-    if (typeof document !== 'undefined' && document.fonts?.load) {
-      const sample = 'AaBb01 ăâđêôơưáàảãạ — “”';
-      void document.fonts.load('400 14px "Source Serif 4"', sample).catch(() => undefined);
-      void document.fonts.load('500 14px "JetBrains Mono"', sample).catch(() => undefined);
-      void document.fonts.load('700 14px "JetBrains Mono"', sample).catch(() => undefined);
-    }
-    try {
-      const now = new Date();
-      const dummy = createNewCard('vocab:__warmup', 'recog', { now, source: 'fixture' });
-      scheduleCard(dummy, 3, now);
-    } catch {
-      // ignore
-    }
 
     async function initRun() {
       try {
@@ -441,11 +482,22 @@ export const V1DailyRun: React.FC<GameProps> = ({
     void initRun();
     return () => {
       mountedRef.current = false;
+      pendingSubmitRef.current = false;
+      pendingAdvanceRef.current = false;
+      queuedAdvanceRef.current = false;
       if (fallbackTimerRef.current !== null) window.clearTimeout(fallbackTimerRef.current);
       if (hitStopTimerRef.current !== null) window.clearTimeout(hitStopTimerRef.current);
       if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(hitStopRafRef.current);
       }
+      if (submitRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(submitRafRef.current);
+      }
+      if (submitTimerRef.current !== null) window.clearTimeout(submitTimerRef.current);
+      if (advanceRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(advanceRafRef.current);
+      }
+      if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
       if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
       if (interstitialTimerRef.current !== null) window.clearTimeout(interstitialTimerRef.current);
       if (audioElRef.current) audioElRef.current.pause();
@@ -561,6 +613,27 @@ export const V1DailyRun: React.FC<GameProps> = ({
   // Reset input & UI state whenever the active node changes
   useEffect(() => {
     if (!activeNode) return;
+    if (submitRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(submitRafRef.current);
+      submitRafRef.current = null;
+    }
+    if (submitTimerRef.current !== null) {
+      window.clearTimeout(submitTimerRef.current);
+      submitTimerRef.current = null;
+    }
+    if (advanceRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(advanceRafRef.current);
+      advanceRafRef.current = null;
+    }
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    pendingSubmitRef.current = false;
+    pendingAdvanceRef.current = false;
+    queuedAdvanceRef.current = false;
+    setPendingSubmit(false);
+    setPendingAdvance(false);
     setSelectedChoiceIdx(null);
     setAudioFallbackNotice(null);
     setAudioMissing(false);
@@ -683,14 +756,22 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
   // Chốt phiên khi vào Recap
   useEffect(() => {
-    if (!runState || runState.phase !== 'recap' || !runState.recap || sessionSaved) {
+    if (!runState || runState.phase !== 'recap' || !runState.recap) {
+      return;
+    }
+    // Nếu RecapScreen không chạy bộ đếm (XP = 0 hoặc fxTier hạ bậc / reduced-motion), phát sessionDone một lần
+    if (
+      !isExam &&
+      !sessionDoneSfxPlayedRef.current &&
+      (runState.recap.totalXp <= 0 || !fx.allowE1Slide)
+    ) {
+      sessionDoneSfxPlayedRef.current = true;
+      playSfx('sessionDone', { examMode: isExam });
+    }
+    if (sessionSaved) {
       return;
     }
     setSessionSaved(true);
-    // Nếu RecapScreen không chạy bộ đếm (XP = 0 hoặc reduced-motion), phát sessionDone một lần ở đây
-    if (!isExam && (runState.recap.totalXp <= 0 || !fx.allowE1Slide)) {
-      playSfx('sessionDone', { examMode: isExam });
-    }
     void persist(runState, true);
   }, [runState, sessionSaved, persist, isExam, fx.allowE1Slide]);
 
@@ -705,8 +786,38 @@ export const V1DailyRun: React.FC<GameProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeNode?.nodeId]);
 
+  const scheduleAfterFirstPaint = useCallback((fn: () => void) => {
+    if (submitRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(submitRafRef.current);
+      submitRafRef.current = null;
+    }
+    if (submitTimerRef.current !== null) {
+      window.clearTimeout(submitTimerRef.current);
+      submitTimerRef.current = null;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      submitRafRef.current = requestAnimationFrame(() => {
+        submitRafRef.current = null;
+        submitTimerRef.current = window.setTimeout(() => {
+          submitTimerRef.current = null;
+          if (mountedRef.current) fn();
+        }, 0);
+      });
+    } else {
+      submitTimerRef.current = window.setTimeout(() => {
+        submitTimerRef.current = null;
+        if (mountedRef.current) fn();
+      }, 0);
+    }
+  }, []);
+
   const handleNextAfterFeedback = useCallback(() => {
-    if (!runState || !runState.feedback) return;
+    const currentRun = latestRunRef.current ?? runState;
+    if (!currentRun || !currentRun.feedback || pendingAdvanceRef.current) return;
+    // Luật Khung Hình Đầu (< 16 ms): cập nhật opacity nhẹ để trình duyệt paint Frame 1 ngay cho keydown/click,
+    // sau đó mới tháo thẻ cũ & dựng thẻ mới ở macrotask kế tiếp sau paint.
+    pendingAdvanceRef.current = true;
+    setPendingAdvance(true);
     if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(hitStopRafRef.current);
       hitStopRafRef.current = null;
@@ -719,11 +830,39 @@ export const V1DailyRun: React.FC<GameProps> = ({
       window.clearTimeout(revealTimerRef.current);
       revealTimerRef.current = null;
     }
-    setProgressSweepKey((k) => k + 1);
-    setRunState(advanceAfterFeedback(runState));
-    window.setTimeout(() => {
-      playSfx('flip', { examMode: isExam });
-    }, 0);
+    if (advanceRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(advanceRafRef.current);
+      advanceRafRef.current = null;
+    }
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    const runAdvance = () => {
+      pendingAdvanceRef.current = false;
+      setPendingAdvance(false);
+      setProgressSweepKey((k) => k + 1);
+      setRunState((prev) => (prev && prev.feedback ? advanceAfterFeedback(prev) : prev));
+      window.setTimeout(() => {
+        playSfx('flip', { examMode: isExam });
+      }, 0);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      advanceRafRef.current = requestAnimationFrame(() => {
+        advanceRafRef.current = requestAnimationFrame(() => {
+          advanceRafRef.current = null;
+          advanceTimerRef.current = window.setTimeout(() => {
+            advanceTimerRef.current = null;
+            if (mountedRef.current) runAdvance();
+          }, 0);
+        });
+      });
+    } else {
+      advanceTimerRef.current = window.setTimeout(() => {
+        advanceTimerRef.current = null;
+        if (mountedRef.current) runAdvance();
+      }, 0);
+    }
   }, [runState, isExam]);
 
   const handleToggleIntroFlip = useCallback(() => {
@@ -758,226 +897,243 @@ export const V1DailyRun: React.FC<GameProps> = ({
     [runState, isExam, showStageInterstitial],
   );
 
+  const handleIntroAction = useCallback(
+    (action: 'seen' | 'know_already') => {
+      if (!runState || !activeNode || activeNode.face !== 'intro' || pendingSubmitRef.current) return;
+      pendingSubmitRef.current = true;
+      setPendingSubmit(true);
+      const snapshotRun = runState;
+      scheduleAfterFirstPaint(() => {
+        pendingSubmitRef.current = false;
+        setPendingSubmit(false);
+        playSfx(action === 'seen' ? 'flip' : 'tap', { examMode: isExam });
+        setRunState(submitIntroAction(snapshotRun, action));
+      });
+    },
+    [activeNode, isExam, runState, scheduleAfterFirstPaint],
+  );
+
   const handleSubmitAnswer = useCallback(
-    (overrideAnswer?: string, origin?: { x: number; y: number }) => {
+    (
+      overrideAnswer?: string,
+      origin?: { x: number; y: number },
+      options?: { playTapFromKeyboard?: boolean },
+    ) => {
       if (!runState || !activeNode) return;
       if (runState.feedback) {
         handleNextAfterFeedback();
         return;
       }
+      if (pendingSubmitRef.current) return;
 
       if (activeNode.face === 'intro') {
-        playSfx('flip', { examMode: isExam });
-        setRunState(submitIntroAction(runState, 'seen'));
+        handleIntroAction('seen');
         return;
       }
 
       const answerToScore = overrideAnswer !== undefined ? overrideAnswer : typedAnswer;
       const elapsedMs = Math.max(300, Date.now() - nodeStartedAtRef.current);
+      const snapshotRun = runState;
+      const snapshotNode = activeNode;
 
-      const prevCombo = runState.combo;
-      const next = submitNodeAnswer(runState, answerToScore, elapsedMs);
-      setRunState(next);
+      // Luật Khung Hình Đầu (< 16 ms / B1): tick đồng bộ đầu tiên chỉ đánh dấu trạng thái cục bộ,
+      // đẩy chấm FSRS + setRunState(next) + SFX/VFX sang sau khi Frame 1 đã paint.
+      pendingSubmitRef.current = true;
+      setPendingSubmit(true);
 
-      const cardEl = questionCardRef.current;
+      scheduleAfterFirstPaint(() => {
+        pendingSubmitRef.current = false;
+        setPendingSubmit(false);
 
-      const bossJustDefeated =
-        next.events.some((e) => e.type === 'boss_defeated') && !runState.bossDefeated;
-      const status = next.feedback?.status;
-
-      if (hitStopTimerRef.current !== null) {
-        window.clearTimeout(hitStopTimerRef.current);
-        hitStopTimerRef.current = null;
-      }
-      if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(hitStopRafRef.current);
-        hitStopRafRef.current = null;
-      }
-
-      // Đợi qua paint đầu (double-rAF cho delay=0, hoặc rAF + setTimeout cho 55ms hit-stop)
-      // để VFX/SFX/layout-read không bao giờ chặn trình bày khung phản hồi đầu ở CPU ×4.
-      const scheduleEffects = (delayMs: number, fn: () => void) => {
-        if (typeof requestAnimationFrame === 'function') {
-          hitStopRafRef.current = requestAnimationFrame(() => {
-            if (delayMs > 0) {
-              hitStopRafRef.current = null;
-              hitStopTimerRef.current = window.setTimeout(fn, delayMs);
-            } else {
-              hitStopRafRef.current = requestAnimationFrame(() => {
-                hitStopRafRef.current = null;
-                fn();
-              });
-            }
-          });
-        } else {
-          hitStopTimerRef.current = window.setTimeout(fn, Math.max(0, delayMs));
-        }
-      };
-
-      const resolveFxAnchors = () => {
-        const cardRect = cardEl?.getBoundingClientRect();
-        const fxX = origin?.x ?? (cardRect ? cardRect.left + cardRect.width / 2 : window.innerWidth / 2);
-        const fxY = origin?.y ?? (cardRect ? cardRect.top + Math.min(120, cardRect.height / 2) : window.innerHeight / 2);
-        const xpEl = getVisibleElement(mobileXpRef.current, desktopXpRef.current);
-        const xpRect = xpEl?.getBoundingClientRect();
-        const xpTarget = xpRect
-          ? { x: xpRect.left + xpRect.width / 2, y: xpRect.top + xpRect.height / 2 }
-          : undefined;
-        const comboEl = getVisibleElement(mobileComboRef.current, desktopComboRef.current);
-        const comboRect = comboEl?.getBoundingClientRect();
-        const comboX = comboRect ? comboRect.left + comboRect.width / 2 : fxX;
-        const comboY = comboRect ? comboRect.top + comboRect.height / 2 : 70;
-        const hudEl = getVisibleElement(mobileHudRef.current, desktopHudRef.current);
-        return { fxX, fxY, xpTarget, comboX, comboY, hudEl };
-      };
-
-      if (bossJustDefeated) {
-        // Hạ Boss: hit-stop 50ms + screenPunch ≤ 8px/300ms + hạt vỡ khiên + levelUp SFX
-        playSfx('levelUp', { examMode: isExam });
-        haptic('celebrate', { examMode: isExam });
-        setProgressSweepKey((k) => k + 1);
-        screenPunch(bossStageRef.current ?? cardEl, {
-          mode: 'boss',
-          amplitudePx: 8,
-          durationMs: 300,
-          hitStopMs: 50,
-          examMode: isExam,
-        });
-        scheduleEffects(fx.tier === 'full' && !isExam ? 50 : 0, () => {
-          const { fxX, fxY, xpTarget } = resolveFxAnchors();
-          emit('spark', { x: fxX, y: fxY, count: 24, examMode: isExam });
-          emit('star', { x: fxX, y: fxY, count: 12, examMode: isExam });
-          if (!isExam && !runState.isExtraPractice) {
-            numberPop('+50 XP', { x: fxX, y: fxY - 12, to: xpTarget, examMode: isExam });
-          }
-        });
-        return;
-      }
-
-      if (status === 'correct' || status === 'partial') {
-        const xpGain = next.feedback?.xpEarned ?? 0;
-        const hitMilestone =
-          next.combo > prevCombo &&
-          (next.combo === 3 || next.combo === 5 || next.combo === 10);
-
-        setProgressSweepKey((k) => k + 1);
-
-        // Hit-stop 55ms chỉ ở bậc full (13-ANIMATION §4)
-        scheduleEffects(fx.tier === 'full' && !isExam ? 55 : 0, () => {
-          haptic(hitMilestone ? 'streak' : 'correct', { examMode: isExam });
-          if (hitMilestone) {
-            const streakRate = next.combo >= 10 ? 1.25 : next.combo >= 5 ? 1.12 : 1.0;
-            playSfx('streak', { rate: streakRate, examMode: isExam });
-          } else {
-            playSfx('correct', { rate: computeComboRate(next.combo), examMode: isExam });
-          }
-          const { fxX, fxY, xpTarget, comboX, comboY, hudEl } = resolveFxAnchors();
-          if (hitMilestone && hudEl && fx.allowE1Slide && !isExam && typeof hudEl.animate === 'function') {
-            hudEl.animate(
-              [
-                { transform: 'scale(1)' },
-                { transform: 'scale(1.06)' },
-                { transform: 'scale(1)' },
-              ],
-              { duration: 120, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-            );
-          }
-          if (cardEl && fx.allowE1Slide && !isExam && typeof cardEl.animate === 'function') {
-            cardEl.animate(
-              [
-                { transform: 'scale(1)' },
-                { transform: 'scale(1.04)' },
-                { transform: 'scale(1)' },
-              ],
-              { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-            );
-          }
-          emit('spark', { x: fxX, y: fxY, count: 14, examMode: isExam });
-          if (hitMilestone) {
-            const emberCount = next.combo >= 10 ? 24 : next.combo >= 5 ? 14 : 8;
-            emit('ember', { x: comboX, y: comboY, count: emberCount, examMode: isExam });
-          }
-          if (xpGain > 0 && !isExam) {
-            numberPop(`+${xpGain} XP`, {
-              x: fxX,
-              y: fxY - 10,
-              to: xpTarget,
-              examMode: isExam,
-            });
-          }
-          if (
-            activeNode.face !== 'ltrap_replay' &&
-            activeNode.face !== 'dict_full' &&
-            'audioUrl' in activeNode.prompt &&
-            activeNode.prompt.audioUrl
-          ) {
-            playCardAudio(activeNode.prompt.audioUrl, false);
-          }
-        });
-      } else if (status === 'wrong') {
-        // Sau 200ms (tính sau khi khung phản hồi đã paint) hiện viền nét đứt quanh đáp án đúng
-        if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
-        if (fx.allowE1Slide && !isExam) {
-          setRevealCorrectReady(false);
-        } else {
-          setRevealCorrectReady(true);
+        if (options?.playTapFromKeyboard) {
+          playSfx('tap', { examMode: isExam });
+          haptic('tap', { examMode: isExam });
         }
 
-        scheduleEffects(0, () => {
-          if (fx.allowE1Slide && !isExam) {
-            revealTimerRef.current = window.setTimeout(() => {
-              setRevealCorrectReady(true);
-            }, 200);
-          }
-          // Sai (≥ 3 kênh, CẤM hạt & CẤM rung cả màn hình theo L-7/Kao 2020)
-          playSfx('wrong', { examMode: isExam });
-          haptic('wrong', { examMode: isExam });
-          // Rung ngang ±6px × 3 / 300ms CHỈ trên thẻ câu hỏi
-          screenPunch(cardEl, {
-            mode: 'wrong-card',
-            amplitudePx: 6,
+        const prevCombo = snapshotRun.combo;
+        const next = submitNodeAnswer(snapshotRun, answerToScore, elapsedMs);
+        setRunState(next);
+
+        if (queuedAdvanceRef.current) {
+          queuedAdvanceRef.current = false;
+          window.setTimeout(() => {
+            if (!mountedRef.current) return;
+            setProgressSweepKey((k) => k + 1);
+            setRunState((prev) => (prev && prev.feedback ? advanceAfterFeedback(prev) : prev));
+            playSfx('flip', { examMode: isExam });
+          }, 0);
+          return;
+        }
+
+        const cardEl = questionCardRef.current;
+        const bossJustDefeated =
+          next.events.some((e) => e.type === 'boss_defeated') && !snapshotRun.bossDefeated;
+        const status = next.feedback?.status;
+
+        if (hitStopTimerRef.current !== null) {
+          window.clearTimeout(hitStopTimerRef.current);
+          hitStopTimerRef.current = null;
+        }
+        if (hitStopRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(hitStopRafRef.current);
+          hitStopRafRef.current = null;
+        }
+
+        // Frame 1 đã paint xong ở rAF ngoài; đặt timer hit-stop/VFX tách macrotask kế tiếp.
+        const scheduleEffects = (delayMs: number, fn: () => void) => {
+          hitStopTimerRef.current = window.setTimeout(() => {
+            hitStopTimerRef.current = null;
+            if (mountedRef.current) fn();
+          }, Math.max(0, delayMs));
+        };
+
+        const resolveFxAnchors = () => {
+          const cardRect = cardEl?.getBoundingClientRect();
+          const fxX = origin?.x ?? (cardRect ? cardRect.left + cardRect.width / 2 : window.innerWidth / 2);
+          const fxY = origin?.y ?? (cardRect ? cardRect.top + Math.min(120, cardRect.height / 2) : window.innerHeight / 2);
+          const xpEl = getVisibleElement(mobileXpRef.current, desktopXpRef.current);
+          const xpRect = xpEl?.getBoundingClientRect();
+          const xpTarget = xpRect
+            ? { x: xpRect.left + xpRect.width / 2, y: xpRect.top + xpRect.height / 2 }
+            : undefined;
+          const comboEl = getVisibleElement(mobileComboRef.current, desktopComboRef.current);
+          const comboRect = comboEl?.getBoundingClientRect();
+          const comboX = comboRect ? comboRect.left + comboRect.width / 2 : fxX;
+          const comboY = comboRect ? comboRect.top + comboRect.height / 2 : 70;
+          const hudEl = getVisibleElement(mobileHudRef.current, desktopHudRef.current);
+          return { fxX, fxY, xpTarget, comboX, comboY, hudEl };
+        };
+
+        if (bossJustDefeated) {
+          // Hạ Boss: hit-stop 50ms + screenPunch ≤ 8px/300ms + hạt vỡ khiên + levelUp SFX
+          playSfx('levelUp', { examMode: isExam });
+          haptic('celebrate', { examMode: isExam });
+          setProgressSweepKey((k) => k + 1);
+          screenPunch(bossStageRef.current ?? cardEl, {
+            mode: 'boss',
+            amplitudePx: 8,
             durationMs: 300,
+            hitStopMs: 50,
             examMode: isExam,
           });
+          scheduleEffects(fx.tier === 'full' && !isExam ? 50 : 0, () => {
+            const { fxX, fxY, xpTarget } = resolveFxAnchors();
+            emit('spark', { x: fxX, y: fxY, count: 24, examMode: isExam });
+            emit('star', { x: fxX, y: fxY, count: 12, examMode: isExam });
+            if (!isExam && !snapshotRun.isExtraPractice) {
+              numberPop('+50 XP', { x: fxX, y: fxY - 12, to: xpTarget, examMode: isExam });
+            }
+          });
+          return;
+        }
 
-          // Thẻ tối nhẹ bằng opacity 150ms rồi trả lại (SR-44: chỉ animate transform/opacity, tránh biên dịch filter GPU lần đầu)
-          if (
-            cardEl &&
-            fx.allowE0 &&
-            !isExam &&
-            fx.tier !== 'reduced' &&
-            typeof cardEl.animate === 'function'
-          ) {
-            cardEl.animate(
-              [
-                { opacity: 1 },
-                { opacity: 0.85 },
-                { opacity: 1 },
-              ],
-              { duration: 150, easing: 'ease-out' },
-            );
+        if (status === 'correct' || status === 'partial') {
+          const xpGain = next.feedback?.xpEarned ?? 0;
+          const hitMilestone =
+            next.combo > prevCombo &&
+            (next.combo === 3 || next.combo === 5 || next.combo === 10);
+
+          setProgressSweepKey((k) => k + 1);
+
+          // Hit-stop 55ms chỉ ở bậc full (13-ANIMATION §4)
+          scheduleEffects(fx.tier === 'full' && !isExam ? 55 : 0, () => {
+            haptic(hitMilestone ? 'streak' : 'correct', { examMode: isExam });
+            if (hitMilestone) {
+              const streakRate = next.combo >= 10 ? 1.25 : next.combo >= 5 ? 1.12 : 1.0;
+              playSfx('streak', { rate: streakRate, examMode: isExam });
+            } else {
+              playSfx('correct', { rate: computeComboRate(next.combo), examMode: isExam });
+            }
+            const { fxX, fxY, xpTarget, comboX, comboY, hudEl } = resolveFxAnchors();
+            if (hitMilestone && hudEl && fx.allowE1Slide && !isExam && typeof hudEl.animate === 'function') {
+              hudEl.animate(
+                [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(1.06)' },
+                  { transform: 'scale(1)' },
+                ],
+                { duration: 120, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+              );
+            }
+            if (cardEl && fx.allowE1Slide && !isExam && typeof cardEl.animate === 'function') {
+              cardEl.animate(
+                [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(1.04)' },
+                  { transform: 'scale(1)' },
+                ],
+                { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+              );
+            }
+            emit('spark', { x: fxX, y: fxY, count: 14, examMode: isExam });
+            if (hitMilestone) {
+              const emberCount = next.combo >= 10 ? 24 : next.combo >= 5 ? 14 : 8;
+              emit('ember', { x: comboX, y: comboY, count: emberCount, examMode: isExam });
+            }
+            if (xpGain > 0 && !isExam) {
+              numberPop(`+${xpGain} XP`, {
+                x: fxX,
+                y: fxY - 10,
+                to: xpTarget,
+                examMode: isExam,
+              });
+            }
+            if (
+              snapshotNode.face !== 'ltrap_replay' &&
+              snapshotNode.face !== 'dict_full' &&
+              'audioUrl' in snapshotNode.prompt &&
+              snapshotNode.prompt.audioUrl
+            ) {
+              playCardAudio(snapshotNode.prompt.audioUrl, false);
+            }
+          });
+        } else if (status === 'wrong') {
+          // ~200ms tính từ lúc bấm (trừ ~40–50ms trễ rAF Frame 1) hiện viền nét đứt quanh đáp án đúng
+          if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+          if (fx.allowE1Slide && !isExam) {
+            setRevealCorrectReady(false);
+            revealTimerRef.current = window.setTimeout(() => {
+              revealTimerRef.current = null;
+              if (mountedRef.current) setRevealCorrectReady(true);
+            }, 100);
+          } else {
+            setRevealCorrectReady(true);
           }
 
-          // Vỡ combo (khi đang có chuỗi >= 3): rơi +12px mờ 300ms + 6 hạt smoke, KHÔNG phát tiếng phạt
-          if (prevCombo >= 3 && next.combo === 0) {
-            const { comboX, comboY } = resolveFxAnchors();
-            setBrokenComboGhost({ id: Date.now(), count: prevCombo });
-            emit('smoke', { x: comboX, y: comboY, count: 6, examMode: isExam });
-            window.setTimeout(() => setBrokenComboGhost(null), 320);
-          }
-        });
-      }
+          scheduleEffects(0, () => {
+            // Sai (≥ 3 kênh, CẤM hạt & CẤM rung cả màn hình theo L-7/Kao 2020)
+            playSfx('wrong', { examMode: isExam });
+            haptic('wrong', { examMode: isExam });
+            // Rung ngang ±6px × 3 / 220ms CHỈ trên thẻ câu hỏi (hoàn tất gọn trước thao tác Enter kế tiếp)
+            screenPunch(cardEl, {
+              mode: 'wrong-card',
+              amplitudePx: 6,
+              durationMs: 220,
+              examMode: isExam,
+            });
+
+            // Vỡ combo (khi đang có chuỗi >= 3): rơi +12px mờ 300ms + 6 hạt smoke, KHÔNG phát tiếng phạt
+            if (prevCombo >= 3 && next.combo === 0) {
+              const { comboX, comboY } = resolveFxAnchors();
+              setBrokenComboGhost({ id: Date.now(), count: prevCombo });
+              emit('smoke', { x: comboX, y: comboY, count: 6, examMode: isExam });
+              window.setTimeout(() => setBrokenComboGhost(null), 320);
+            }
+          });
+        }
+      });
     },
     [
       activeNode,
-      fx.allowE0,
       fx.allowE1Slide,
       fx.tier,
       getVisibleElement,
+      handleIntroAction,
       handleNextAfterFeedback,
       isExam,
       playCardAudio,
       runState,
+      scheduleAfterFirstPaint,
       typedAnswer,
     ],
   );
@@ -1003,14 +1159,14 @@ export const V1DailyRun: React.FC<GameProps> = ({
   }, [activeNode, isExam, runState, typedAnswer]);
 
   const handleChoiceSelect = useCallback(
-    (choiceIdx: number, origin?: { x: number; y: number }) => {
-      if (!runState || !activeNode || runState.feedback) return;
+    (choiceIdx: number, origin?: { x: number; y: number }, fromKeyboard = false) => {
+      if (!runState || !activeNode || runState.feedback || pendingSubmitRef.current) return;
       if (activeNode.eliminatedChoices.includes(choiceIdx)) return;
       if (!isChoicePrompt(activeNode.prompt)) return;
       const choiceText = activeNode.prompt.choices[choiceIdx];
       if (choiceText === undefined) return;
       setSelectedChoiceIdx(choiceIdx);
-      handleSubmitAnswer(choiceText, origin);
+      handleSubmitAnswer(choiceText, origin, { playTapFromKeyboard: fromKeyboard });
     },
     [activeNode, handleSubmitAnswer, runState],
   );
@@ -1074,26 +1230,30 @@ export const V1DailyRun: React.FC<GameProps> = ({
         }
       }
 
-      if (runState.feedback && e.key === 'Enter') {
+      const currentRun = latestRunRef.current ?? runState;
+      if (currentRun.feedback && e.key === 'Enter') {
         e.preventDefault();
         handleNextAfterFeedback();
         return;
       }
 
-      if (!activeNode || runState.feedback) return;
+      if (pendingSubmitRef.current && e.key === 'Enter' && !inTextInput) {
+        e.preventDefault();
+        queuedAdvanceRef.current = true;
+        return;
+      }
+
+      if (!activeNode || currentRun.feedback || pendingSubmitRef.current) return;
 
       if (activeNode.face === 'intro' && e.key === 'Enter' && !inTextInput) {
         e.preventDefault();
-        playSfx('flip', { examMode: isExam });
-        setRunState((prev) => (prev ? submitIntroAction(prev, 'seen') : prev));
+        handleIntroAction('seen');
         return;
       }
 
       if (isChoicePrompt(activeNode.prompt) && /^[1-4]$/.test(e.key)) {
         e.preventDefault();
-        playSfx('tap', { examMode: isExam });
-        haptic('tap', { examMode: isExam });
-        handleChoiceSelect(Number(e.key) - 1);
+        handleChoiceSelect(Number(e.key) - 1, undefined, true);
         return;
       }
 
@@ -1113,10 +1273,52 @@ export const V1DailyRun: React.FC<GameProps> = ({
     handleChoiceSelect,
     handleChooseFork,
     handleHint,
+    handleIntroAction,
     handleNextAfterFeedback,
     interstitial,
     isExam,
     runState,
+  ]);
+
+  const feedbackSection = useMemo(() => {
+    if (!runState?.feedback) return null;
+    return (
+      <V1FeedbackSection
+        feedback={runState.feedback}
+        isBossPhase={runState.phase === 'boss'}
+        examMode={isExam}
+        fx={fx}
+        onNext={handleNextAfterFeedback}
+      />
+    );
+  }, [runState?.feedback, runState?.phase, isExam, fx, handleNextAfterFeedback]);
+
+  const desktopRunMap = useMemo(() => {
+    if (!runState) return null;
+    return (
+      <RunMap
+        nodes={runState.nodes}
+        currentIndex={runState.currentIndex}
+        stageIndex={runState.currentStage}
+        stageSize={runState.stageSize}
+        isBossPhase={runState.phase === 'boss'}
+        bossHp={runState.bossHp}
+        bossDefeated={runState.bossDefeated}
+        bossModifier={runState.bossModifier}
+        compact
+        examMode={isExam}
+      />
+    );
+  }, [
+    runState?.nodes,
+    runState?.currentIndex,
+    runState?.currentStage,
+    runState?.stageSize,
+    runState?.phase,
+    runState?.bossHp,
+    runState?.bossDefeated,
+    runState?.bossModifier,
+    isExam,
   ]);
 
   if (loadState.kind === 'error') {
@@ -1158,7 +1360,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
     const allowLobbyMotion = !isExam && fx.tier !== 'reduced';
 
     return (
-      <div className="max-w-xl mx-auto p-3.5 sm:p-6" data-mascot-ok="true">
+      <div className="max-w-xl mx-auto p-3.5 sm:p-6">
         <style>{`
           @keyframes v1-lobby-float {
             0%, 100% { transform: translateY(0px); }
@@ -1211,27 +1413,6 @@ export const V1DailyRun: React.FC<GameProps> = ({
               </p>
             </div>
           </div>
-
-          {!isExam && (
-            <div className="flex items-center gap-3">
-              <Mascot
-                state="chao"
-                showBubble={false}
-                size={72}
-                examMode={isExam}
-              />
-              <div
-                className="rounded-[var(--radius-md)] border px-3.5 py-2.5 text-xs sm:text-sm font-medium leading-snug"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text)',
-                }}
-              >
-                Nạp 15 từ IELTS cốt lõi để bắt đầu lượt chạy đầu tiên nhé!
-              </div>
-            </div>
-          )}
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {lobbyFeatures.map((item) => (
@@ -1426,6 +1607,49 @@ export const V1DailyRun: React.FC<GameProps> = ({
             </Button>
           </div>
         </Card>
+        {/* Làm ấm pipeline Skia Graphite trực tiếp trên bề mặt chính (không bọc opacity<1 tạo SaveLayer) lúc ở map_intro */}
+        <div
+          aria-hidden="true"
+          className="fixed bottom-0 right-0 pointer-events-none w-1 h-1 overflow-hidden"
+        >
+          <div className="relative overflow-hidden rounded-[var(--radius-md)] w-24 h-10">
+            <span
+              className="absolute inset-0 rounded-full opacity-25"
+              style={{ backgroundColor: 'var(--color-bg)' }}
+            />
+            <div
+              className="rounded-[var(--radius-md)] border px-2 py-1 flex items-center gap-1 opacity-50"
+              style={{
+                borderStyle: 'dashed',
+                borderColor: 'var(--color-bg)',
+                backgroundColor: 'var(--color-bg)',
+                color: 'var(--color-bg)',
+              }}
+            >
+              <span style={{ fontFamily: 'var(--font-mono)' }}>1</span>
+              <Check className="w-4 h-4" />
+              <X className="w-4 h-4" />
+            </div>
+          </div>
+          <div
+            className="rounded-[var(--radius-lg)] border p-1"
+            style={{
+              backgroundColor: 'var(--color-bg)',
+              borderColor: 'var(--color-bg)',
+              borderLeftWidth: '3px',
+              color: 'var(--color-bg)',
+            }}
+          >
+            <XCircle className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4" />
+            <blockquote
+              className="pl-2 border-l-2 text-xs reading-prose"
+              style={{ borderColor: 'var(--color-bg)', color: 'var(--color-bg)' }}
+            >
+              “AaBb ăâđêôơư”
+            </blockquote>
+          </div>
+        </div>
       </div>
     );
   }
@@ -1912,7 +2136,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
             />
             <span
               className="text-xs font-bold tabular-nums shrink-0"
-              style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+              data-advancing={pendingAdvance ? 'true' : undefined}
+              style={{
+                fontFamily: 'var(--font-mono)',
+                color: pendingAdvance ? 'var(--color-vocab)' : 'var(--color-text-dim)',
+              }}
             >
               {stagePosition}/{stageNodes.length}
             </span>
@@ -2080,14 +2308,8 @@ export const V1DailyRun: React.FC<GameProps> = ({
                         selectedChoiceIdx,
                         onChoiceSelect: handleChoiceSelect,
                         onSubmit: () => handleSubmitAnswer(),
-                        onIntroSeen: () => {
-                          playSfx('flip', { examMode: isExam });
-                          setRunState(submitIntroAction(runState, 'seen'));
-                        },
-                        onIntroKnowAlready: () => {
-                          playSfx('tap', { examMode: isExam });
-                          setRunState(submitIntroAction(runState, 'know_already'));
-                        },
+                        onIntroSeen: () => handleIntroAction('seen'),
+                        onIntroKnowAlready: () => handleIntroAction('know_already'),
                         introFlipped,
                         onToggleIntroFlip: handleToggleIntroFlip,
                         audioPlaying,
@@ -2125,6 +2347,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
                             <Button
                               variant="ghost"
                               leftIcon={<HelpCircle className="w-4 h-4" />}
+                              disabled={pendingSubmit}
                               onClick={() => handleSubmitAnswer('')}
                             >
                               Không nhớ
@@ -2137,6 +2360,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
                               size="md"
                               skill={isBossPhase ? 'speaking' : 'vocab'}
                               className="min-h-[52px] md:min-h-[44px] flex-1 sm:flex-none"
+                              disabled={pendingSubmit}
                               onClick={() => handleSubmitAnswer()}
                             >
                               Nộp (Enter)
@@ -2148,32 +2372,13 @@ export const V1DailyRun: React.FC<GameProps> = ({
               </div>
             )}
 
-            {/* Phản hồi tức thì sau mỗi thẻ (tách riêng để typewriter không re-render toàn màn) */}
-            {runState.feedback && (
-              <V1FeedbackSection
-                feedback={runState.feedback}
-                isBossPhase={isBossPhase}
-                examMode={isExam}
-                fx={fx}
-                onNext={handleNextAfterFeedback}
-              />
-            )}
+            {/* Phản hồi tức thì sau mỗi thẻ (memoized để pendingAdvance/reveal không re-render toàn panel) */}
+            {feedbackSection}
           </div>
 
           {/* Cột phải Desktop (≥ 1024px): RunMap thu gọn 280px */}
           <aside className="hidden lg:block w-[280px] shrink-0 sticky top-4" style={{ contain: 'layout style' }}>
-            <RunMap
-              nodes={runState.nodes}
-              currentIndex={runState.currentIndex}
-              stageIndex={runState.currentStage}
-              stageSize={runState.stageSize}
-              isBossPhase={isBossPhase}
-              bossHp={runState.bossHp}
-              bossDefeated={runState.bossDefeated}
-              bossModifier={runState.bossModifier}
-              compact
-              examMode={isExam}
-            />
+            {desktopRunMap}
           </aside>
         </div>
       </div>

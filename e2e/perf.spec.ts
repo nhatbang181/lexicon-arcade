@@ -143,11 +143,10 @@ test('INP khi bấm tab Hub ≤ 200 ms và khung hình chậm được ghi lại
   await context.close();
 });
 
-// Nợ INP hiện tại khi chọn đáp án V1 trên CPU ×4 (~216–504 ms do V1DailyRun/Howler/motion, ngoài quyền T1-C).
-// Đặt PERF_STRICT=1 để đòi đúng ngưỡng ≤ 200 ms (KIEM-THU §2.2 #13).
-const V1_INP_LIMIT_MS = process.env.PERF_STRICT ? 200 : 600;
+// Ngưỡng chuẩn KIEM-THU §2.2 #13 / LUAT P5: INP khi chọn đáp án V1 ≤ 200 ms trên CPU ×4 (không nới lỏng mặc định).
+const V1_INP_LIMIT_MS = 200;
 
-test('INP khi chọn đáp án V1 (CPU ×4, Fast 4G, bản build; PERF_STRICT=1 đòi ≤ 200 ms)', async ({ browser }) => {
+test('INP khi chọn đáp án V1 ≤ 200 ms (CPU ×4, Fast 4G, bản build)', async ({ browser }) => {
   test.setTimeout(90_000);
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();

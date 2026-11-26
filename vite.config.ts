@@ -85,7 +85,8 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['favicon.ico'],
+      // favicon.ico đã được quét bởi globPatterns (*.ico); không lặp lại ở includeAssets để sw.js không trùng precache.
+      includeAssets: [],
       // Icon manifest do trình duyệt tự tải khi cài; không cần nằm trong precache (≤ 1,5 MB).
       includeManifestIcons: false,
       manifest: {
@@ -115,6 +116,7 @@ export default defineConfig(({ mode }) => ({
           'app_icon.ico',
           'pwa-*.png',
           'maskable-*.png',
+          'apple-touch-icon.png',
           '**/*-cyrillic-*',
           '**/*-greek-*',
           '**/*.woff',
@@ -163,6 +165,9 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
     // X14: không mở dev server ra LAN. Cần LAN thì `npm run dev -- --host`.
     host: '127.0.0.1',
+    watch: {
+      ignored: ['**/out/**', '**/test-results/**', '**/dist-e2e/**', '**/docs/**'],
+    },
     fs: {
       allow: [process.cwd(), realNodeModules],
     },

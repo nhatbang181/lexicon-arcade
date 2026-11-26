@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
 import { TodayScreen } from './screens/TodayScreen';
 import { HubScreen } from './screens/HubScreen';
@@ -72,6 +72,59 @@ const RouteFallback: React.FC = () => (
 
 export const AppRoutes: React.FC = () => {
   const [location] = useLocation();
+
+  // B7: tải trước nhẹ các màn phụ lúc trình duyệt rảnh trên trang Hôm nay sau khi LCP đã chốt (không tranh băng thông LCP/Hub/V1).
+  useEffect(() => {
+    if (typeof window === 'undefined' || location !== '/') return;
+    let idleId1: number | null = null;
+    let idleId2: number | null = null;
+    let timer2: number | null = null;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const scheduleIdle = (cb: () => void, assignId: (id: number | null) => void, fallbackAssign: (id: number | null) => void) => {
+      if (typeof w.requestIdleCallback === 'function') {
+        assignId(w.requestIdleCallback(cb, { timeout: 3000 }));
+      } else {
+        fallbackAssign(window.setTimeout(cb, 200));
+      }
+    };
+    const timer1 = window.setTimeout(() => {
+      scheduleIdle(
+        () => {
+          void import('../features/settings/SettingsScreen').catch(() => undefined);
+          scheduleIdle(
+            () => {
+              void import('../features/settings/CreditsScreen').catch(() => undefined);
+            },
+            (id) => {
+              idleId2 = id;
+            },
+            (id) => {
+              timer2 = id;
+            },
+          );
+        },
+        (id) => {
+          idleId1 = id;
+        },
+        (id) => {
+          timer2 = id;
+        },
+      );
+    }, 3000);
+    return () => {
+      window.clearTimeout(timer1);
+      if (timer2 !== null) window.clearTimeout(timer2);
+      if (idleId1 !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId1);
+      }
+      if (idleId2 !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId2);
+      }
+    };
+  }, [location]);
 
   return (
     // X10: đổi route thì ErrorBoundary được dựng lại, lỗi ở màn này không kẹt sang màn khác.

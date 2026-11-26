@@ -43,8 +43,8 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[60vh] flex items-center justify-center p-6">
-          <Card padding="lg" className="max-w-md w-full text-center space-y-4">
+        <div className="min-h-[60vh] w-full max-w-full overflow-x-hidden flex items-center justify-center p-4 sm:p-6">
+          <Card padding="lg" className="max-w-md w-full min-w-0 text-center space-y-4">
             <div
               className="w-12 h-12 mx-auto rounded-full flex items-center justify-center"
               style={{
@@ -58,7 +58,7 @@ export class ErrorBoundary extends React.Component<
               Đã xảy ra lỗi hiển thị màn hình
             </h2>
             <p
-              className="text-xs px-3 py-2 rounded border"
+              className="text-xs px-3 py-2 rounded border max-w-full overflow-x-auto break-all whitespace-pre-wrap"
               style={{
                 fontFamily: 'var(--font-mono)',
                 backgroundColor: 'var(--color-surface-2)',

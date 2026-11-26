@@ -2975,6 +2975,22 @@
       "ti_le_khung": "538/592",
       "object_fit": "contain",
       "diem_nhan": "50% 50%"
+    },
+    {
+      "file": "public/apple-touch-icon.png",
+      "nhom": "pwa-icon",
+      "url_trang": "internal:public/pwa-192.png",
+      "url_tai": "internal:public/pwa-192.png",
+      "tac_gia": "Lexicon Arcade V3 (internal iOS PWA icon)",
+      "giay_phep": "Project Internal (MIT)",
+      "ngay_tai": "2026-11-26",
+      "sha256": "e02d6caa3b19ef994c6448602718be211dca43b24e1b154bec73ab53481f01d2",
+      "chinh_sua": "Resized from public/pwa-192.png to 180x180 PNG via Pillow LANCZOS (PB-09)",
+      "kich_thuoc_goc": "180x180",
+      "so_mau": 4122,
+      "ti_le_khung": "180/180",
+      "object_fit": "contain",
+      "diem_nhan": "50% 50%"
     }
   ]
 }
