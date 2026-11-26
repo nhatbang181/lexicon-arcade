@@ -45,6 +45,7 @@ import { essayRepo } from '../../core/storage/repos/essayRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { recordingRepo } from '../../core/storage/repos/recordingRepo';
 import { getGameById } from '../../games/registry';
+import { MilestoneRituals } from '../../games/_shared/charms';
 import { useAsyncData } from '../shared/useAsyncData';
 import { ScreenErrorState } from '../shared/ScreenErrorState';
 
@@ -316,6 +317,9 @@ export const StatsScreen: React.FC = () => {
           onDismiss={() => setStreakToast(null)}
         />
       )}
+
+      {/* Nghi thức lên cấp & mở khoá huy hiệu mới (≥ 3 kênh) */}
+      <MilestoneRituals baselineWhenMissing="profile" triggerKey={profile?.xp ?? 0} />
 
       {/* Hero Thống kê (render ngay cả khi đang tải KPI để Lexi không bị mount trễ/cắt chữ) */}
       <div

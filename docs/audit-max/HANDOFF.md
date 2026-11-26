@@ -81,11 +81,11 @@
 |---|---|---|---|---|
 | 1 | `src/design/components/LiveCard.tsx` | T3-A | Thay lớp bóng sibling bằng `.live-card-depth::before` | **ĐÃ XỬ LÝ (`619a9e7`)** |
 | 2 | `Pill.tsx:40`, `Sheet.tsx` (`--z-sheet=50`), `TodayDashboard.tsx` (1 primary), `vite.config.ts` (`server.fs.allow`) | điều phối (G3) | Vá lỗi từ `REVIEW-G3-A` & `REVIEW-T3-C-B` | **ĐÃ XỬ LÝ (`42acf07`, `80ea77f`)** |
-| 3 | `src/features/settings/SettingsScreen.tsx` & `AudioProvider.tsx:72` | Đợt PB | **CHƯA ĐÓNG:** Rà `variant="primary"` trên Settings để chỉ giữ 1 nút chính (D6); kiểm không ghi đè `sfxVolume=0` khi reload lúc `muted` | **CÒN MỞ (Đợt PB)** |
+| 3 | `src/features/settings/SettingsScreen.tsx` & `AudioProvider.tsx:72` | Đợt PB | `SettingsScreen.tsx` đã thu về 1 nút `primary` (D6, **T4-C Chặng 2**); **CHƯA ĐÓNG:** kiểm `AudioProvider.tsx:72` không ghi đè `sfxVolume=0` khi reload lúc `muted` | **CÒN MỞ (`AudioProvider.tsx`, Đợt PB)** |
 | 4 | `scripts/qa/fold.mjs` & `scripts/validate/assets_credits.mjs` | Đợt PB / điều phối | **CHƯA ĐÓNG (từ kiểm định `18-KIEM-DINH-TAI-LIEU.md`):** Tạo `scripts/qa/fold.mjs` (cho `KIEM-THU` §2.2 #7) và nâng cấp `assets_credits.mjs` đọc `assets.manifest.json` + kiểm `sha256` + đồng bộ trần K6 (400 KB SFX, 10 MB tổng) | **CÒN MỞ (Đợt PB)** |
 
-## Từ T4-A Chặng 2 (25/11/2026) — **CÒN MỞ CHO `T4-C`**
+## Từ T4-A Chặng 2 (25/11/2026) — **ĐÃ ĐÓNG (T4-C Chặng 2)**
 
 | # | File | Chủ | Cần làm | Trạng thái |
 |---|---|---|---|---|
-| 1 | `e2e/juice.spec.ts` (3 dòng `test.fixme`: `lên cấp`, `nhận huy hiệu`, `xong việc trong ngày`) | **T4-C** | **CHƯA ĐÓNG:** Viết test E2E thật cho 3 sự kiện ở màn Hôm nay / Thống kê (ngoài phạm vi file của `T4-A`) | **CÒN MỞ (`T4-C`)** |
+| 1 | `e2e/juice.spec.ts` (3 dòng `test.fixme`: `lên cấp`, `nhận huy hiệu`, `xong việc trong ngày`) | **T4-C** | Gỡ sạch 3 `test.fixme`, viết 3 bài E2E thật kiểm ≥ 3 kênh (kèm `MilestoneRituals` + `TodayDashboard` dailyGoal + cleanup) và 3 bài E2E Hệ Bùa; `fixme/skip` = 0, `24/24` PASS | **ĐÃ XỬ LÝ (T4-C Chặng 2)** |

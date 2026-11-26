@@ -69,7 +69,7 @@ export const Toast: React.FC<ToastProps> = ({
         <button
           type="button"
           onClick={onDismiss}
-          className="p-1 rounded cursor-pointer"
+          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 -my-2 rounded-[var(--radius-sm)] cursor-pointer shrink-0"
           style={{ color: 'var(--color-text-dim)' }}
           aria-label="Đóng thông báo"
         >

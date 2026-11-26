@@ -36,6 +36,11 @@ import {
   reducedRouteVariants,
   wrongShakeVariants,
 } from '../../design/motion';
+import {
+  emitProfileUpdated,
+  syncCharmUnlocks,
+  useCharms,
+} from '../_shared/charms';
 import type { GameProps } from '../registry';
 import { getV3Kv, loadV3Paraphrases, setV3Kv } from './loader';
 import { createProgressSaver } from './progressSaver';
@@ -209,6 +214,11 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   const isDraggingRef = useRef<boolean>(false);
   const didDragMoveRef = useRef<boolean>(false);
   const sessionSavedRef = useRef<boolean>(false);
+  const sureBetCorrectCountRef = useRef<number>(0);
+  const timedOutOrSkippedRef = useRef<boolean>(false);
+  const charms = useCharms({ gameId: 'v3', examMode: isExam });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
   const saverRef = useRef(
     createProgressSaver({
       saveProgress: (payload) => attemptRepo.saveProgress(payload),
@@ -216,11 +226,44 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     }),
   );
 
-  const persistSnapshot = useCallback((target: V3EngineState | null, final: boolean) => {
-    if (!target) return Promise.resolve();
-    const snap = buildV3ProgressSnapshot(target, Date.now());
-    return saverRef.current.persist(snap, final);
-  }, []);
+  const evaluateV3Charms = useCallback(
+    (target: V3EngineState) => {
+      const baseXp = isExam || target.isRetry ? 0 : target.xp;
+      const noHintsOrSkips =
+        !timedOutOrSkippedRef.current && !target.reviews.some((r) => r.hintUsed);
+      return charmsRef.current.evaluateSession(
+        {
+          baseSessionXp: baseXp,
+          hasValidCorrectWork: target.correctCount > 0 && baseXp > 0,
+          noHintsOrSkips,
+          vocabMasterTriggers: sureBetCorrectCountRef.current,
+        },
+        { isRetry: target.isRetry },
+      );
+    },
+    [isExam],
+  );
+
+  const persistSnapshot = useCallback(
+    async (target: V3EngineState | null, final: boolean) => {
+      if (!target) return;
+      const snap = buildV3ProgressSnapshot(target, Date.now());
+      if (snap && final) {
+        const charmEval = evaluateV3Charms(target);
+        if (charmEval.bonusXp > 0) {
+          snap.attempt.xp += charmEval.bonusXp;
+        }
+      }
+      await saverRef.current.persist(snap, final);
+      if (final && snap && !isExam && !target.isRetry) {
+        if (target.maxCombo >= 5) {
+          await syncCharmUnlocks({ v1v3BestStreak: target.maxCombo });
+        }
+        emitProfileUpdated();
+      }
+    },
+    [evaluateV3Charms, isExam],
+  );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02)
   useEffect(() => {
@@ -247,6 +290,8 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         nowMs: now,
       });
       sessionSavedRef.current = false;
+      sureBetCorrectCountRef.current = 0;
+      timedOutOrSkippedRef.current = false;
       stateRef.current = next;
       setState(next);
       setRemainingSec(next.config.timeLimitSec);
@@ -354,8 +399,12 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
       const scored = events.find((e) => e.type === 'round_scored');
       if (scored && scored.type === 'round_scored') {
         if (scored.outcome === 'timeout') {
+          timedOutOrSkippedRef.current = true;
           playSfx('countdownEnd', { examMode: isExam });
         } else if (scored.correct) {
+          if (activeBet === 'sure' && !prev.isRetry) {
+            sureBetCorrectCountRef.current += 1;
+          }
           const rate = computeComboRate(next.combo);
           playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
           haptic('correct', { examMode: isExam });
@@ -697,17 +746,20 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
       accuracyPercent >= 60 ? 'Khá ổn! Luyện thêm để loại bỏ bẫy từ khoá.' :
       'Tiếp tục ôn — radar cần thêm thời gian tinh chỉnh.';
 
+    const charmEval = evaluateV3Charms(state);
+    const totalXpWithCharms = (isExam || state.isRetry ? 0 : state.xp) + charmEval.bonusXp;
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6">
         <RecapScreen
           scoreLabel={`${state.correctCount}/${state.items.length}`}
-          xpEarned={isExam ? 0 : state.xp}
+          xpEarned={totalXpWithCharms}
           examMode={isExam}
           winStatement={formatV3WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={state.correctCount}
           bonusLabel={isExam ? undefined : bonusLabel}
+          charmBonuses={isExam ? [] : charmEval.triggered}
           comboMultiplier={isExam ? undefined : comboMultiplier}
           mascotSay={mascotSay}
           mistakes={state.mistakes}
@@ -719,7 +771,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             onExit({
               gameId: 'v3',
               mode: state.mode,
-              xp: isExam ? 0 : state.xp,
+              xp: totalXpWithCharms,
               score: state.correctCount,
               total: state.items.length,
             })

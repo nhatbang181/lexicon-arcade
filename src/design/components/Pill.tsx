@@ -34,12 +34,19 @@ export const Pill: React.FC<PillProps> = ({
 }) => {
   const color = toneColorMap[tone];
   const sizeClass = size === 'sm' ? 'px-2.5 py-0.5 text-xs' : 'px-3 py-1 text-sm';
+  // Tăng tương phản chữ ở nền tối (và giữ đậm hơn ở nền sáng) cho info / wrong / speaking (>= 4.6:1)
+  const textColor =
+    tone === 'neutral'
+      ? 'var(--color-text-dim)'
+      : tone === 'info' || tone === 'wrong' || tone === 'speaking'
+        ? `color-mix(in srgb, ${color} 72%, var(--color-text))`
+        : color;
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 font-medium rounded-full border shrink-0 whitespace-nowrap ${sizeClass} ${className}`}
       style={{
-        color: tone === 'neutral' ? 'var(--color-text-dim)' : color,
+        color: textColor,
         backgroundColor:
           tone === 'neutral'
             ? 'var(--color-surface-2)'

@@ -196,19 +196,95 @@ async function openV1AndStart(page: Page, ids: string[]): Promise<void> {
 }
 
 async function findChoiceIndex(page: Page, wantCorrect: boolean): Promise<number> {
-  const itemId = (await page.getByTestId('v1-node').getAttribute('data-item-id')) ?? '';
-  const correctMeaning = MEANING_BY_ID.get(itemId);
-  expect(correctMeaning, `phải có nghĩa của ${itemId}`).toBeTruthy();
-
-  const choices = page.getByTestId('v1-node').locator('button.design-choice');
-  const count = await choices.count();
-  for (let i = 0; i < count; i++) {
-    const text = (await choices.nth(i).innerText()).trim();
-    const isRight = text.includes(correctMeaning as string);
-    if (wantCorrect && isRight) return i;
-    if (!wantCorrect && !isRight) return i;
+  const meaningRecord = Object.fromEntries(MEANING_BY_ID.entries());
+  const result = await page.evaluate(
+    ({ want, meanings }) => {
+      const node = document.querySelector('[data-testid="v1-node"]');
+      if (!node) return { error: 'v1-node không tồn tại', idx: -1 };
+      const itemId = node.getAttribute('data-item-id') ?? '';
+      const correctMeaning = meanings[itemId];
+      if (!correctMeaning) return { error: `không có nghĩa cho ${itemId}`, idx: -1 };
+      const buttons = [...node.querySelectorAll('button.design-choice')];
+      for (let i = 0; i < buttons.length; i++) {
+        const text = (buttons[i].textContent ?? '').trim();
+        const isRight = text.includes(correctMeaning);
+        if (want && isRight) return { error: null, idx: i };
+        if (!want && !isRight) return { error: null, idx: i };
+      }
+      return {
+        error: `Không tìm thấy lựa chọn ${want ? 'đúng' : 'sai'} cho ${itemId} (choices=${buttons.map((b) => (b.textContent ?? '').trim()).join(' | ')})`,
+        idx: -1,
+      };
+    },
+    { want: wantCorrect, meanings: meaningRecord },
+  );
+  if (result.error !== null || result.idx < 0) {
+    throw new Error(result.error ?? 'Không tìm thấy lựa chọn');
   }
-  throw new Error(`Không tìm thấy lựa chọn ${wantCorrect ? 'đúng' : 'sai'} cho ${itemId}`);
+  return result.idx;
+}
+
+async function completeV1SessionToRecap(page: Page): Promise<void> {
+  for (let guard = 0; guard < 24; guard++) {
+    if (await page.getByTestId('recap-xp-counter').isVisible().catch(() => false)) break;
+    if (await page.getByTestId('v1-interstitial').isVisible().catch(() => false)) {
+      await page.keyboard.press('Enter');
+      await page
+        .getByTestId('v1-interstitial')
+        .waitFor({ state: 'hidden', timeout: 3000 })
+        .catch(() => undefined);
+      continue;
+    }
+    const nodeEl = page.getByTestId('v1-node');
+    if (await nodeEl.isVisible().catch(() => false)) {
+      const state = await page.evaluate(() => {
+        const node = document.querySelector('[data-testid="v1-node"]');
+        if (!node) return null;
+        return {
+          nodeId: node.getAttribute('data-node-id') ?? '',
+          face: node.getAttribute('data-face') ?? '',
+          itemId: node.getAttribute('data-item-id') ?? '',
+          enabledChoices: node.querySelectorAll('button.design-choice:not([disabled])').length,
+        };
+      });
+      if (!state) {
+        await page.waitForTimeout(80);
+        continue;
+      }
+      if (state.face === 'recog') {
+        if (state.enabledChoices === 0) {
+          await page.keyboard.press('Enter');
+          await page.waitForTimeout(120);
+          continue;
+        }
+        const ci = await findChoiceIndex(page, true);
+        await nodeEl.locator('button.design-choice').nth(ci).click();
+      } else {
+        const word = SEED_WORDS.find((w) => w.id === state.itemId);
+        const input = nodeEl.getByRole('textbox');
+        if (word && (await input.isVisible().catch(() => false))) {
+          await input.fill(word.headword);
+          await input.press('Enter');
+        }
+      }
+      await page.waitForTimeout(140);
+      await page.keyboard.press('Enter');
+      await expect
+        .poll(
+          async () => {
+            if (await page.getByTestId('recap-xp-counter').isVisible().catch(() => false)) return 'done';
+            if (await page.getByTestId('v1-interstitial').isVisible().catch(() => false)) return 'interstitial';
+            const nextId = await page.getByTestId('v1-node').getAttribute('data-node-id').catch(() => null);
+            return nextId && nextId !== state.nodeId ? 'next' : 'same';
+          },
+          { timeout: 3000, intervals: [60, 100] },
+        )
+        .not.toBe('same')
+        .catch(() => undefined);
+      continue;
+    }
+    await page.waitForTimeout(100);
+  }
 }
 
 test.describe('Juice ≥ 3 kênh · V1 Daily Run & Recap (Cổng G3)', () => {
@@ -374,8 +450,11 @@ test.describe('Juice ≥ 3 kênh · V1 Daily Run & Recap (Cổng G3)', () => {
     // 1. Đo thời gian tự chuyển sang câu kế sau khi trả lời đúng (J2: ≤ 1,2 s, poll mỗi 50 ms)
     const firstNodeId = (await page.getByTestId('v1-node').getAttribute('data-node-id')) ?? '';
     const idx0 = await findChoiceIndex(page, true);
+    const firstChoice = page.getByTestId('v1-node').locator('button.design-choice').nth(idx0);
+    // Đợi thẻ mở đầu trượt xong trước khi bấm giờ auto-advance của lần click thật
+    await firstChoice.hover();
     const t0 = Date.now();
-    await page.getByTestId('v1-node').locator('button.design-choice').nth(idx0).click();
+    await firstChoice.click();
     await expect
       .poll(() => page.getByTestId('v1-node').getAttribute('data-node-id'), {
         intervals: [50],
@@ -578,12 +657,176 @@ test.describe('Juice ≥ 3 kênh · V1 Daily Run & Recap (Cổng G3)', () => {
     }
   });
 
-  // Các tương tác ngoài phạm vi V1 Chặng 1 (sẽ mở ở Chặng 2 / T4-C)
-  for (const name of ['lên cấp', 'nhận huy hiệu', 'xong việc trong ngày'] as const) {
-    test.fixme(`${name}: ≥ 3 kênh trong 600 ms`, async () => {
-      // Sẽ bật ở các task sở hữu màn Thống kê / Hôm nay.
+  test('lên cấp: ≥ 3 kênh trong 600 ms & tự mở khoá Bùa Cấp 2 (01-GAME §5 & §6.2)', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/play/v1', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Chưa có thẻ nào để ôn')).toBeVisible({ timeout: 20_000 });
+
+    // Seed hồ sơ Cấp 1 sát mốc lên Cấp 2 (90/100 XP) + 2 thẻ recog
+    await seedRecogCards(page, SEED_WORDS.slice(0, 2).map((w) => w.id));
+    await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const { createDefaultProfile } = await import('/src/core/storage/repos/profileRepo.ts');
+      const prof = createDefaultProfile();
+      prof.xp = 90;
+      prof.badges = ['first_step']; // tách riêng kiểm chứng lên cấp
+      await db.profile.put(prof);
+      await db.kv.put({
+        key: 'gamification.milestones',
+        value: { lastSeenLevel: 1, lastSeenBadges: ['first_step'] },
+      });
     });
-  }
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByText(/Lượt chạy hôm nay: \d+ thẻ/)).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: /^Bắt đầu/ }).click();
+    await expect(page.getByTestId('v1-node')).toBeVisible({ timeout: 15_000 });
+
+    await installRuntimeSpies(page);
+    await resetSpy(page);
+
+    // Hoàn thành nhanh 2 thẻ + Boss để sang Recap (vượt mốc 100 XP -> Cấp 2)
+    await completeV1SessionToRecap(page);
+
+    await expect(page.getByTestId('level-up-ritual')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('level-up-ritual')).toContainText(/LÊN CẤP 1 → CẤP 2/i);
+    await expect(page.getByTestId('level-up-unlocked-charms')).toBeVisible();
+    await expect(page.getByTestId('level-up-unlocked-charms')).toContainText('Tai Thính Nhạy Bẫy');
+
+    const t = await readTelemetry(page);
+    const channels = new Set<string>();
+    if (t.sfx.some((s) => s.name === 'levelUp')) channels.add('sfx-levelUp');
+    if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
+    if (t.popCount > 0 || t.runningAnims > 0) channels.add('motion');
+    if (t.vibrates > 0) channels.add('haptic');
+
+    expect(t.sfx.some((s) => s.name === 'levelUp')).toBe(true);
+    expect(channels.size, `Lên cấp cần ≥ 3 kênh, nhận: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
+
+    // Xác minh Bùa Cấp 2 đã được lưu mở khoá trong db.kv['charms']
+    const charmsUnlocked = await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const row = await db.kv.get('charms');
+      return (row?.value as { unlockedIds?: string[] } | undefined)?.unlockedIds ?? [];
+    });
+    expect(charmsUnlocked).toContain('tai-thinh');
+    expect(charmsUnlocked).toContain('tham-phan');
+  });
+
+  test('nhận huy hiệu: ≥ 3 kênh trong 600 ms khi mở khoá huy hiệu mới trong badges.ts', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/play/v1', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Chưa có thẻ nào để ôn')).toBeVisible({ timeout: 20_000 });
+
+    // Seed hồ sơ Cấp 1 (0 XP, 0 huy hiệu) + 2 thẻ recog để hoàn thành phiên đầu mở huy hiệu 'first_step'
+    await seedRecogCards(page, SEED_WORDS.slice(0, 2).map((w) => w.id));
+    await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const { createDefaultProfile } = await import('/src/core/storage/repos/profileRepo.ts');
+      const prof = createDefaultProfile();
+      prof.xp = 0;
+      prof.badges = [];
+      await db.profile.put(prof);
+      await db.kv.put({
+        key: 'gamification.milestones',
+        value: { lastSeenLevel: 1, lastSeenBadges: [] },
+      });
+    });
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByText(/Lượt chạy hôm nay: \d+ thẻ/)).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: /^Bắt đầu/ }).click();
+    await expect(page.getByTestId('v1-node')).toBeVisible({ timeout: 15_000 });
+
+    await installRuntimeSpies(page);
+    await resetSpy(page);
+
+    await completeV1SessionToRecap(page);
+
+    await expect(page.getByTestId('badge-unlock-toast')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('badge-unlock-toast')).toContainText('Khởi hành');
+
+    const t = await readTelemetry(page);
+    const channels = new Set<string>();
+    if (t.sfx.some((s) => s.name === 'levelUp' || s.name === 'streak')) channels.add('sfx-badge');
+    if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
+    if (t.popCount > 0 || t.runningAnims > 0) channels.add('motion');
+    if (t.vibrates > 0) channels.add('haptic');
+
+    expect(
+      t.sfx.some((s) => s.name === 'levelUp' || s.name === 'streak'),
+      `Phải phát SFX mở huy hiệu, nhận: ${JSON.stringify(t.sfx)}`,
+    ).toBe(true);
+    expect(channels.size, `Nhận huy hiệu cần ≥ 3 kênh, nhận: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
+
+    const savedBadges = await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      return (await db.profile.get('me'))?.badges ?? [];
+    });
+    expect(savedBadges).toContain('first_step');
+  });
+
+  test('xong việc trong ngày: ≥ 3 kênh trong 600 ms (ProgressRing 100% + sessionDone + hạt/confetti + motion)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Vào Hub trước để cài spy không bị reset khi điều hướng client-side sang Hôm nay
+    await page.goto('/#/hub', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: '12 Chế độ luyện IELTS 8.0' })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const { createDefaultProfile } = await import('/src/core/storage/repos/profileRepo.ts');
+      const { createNewCard } = await import('/src/core/srs/fsrsAdapter.ts');
+      const now = Date.now();
+      const prof = createDefaultProfile();
+      prof.dailyGoalMin = 15;
+      prof.xp = 60;
+      await db.profile.put(prof);
+      await db.kv.put({ key: 'onboarding_done', value: true });
+      await db.kv.delete('daily_goal_celebrated_date');
+      await db.cards.put(createNewCard('vocab:analyze', 'recog', { unlocked: true }));
+      await db.attempts.add({
+        gameId: 'v1',
+        mode: 'training',
+        startedAt: now - 20 * 60_000,
+        endedAt: now,
+        score: 10,
+        total: 10,
+        xp: 60,
+        status: 'final',
+        items: [{ itemId: 'vocab:analyze', correct: true }],
+      });
+    });
+
+    await installRuntimeSpies(page);
+    await resetSpy(page);
+
+    // Chuyển route client-side về Hôm nay (#/) qua thanh điều hướng (giữ spy + userActivation)
+    await page.getByRole('link', { name: /Hôm nay/i }).first().click();
+
+    await expect(page.getByTestId('today-goal-celebration')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('100%')).toBeVisible();
+    await page.waitForTimeout(260);
+
+    const t = await readTelemetry(page);
+    const channels = new Set<string>();
+    if (t.sfx.some((s) => s.name === 'sessionDone')) channels.add('sfx-sessionDone');
+    if (t.activeParticles > 0 || t.hasCanvas) channels.add('particles');
+    if (t.popCount > 0 || t.runningAnims > 0) channels.add('motion');
+    if (t.vibrates > 0) channels.add('haptic');
+
+    expect(t.sfx.some((s) => s.name === 'sessionDone')).toBe(true);
+    expect(channels.size, `Xong mục tiêu ngày cần ≥ 3 kênh, nhận: ${[...channels].join(', ')}`).toBeGreaterThanOrEqual(3);
+  });
 });
 
 // =============================================================================
@@ -995,6 +1238,159 @@ test.describe('Juice · R2 Headline Editor', () => {
     expect(examCheck.mascots, 'R2 Exam không hiện Lexi').toBe(0);
     expect(examCheck.hasXpPill, 'R2 Exam không hiện +XP').toBe(false);
     expect(examCheck.hasExamTimer, 'R2 Exam phải có đồng hồ ExamFrame').toBe(true);
+  });
+});
+
+// =============================================================================
+// Hệ Bùa Học Tập (T4-C Chặng 2 · 01-GAME §6.2, PB-16, SR-42, B7)
+// =============================================================================
+test.describe('Hệ Bùa Học Tập · Hub Sheet, Recap khớp DB, Exam & PB-16', () => {
+  test('a) Hub Sheet Bộ Bùa: trang bị tối đa 3 Bùa (chặn cái thứ 4) & giữ nguyên fold 375×667 V1 ≤ 80 px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/hub', { waitUntil: 'networkidle' });
+
+    // Seed Cấp 3 (300 XP) để mở khoá đủ 6 Bùa kiểm tra trần 3/3
+    await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const { createDefaultProfile } = await import('/src/core/storage/repos/profileRepo.ts');
+      const prof = createDefaultProfile();
+      prof.xp = 300;
+      await db.profile.put(prof);
+      await db.kv.delete('charms');
+      await db.kv.put({ key: 'flags', value: { charmsEnabled: true } });
+    });
+
+    await page.reload({ waitUntil: 'networkidle' });
+    const openBtn = page.getByTestId('open-charms-sheet-btn');
+    await expect(openBtn).toBeVisible({ timeout: 10_000 });
+    await expect(openBtn).toContainText('2/3');
+    await openBtn.click();
+
+    await expect(page.getByTestId('charms-sheet')).toBeVisible({ timeout: 5_000 });
+    // Trang bị Bùa thứ 3 (tai-thinh) -> 3/3
+    await page.getByTestId('charm-toggle-tai-thinh').click();
+    await expect(page.getByTestId('charm-card-tai-thinh')).toHaveAttribute('data-equipped', 'true');
+
+    // Cố đeo Bùa thứ 4 (tham-phan) -> bị chặn cứng tại 3/3
+    await page.getByTestId('charm-toggle-tham-phan').click();
+    await expect(page.getByTestId('charms-max-notice')).toBeVisible();
+    await expect(page.getByTestId('charm-card-tham-phan')).toHaveAttribute('data-equipped', 'false');
+
+    const storedEquipped = await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const row = await db.kv.get('charms');
+      return (row?.value as { equippedIds?: string[] } | undefined)?.equippedIds ?? [];
+    });
+    expect(storedEquipped).toHaveLength(3);
+
+    // Kiểm fold 375×667 ở V1 khi đang đeo đủ 3 Bùa: dải Bùa nằm gọn trong header PlayScreen, v1-node top <= 80px
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openV1AndStart(page, SEED_WORDS.slice(0, 4).map((w) => w.id));
+    await expect(page.getByTestId('play-charms-hud')).toBeVisible();
+    const geom = await page.evaluate(() => {
+      const nodeRect = document.querySelector('[data-testid="v1-node"]')?.getBoundingClientRect();
+      return {
+        nodeTop: nodeRect ? Math.round(nodeRect.top) : 999,
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(geom.nodeTop, 'Đeo 3 Bùa vẫn phải giữ v1-node top ≤ 80 px ở 375×667').toBeLessThanOrEqual(80);
+    expect(geom.overflowX, 'Đeo 3 Bùa không được gây cuộn ngang ở 375×667').toBe(0);
+  });
+
+  test('b) Chơi Training kích hoạt thưởng Bùa trên RecapScreen khớp 100% IndexedDB', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/play/v1', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Chưa có thẻ nào để ôn')).toBeVisible({ timeout: 20_000 });
+
+    await seedRecogCards(page, SEED_WORDS.slice(0, 2).map((w) => w.id));
+    await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const { createDefaultProfile } = await import('/src/core/storage/repos/profileRepo.ts');
+      const prof = createDefaultProfile();
+      prof.xp = 0;
+      await db.profile.put(prof);
+      await db.kv.put({
+        key: 'charms',
+        value: {
+          equippedIds: ['tho-ren', 'khong-cau-cuu'],
+          unlockedIds: ['tho-ren', 'khong-cau-cuu'],
+        },
+      });
+      await db.kv.put({ key: 'flags', value: { charmsEnabled: true } });
+    });
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByText(/Lượt chạy hôm nay: \d+ thẻ/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('play-charms-hud')).toBeVisible();
+    await page.getByRole('button', { name: /^Bắt đầu/ }).click();
+    await expect(page.getByTestId('v1-node')).toBeVisible({ timeout: 15_000 });
+
+    // Trả lời đúng không dùng gợi ý để kích hoạt Bùa "Tự Lực Cánh Sinh" (+20% XP phiên)
+    await completeV1SessionToRecap(page);
+
+    await expect(page.getByTestId('recap-charms-bonus')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('recap-charm-khong-cau-cuu')).toBeVisible();
+    await expect(page.getByTestId('recap-charm-khong-cau-cuu')).toContainText(/\+\d+ XP Bùa/);
+
+    // Đợi tally kết thúc để so khớp 100% số XP hiển thị với DB
+    await page.waitForTimeout(1250);
+    const displayedText = (await page.getByTestId('recap-xp-counter').innerText()).trim();
+    const displayedXp = Number(displayedText.replace(/[^\d]/g, ''));
+
+    const dbSnapshot = await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const prof = await db.profile.get('me');
+      const attempts = await db.attempts.toArray();
+      const latest = attempts[attempts.length - 1];
+      return { profileXp: prof?.xp ?? -1, attemptXp: latest?.xp ?? -1 };
+    });
+
+    expect(displayedXp).toBeGreaterThan(0);
+    expect(dbSnapshot.attemptXp, 'attempt.xp trong IndexedDB phải khớp 100% RecapScreen').toBe(displayedXp);
+    expect(dbSnapshot.profileXp, 'profile.xp trong IndexedDB phải khớp 100% RecapScreen').toBe(displayedXp);
+  });
+
+  test('c) Exam mode (B7) & tắt cờ PB-16 ở Cài đặt: Bùa ẩn sạch 100% và +0 XP Bùa', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // 1. Ở chế độ Exam (?mode=exam): dải Bùa trên PlayScreen phải ẩn sạch dù đang bật PB-16
+    await page.goto('/#/play/r2?mode=exam', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('r2-headline-editor')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('play-charms-hud')).toHaveCount(0);
+
+    // 2. Vào Cài đặt tắt cờ PB-16 ("Bật hệ Bùa thưởng XP")
+    await page.goto('/#/settings', { waitUntil: 'networkidle' });
+    const charmsSwitch = page.getByTestId('pref-charms-enabled');
+    await expect(charmsSwitch).toBeVisible({ timeout: 10_000 });
+    await expect(charmsSwitch).toHaveAttribute('aria-checked', 'true');
+    await charmsSwitch.click();
+    await expect(charmsSwitch).toHaveAttribute('aria-checked', 'false');
+
+    const flagVal = await page.evaluate(async () => {
+      const { db } = await import('/src/core/storage/db.ts');
+      const row = await db.kv.get('flags');
+      return (row?.value as { charmsEnabled?: boolean } | undefined)?.charmsEnabled;
+    });
+    expect(flagVal).toBe(false);
+
+    // 3. Chơi V1 Training khi đã tắt PB-16 -> ẩn sạch play-charms-hud & 0 XP Bùa ở Recap
+    await openV1AndStart(page, SEED_WORDS.slice(0, 2).map((w) => w.id));
+    await expect(page.getByTestId('play-charms-hud')).toHaveCount(0);
+
+    await completeV1SessionToRecap(page);
+
+    await expect(page.getByTestId('recap-xp-counter')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('recap-charms-bonus')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('XP Bùa');
   });
 });
 

@@ -67,7 +67,15 @@ import {
 } from '../../design/components';
 import { clearFxCanvas, emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { dur, spring } from '../../design/motion';
-import { ChartRenderer, GradingPanel, type GradingPanelGradedPayload } from '../_shared';
+import {
+  ChartRenderer,
+  GradingPanel,
+  emitProfileUpdated,
+  syncCharmUnlocks,
+  useCharms,
+  type CharmEvaluationResult,
+  type GradingPanelGradedPayload,
+} from '../_shared';
 import type { GameProps } from '../registry';
 import {
   advanceLifecycle,
@@ -545,6 +553,11 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const [submitXpEarned, setSubmitXpEarned] = useState(0);
   const [bonusXpParts, setBonusXpParts] = useState<string[]>([]);
   const [sessionXpEarned, setSessionXpEarned] = useState(0);
+  const [sessionCharmResult, setSessionCharmResult] = useState<CharmEvaluationResult>({
+    bonusXp: 0,
+    triggered: [],
+  });
+  const usedHelperBankRef = useRef<boolean>(false);
 
   // Checklist & Toast
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
@@ -572,6 +585,9 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const isExam = essayMode === 'exam';
   const fx = useFxTier({ examMode: isExam });
   const allowLobbyMotion = fx.allowE2Living && !isExam;
+  const charms = useCharms({ gameId: 'w1', examMode: isExam });
+  const charmsRef = useRef(charms);
+  charmsRef.current = charms;
 
   // B #3 & A #5: Xoá sạch hạt fxCanvas & canvas-confetti khi rời màn / bật Exam / quay về pha viết
   const clearAllWritingFx = useCallback(() => {
@@ -611,6 +627,12 @@ export const W1EssayLab: React.FC<GameProps> = ({
       sfxEngine.setExamMode(false);
     };
   }, [isExam, lifecycle.stage, clearAllWritingFx]);
+
+  useEffect(() => {
+    if (showHelperBank) {
+      usedHelperBankRef.current = true;
+    }
+  }, [showHelperBank]);
 
   useEffect(() => {
     if (!showRecap) {
@@ -938,6 +960,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
     setSubmitXpEarned(0);
     setBonusXpParts([]);
     setSessionXpEarned(0);
+    setSessionCharmResult({ bonusXp: 0, triggered: [] });
+    usedHelperBankRef.current = false;
     setAttemptId(`att-${promptId.replace(':', '-')}-${Date.now().toString(36)}`);
     sessionStartRef.current = Date.now();
     progressAttemptIdRef.current = null;
@@ -1166,8 +1190,26 @@ export const W1EssayLab: React.FC<GameProps> = ({
             pasted: pastedFlag,
             isRetry: isRetryPromptRef.current,
           });
+          const submittedGoals = evaluateWritingMiniGoals({
+            taskType,
+            essayText,
+            elapsedSec,
+            clicheMatches,
+            targetAcademicPhrases,
+          });
+          const charmEval = charmsRef.current.evaluateSession(
+            {
+              baseSessionXp: xpBreakdown.totalXp,
+              hasValidCorrectWork: wordEval.meetsMinimum && xpBreakdown.totalXp > 0,
+              noHintsOrSkips: !usedHelperBankRef.current,
+              w1AllThreeStars: submittedGoals.starsEarned === 3,
+            },
+            { isRetry: isRetryPromptRef.current },
+          );
+          const totalSubmitXp = xpBreakdown.totalXp + charmEval.bonusXp;
           setSubmitXpEarned(xpBreakdown.totalXp);
-          setSessionXpEarned(xpBreakdown.totalXp);
+          setSessionCharmResult(charmEval);
+          setSessionXpEarned(totalSubmitXp);
           setBonusXpParts([]);
 
           const sessionAttempt = {
@@ -1177,7 +1219,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             endedAt: now,
             score: wordEval.meetsMinimum ? 1 : 0,
             total: 1,
-            xp: xpBreakdown.totalXp,
+            xp: totalSubmitXp,
             items: [{ itemId: promptId, correct: wordEval.meetsMinimum }],
           };
           if (progressAttemptIdRef.current !== null) {
@@ -1197,6 +1239,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
           savedAttemptBaseRef.current = sessionAttempt;
           syncedAttemptXpRef.current = sessionAttempt.xp;
           progressAttemptIdRef.current = null;
+          void syncCharmUnlocks({ essaysCount: 1 });
+          emitProfileUpdated();
 
           if (essayMode === 'exam') {
             showToast(
@@ -1204,10 +1248,14 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 ? 'Đã hết giờ thi. Bài viết dưới 50 từ đã được lưu.'
                 : 'Đã nộp bài thi. Tiếp tục tự chấm & chấm với Claude.',
             );
-          } else if (xpBreakdown.totalXp > 0) {
+          } else if (totalSubmitXp > 0) {
             playSfx('correct', { examMode: false });
             haptic('correct', { examMode: false });
-            showToast(`Đã lưu bài viết (+${xpBreakdown.totalXp} XP). Tiếp tục tự chấm & nhờ Claude chấm!`);
+            showToast(
+              charmEval.bonusXp > 0
+                ? `Đã lưu bài viết (+${xpBreakdown.totalXp} XP + ${charmEval.bonusXp} XP Bùa). Tiếp tục tự chấm & nhờ Claude chấm!`
+                : `Đã lưu bài viết (+${xpBreakdown.totalXp} XP). Tiếp tục tự chấm & nhờ Claude chấm!`,
+            );
           } else {
             showToast(
               pastedFlag
@@ -3182,7 +3230,11 @@ export const W1EssayLab: React.FC<GameProps> = ({
           xpEarned={isExam ? 0 : sessionXpEarned}
           correctCount={1}
           baseXp={isExam ? 0 : submitXpEarned}
+          baseSummaryLabel={
+            isExam ? undefined : `Hoàn thành bài viết (${submitXpEarned} XP)`
+          }
           bonusLabel={formattedBonusLabel}
+          charmBonuses={isExam ? [] : sessionCharmResult.triggered}
           winStatement={winStatement}
           durationSec={submittedElapsedSec}
           mascotSay={mascotSay}
