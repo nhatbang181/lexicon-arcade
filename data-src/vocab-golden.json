@@ -1,0 +1,542 @@
+[
+  {
+    "id": "g01-sanction-penalty",
+    "term": "sanctions",
+    "lemma": "sanction",
+    "sourceSentence": "The United Nations imposed strict economic sanctions on the country after the border violation.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["trừng phạt", "cấm vận", "chế tài"],
+    "expectedSenseTagEn": "penalty"
+  },
+  {
+    "id": "g02-sanction-approval",
+    "term": "sanction",
+    "lemma": "sanction",
+    "sourceSentence": "The ethics committee finally gave its official sanction to the clinical trial.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["phê chuẩn", "chấp thuận", "cho phép", "chuẩn y"],
+    "expectedSenseTagEn": "official approval"
+  },
+  {
+    "id": "g03-bank-finance",
+    "term": "bank",
+    "lemma": "bank",
+    "sourceSentence": "The central bank raised interest rates to curb rising inflation across the eurozone.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["ngân hàng"],
+    "expectedSenseTagEn": "financial institution"
+  },
+  {
+    "id": "g04-bank-river",
+    "term": "bank",
+    "lemma": "bank",
+    "sourceSentence": "Heavy monsoon rains caused the river to overflow its muddy bank and flood nearby villages.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["bờ sông", "bờ"],
+    "expectedSenseTagEn": "river edge"
+  },
+  {
+    "id": "g05-bear-endure",
+    "term": "bear",
+    "lemma": "bear",
+    "sourceSentence": "Low-income households often bear the heaviest financial burden during an energy crisis.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["gánh chịu", "chịu đựng", "gánh"],
+    "expectedSenseTagEn": "endure or carry burden"
+  },
+  {
+    "id": "g06-bear-animal",
+    "term": "bear",
+    "lemma": "bear",
+    "sourceSentence": "Melting Arctic sea ice directly threatens the survival of the polar bear population.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["con gấu", "gấu"],
+    "expectedSenseTagEn": "large mammal"
+  },
+  {
+    "id": "g07-charge-fee",
+    "term": "charge",
+    "lemma": "charge",
+    "sourceSentence": "Municipal museums now admit local students completely free of charge on weekends.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["phí", "lệ phí", "tiền phí", "chi phí"],
+    "expectedSenseTagEn": "fee or price"
+  },
+  {
+    "id": "g08-charge-accuse",
+    "term": "charged",
+    "lemma": "charge",
+    "sourceSentence": "Prosecutors formally charged the former executive with corporate fraud and insider trading.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["buộc tội", "truy tố", "cáo buộc"],
+    "expectedSenseTagEn": "accuse formally"
+  },
+  {
+    "id": "g09-check-verify",
+    "term": "check",
+    "lemma": "check",
+    "sourceSentence": "Researchers must double-check the raw dataset before submitting the manuscript for peer review.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["kiểm tra", "rà soát", "xác minh"],
+    "expectedSenseTagEn": "inspect or verify"
+  },
+  {
+    "id": "g10-check-restrain",
+    "term": "check",
+    "lemma": "check",
+    "sourceSentence": "Urgent urban planning reforms are required to keep uncontrolled sprawl in check.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["kiềm chế", "kiểm soát", "ngăn chặn", "kìm hãm"],
+    "expectedSenseTagEn": "restraint or control"
+  },
+  {
+    "id": "g11-claim-assert",
+    "term": "claim",
+    "lemma": "claim",
+    "sourceSentence": "Several nutritionists claim that ultra-processed snacks disrupt long-term metabolic health.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["tuyên bố", "khẳng định", "cho rằng"],
+    "expectedSenseTagEn": "assert a belief"
+  },
+  {
+    "id": "g12-claim-compensation",
+    "term": "claim",
+    "lemma": "claim",
+    "sourceSentence": "Passengers whose flights were canceled can file an insurance claim within fourteen days.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["yêu cầu bồi thường", "đòi bồi thường", "đơn yêu cầu"],
+    "expectedSenseTagEn": "demand compensation"
+  },
+  {
+    "id": "g13-conduct-carryout",
+    "term": "conduct",
+    "lemma": "conduct",
+    "sourceSentence": "The university plans to conduct a longitudinal survey of ten thousand graduates.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["tiến hành", "thực hiện"],
+    "expectedSenseTagEn": "carry out"
+  },
+  {
+    "id": "g14-conduct-behavior",
+    "term": "conduct",
+    "lemma": "conduct",
+    "sourceSentence": "Every licensed physician must abide by a strict professional code of conduct.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["hành vi", "ứng xử", "đạo đức", "tác phong"],
+    "expectedSenseTagEn": "behavior"
+  },
+  {
+    "id": "g15-contract-agreement",
+    "term": "contract",
+    "lemma": "contract",
+    "sourceSentence": "Both suppliers signed a three-year supply contract with fixed quarterly pricing.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["hợp đồng", "giao kèo"],
+    "expectedSenseTagEn": "legal agreement"
+  },
+  {
+    "id": "g16-contract-shrink",
+    "term": "contract",
+    "lemma": "contract",
+    "sourceSentence": "Economists warn that the manufacturing sector could contract by two percent this quarter.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["thu hẹp", "co lại", "suy giảm"],
+    "expectedSenseTagEn": "shrink or decrease"
+  },
+  {
+    "id": "g17-court-tribunal",
+    "term": "court",
+    "lemma": "court",
+    "sourceSentence": "The supreme court overturned the lower ruling on constitutional grounds.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["tòa án", "tòa"],
+    "expectedSenseTagEn": "legal tribunal"
+  },
+  {
+    "id": "g18-court-attract",
+    "term": "court",
+    "lemma": "court",
+    "sourceSentence": "Emerging tech startups aggressively court international venture investors during demo days.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["tranh thủ", "lôi kéo", "tìm kiếm sự ủng hộ", "thu hút"],
+    "expectedSenseTagEn": "seek favor or support"
+  },
+  {
+    "id": "g19-current-present",
+    "term": "current",
+    "lemma": "current",
+    "sourceSentence": "The current housing policy fails to address the shortage of affordable starter apartments.",
+    "expectedPos": "adj",
+    "expectedMeaningKeywordsVi": ["hiện tại", "hiện hành", "đương thời"],
+    "expectedSenseTagEn": "present-day"
+  },
+  {
+    "id": "g20-current-flow",
+    "term": "current",
+    "lemma": "current",
+    "sourceSentence": "Strong ocean currents carry warm tropical water northward toward the European coast.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["dòng chảy", "hải lưu", "luồng nước", "dòng"],
+    "expectedSenseTagEn": "water flow"
+  },
+  {
+    "id": "g21-decline-decrease",
+    "term": "decline",
+    "lemma": "decline",
+    "sourceSentence": "Print newspaper circulation has experienced a steady decline over the past two decades.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["suy giảm", "sụt giảm", "giảm sút"],
+    "expectedSenseTagEn": "gradual decrease"
+  },
+  {
+    "id": "g22-decline-refuse",
+    "term": "declined",
+    "lemma": "decline",
+    "sourceSentence": "The ministry spokesperson politely declined to comment on the ongoing trade negotiations.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["từ chối", "khước từ"],
+    "expectedSenseTagEn": "politely refuse"
+  },
+  {
+    "id": "g23-discharge-release",
+    "term": "discharged",
+    "lemma": "discharge",
+    "sourceSentence": "After making a full recovery, the patient was discharged from the intensive care unit.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["xuất viện", "cho ra viện", "giải ngũ", "thả"],
+    "expectedSenseTagEn": "release from hospital"
+  },
+  {
+    "id": "g24-discharge-emit",
+    "term": "discharge",
+    "lemma": "discharge",
+    "sourceSentence": "Chemical factories are strictly prohibited from discharging untreated wastewater into the estuary.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["xả thải", "thải ra", "xả"],
+    "expectedSenseTagEn": "emit waste liquid"
+  },
+  {
+    "id": "g25-draft-version",
+    "term": "draft",
+    "lemma": "draft",
+    "sourceSentence": "Delegates spent six hours revising the preliminary draft of the climate accord.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["bản thảo", "dự thảo", "bản nháp"],
+    "expectedSenseTagEn": "preliminary version"
+  },
+  {
+    "id": "g26-draft-airflow",
+    "term": "draft",
+    "lemma": "draft",
+    "sourceSentence": "Old wooden window frames let a freezing winter draft blow straight into the hallway.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["gió lùa", "luồng gió"],
+    "expectedSenseTagEn": "current of cool air"
+  },
+  {
+    "id": "g27-engage-participate",
+    "term": "engage",
+    "lemma": "engage",
+    "sourceSentence": "Interactive workshops encourage shy learners to actively engage in classroom debates.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["tham gia", "tương tác", "hòa nhập"],
+    "expectedSenseTagEn": "participate"
+  },
+  {
+    "id": "g28-engage-hire",
+    "term": "engaged",
+    "lemma": "engage",
+    "sourceSentence": "The city council engaged an independent structural engineer to audit the aging bridge.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["thuê", "tuyển dụng", "mời làm việc"],
+    "expectedSenseTagEn": "hire professionally"
+  },
+  {
+    "id": "g29-exploit-abuse",
+    "term": "exploit",
+    "lemma": "exploit",
+    "sourceSentence": "Labor inspectors cracked down on garment workshops that exploit undocumented migrant workers.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["bóc lột", "lợi dụng"],
+    "expectedSenseTagEn": "take unfair advantage"
+  },
+  {
+    "id": "g30-exploit-utilize",
+    "term": "exploit",
+    "lemma": "exploit",
+    "sourceSentence": "Coastal nations are investing in offshore turbines to exploit abundant wind energy.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["khai thác", "tận dụng"],
+    "expectedSenseTagEn": "utilize natural resource"
+  },
+  {
+    "id": "g31-fair-impartial",
+    "term": "fair",
+    "lemma": "fair",
+    "sourceSentence": "Standardized grading rubrics ensure a fair evaluation for every exam candidate.",
+    "expectedPos": "adj",
+    "expectedMeaningKeywordsVi": ["công bằng", "khách quan", "hợp lý"],
+    "expectedSenseTagEn": "just and impartial"
+  },
+  {
+    "id": "g32-fair-exhibition",
+    "term": "fair",
+    "lemma": "fair",
+    "sourceSentence": "Over three hundred international publishers exhibited new textbooks at the annual book fair.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["hội chợ", "triển lãm"],
+    "expectedSenseTagEn": "trade exhibition"
+  },
+  {
+    "id": "g33-fine-penalty",
+    "term": "fine",
+    "lemma": "fine",
+    "sourceSentence": "Drivers who park in dedicated bicycle lanes face a heavy municipal fine.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["tiền phạt", "mức phạt", "khoản phạt"],
+    "expectedSenseTagEn": "monetary penalty"
+  },
+  {
+    "id": "g34-fine-particle",
+    "term": "fine",
+    "lemma": "fine",
+    "sourceSentence": "Air quality monitors measure the concentration of fine dust particles invisible to the naked eye.",
+    "expectedPos": "adj",
+    "expectedMeaningKeywordsVi": ["mịn", "nhỏ mịn", "siêu nhỏ"],
+    "expectedSenseTagEn": "very small particles"
+  },
+  {
+    "id": "g35-harbor-port",
+    "term": "harbor",
+    "lemma": "harbor",
+    "sourceSentence": "Container ships anchored outside the busy harbor while waiting for the storm to clear.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["bến cảng", "hải cảng", "cảng"],
+    "expectedSenseTagEn": "seaport"
+  },
+  {
+    "id": "g36-harbor-holdfeeling",
+    "term": "harbor",
+    "lemma": "harbor",
+    "sourceSentence": "Many skeptical voters still harbor serious doubts about the proposed tax overhaul.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["nuôi dưỡng", "ấp ủ", "ôm ấp", "mang trong lòng"],
+    "expectedSenseTagEn": "hold a feeling or doubt"
+  },
+  {
+    "id": "g37-issue-problem",
+    "term": "issue",
+    "lemma": "issue",
+    "sourceSentence": "Data privacy has become a central political issue in every digital economy.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["vấn đề", "chủ đề"],
+    "expectedSenseTagEn": "important topic or problem"
+  },
+  {
+    "id": "g38-issue-publish",
+    "term": "issued",
+    "lemma": "issue",
+    "sourceSentence": "The meteorological agency issued a severe heatwave warning for southern provinces.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["ban hành", "phát đi", "đưa ra", "cấp phát"],
+    "expectedSenseTagEn": "publish or release officially"
+  },
+  {
+    "id": "g39-mean-signify",
+    "term": "mean",
+    "lemma": "mean",
+    "sourceSentence": "A sharp drop in exports could mean slower job growth for coastal manufacturing hubs.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["có nghĩa là", "đồng nghĩa", "dẫn đến"],
+    "expectedSenseTagEn": "signify or entail"
+  },
+  {
+    "id": "g40-mean-average",
+    "term": "mean",
+    "lemma": "mean",
+    "sourceSentence": "Statisticians calculated the mean annual rainfall from fifty years of weather station records.",
+    "expectedPos": "adj",
+    "expectedMeaningKeywordsVi": ["trung bình", "giá trị trung bình"],
+    "expectedSenseTagEn": "statistical average"
+  },
+  {
+    "id": "g41-novel-innovative",
+    "term": "novel",
+    "lemma": "novel",
+    "sourceSentence": "Biochemists introduced a novel biodegradable packaging material made from seaweed.",
+    "expectedPos": "adj",
+    "expectedMeaningKeywordsVi": ["mới lạ", "mới mẻ", "độc đáo", "tiên phong"],
+    "expectedSenseTagEn": "new and original"
+  },
+  {
+    "id": "g42-novel-book",
+    "term": "novel",
+    "lemma": "novel",
+    "sourceSentence": "Her debut historical novel was translated into twenty languages and won a literary prize.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["tiểu thuyết"],
+    "expectedSenseTagEn": "fictional book"
+  },
+  {
+    "id": "g43-plant-factory",
+    "term": "plant",
+    "lemma": "plant",
+    "sourceSentence": "The new solar power plant will supply clean electricity to half a million suburban homes.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["nhà máy", "cơ sở sản xuất", "xưởng"],
+    "expectedSenseTagEn": "industrial facility"
+  },
+  {
+    "id": "g44-plant-botanical",
+    "term": "plant",
+    "lemma": "plant",
+    "sourceSentence": "Botanists discovered a rare medicinal plant growing along the damp highland slopes.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["thực vật", "loài cây", "cây cối", "cây"],
+    "expectedSenseTagEn": "living botanical organism"
+  },
+  {
+    "id": "g45-project-endeavor",
+    "term": "project",
+    "lemma": "project",
+    "sourceSentence": "The cross-border railway project is scheduled for completion ahead of its five-year timeline.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["dự án", "công trình", "đề án"],
+    "expectedSenseTagEn": "planned endeavor"
+  },
+  {
+    "id": "g46-project-forecast",
+    "term": "project",
+    "lemma": "project",
+    "sourceSentence": "Demographers project that the senior population will double before 2050.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["dự báo", "ước tính", "dự đoán"],
+    "expectedSenseTagEn": "forecast or estimate"
+  },
+  {
+    "id": "g47-reserve-book",
+    "term": "reserve",
+    "lemma": "reserve",
+    "sourceSentence": "Students need to reserve a private study room online at least twenty-four hours in advance.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["đặt trước", "giữ chỗ", "đăng ký trước"],
+    "expectedSenseTagEn": "book in advance"
+  },
+  {
+    "id": "g48-reserve-nature",
+    "term": "reserve",
+    "lemma": "reserve",
+    "sourceSentence": "Migratory cranes return every autumn to the protected wetland nature reserve.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["khu bảo tồn", "khu dự trữ"],
+    "expectedSenseTagEn": "protected wildlife area"
+  },
+  {
+    "id": "g49-scale-extent",
+    "term": "scale",
+    "lemma": "scale",
+    "sourceSentence": "Satellite imagery revealed the full scale of deforestation across the river basin.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["quy mô", "mức độ", "phạm vi"],
+    "expectedSenseTagEn": "size or extent"
+  },
+  {
+    "id": "g50-scale-climb",
+    "term": "scale",
+    "lemma": "scale",
+    "sourceSentence": "Experienced mountaineers spent two weeks preparing to scale the steep granite cliff.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["leo lên", "trèo lên", "chinh phục"],
+    "expectedSenseTagEn": "climb up"
+  },
+  {
+    "id": "g51-sentence-punishment",
+    "term": "sentence",
+    "lemma": "sentence",
+    "sourceSentence": "The judge handed down a ten-year prison sentence for embezzling public infrastructure funds.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["bản án", "mức án", "hình phạt"],
+    "expectedSenseTagEn": "criminal punishment"
+  },
+  {
+    "id": "g52-sentence-grammar",
+    "term": "sentence",
+    "lemma": "sentence",
+    "sourceSentence": "Each body paragraph should open with a clear topic sentence that states the main argument.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["câu văn", "câu"],
+    "expectedSenseTagEn": "grammatical sentence"
+  },
+  {
+    "id": "g53-state-nation",
+    "term": "state",
+    "lemma": "state",
+    "sourceSentence": "Public education and emergency healthcare are funded primarily by the welfare state.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["nhà nước", "quốc gia", "tiểu bang"],
+    "expectedSenseTagEn": "government or nation"
+  },
+  {
+    "id": "g54-state-declare",
+    "term": "state",
+    "lemma": "state",
+    "sourceSentence": "Applicants must clearly state their research objectives in the opening paragraph.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["nêu rõ", "trình bày", "tuyên bố", "phát biểu"],
+    "expectedSenseTagEn": "declare or express clearly"
+  },
+  {
+    "id": "g55-subject-topic",
+    "term": "subject",
+    "lemma": "subject",
+    "sourceSentence": "Renewable grid storage has become a prominent subject of engineering research.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["chủ đề", "đề tài", "môn học"],
+    "expectedSenseTagEn": "topic or discipline"
+  },
+  {
+    "id": "g56-subject-expose",
+    "term": "subjected",
+    "lemma": "subject",
+    "sourceSentence": "Prototype aircraft wings are subjected to extreme pressure tests before certification.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["chịu", "trải qua", "đưa vào thử nghiệm", "phải chịu"],
+    "expectedSenseTagEn": "expose to treatment or test"
+  },
+  {
+    "id": "g57-table-chart",
+    "term": "table",
+    "lemma": "table",
+    "sourceSentence": "The accompanying table summarizes quarterly export figures across five Asian markets.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["bảng biểu", "bảng số liệu", "bảng"],
+    "expectedSenseTagEn": "structured data table"
+  },
+  {
+    "id": "g58-table-motion",
+    "term": "tabled",
+    "lemma": "table",
+    "sourceSentence": "Opposition lawmakers tabled a formal amendment to expand rural broadband subsidies.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["đệ trình", "đưa ra thảo luận", "hoãn lại"],
+    "expectedSenseTagEn": "submit or postpone a proposal"
+  },
+  {
+    "id": "g59-yield-produce",
+    "term": "yield",
+    "lemma": "yield",
+    "sourceSentence": "Drought-resistant rice varieties can significantly increase annual crop yield per hectare.",
+    "expectedPos": "n",
+    "expectedMeaningKeywordsVi": ["năng suất", "sản lượng", "lợi suất"],
+    "expectedSenseTagEn": "agricultural or financial output"
+  },
+  {
+    "id": "g60-yield-giveway",
+    "term": "yield",
+    "lemma": "yield",
+    "sourceSentence": "Motorists turning at an unmarked intersection must always yield to oncoming pedestrians.",
+    "expectedPos": "v",
+    "expectedMeaningKeywordsVi": ["nhường đường", "nhượng bộ", "nhường"],
+    "expectedSenseTagEn": "give way"
+  }
+]
