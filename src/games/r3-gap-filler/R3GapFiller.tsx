@@ -18,8 +18,10 @@ import {
   updateSubskillElo,
   writeSubskillEloStore,
 } from '../../core/adaptive/subskillElo';
+import { readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { db } from '../../core/storage/db';
+import { emitProfileUpdated } from '../_shared/charms';
 import {
   Button,
   Card,
@@ -55,7 +57,6 @@ import {
   createR3Session,
   formatWordLimitBanner,
   getCurrentR3Entry,
-  getR3DailyMasteryXpKey,
   getR3SessionStats,
   nextR3Question,
   scoreR3Question,
@@ -193,12 +194,10 @@ export const R3GapFiller: React.FC<GameProps> = ({
     void (async () => {
       let grantedXp = 0;
       try {
-        const dailyXpKey = getR3DailyMasteryXpKey(now);
-        const [dailyXpRow, clearedRow] = await Promise.all([
-          db.kv.get(dailyXpKey).catch(() => undefined),
+        const [{ earned: dailyXpEarnedSoFar }, clearedRow] = await Promise.all([
+          readDailyMasteryXpEarnedInDb(db, now),
           db.kv.get(R3_TIER3_CLEAN_KV_KEY).catch(() => undefined),
         ]);
-        const dailyXpEarnedSoFar = typeof dailyXpRow?.value === 'number' ? dailyXpRow.value : 0;
         const clearedIds = Array.isArray(clearedRow?.value)
           ? (clearedRow.value as string[])
           : [];
@@ -214,20 +213,19 @@ export const R3GapFiller: React.FC<GameProps> = ({
         grantedXp = award.awardedXp;
         setAwardedMasteryXp(grantedXp);
 
-        if (award.awardedXp > 0) {
-          const kvWrites: Array<{ key: string; value: unknown }> = [
-            { key: dailyXpKey, value: award.nextDailyCappedXp },
-          ];
-          if (isFirstTier3Clean) {
-            kvWrites.push({
+        if (award.awardedXp > 0 && isFirstTier3Clean) {
+          await db.kv
+            .put({
               key: R3_TIER3_CLEAN_KV_KEY,
               value: Array.from(new Set([...clearedIds, session.passage.id])),
-            });
-          }
-          await db.kv.bulkPut(kvWrites).catch(() => undefined);
+            })
+            .catch(() => undefined);
         }
 
         await attemptRepo.saveSession(buildR3AttemptPayload(session, now, grantedXp));
+        if (!isExam) {
+          emitProfileUpdated();
+        }
         const eloUpdates = buildR3SubskillEloUpdates(session, now);
         if (eloUpdates.length > 0) {
           let store = await readSubskillEloStore();
@@ -708,7 +706,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
               <Pill tone="neutral">{R3_QTYPE_LABELS_VI[group.type]}</Pill>
             </div>
             <span
-              className="px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold uppercase tracking-wide"
+              className="px-2 py-1 rounded-[var(--radius-sm)] border text-xs font-bold uppercase tracking-wide"
               style={{
                 fontFamily: 'var(--font-mono)',
                 backgroundColor: 'color-mix(in srgb, var(--color-partial) 14%, var(--color-surface-2))',

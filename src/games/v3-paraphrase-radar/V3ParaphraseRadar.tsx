@@ -231,33 +231,13 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     }),
   );
 
-  const evaluateV3Charms = useCallback(
-    (target: V3EngineState) => {
-      const baseXp = isExam || target.isRetry ? 0 : target.xp;
-      const noHintsOrSkips =
-        !timedOutOrSkippedRef.current && !target.reviews.some((r) => r.hintUsed);
-      return charmsRef.current.evaluateSession(
-        {
-          baseSessionXp: baseXp,
-          hasValidCorrectWork: target.correctCount > 0 && baseXp > 0,
-          noHintsOrSkips,
-          vocabMasterTriggers: sureBetCorrectCountRef.current,
-        },
-        { isRetry: target.isRetry },
-      );
-    },
-    [isExam],
-  );
-
   const persistSnapshot = useCallback(
     async (target: V3EngineState | null, final: boolean) => {
       if (!target) return;
       const snap = buildV3ProgressSnapshot(target, Date.now());
-      if (snap && final) {
-        const charmEval = evaluateV3Charms(target);
-        if (charmEval.bonusXp > 0) {
-          snap.attempt.xp += charmEval.bonusXp;
-        }
+      if (snap) {
+        // INV-PED-04: Phiên Radar thường / combo = 0 Mastery XP lưu DB (Câu đố ngày 3/3 cộng +10 ở V3SubmodesPanel)
+        snap.attempt.xp = 0;
       }
       await saverRef.current.persist(snap, final);
       if (final && snap && !isExam && !target.isRetry) {
@@ -267,7 +247,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         emitProfileUpdated();
       }
     },
-    [evaluateV3Charms, isExam],
+    [isExam],
   );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02)
@@ -738,9 +718,6 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
     );
     const total = Math.max(1, state.items.length);
     const accuracyPercent = Math.round((state.correctCount / total) * 100);
-    const peakCombo = state.maxCombo;
-    const comboMultiplier = peakCombo >= 10 ? 2 : peakCombo >= 5 ? 1.5 : undefined;
-    // Tránh lặp đôi chữ "Combo" vì RecapScreen đã hiển thị "Thưởng chuỗi ×..." từ comboMultiplier
     const bonusLabel =
       state.decoysAvoided > 0
         ? `Né ${state.decoysAvoided}/${state.totalDecoyRounds} bẫy`
@@ -751,8 +728,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
       accuracyPercent >= 60 ? 'Khá ổn! Luyện thêm để loại bỏ bẫy từ khoá.' :
       'Tiếp tục ôn — radar cần thêm thời gian tinh chỉnh.';
 
-    const charmEval = evaluateV3Charms(state);
-    const totalXpWithCharms = (isExam || state.isRetry ? 0 : state.xp) + charmEval.bonusXp;
+    const totalXpWithCharms = 0;
     const radarHarvestCandidates: HarvestCandidate[] = state.items
       .filter((it) => it.relation !== 'not_equivalent' && it.target.text.trim().length > 0)
       .slice(0, 8)
@@ -784,14 +760,15 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         <RecapScreen
           scoreLabel={`${state.correctCount}/${state.items.length}`}
           xpEarned={totalXpWithCharms}
+          baseXp={0}
           examMode={isExam}
           winStatement={formatV3WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={state.correctCount}
           bonusLabel={isExam ? undefined : bonusLabel}
-          charmBonuses={isExam ? [] : charmEval.triggered}
-          comboMultiplier={isExam ? undefined : comboMultiplier}
+          charmBonuses={[]}
+          comboMultiplier={undefined}
           mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}

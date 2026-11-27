@@ -679,27 +679,36 @@ export const W1EssayLab: React.FC<GameProps> = ({
     };
   }, [clearAllWritingFx]);
 
-  const addSessionBonusXp = useCallback(async (delta: number) => {
-    if (delta <= 0) return;
-    syncedAttemptXpRef.current += delta;
-    setSessionXpEarned((x) => x + delta);
-    if (savedAttemptIdRef.current !== null && savedAttemptBaseRef.current !== null) {
-      try {
-        await attemptRepo.finalize(savedAttemptIdRef.current, {
-          attempt: {
-            ...savedAttemptBaseRef.current,
-            endedAt: Date.now(),
-            xp: syncedAttemptXpRef.current,
-          },
-        });
-        return;
-      } catch {
-        // Fallback nếu attempt chưa sẵn sàng
+  const addSessionBonusXp = useCallback(
+    async (delta: number, opts?: { bypassDailyCap?: boolean }) => {
+      if (delta <= 0) return;
+      syncedAttemptXpRef.current += delta;
+      setSessionXpEarned((x) => x + delta);
+      if (savedAttemptIdRef.current !== null && savedAttemptBaseRef.current !== null) {
+        try {
+          await attemptRepo.finalize(savedAttemptIdRef.current, {
+            attempt: {
+              ...savedAttemptBaseRef.current,
+              endedAt: Date.now(),
+              xp: syncedAttemptXpRef.current,
+            },
+            xpOptions: opts?.bypassDailyCap ? { bypassDailyCap: true } : undefined,
+          });
+          return;
+        } catch {
+          // Fallback nếu attempt chưa sẵn sàng
+        }
       }
-    }
-    const p = await profileRepo.getOrCreate();
-    await profileRepo.update({ xp: p.xp + delta });
-  }, []);
+      const claimed = await claimDailyMasteryXpInDb(db, delta, Date.now(), {
+        bypassDailyCap: opts?.bypassDailyCap,
+      });
+      if (claimed.awardedXp > 0) {
+        const p = await profileRepo.getOrCreate();
+        await profileRepo.update({ xp: p.xp + claimed.awardedXp });
+      }
+    },
+    [],
+  );
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -1816,7 +1825,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),
         title: 'Chấm 4 tiêu chí',
-        sub: '+50 XP bài · +20 XP chấm',
+        sub: '+60 Mastery XP sửa Draft 2 · +150 XP hạ Boss',
       },
     ];
 

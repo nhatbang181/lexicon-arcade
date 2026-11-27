@@ -424,7 +424,7 @@ const CriterionRow: React.FC<CriterionRowProps> = ({
                         → Gợi ý sửa: <span className="font-mono">{fixText}</span>
                       </p>
                     ) : isV2 ? (
-                      <p className="text-[11px] italic" style={{ color: 'var(--color-text-faint)' }}>
+                      <p className="text-xs italic" style={{ color: 'var(--color-text-faint)' }}>
                         🔒 Câu sửa mẫu sẽ mở sau khi bạn tự sửa nhanh Draft 2 bên dưới.
                       </p>
                     ) : null}
@@ -1315,7 +1315,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                       }}
                       data-testid="grading-v2-error-free-rate"
                     >
-                      <p className="text-[11px] font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                      <p className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
                         Câu hoàn toàn sạch lỗi
                       </p>
                       <p

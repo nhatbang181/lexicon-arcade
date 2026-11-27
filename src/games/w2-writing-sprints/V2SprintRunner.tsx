@@ -368,7 +368,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                   <p className="flex-1 leading-relaxed" style={{ color: 'var(--color-text)' }}>
                     {rung.textEn}
                     {specResult && (
-                      <span className="block text-[11px] mt-0.5" style={{ color: 'var(--color-info)' }}>
+                      <span className="block text-xs mt-0.5" style={{ color: 'var(--color-info)' }}>
                         → {rung.labelVi}
                       </span>
                     )}

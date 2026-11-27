@@ -852,9 +852,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         endedAt,
         score: summary.totalStars,
         total: summary.maxStars,
-        xp: isRetrySessionRef.current
-          ? 0
-          : summary.rawBaseXp + (isClaude ? CLAUDE_SPRINT_BONUS_XP : 0),
+        // INV-PED-04: Phiên luyện sprint câu/combo/hoàn thành thường = 0 Mastery XP lưu DB
+        xp: 0,
         items: rounds.map((r) => ({
           itemId: r.ref,
           correct: r.stars >= 2,
@@ -1602,18 +1601,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
     const correctRoundsCount = completedRounds.filter((r) => r.stars >= 2).length;
     const totalDurationSec = completedRounds.reduce((acc, r) => acc + r.durationSec, 0);
-    const bonusParts: string[] = [];
-    if (!isRetryMode && recapSummary.comboBonusXp > 0) {
-      bonusParts.push(`${recapSummary.comboBonusXp} thưởng chuỗi`);
-    }
-    if (!isRetryMode && recapSummary.completionBonusXp > 0) {
-      bonusParts.push(`${recapSummary.completionBonusXp} hoàn thành`);
-    }
-    if (!isRetryMode && claudeGraded) {
-      bonusParts.push(`${CLAUDE_SPRINT_BONUS_XP} chấm gộp`);
-    }
-    const recapCharmEval = evaluateW2Charms(completedRounds, recapSummary.totalXp, isRetryMode);
-    const totalRecapXp = isRetryMode ? 0 : recapSummary.totalXp + recapCharmEval.bonusXp;
+    const totalRecapXp = 0;
     const mascotSay = isRetryMode
       ? `Ôn lại xong ${completedRounds.length} câu — nhớ chắc lỗi cũ nhé!`
       : `${recapSummary.totalStars}/${recapSummary.maxStars} sao · chuỗi ${streakState.bestStreak} — giữ nhịp nào!`;
@@ -1627,9 +1615,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           scoreLabel={`${recapSummary.totalStars}/${recapSummary.maxStars} ★`}
           xpEarned={totalRecapXp}
           correctCount={correctRoundsCount}
-          baseXp={isRetryMode ? 0 : recapSummary.rawBaseXp}
-          bonusLabel={bonusParts.length > 0 ? bonusParts.join(' + ') : undefined}
-          charmBonuses={isRetryMode ? [] : recapCharmEval.triggered}
+          baseXp={0}
+          bonusLabel={undefined}
+          charmBonuses={[]}
           winStatement={winSentence}
           accuracyPercent={recapSummary.accuracyPercent}
           durationSec={totalDurationSec}

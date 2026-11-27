@@ -155,6 +155,7 @@ export const DAILY_MASTERY_XP_CAP = 400;
 export type MasteryXpEventType =
   | 'card_mastered_first'
   | 'card_stage4_sentence'
+  | 'card_face_unlocked'
   | 'boss_defeated'
   | 'writing_rewrite_delta'
   | 'writing_error_free_record'
@@ -190,6 +191,11 @@ export const MASTERY_XP_TABLE: Readonly<Record<MasteryXpEventType, MasteryXpEven
     xp: 5,
     bypassesDailyCap: false,
     labelVi: 'Thẻ lên bậc 4 (dùng từ đúng trong câu tự đặt)',
+  },
+  card_face_unlocked: {
+    xp: 5,
+    bypassesDailyCap: false,
+    labelVi: 'Thẻ mở khóa mặt gợi nhớ mới / tăng bậc trí nhớ',
   },
   boss_defeated: {
     xp: 150,

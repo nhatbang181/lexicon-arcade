@@ -328,7 +328,7 @@ export const PlanGate: React.FC<PlanGateProps> = ({
                       {idea.c1Collocations.slice(0, 3).map((col) => (
                         <span
                           key={col}
-                          className="rounded-full border px-2 py-0.5 font-mono text-[11px]"
+                          className="rounded-full border px-2 py-0.5 font-mono text-xs"
                           style={{
                             borderColor: 'var(--color-border)',
                             color: 'var(--color-info)',

@@ -29,7 +29,11 @@ import {
 } from '../../core/srs/fsrsAdapter';
 import { buildReviewQueue, type NewCardThrottleReason } from '../../core/srs/queue';
 import type { ActiveBossSummary, BossFamilyId } from '../../core/boss';
-import { isRareMasteredCard } from '../../core/gamification/xp';
+import {
+  awardMasteryXp,
+  isRareMasteredCard,
+  type MasteryXpAwardResult,
+} from '../../core/gamification/xp';
 import { checkMinorTypo, levenshteinDistance, matchAnswer } from '../../core/text/answerMatch';
 import { normalizeText, normalizeTypography } from '../../core/text/normalize';
 import { areSpellingVariants, getSpellingVariant } from '../../core/text/spellingVariants';
@@ -3748,6 +3752,113 @@ export interface V1ProgressPayload {
   attempt: Omit<AttemptRecord, 'id' | 'status' | 'reviewsSaved' | 'xpApplied'>;
   updatedCards: SRSCard[];
   reviews: Array<Omit<ReviewRecord, 'id'>>;
+}
+
+export interface V1MasteryXpSummary {
+  awardedXp: number;
+  masteredFirstCount: number;
+  stage4SentenceCount: number;
+  faceUnlockedCount: number;
+  results: MasteryXpAwardResult[];
+}
+
+const V1_STAGE4_SENTENCE_FACES = new Set<string>([
+  'recall_cloze',
+  'col_gap',
+  'err_fix',
+  'err_user',
+]);
+
+/**
+ * Tính Mastery XP chuẩn `INV-PED-04` cho phiên V1 từ các mốc làm chủ thẻ thật:
+ * - 0 nhân combo, 0 thưởng hoàn thành phiên, 0 XP thẻ Intro Ngày 0, 0 XP khi bấm Again / làm lại.
+ * - Thẻ đạt Mastered lần đầu (`card_mastered_first`: +10 XP),
+ * - Thẻ câu bậc 4 trả lời đúng (`card_stage4_sentence`: +5 XP),
+ * - Thẻ ôn tập vượt bậc / mở khóa mặt gợi nhớ mới (`card_face_unlocked`: +5 XP).
+ */
+export function computeV1MasteryXpAward(
+  state: V1RunState,
+  dailyXpEarnedSoFar = 0,
+): V1MasteryXpSummary {
+  if (state.examMode || state.isExtraPractice) {
+    return {
+      awardedXp: 0,
+      masteredFirstCount: 0,
+      stage4SentenceCount: 0,
+      faceUnlockedCount: 0,
+      results: [
+        awardMasteryXp({
+          event: 'session_complete',
+          dailyXpEarnedSoFar,
+          isRetry: state.isExtraPractice,
+        }),
+      ],
+    };
+  }
+
+  let dailySoFar = Math.max(0, Math.floor(dailyXpEarnedSoFar));
+  let awardedXp = 0;
+  let masteredFirstCount = 0;
+  let stage4SentenceCount = 0;
+  let faceUnlockedCount = 0;
+  const results: MasteryXpAwardResult[] = [];
+  const creditedItemIds = new Set<string>();
+
+  for (const itemId of state.newlyMatureItemIds) {
+    if (creditedItemIds.has(itemId)) continue;
+    creditedItemIds.add(itemId);
+    const res = awardMasteryXp({
+      event: 'card_mastered_first',
+      dailyXpEarnedSoFar: dailySoFar,
+    });
+    results.push(res);
+    awardedXp += res.awardedXp;
+    dailySoFar = res.nextDailyCappedXp;
+    if (res.awardedXp > 0) masteredFirstCount += 1;
+  }
+
+  for (const rev of state.reviews) {
+    if (!rev.correct || rev.rating === Rating.Again) continue;
+    const [itemId, face = ''] = rev.cardId.split('#');
+    if (!itemId || creditedItemIds.has(itemId)) continue;
+
+    if (V1_STAGE4_SENTENCE_FACES.has(face)) {
+      creditedItemIds.add(itemId);
+      const res = awardMasteryXp({
+        event: 'card_stage4_sentence',
+        dailyXpEarnedSoFar: dailySoFar,
+      });
+      results.push(res);
+      awardedXp += res.awardedXp;
+      dailySoFar = res.nextDailyCappedXp;
+      if (res.awardedXp > 0) stage4SentenceCount += 1;
+      continue;
+    }
+
+    const unlockedSiblingFace = Object.values(state.updatedCards).some(
+      (c) => c.itemId === itemId && c.id !== rev.cardId,
+    );
+    const advancedExistingReview = rev.prevState !== State.New;
+    if (advancedExistingReview || unlockedSiblingFace) {
+      creditedItemIds.add(itemId);
+      const res = awardMasteryXp({
+        event: 'card_face_unlocked',
+        dailyXpEarnedSoFar: dailySoFar,
+      });
+      results.push(res);
+      awardedXp += res.awardedXp;
+      dailySoFar = res.nextDailyCappedXp;
+      if (res.awardedXp > 0) faceUnlockedCount += 1;
+    }
+  }
+
+  return {
+    awardedXp,
+    masteredFirstCount,
+    stage4SentenceCount,
+    faceUnlockedCount,
+    results,
+  };
 }
 
 /**

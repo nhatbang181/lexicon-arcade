@@ -24,7 +24,7 @@ interface PaperThemeSpec {
 /**
  * 4 Chế độ Giấy Đọc (02-CO-CHE §3.1) dùng CSS custom properties & oklch() (0 màu hex/rgb cứng).
  */
-const READING_PAPER_MODES: readonly PaperThemeSpec[] = [
+export const READING_PAPER_MODES: readonly PaperThemeSpec[] = [
   {
     id: 'default',
     labelVi: 'Mặc định theo giao diện',
@@ -84,7 +84,7 @@ const READING_PAPER_MODES: readonly PaperThemeSpec[] = [
   },
 ];
 
-function toCanonicalDataPaper(mode: ReadingPaperMode): 'cream' | 'white' | 'sepia' | 'night' {
+export function toCanonicalDataPaper(mode: ReadingPaperMode): 'cream' | 'white' | 'sepia' | 'night' {
   switch (mode) {
     case 'atelier':
       return 'cream';
@@ -98,7 +98,7 @@ function toCanonicalDataPaper(mode: ReadingPaperMode): 'cream' | 'white' | 'sepi
   }
 }
 
-function readInitialPaperMode(): ReadingPaperMode {
+export function readInitialPaperMode(): ReadingPaperMode {
   if (typeof window === 'undefined') return 'default';
   try {
     const raw = window.localStorage.getItem(PAPER_MODE_STORAGE_KEY);
@@ -112,6 +112,15 @@ function readInitialPaperMode(): ReadingPaperMode {
     // Ignore storage errors in restricted environments
   }
   return 'default';
+}
+
+export function persistReadingPaperMode(mode: ReadingPaperMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PAPER_MODE_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage restriction
+  }
 }
 
 export interface PassageViewProps {

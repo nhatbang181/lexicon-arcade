@@ -1,5 +1,7 @@
 import {
   awardMasteryXp,
+  claimDailyMasteryXpInDb,
+  readDailyMasteryXpEarnedInDb,
   type MasteryXpAwardResult,
 } from '../../core/gamification/xp';
 import { db as defaultDb, type LexiconV3DB, type N3QueueRecord } from '../../core/storage/db';
@@ -544,16 +546,9 @@ export async function completeBackTranslationQueueItem(params: {
   return updated;
 }
 
-function getDailyXpKey(nowMs: number): string {
-  const d = new Date(nowMs);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `mastery_xp_daily_${y}-${m}-${day}`;
-}
-
 /**
  * Cộng Mastery XP chuẩn `INV-PED-04` qua `awardMasteryXp` (trần 400 XP/ngày).
+ * Khi gọi kèm `attemptRepo.saveSession`, truyền `persistDailyLedger: false` để tránh ghi đúp 2× sổ trần ngày.
  */
 export async function awardN3MasteryXp(params: {
   calibrationAccurate: boolean;
@@ -561,12 +556,12 @@ export async function awardN3MasteryXp(params: {
   isRepeat?: boolean;
   nowMs?: number;
   database?: LexiconV3DB;
+  persistDailyLedger?: boolean;
 }): Promise<{ totalAwarded: number; results: MasteryXpAwardResult[] }> {
   const database = params.database ?? defaultDb;
   const nowMs = params.nowMs ?? Date.now();
-  const kvKey = getDailyXpKey(nowMs);
-  const row = await database.kv.get(kvKey);
-  let dailySoFar = typeof row?.value === 'number' ? row.value : 0;
+  const { earned: initialDaily } = await readDailyMasteryXpEarnedInDb(database, nowMs);
+  let dailySoFar = initialDaily;
 
   const results: MasteryXpAwardResult[] = [];
   let totalAwarded = 0;
@@ -602,6 +597,8 @@ export async function awardN3MasteryXp(params: {
     );
   }
 
-  await database.kv.put({ key: kvKey, value: dailySoFar });
+  if (params.persistDailyLedger !== false && totalAwarded > 0) {
+    await claimDailyMasteryXpInDb(database, totalAwarded, nowMs);
+  }
   return { totalAwarded, results };
 }

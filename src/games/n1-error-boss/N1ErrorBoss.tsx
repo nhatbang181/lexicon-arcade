@@ -446,7 +446,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
                   disabled={Boolean(diagResult)}
                   onClick={() => handleDiagTapToken(tok.index)}
                   data-testid={`n1-diag-word-${tok.index}`}
-                  className="min-h-[40px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-base font-medium transition-colors cursor-pointer"
+                  className="min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-base font-medium transition-colors cursor-pointer"
                   style={{
                     backgroundColor: bg,
                     borderColor: border,

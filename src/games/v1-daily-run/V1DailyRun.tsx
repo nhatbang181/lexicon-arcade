@@ -52,6 +52,8 @@ import {
   getTopActiveBossesFromDb,
   type ActiveBossSummary,
 } from '../../core/boss';
+import { DAILY_MASTERY_XP_CAP, readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
+import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { eventRepo } from '../../core/storage/repos/eventRepo';
@@ -68,6 +70,7 @@ import type { GameProps } from '../registry';
 import {
   BOSS_MODIFIER_INFO,
   advanceAfterFeedback,
+  computeV1MasteryXpAward,
   applyNodeHint,
   buildV1ProgressPayload,
   checkV1MinorTypoRetry,
@@ -337,12 +340,21 @@ export const V1DailyRun: React.FC<GameProps> = ({
     }),
   );
   const latestRunRef = useRef<V1RunState | null>(null);
+  const dailyEarnedBeforeRunRef = useRef<number>(0);
   const charms = useCharms({ gameId: 'v1', examMode: isExam });
   const charmsRef = useRef(charms);
   charmsRef.current = charms;
 
-  const evaluateV1Charms = useCallback((state: V1RunState) => {
-    const baseXp = state.recap ? state.recap.totalXp : state.totalXp;
+  useEffect(() => {
+    void readDailyMasteryXpEarnedInDb(db)
+      .then(({ earned }) => {
+        dailyEarnedBeforeRunRef.current = earned;
+      })
+      .catch(() => {});
+  }, []);
+
+  const evaluateV1Charms = useCallback((state: V1RunState, baseMasteryXp: number) => {
+    const baseXp = state.examMode || state.isExtraPractice ? 0 : baseMasteryXp;
     const correctCount = state.recap
       ? state.recap.firstAttemptCorrect
       : state.firstAttemptCorrectCount;
@@ -370,10 +382,23 @@ export const V1DailyRun: React.FC<GameProps> = ({
         state.reviews.length > 0 ||
         Object.keys(state.updatedCards).length > 0;
       const payload = hasWork ? buildV1ProgressPayload(state) : null;
-      if (payload && final) {
-        const charmEval = evaluateV1Charms(state);
-        if (charmEval.bonusXp > 0) {
-          payload.attempt.xp += charmEval.bonusXp;
+      if (payload) {
+        if (final) {
+          const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db);
+          dailyEarnedBeforeRunRef.current = dailyBefore;
+          const masteryAward = computeV1MasteryXpAward(state, dailyBefore);
+          const charmEval = evaluateV1Charms(state, masteryAward.awardedXp);
+          const remainingAfterBase = Math.max(
+            0,
+            DAILY_MASTERY_XP_CAP - dailyBefore - masteryAward.awardedXp,
+          );
+          const cappedCharmBonus =
+            masteryAward.awardedXp > 0
+              ? Math.min(charmEval.bonusXp, remainingAfterBase)
+              : 0;
+          payload.attempt.xp = masteryAward.awardedXp + cappedCharmBonus;
+        } else {
+          payload.attempt.xp = 0;
         }
       }
       await saverRef.current.persist(payload, final);
@@ -391,6 +416,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
     saverRef.current.reset();
     setSessionSaved(false);
     sessionDoneSfxPlayedRef.current = false;
+    void readDailyMasteryXpEarnedInDb(db)
+      .then(({ earned }) => {
+        dailyEarnedBeforeRunRef.current = earned;
+      })
+      .catch(() => {});
   }, []);
 
   const getVisibleElement = useCallback(
@@ -1938,21 +1968,31 @@ export const V1DailyRun: React.FC<GameProps> = ({
         />
 
         {(() => {
+          const dailyBefore = dailyEarnedBeforeRunRef.current;
+          const masteryAward = computeV1MasteryXpAward(runState, dailyBefore);
+          const charmEval = evaluateV1Charms(runState, masteryAward.awardedXp);
+          const remainingAfterBase = Math.max(
+            0,
+            DAILY_MASTERY_XP_CAP - dailyBefore - masteryAward.awardedXp,
+          );
+          const cappedCharmBonus =
+            masteryAward.awardedXp > 0
+              ? Math.min(charmEval.bonusXp, remainingAfterBase)
+              : 0;
+          const totalWithCharms = masteryAward.awardedXp + cappedCharmBonus;
           const bonusParts: string[] = [];
-          if (recap.comboBonusXp > 0) {
-            bonusParts.push(`${recap.comboBonusXp} XP chuỗi`);
+          if (masteryAward.masteredFirstCount > 0) {
+            bonusParts.push(`${masteryAward.masteredFirstCount} thẻ Mastered`);
           }
-          if (recap.bossBonusXp > 0) {
-            bonusParts.push(`${recap.bossBonusXp} XP Boss`);
+          if (masteryAward.stage4SentenceCount > 0) {
+            bonusParts.push(`${masteryAward.stage4SentenceCount} thẻ câu bậc 4`);
           }
-          if (recap.sessionCompletionXp > 0) {
-            bonusParts.push(`${recap.sessionCompletionXp} XP phiên`);
+          if (masteryAward.faceUnlockedCount > 0) {
+            bonusParts.push(`${masteryAward.faceUnlockedCount} thẻ lên bậc nhớ`);
           }
-          const charmEval = evaluateV1Charms(runState);
-          const totalWithCharms = recap.totalXp + charmEval.bonusXp;
           const bonusLabel = bonusParts.length > 0 ? bonusParts.join(' · ') : undefined;
           const recapMascotSay = recap.bossDefeated
-            ? `Đạt ${recap.firstAttemptAccuracy}% lượt đầu và hạ Boss +${recap.bossBonusXp} XP — giữ nhịp này cho ngày mai nhé!`
+            ? `Đạt ${recap.firstAttemptAccuracy}% lượt đầu và vượt chặng Boss — giữ nhịp này cho ngày mai nhé!`
             : recap.firstAttemptAccuracy >= 80
             ? `Đạt ${recap.firstAttemptAccuracy}% lượt đầu (${recap.firstAttemptCorrect}/${Math.max(1, recap.totalCards)} thẻ) — nhịp nhớ rất chắc!`
             : `Hoàn thành ${recap.firstAttemptCorrect}/${Math.max(1, recap.totalCards)} thẻ lượt đầu — mấy từ vấp sẽ quay lại sớm để bạn nhớ hẳn.`;
@@ -1962,10 +2002,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
               scoreLabel={`${recap.firstAttemptCorrect}/${Math.max(1, recap.totalCards)}`}
               xpEarned={totalWithCharms}
               correctCount={recap.firstAttemptCorrect}
-              baseXp={recap.baseXp}
-              comboMultiplier={recap.effectiveComboMultiplier}
+              baseXp={masteryAward.awardedXp}
               bonusLabel={bonusLabel}
-              charmBonuses={charmEval.triggered}
+              charmBonuses={masteryAward.awardedXp > 0 ? charmEval.triggered : []}
               mascotSay={recapMascotSay}
               winStatement={recap.winStatement}
               accuracyPercent={recap.firstAttemptAccuracy}

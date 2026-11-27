@@ -29,6 +29,7 @@ import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import { formatDateKey } from '../../core/gamification/streak';
+import { DAILY_MASTERY_XP_CAP, readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
 import type { DictationItem } from '../../core/content/schemas';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { db } from '../../core/storage/db';
@@ -75,6 +76,7 @@ import {
   canPlaySlow,
   clampL2Level,
   computeL2ComboMultiplier,
+  computeL2MasteryXpAward,
   computeLiveWordSlots,
   createL2RetrySession,
   createL2Session,
@@ -473,6 +475,10 @@ export const L2DictationLadder: React.FC<GameProps> = ({
   const [promotedToLevel, setPromotedToLevel] = useState<number | null>(null);
   const [promotionPulseKey, setPromotionPulseKey] = useState(0);
   const [savingSession, setSavingSession] = useState(false);
+  const [persistedMasteryXp, setPersistedMasteryXp] = useState(0);
+  const [persistedCharmTriggers, setPersistedCharmTriggers] = useState<
+    ReturnType<typeof charms.evaluateSession>['triggered']
+  >([]);
   const savedOnceRef = useRef(false);
   const attemptIdRef = useRef<number | null>(null);
   const sessionNonceRef = useRef(1);
@@ -749,6 +755,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const initialSnap = await captureInitialCardsOnce();
         const audioMissing = trackStateRef.current.status === 'audio_missing';
         const payload = buildL2ProgressPayload(cur, initialSnap, new Date(), { audioMissing });
+        payload.attempt.xp = 0;
         const res = await attemptRepo.saveProgress({
           attemptId: attemptIdRef.current ?? undefined,
           ...payload,
@@ -1048,6 +1055,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const initialSnap = await captureInitialCardsOnce();
         const audioMissing = trackStateRef.current.status === 'audio_missing';
         const payload = buildL2ProgressPayload(next, initialSnap, new Date(), { audioMissing });
+        payload.attempt.xp = 0;
         const res = await attemptRepo.saveProgress({
           attemptId: attemptIdRef.current ?? undefined,
           ...payload,
@@ -1094,14 +1102,26 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           audioMissing,
         });
         const l2SummaryForCharms = summarizeL2Session(session);
+        const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, nowDate);
+        const masteryAward = computeL2MasteryXpAward(session, dailyBefore);
+        const baseMasteryXp = examMode || session.isRetry ? 0 : masteryAward.awardedXp;
         const l2CharmEval = evaluateL2Charms(
           session,
-          l2SummaryForCharms.totalXp,
+          baseMasteryXp,
           l2SummaryForCharms.highScoreCount,
         );
-        if (l2CharmEval.bonusXp > 0 && !examMode && !session.isRetry) {
-          payload.attempt.xp += l2CharmEval.bonusXp;
-        }
+        const remainingAfterBase = Math.max(
+          0,
+          DAILY_MASTERY_XP_CAP - dailyBefore - baseMasteryXp,
+        );
+        const cappedCharmBonus =
+          baseMasteryXp > 0 && !examMode && !session.isRetry
+            ? Math.min(l2CharmEval.bonusXp, remainingAfterBase)
+            : 0;
+        const finalMasteryXp = baseMasteryXp + cappedCharmBonus;
+        payload.attempt.xp = finalMasteryXp;
+        setPersistedMasteryXp(finalMasteryXp);
+        setPersistedCharmTriggers(baseMasteryXp > 0 ? l2CharmEval.triggered : []);
 
         if (attemptIdRef.current !== null) {
           await attemptRepo.finalize(attemptIdRef.current, payload);
@@ -1270,8 +1290,8 @@ export const L2DictationLadder: React.FC<GameProps> = ({
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),
         label: 'Thưởng',
-        value: '15 XP ×2',
-        sub: 'Chuỗi combo trần ×2',
+        value: 'Điểm phiên ×2',
+        sub: '+40 Mastery XP mở tầng mới',
         color: 'var(--color-correct)',
       },
     ];
@@ -1662,13 +1682,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-5 min-w-0">
             {(() => {
-              const l2CharmEval = evaluateL2Charms(
-                session,
-                summary.totalXp,
-                summary.highScoreCount,
-              );
-              const totalL2Xp =
-                (examMode || session.isRetry ? 0 : summary.totalXp) + l2CharmEval.bonusXp;
+              const totalL2Xp = examMode || session.isRetry ? 0 : persistedMasteryXp;
               return (
             <RecapScreen
               scoreLabel={`${summary.highScoreCount}/${summary.completedCount}`}
@@ -1677,9 +1691,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({
               accuracyPercent={summary.averageScorePct}
               durationSec={durationSec}
               correctCount={summary.highScoreCount}
-              baseXp={summary.correctBaseXpTotal}
-              bonusLabel={summary.bonusLabel}
-              charmBonuses={examMode ? [] : l2CharmEval.triggered}
+              baseXp={totalL2Xp}
+              bonusLabel={totalL2Xp > 0 ? summary.bonusLabel : undefined}
+              charmBonuses={examMode || totalL2Xp === 0 ? [] : persistedCharmTriggers}
               mascotSay={summary.mascotSay}
               examMode={examMode}
               autoCelebrate={true}

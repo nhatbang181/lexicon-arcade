@@ -1,5 +1,7 @@
 import {
   awardMasteryXp,
+  claimDailyMasteryXpInDb,
+  readDailyMasteryXpEarnedInDb,
   type MasteryXpAwardResult,
 } from '../../core/gamification/xp';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
@@ -494,21 +496,15 @@ export async function recordSourceLoopVisit(
   return entry;
 }
 
-function getDailyXpKey(nowMs: number): string {
-  const d = new Date(nowMs);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `mastery_xp_daily_${y}-${m}-${day}`;
-}
-
 /**
  * Ghi nhận tiến độ từ đã biết ở N4 và cộng Mastery XP mốc `+500 từ đã biết` qua `awardMasteryXp` (INV-PED-04).
+ * Khi gọi kèm `attemptRepo.saveSession`, truyền `persistDailyLedger: false` để tránh ghi đúp 2× sổ trần ngày.
  */
 export async function recordN4KnownWordsAndAwardXp(params: {
   knownWordsInSession: number;
   nowMs?: number;
   database?: LexiconV3DB;
+  persistDailyLedger?: boolean;
 }): Promise<{
   totalKnownWords: number;
   milestonesUnlockedNow: number;
@@ -530,9 +526,8 @@ export async function recordN4KnownWordsAndAwardXp(params: {
   const targetMilestones = Math.floor(totalKnownWords / N4_KNOWN_WORDS_MILESTONE);
   const milestonesUnlockedNow = Math.max(0, targetMilestones - prevMilestones);
 
-  const xpKey = getDailyXpKey(nowMs);
-  const xpRow = await database.kv.get(xpKey);
-  let dailySoFar = typeof xpRow?.value === 'number' ? xpRow.value : 0;
+  const { earned: initialDaily } = await readDailyMasteryXpEarnedInDb(database, nowMs);
+  let dailySoFar = initialDaily;
 
   const results: MasteryXpAwardResult[] = [];
   let totalAwardedXp = 0;
@@ -556,19 +551,17 @@ export async function recordN4KnownWordsAndAwardXp(params: {
     );
   }
 
-  await database.kv.bulkPut([
-    {
-      key: N4_KNOWN_WORDS_PROGRESS_KV_KEY,
-      value: {
-        totalKnownWords,
-        milestonesAwarded: prevMilestones + milestonesUnlockedNow,
-      },
+  await database.kv.put({
+    key: N4_KNOWN_WORDS_PROGRESS_KV_KEY,
+    value: {
+      totalKnownWords,
+      milestonesAwarded: prevMilestones + milestonesUnlockedNow,
     },
-    {
-      key: xpKey,
-      value: dailySoFar,
-    },
-  ]);
+  });
+
+  if (params.persistDailyLedger !== false && totalAwardedXp > 0) {
+    await claimDailyMasteryXpInDb(database, totalAwardedXp, nowMs);
+  }
 
   return {
     totalKnownWords,

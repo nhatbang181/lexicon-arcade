@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -13,10 +13,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { ChartKind } from '../../core/content/schemas';
+import { readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
 import { db } from '../../core/storage/db';
+import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { playSfx } from '../../core/audio/sfx';
 import { Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
 import { emit, haptic, useFxTier } from '../../design/fx';
+import { emitProfileUpdated } from '../_shared/charms';
 import { ChartRenderer } from '../_shared/ChartRenderer';
 import type { GameProps } from '../registry';
 import {
@@ -47,18 +50,12 @@ const ALL_CHART_KINDS: readonly ChartKind[] = [
   'map',
 ];
 
-function getDailyMasteryXpKey(nowMs: number = Date.now()): string {
-  const d = new Date(nowMs);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `mastery_xp_daily_${y}-${m}-${day}`;
-}
-
 type ForgePhase = 'lobby' | 'step1' | 'step2' | 'step3' | 'step4';
 
 export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
   const fx = useFxTier();
+  const sessionStartedAtRef = useRef<number>(Date.now());
+  const step4SavedRef = useRef(false);
   const [items, setItems] = useState<N2ForgeItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [masteredKinds, setMasteredKinds] = useState<ChartKind[]>([]);
@@ -148,6 +145,8 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
   );
 
   const startForgeItem = (item: N2ForgeItem) => {
+    sessionStartedAtRef.current = Date.now();
+    step4SavedRef.current = false;
     setSelectedItemId(item.id);
     setStep1Answers({});
     setStep1Checked(false);
@@ -216,9 +215,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
 
   const handleConfirmStep4 = async () => {
     if (!activeItem) return;
-    const dailyXpKey = getDailyMasteryXpKey();
-    const dailyXpRow = await db.kv.get(dailyXpKey).catch(() => undefined);
-    const dailyXpEarnedSoFar = typeof dailyXpRow?.value === 'number' ? dailyXpRow.value : 0;
+    const { earned: dailyXpEarnedSoFar } = await readDailyMasteryXpEarnedInDb(db);
 
     const result = evaluateStep4Completion({
       overviewText,
@@ -232,19 +229,35 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
     if (result.isNewChartKindMastered) {
       const nextKinds = Array.from(new Set([...masteredKinds, activeItem.kind]));
       setMasteredKinds(nextKinds);
-      const kvWrites: Array<{ key: string; value: unknown }> = [
-        { key: N2_MASTERED_KINDS_KV_KEY, value: nextKinds },
-      ];
-      if (result.xpAward && result.xpAward.awardedXp > 0) {
-        kvWrites.push({ key: dailyXpKey, value: result.xpAward.nextDailyCappedXp });
-      }
-      await db.kv.bulkPut(kvWrites).catch(() => undefined);
+      await db.kv
+        .put({ key: N2_MASTERED_KINDS_KV_KEY, value: nextKinds })
+        .catch(() => undefined);
       playSfx('levelUp');
       if (fx.allowParticles) {
         emit('confetti', { x: 200, y: 120, count: 18 });
       }
     } else {
       playSfx(result.perfect3of3 ? 'correct' : 'tap');
+    }
+
+    if (!step4SavedRef.current || result.isNewChartKindMastered) {
+      step4SavedRef.current = true;
+      await attemptRepo
+        .saveSession({
+          attempt: {
+            gameId: 'n2',
+            mode: 'training',
+            startedAt: sessionStartedAtRef.current,
+            endedAt: Date.now(),
+            score: result.checklistScore,
+            total: 3,
+            xp: result.xpAward?.awardedXp ?? 0,
+            items: [{ itemId: activeItem.id, correct: result.checklistScore === 3 }],
+            turnKind: 'production',
+          },
+        })
+        .catch(() => undefined);
+      emitProfileUpdated();
     }
   };
 
@@ -648,9 +661,17 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {buckets[bIdx].map((label) => (
-                      <span
+                      <button
                         key={label}
-                        className="inline-flex items-center gap-1 rounded-full border pl-2.5 pr-1 py-0.5 text-xs font-medium"
+                        type="button"
+                        onClick={(e) => {
+                          if (activeChip) return;
+                          e.stopPropagation();
+                          removeFromBucket(label);
+                        }}
+                        aria-label={`Gỡ ${label} khỏi nhóm`}
+                        title={activeChip ? `Thả "${activeChip}" vào nhóm này` : 'Chạm để gỡ khỏi nhóm'}
+                        className="inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full border px-3 py-1.5 text-xs font-medium cursor-pointer"
                         style={{
                           backgroundColor: 'var(--color-surface)',
                           borderColor: 'var(--color-writing)',
@@ -658,24 +679,13 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                         }}
                       >
                         <span>{label}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            if (activeChip) return;
-                            e.stopPropagation();
-                            removeFromBucket(label);
-                          }}
-                          aria-label={`Gỡ ${label} khỏi nhóm`}
-                          title={activeChip ? `Thả "${activeChip}" vào nhóm này` : 'Gỡ khỏi nhóm'}
-                          className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs leading-none cursor-pointer"
-                          style={{ color: 'var(--color-text-dim)' }}
-                        >
+                        <span aria-hidden="true" className="text-xs leading-none" style={{ color: 'var(--color-text-dim)' }}>
                           ×
-                        </button>
-                      </span>
+                        </span>
+                      </button>
                     ))}
                     {buckets[bIdx].length === 0 && (
-                      <span className="text-[11px]" style={{ color: 'var(--color-text-faint)' }}>
+                      <span className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
                         {activeChip ? `Chạm để thả "${activeChip}" vào đây` : 'Trống'}
                       </span>
                     )}
