@@ -293,6 +293,7 @@ const READY_GAME_LOADERS: Partial<
   w2: () => import('./w2-writing-sprints'),
   s1: () => import('./s1-mock-examiner'),
   s2: () => import('./s2-3-second-rule'),
+  x1: () => import('./x1-exam-room'),
   n1: () => import('./n1-error-boss'),
   n2: () => import('./n2-overview-forge'),
   n3: () => import('./n3-back-translation'),
