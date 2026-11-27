@@ -39,6 +39,7 @@ import {
   type StudyPhase,
 } from '../../core/band/bandGate';
 import { bandRepo } from '../../core/storage/repos/bandRepo';
+import { PROFILE_SUBTABS } from '../../app/profileSubtabs';
 import {
   computeMasteryMetrics,
   type MasteryMetrics,
@@ -225,12 +226,6 @@ const SKILL_META_LIST: ReadonlyArray<{
   { id: 'W', label: 'Writing', colorVar: 'var(--color-writing)', iconPath: 'assets/icons/zones/zone_4_writing.webp' },
   { id: 'S', label: 'Speaking', colorVar: 'var(--color-speaking)', iconPath: 'assets/icons/zones/zone_5_speaking.webp' },
 ];
-
-const PROFILE_SUBTABS = [
-  { path: '/stats', label: 'Thống kê & Cổng Band' },
-  { path: '/library', label: 'Hồ sơ Boss & Sổ Độ Bền' },
-  { path: '/portfolio', label: 'Hồ sơ Viết & Nói' },
-] as const;
 
 interface StatsPayload {
   profile: UserProfile;

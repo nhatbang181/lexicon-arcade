@@ -40,7 +40,7 @@ describe('PB-05 & PB-06 · migrate từ Dexie schema v1 có dữ liệu thật l
     await v2Db.open();
 
     try {
-      expect(v2Db.verno).toBe(3);
+      expect(v2Db.verno).toBe(4);
 
       const [profiles, cards, attempts, displayNameRow, snapRow] = await Promise.all([
         v2Db.profile.toArray(),
@@ -68,14 +68,14 @@ describe('PB-05 & PB-06 · migrate từ Dexie schema v1 có dữ liệu thật l
 
       expect(displayNameRow?.value).toBe('Bang');
 
-      // PB-05 & PB-06: có snapshot trước khi nâng cấp lưu trong kv['pre_upgrade_snapshots'] (v1→v2 và v2→v3, tối đa 2 bản)
+      // PB-05 & PB-06 & INV-VS-08: giữ tối đa 2 bản chụp gần nhất trước nâng cấp (v2→v3 và v3→v4)
       const snapshots = snapRow?.value as PreUpgradeSnapshot[] | undefined;
       expect(Array.isArray(snapshots)).toBe(true);
       expect(snapshots!.length).toBe(2);
-      expect(snapshots![0].fromVersion).toBe(1);
-      expect(snapshots![0].toVersion).toBe(2);
-      expect(snapshots![1].fromVersion).toBe(2);
-      expect(snapshots![1].toVersion).toBe(3);
+      expect(snapshots![0].fromVersion).toBe(2);
+      expect(snapshots![0].toVersion).toBe(3);
+      expect(snapshots![1].fromVersion).toBe(3);
+      expect(snapshots![1].toVersion).toBe(4);
       expect(snapshots![1].counts.profile).toBe(1);
       expect(snapshots![1].counts.cards).toBe(3);
       expect(snapshots![1].counts.attempts).toBe(2);
@@ -157,16 +157,18 @@ describe('PB-05 & PB-06 · migrate từ Dexie schema v1 có dữ liệu thật l
     await v3Db.open();
 
     try {
-      expect(v3Db.verno).toBe(3);
+      expect(v3Db.verno).toBe(4);
       expect(await v3Db.profile.count()).toBe(1);
       expect(await v3Db.cards.count()).toBe(v1Fixture.cards.length);
       expect((await v3Db.userItems.get('err:user_existing_v2'))?.back).toBe('He goes to school');
 
-      // Snapshot trước nâng cấp v2 → v3
+      // Snapshot trước nâng cấp v2 → v3 → v4
       const snaps = await getPreUpgradeSnapshots(v3Db);
-      expect(snaps).toHaveLength(1);
+      expect(snaps).toHaveLength(2);
       expect(snaps[0].fromVersion).toBe(2);
       expect(snaps[0].toVersion).toBe(3);
+      expect(snaps[1].fromVersion).toBe(3);
+      expect(snaps[1].toVersion).toBe(4);
 
       // 3 bảng mới v3 + UserItemKind mới ('paraphrase', 'boss') + UserProfile.fsrsParams
       await v3Db.shardCache.put({

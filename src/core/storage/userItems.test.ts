@@ -58,11 +58,12 @@ describe('Dexie v1 → v2: migrate DB cũ có dữ liệu (LUAT P8)', () => {
     const upgraded = new LexiconV3DB(name);
     await upgraded.open();
     try {
-      expect(upgraded.verno).toBe(3);
+      expect(upgraded.verno).toBe(4);
       expect(upgraded.tables.map((t) => t.name)).toContain('userItems');
       expect(upgraded.tables.map((t) => t.name)).toContain('shardCache');
       expect(upgraded.tables.map((t) => t.name)).toContain('n3Queue');
       expect(upgraded.tables.map((t) => t.name)).toContain('n4Encounters');
+      expect(upgraded.tables.map((t) => t.name)).toContain('personalVocab');
       expect(await upgraded.userItems.count()).toBe(0);
 
       expect(await upgraded.cards.count()).toBe(1);

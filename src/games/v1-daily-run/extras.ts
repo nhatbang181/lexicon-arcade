@@ -28,6 +28,9 @@ import {
 import { audioFileExists } from '../../core/audio/audioAvailability';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
+import { personalVocabRepo } from '../../core/storage/repos/personalVocabRepo';
+import { hasRealAudioUrl } from '../../core/vocab/queuePersonal';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 import type { LexiconV3DB } from '../../core/storage/db';
 import {
   EMPTY_V1_EXTRAS,
@@ -467,11 +470,18 @@ export async function loadV1Extras(
   options: LoadV1Options = {},
 ): Promise<V1ExtraContent> {
   const nowMs = (options.now ?? new Date()).getTime();
-  const eligible = cards.filter((c) => isEligibleNow(c, nowMs));
+  const eligible = cards.filter((c) => isEligibleNow(c, nowMs) && c.muted !== true);
   const wantsItem = (id: string) =>
     /^(err:|col:|dict:|tfng:|head:|ltrap:)/.test(id);
 
   const itemIds = [...new Set(eligible.map((c) => c.itemId).filter(wantsItem))];
+  const pvocabIds = [
+    ...new Set(
+      eligible
+        .filter((c) => c.itemId.startsWith('pvocab:') && c.muted !== true)
+        .map((c) => c.itemId),
+    ),
+  ];
   const vocabListenIds = [
     ...new Set(
       eligible
@@ -479,10 +489,29 @@ export async function loadV1Extras(
         .map((c) => c.itemId),
     ),
   ];
-  if (itemIds.length === 0 && vocabListenIds.length === 0) return EMPTY_V1_EXTRAS;
+  const pvocabListenIds = new Set(
+    eligible
+      .filter((c) => c.itemId.startsWith('pvocab:') && c.face === 'listen_spell')
+      .map((c) => c.itemId),
+  );
+  if (itemIds.length === 0 && pvocabIds.length === 0 && vocabListenIds.length === 0) {
+    return EMPTY_V1_EXTRAS;
+  }
 
-  const userItems =
-    itemIds.length > 0 ? await userItemRepo.getMany(itemIds, options.database).catch(() => ({})) : {};
+  const [userItems, rawPersonalVocab] = await Promise.all([
+    itemIds.length > 0 ? userItemRepo.getMany(itemIds, options.database).catch(() => ({})) : {},
+    pvocabIds.length > 0
+      ? personalVocabRepo.getMany(pvocabIds, options.database).catch(() => ({} as Record<string, PersonalVocabRecord>))
+      : ({} as Record<string, PersonalVocabRecord>),
+  ]);
+
+  const personalVocab: Record<string, PersonalVocabRecord> = {};
+  for (const [id, rec] of Object.entries(rawPersonalVocab)) {
+    if (rec && rec.deletedAt == null && rec.status === 'active') {
+      personalVocab[id] = rec;
+    }
+  }
+
   const reading: Record<string, V1ReadingRef> = {};
   const listening: Record<string, V1ListeningRef> = {};
   const missingAudio: string[] = [];
@@ -554,5 +583,25 @@ export async function loadV1Extras(
     );
   }
 
-  return { userItems, reading, listening, missingAudio };
+  // BV-06 & BV-10: thẻ cá nhân `pvocab:*` mặt `listen_spell` ưu tiên `audioUsUrl` và bắt buộc MP3/media thật
+  if (pvocabListenIds.size > 0) {
+    await Promise.all(
+      [...pvocabListenIds].map(async (id) => {
+        const pv = personalVocab[id];
+        if (!pv) return;
+        const audioUrl = pv.audioUsUrl;
+        if (!hasRealAudioUrl(audioUrl)) {
+          missingAudio.push(id);
+          return;
+        }
+        if (audioUrl && !audioUrl.startsWith('/api/') && !/^https?:\/\//i.test(audioUrl)) {
+          if (!(await audioFileExists(audioUrl, options))) {
+            missingAudio.push(id);
+          }
+        }
+      }),
+    );
+  }
+
+  return { userItems, personalVocab, reading, listening, missingAudio };
 }

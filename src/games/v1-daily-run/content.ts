@@ -6,6 +6,7 @@ import type {
   VocabItem,
 } from '../../core/content/schemas';
 import type { UserItemRecord } from '../../core/storage/db';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 
 /**
  * Nội dung bổ sung cho các thẻ không nằm trong 5 tập dữ liệu từ vựng (G1).
@@ -48,17 +49,24 @@ export interface V1ListeningRef {
 export interface V1ExtraContent {
   /** Theo `itemId`. */
   userItems: Record<string, UserItemRecord>;
+  /** Sổ từ cá nhân (`pvocab:*`) tách biệt khỏi `userItems` (`BV-10`). */
+  personalVocab?: Record<string, PersonalVocabRecord>;
   reading: Record<string, V1ReadingRef>;
   listening: Record<string, V1ListeningRef>;
   /**
-   * `itemId` (`vocab:*` mặt `listen_spell`, `ltrap:*`, `dict:*`) đã kiểm bằng `audioAvailability`
-   * và xác nhận KHÔNG có file MP3 thật: thẻ nghe không được dựng/chấm FSRS (`vocab:*` hạ sang
+   * `itemId` (`vocab:*` / `pvocab:*` mặt `listen_spell`, `ltrap:*`, `dict:*`) đã kiểm bằng `audioAvailability`
+   * và xác nhận KHÔNG có file MP3 thật: thẻ nghe không được dựng/chấm FSRS (`vocab:*`/`pvocab:*` hạ sang
    * `recall_meaning`, còn `ltrap:*`/`dict:*` bỏ node + log `missing_item` với `reason: 'missing_audio'`).
    */
   missingAudio?: string[];
 }
 
-export const EMPTY_V1_EXTRAS: V1ExtraContent = { userItems: {}, reading: {}, listening: {} };
+export const EMPTY_V1_EXTRAS: V1ExtraContent = {
+  userItems: {},
+  personalVocab: {},
+  reading: {},
+  listening: {},
+};
 
 export interface V1ContentBundle {
   vocab: VocabItem[];

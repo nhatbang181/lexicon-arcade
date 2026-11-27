@@ -4,6 +4,9 @@ import type { SRSCard } from '../srs/fsrsAdapter';
 import type { ConfidenceLevel, IeltsSkill, EvidenceMode, SourceProvenanceTier } from '../band/estimator';
 import type { StreakState } from '../gamification/streak';
 import type { DailyPlan, GameId } from '../planner/today';
+import type { PersonalVocabRecord } from '../vocab/types';
+
+export type { PersonalVocabRecord };
 
 export interface UserProfile {
   id: 'me';
@@ -247,6 +250,7 @@ export class LexiconV3DB extends Dexie {
   shardCache!: EntityTable<ShardCacheRecord, 'id'>;
   n3Queue!: EntityTable<N3QueueRecord, 'id'>;
   n4Encounters!: EntityTable<N4EncounterRecord, 'lemma'>;
+  personalVocab!: EntityTable<PersonalVocabRecord, 'id'>;
 
   constructor(name = 'LexiconV3DB') {
     super(name);
@@ -340,6 +344,51 @@ export class LexiconV3DB extends Dexie {
           const snap: PreUpgradeSnapshot = {
             fromVersion: 2,
             toVersion: 3,
+            createdAt: new Date().toISOString(),
+            counts: {
+              profile: profileRows.length,
+              cards: cardRows.length,
+              attempts: attemptRows.length,
+              kv: cleanKv.length,
+            },
+            tables: {
+              profile: profileRows,
+              cards: cardRows,
+              attempts: attemptRows,
+              kv: cleanKv,
+            },
+          };
+          await tx.table('kv').put({
+            key: PRE_UPGRADE_SNAPSHOTS_KV_KEY,
+            value: [...prevSnaps, snap].slice(-2),
+          });
+        }
+      });
+
+    // v4 (Vocab Studio V1 · INV-VS-08): thêm bảng personalVocab cho sổ từ cá nhân đa nghĩa,
+    // giữ nguyên cơ chế chụp snapshot an toàn trước nâng cấp v3→v4 vào kv['pre_upgrade_snapshots'].
+    this.version(4)
+      .stores({
+        personalVocab: 'id, lemma, status, enrichStatus, updatedAt, createdAt, *tags',
+      })
+      .upgrade(async (tx) => {
+        const [profileRows, cardRows, attemptRows, kvRows] = await Promise.all([
+          tx.table('profile').toArray() as Promise<UserProfile[]>,
+          tx.table('cards').toArray() as Promise<SRSCard[]>,
+          tx.table('attempts').toArray() as Promise<AttemptRecord[]>,
+          tx.table('kv').toArray() as Promise<KvRecord[]>,
+        ]);
+
+        const existingSnapRow = kvRows.find((r) => r.key === PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+        const prevSnaps = Array.isArray(existingSnapRow?.value)
+          ? (existingSnapRow.value as PreUpgradeSnapshot[])
+          : [];
+        const cleanKv = kvRows.filter((r) => r.key !== PRE_UPGRADE_SNAPSHOTS_KV_KEY);
+
+        if (profileRows.length > 0 || cardRows.length > 0 || attemptRows.length > 0) {
+          const snap: PreUpgradeSnapshot = {
+            fromVersion: 3,
+            toVersion: 4,
             createdAt: new Date().toISOString(),
             counts: {
               profile: profileRows.length,

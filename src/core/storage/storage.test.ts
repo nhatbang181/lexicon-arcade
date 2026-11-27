@@ -274,7 +274,7 @@ describe('src/core/storage — Dexie repos & backup/restore', () => {
 
     const env = await exportBackup(testDb, new Date(now));
     expect(env.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
-    expect(env.schemaVersion).toBe(3);
+    expect(env.schemaVersion).toBe(4);
     expect(env.data.n3Queue).toHaveLength(1);
     expect(env.data.n4Encounters).toHaveLength(1);
     // shardCache tạm không nằm trong payload backup

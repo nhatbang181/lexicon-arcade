@@ -32,7 +32,9 @@ import {
   type V1RunState,
 } from './engine';
 import { buildListeningRef, buildReadingRef } from './extras';
+import { resolveV1AudioUrl } from './V1DailyRun';
 import { buildStarterVocabCards } from './starter';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 
 const NOW = new Date('2026-11-20T09:00:00Z');
 
@@ -540,5 +542,95 @@ describe('V1-3 · bộ thẻ khởi động dùng từ thật, không dùng fixt
       expect(c.source).not.toBe('fixture');
     }
     expect(new Set(cards.map((c) => c.itemId)).size).toBe(15);
+  });
+});
+
+describe('TDD-7 · BV-10: V1DailyRun cầu nối pvocab:* (ưu tiên audioUsUrl, hạ listen_spell thiếu MP3, trần 25%, bypass /api/*)', () => {
+  function makePersonalVocab(overrides: Partial<PersonalVocabRecord> & { id: string; term: string }): PersonalVocabRecord {
+    return {
+      lemma: overrides.term.toLowerCase(),
+      senseKey: `vault:${overrides.term.toLowerCase()}`,
+      senseSource: 'vault',
+      pos: ['v'],
+      ipaUs: '/ˈmɪt̬.ə.ɡeɪt/',
+      meaningVi: `nghĩa cá nhân của ${overrides.term}`,
+      definitionEn: 'to make less severe',
+      sourceSentence: `We must ${overrides.term} the adverse effects.`,
+      tags: [],
+      status: 'active',
+      enrichStatus: 'ready',
+      rescueCount: 0,
+      exposures: 0,
+      usedInOutputCount: 0,
+      encounterCount: 1,
+      captureOrigin: 'web_ctrl_k',
+      createdAt: NOW.getTime() - 86_400_000,
+      updatedAt: NOW.getTime() - 86_400_000,
+      deletedAt: null,
+      ...overrides,
+    };
+  }
+
+  it('dựng thẻ pvocab:* ưu tiên audioUsUrl và hạ listen_spell sang recall_meaning khi không có MP3 thật', () => {
+    const withAudio = makePersonalVocab({
+      id: 'pvocab:mitigate_111111',
+      term: 'mitigate',
+      audioUsUrl: '/api/vocab/media/audio/mitigate-us.mp3',
+    });
+    const noAudio = makePersonalVocab({
+      id: 'pvocab:alleviate_222222',
+      term: 'alleviate',
+      audioUsUrl: undefined,
+    });
+    const content = withExtras({
+      personalVocab: {
+        [withAudio.id]: withAudio,
+        [noAudio.id]: noAudio,
+      },
+    });
+
+    const cardWithAudio = dueCard(withAudio.id, 'listen_spell');
+    expect(resolveV1Face(cardWithAudio, content)).toBe('listen_spell');
+    const listenPrompt = buildPromptForCard(withAudio.id, 'listen_spell', content);
+    if (listenPrompt?.face !== 'listen_spell') throw new Error('phải là listen_spell');
+    expect(listenPrompt.audioUrl).toBe('/api/vocab/media/audio/mitigate-us.mp3');
+
+    const cardNoAudio = dueCard(noAudio.id, 'listen_spell');
+    expect(resolveV1Face(cardNoAudio, content)).toBe('recall_meaning');
+
+    const recogPrompt = buildPromptForCard(withAudio.id, 'recog', content);
+    if (recogPrompt?.face !== 'recog') throw new Error('phải là recog');
+    expect(recogPrompt.audioUrl).toBe('/api/vocab/media/audio/mitigate-us.mp3');
+  });
+
+  it('giới hạn thẻ pvocab:* tối đa 25% số thẻ của 1 ván V1 khi trộn với thẻ chuẩn', () => {
+    const regularCards = V1_FIXTURE_CONTENT.vocab.slice(0, 9).map((v) => dueCard(v.id, 'recog'));
+    const pvMap: Record<string, PersonalVocabRecord> = {};
+    const pvCards: SRSCard[] = [];
+    for (let i = 0; i < 8; i++) {
+      const id = `pvocab:word${i}_aa000${i}`;
+      pvMap[id] = makePersonalVocab({ id, term: `word${i}` });
+      pvCards.push(dueCard(id, 'recog'));
+    }
+    const content = withExtras({ personalVocab: pvMap });
+    const run = createV1Run({
+      cards: [...regularCards, ...pvCards],
+      content,
+      now: NOW,
+      newCardsLimit: 0,
+    });
+    const pvInRun = run.nodes.filter((n) => n.itemId.startsWith('pvocab:')).length;
+    expect(pvInRun).toBeGreaterThan(0);
+    expect(pvInRun / run.nodes.length).toBeLessThanOrEqual(0.25);
+  });
+
+  it('resolveV1AudioUrl giữ nguyên /api/* và https://* (không ghép BASE_URL)', () => {
+    expect(resolveV1AudioUrl('/api/vocab/media/audio/mitigate-us.mp3')).toBe(
+      '/api/vocab/media/audio/mitigate-us.mp3',
+    );
+    expect(resolveV1AudioUrl('https://cdn.example.com/a.mp3')).toBe(
+      'https://cdn.example.com/a.mp3',
+    );
+    expect(resolveV1AudioUrl('audio/vocab/mitigate.mp3')).toMatch(/audio\/vocab\/mitigate\.mp3$/);
   });
 });
