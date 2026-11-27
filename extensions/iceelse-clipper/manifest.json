@@ -15,6 +15,9 @@
   "action": {
     "default_title": "IceElse Clipper"
   },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "options_page": "options.html",
   "commands": {
     "quick-lookup": {

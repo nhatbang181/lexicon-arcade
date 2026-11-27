@@ -30,6 +30,7 @@ import {
 import { detectAllowedImageMagicBytes } from './_lib/imageProviders';
 import { mergeSrsCard, mergeVocabRecord } from './_lib/syncSeq';
 import { onRequest as onCaptureRequest } from './ext/capture';
+import { MAX_LEMMAS_BYTES, MAX_LEMMAS_COUNT, onRequest as onLemmasRequest } from './ext/lemmas';
 import { onRequest as onRecentRequest } from './ext/recent';
 import { onRequest as onImageRequest } from './vocab/image';
 import { onRequest as onMediaRequest } from './vocab/media/[[path]]';
@@ -123,6 +124,27 @@ function createMockD1() {
           .sort((a, b) => b.updated_at - a.updated_at)
           .slice(0, 15)
           .map((r) => ({ payload_json: r.payload_json }));
+        return { results: results as T[], success: true };
+      }
+      if (s.includes("FROM personal_vocab WHERE deleted_at IS NULL AND status = 'active'")) {
+        const results = Array.from(personalVocab.values())
+          .filter((r) => r.deleted_at === null && r.status === 'active')
+          .sort((a, b) => b.updated_at - a.updated_at)
+          .slice(0, 1200)
+          .map((r) => ({
+            id: r.id,
+            lemma: r.lemma,
+            payload_json: r.payload_json,
+            status: r.status,
+            updated_at: r.updated_at,
+          }));
+        return { results: results as T[], success: true };
+      }
+      if (s === 'SELECT item_id, payload_json FROM srs_cards_sync') {
+        const results = Array.from(srsCards.values()).map((r) => ({
+          item_id: r.item_id,
+          payload_json: r.payload_json,
+        }));
         return { results: results as T[], success: true };
       }
       return { results: [], success: true };
@@ -898,5 +920,180 @@ describe('6. image.ts — 150 KB cap (413), magic bytes check (415), WebP/JPEG u
     });
     expect(delRes.status).toBe(200);
     expect(mockR2.store.has('user-media/img/pvocab_mitigate_123456.webp')).toBe(false);
+  });
+});
+
+describe('7. ext/lemmas.ts — 2-layer auth, active stability < 21d priority, max 600, < 50 KB', () => {
+  beforeEach(() => {
+    clearJwksCache();
+  });
+
+  it('enforces 2-layer verifyExtAuth (401 invalid key, 403 missing/bad JWT, 200 valid)', async () => {
+    const mockD1 = createMockD1();
+    const now = Date.now();
+    const aud = 'aud-lemmas-test';
+    const { token, publicJwk } = await createSignedTestJwt({
+      aud: [aud],
+      exp: Math.floor(now / 1000) + 3600,
+      sub: 'svc-lemmas',
+    });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 })) as unknown as typeof fetch;
+
+    try {
+      const env: VocabEnv = {
+        VOCAB_DB: mockD1.db,
+        EXT_API_KEY: 'key-lemmas',
+        CF_ACCESS_AUD: aud,
+        CF_ACCESS_TEAM_DOMAIN: 'iceelse.cloudflareaccess.com',
+      };
+
+      const res401 = await onLemmasRequest({
+        request: new Request('https://iceelse.pages.dev/api/ext/lemmas', {
+          method: 'GET',
+          headers: { 'X-IceElse-Key': 'wrong' },
+        }),
+        env,
+      });
+      expect(res401.status).toBe(401);
+
+      const res403 = await onLemmasRequest({
+        request: new Request('https://iceelse.pages.dev/api/ext/lemmas', {
+          method: 'GET',
+          headers: { 'X-IceElse-Key': 'key-lemmas' },
+        }),
+        env,
+      });
+      expect(res403.status).toBe(403);
+
+      const res200 = await onLemmasRequest({
+        request: new Request('https://iceelse.pages.dev/api/ext/lemmas', {
+          method: 'GET',
+          headers: {
+            'X-IceElse-Key': 'key-lemmas',
+            'Cf-Access-Jwt-Assertion': token,
+          },
+        }),
+        env,
+      });
+      expect(res200.status).toBe(200);
+      expect(res200.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(res200.headers.get('Cache-Control')).toBe('no-store');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('returns only active records with stability < 21d, sorted by lowest stability, capped at 600 and < 50 KB', async () => {
+    const mockD1 = createMockD1();
+    const env: VocabEnv = { VOCAB_DB: mockD1.db, EXT_API_KEY: 'k-lemmas' };
+
+    const insertVocab = (
+      id: string,
+      lemma: string,
+      status: PersonalVocabRecord['status'],
+      meaningVi: string,
+      updatedAt: number,
+      stability?: number,
+    ) => {
+      const rec: PersonalVocabRecord = {
+        id,
+        term: lemma,
+        lemma,
+        senseKey: `dict:${lemma}:v:test`,
+        senseSource: 'dict',
+        pos: ['v'],
+        ipaUs: '/test/',
+        meaningVi,
+        tags: [],
+        status,
+        enrichStatus: 'ready',
+        rescueCount: 0,
+        exposures: 0,
+        usedInOutputCount: 0,
+        encounterCount: 1,
+        captureOrigin: 'extension_quick',
+        createdAt: updatedAt,
+        updatedAt,
+        deletedAt: null,
+      };
+      mockD1.personalVocab.set(id, {
+        id,
+        lemma,
+        payload_json: JSON.stringify(rec),
+        status,
+        updated_at: updatedAt,
+        server_seq: 1,
+        deleted_at: null,
+      });
+      if (stability !== undefined) {
+        mockD1.srsCards.set(`card:${id}`, {
+          card_id: `card:${id}`,
+          item_id: id,
+          payload_json: JSON.stringify({ state: 2, stability }),
+          reps: 2,
+          last_review: updatedAt,
+          updated_at: updatedAt,
+          server_seq: 1,
+        });
+      }
+    };
+
+    insertVocab('pvocab:inboxword_111111', 'inboxword', 'inbox', 'từ hộp chờ', 1000, 1);
+    insertVocab('pvocab:mature_222222', 'mature', 'active', 'từ đã vững', 2000, 25);
+    insertVocab('pvocab:alleviate_333333', 'alleviate', 'active', 'làm dịu nhẹ', 3000, 12);
+    insertVocab('pvocab:mitigate_444444', 'mitigate', 'active', 'giảm nhẹ tác động', 2500, 2.5);
+    insertVocab('pvocab:newactive_555555', 'newactive', 'active', 'từ mới học', 2600);
+
+    const res = await onLemmasRequest({
+      request: new Request('https://iceelse.pages.dev/api/ext/lemmas', {
+        method: 'GET',
+        headers: { 'X-IceElse-Key': 'k-lemmas' },
+      }),
+      env,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: Array<{ lemma: string; id: string; meaningVi: string; ipaUs?: string; status: string }>;
+      truncated: boolean;
+    };
+
+    expect(body.items.map((x) => x.lemma)).toEqual(['newactive', 'mitigate', 'alleviate']);
+    expect(body.items[1]).toEqual({
+      lemma: 'mitigate',
+      id: 'pvocab:mitigate_444444',
+      meaningVi: 'giảm nhẹ tác động',
+      ipaUs: '/test/',
+      status: 'active',
+    });
+
+    // Seed 700 verbose active lemmas -> must enforce <= 600 items AND < 50 KB total payload
+    for (let i = 0; i < 700; i += 1) {
+      insertVocab(
+        `pvocab:word${i}_abcdef`,
+        `academicterm${i}`,
+        'active',
+        `nghĩa tiếng Việt khá dài để kiểm tra giới hạn dung lượng mục số ${i}`,
+        5000 + i,
+        (i % 20) + 0.5,
+      );
+    }
+
+    const bigRes = await onLemmasRequest({
+      request: new Request('https://iceelse.pages.dev/api/ext/lemmas', {
+        method: 'GET',
+        headers: { 'X-IceElse-Key': 'k-lemmas' },
+      }),
+      env,
+    });
+    expect(bigRes.status).toBe(200);
+    const rawText = await bigRes.text();
+    const byteLen = new TextEncoder().encode(rawText).byteLength;
+    expect(byteLen).toBeLessThan(MAX_LEMMAS_BYTES);
+    const parsedBig = JSON.parse(rawText) as { items: unknown[]; truncated: boolean };
+    expect(parsedBig.items.length).toBeLessThanOrEqual(MAX_LEMMAS_COUNT);
+    expect(parsedBig.items.length).toBeGreaterThan(200);
+    expect(parsedBig.truncated).toBe(true);
   });
 });

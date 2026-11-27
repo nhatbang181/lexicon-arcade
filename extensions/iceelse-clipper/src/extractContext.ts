@@ -24,6 +24,96 @@ export interface ExtractedContext {
   sourceUrl: string;
   sourceTitle: string;
   rect: SelectionRect;
+  youtubeTimestampSec?: number;
+}
+
+export interface YouTubeCaptionContext {
+  videoId: string;
+  timestampSec: number;
+  timestampUrl: string;
+  captionText: string;
+}
+
+export function extractYouTubeVideoId(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host !== 'youtube.com' &&
+      host !== 'www.youtube.com' &&
+      host !== 'm.youtube.com'
+    ) {
+      return null;
+    }
+    if (!parsed.pathname.startsWith('/watch')) {
+      return null;
+    }
+    const videoId = (parsed.searchParams.get('v') ?? '').trim();
+    if (!videoId || !/^[A-Za-z0-9_-]{4,32}$/.test(videoId)) {
+      return null;
+    }
+    return videoId;
+  } catch {
+    return null;
+  }
+}
+
+export function buildYouTubeTimestampUrl(url: string, currentTimeSec: number): string | null {
+  const videoId = extractYouTubeVideoId(url);
+  if (!videoId) return null;
+  const sec = Number.isFinite(currentTimeSec) && currentTimeSec > 0 ? Math.floor(currentTimeSec) : 0;
+  return `https://youtu.be/${videoId}?t=${sec}`;
+}
+
+/**
+ * Extracts active caption text (`.ytp-caption-segment`) and timestamped URL (`https://youtu.be/<id>?t=<sec>`)
+ * on `youtube.com/watch*` pages (01-SPEC §5.3).
+ */
+export function extractYouTubeCaptionContext(
+  doc: Document = document,
+  win: Window = window,
+): YouTubeCaptionContext | null {
+  const href = win.location?.href ?? '';
+  const videoId = extractYouTubeVideoId(href);
+  if (!videoId) return null;
+
+  const videoEl = doc.querySelector<HTMLVideoElement>('video');
+  const rawTime = typeof videoEl?.currentTime === 'number' ? videoEl.currentTime : 0;
+  const timestampSec = Number.isFinite(rawTime) && rawTime > 0 ? Math.floor(rawTime) : 0;
+  const timestampUrl = `https://youtu.be/${videoId}?t=${timestampSec}`;
+
+  const segEls = Array.from(doc.querySelectorAll<HTMLElement>('.ytp-caption-segment'));
+  const joined = segEls
+    .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    videoId,
+    timestampSec,
+    timestampUrl,
+    captionText: joined.slice(0, MAX_SENTENCE_CHARS).trim(),
+  };
+}
+
+function isInsideYouTubeCaption(node: Node | null): boolean {
+  let current: Node | null = node;
+  while (current) {
+    if (current.nodeType === 1) {
+      const el = current as HTMLElement;
+      if (
+        el.classList?.contains('ytp-caption-segment') ||
+        el.classList?.contains('ytp-caption-window-container') ||
+        el.classList?.contains('caption-window')
+      ) {
+        return true;
+      }
+    }
+    current = current.parentNode;
+  }
+  return false;
 }
 
 function wildcardToRegex(pattern: string): RegExp {
@@ -209,12 +299,26 @@ export function extractSelectionContext(
   const range = sel.getRangeAt(0);
   const rawRect = range.getBoundingClientRect();
   const blockText = findEnclosingBlockText(range.commonAncestorContainer);
-  const sourceSentence = extractSingleSentence(blockText, rawTerm, MAX_SENTENCE_CHARS);
+  const yt = extractYouTubeCaptionContext(doc, win);
+
+  let sourceUrl = href;
+  let sentenceSource = blockText;
+  let youtubeTimestampSec: number | undefined;
+
+  if (yt) {
+    sourceUrl = yt.timestampUrl;
+    youtubeTimestampSec = yt.timestampSec;
+    if (yt.captionText && (isInsideYouTubeCaption(range.commonAncestorContainer) || !blockText)) {
+      sentenceSource = yt.captionText;
+    }
+  }
+
+  const sourceSentence = extractSingleSentence(sentenceSource, rawTerm, MAX_SENTENCE_CHARS);
 
   return {
     term: rawTerm,
     sourceSentence,
-    sourceUrl: href,
+    sourceUrl,
     sourceTitle: (doc.title ?? '').slice(0, 200),
     rect: {
       top: rawRect.top,
@@ -224,5 +328,6 @@ export function extractSelectionContext(
       width: rawRect.width,
       height: rawRect.height,
     },
+    ...(youtubeTimestampSec !== undefined ? { youtubeTimestampSec } : {}),
   };
 }
