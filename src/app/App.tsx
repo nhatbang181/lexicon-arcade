@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, Router, useLocation } from 'wouter';
 import {
   CalendarCheck2,
@@ -14,6 +14,10 @@ import { ThemeProvider, AudioProvider } from './providers';
 import { AppRoutes } from './routes';
 import { useAppHashLocation, useAppHashSearch } from './hashRouter';
 import { useShellStats } from './useShellStats';
+
+const LazyQuickLookupModal = lazy(() =>
+  import('../features/vocab/QuickLookupModal').then((m) => ({ default: m.QuickLookupModal })),
+);
 
 interface NavItem {
   path: string;
@@ -56,6 +60,21 @@ const ShellLayout: React.FC = () => {
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [quotaWarning, setQuotaWarning] = useState(false);
   const [quotaUsagePct, setQuotaUsagePct] = useState<number | null>(null);
+  const [quickLookupOpen, setQuickLookupOpen] = useState(false);
+  const [quickLookupEverOpened, setQuickLookupEverOpened] = useState(false);
+
+  // Phím tắt toàn cục Ctrl+K / Cmd+K mở thanh tra nhanh từ vựng (tải lười khi mở lần đầu)
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickLookupEverOpened(true);
+        setQuickLookupOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, []);
 
   // X9: lắng nghe sự kiện có bản Service Worker mới; PB-17: lắng nghe QuotaExceededError toàn cục.
   useEffect(() => {
@@ -126,6 +145,11 @@ const ShellLayout: React.FC = () => {
     return (
       <div className="min-h-screen" style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-text)' }}>
         <AppRoutes />
+        {quickLookupEverOpened && (
+          <Suspense fallback={null}>
+            <LazyQuickLookupModal open={quickLookupOpen} onClose={() => setQuickLookupOpen(false)} />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -439,6 +463,12 @@ const ShellLayout: React.FC = () => {
           );
         })}
       </nav>
+      {/* Thanh tra nhanh toàn cục Ctrl+K (nạp lười chỉ khi mở lần đầu) */}
+      {quickLookupEverOpened && (
+        <Suspense fallback={null}>
+          <LazyQuickLookupModal open={quickLookupOpen} onClose={() => setQuickLookupOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -684,6 +684,22 @@ export const HubScreen: React.FC = () => {
                     </p>
                   </div>
                 </div>
+                {zone.id === 'vocab' && (
+                  <button
+                    type="button"
+                    data-testid="hub-open-vocab-studio"
+                    onClick={() => navigate('/vocab')}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold shrink-0 cursor-pointer"
+                    style={{
+                      backgroundColor: 'color-mix(in srgb, var(--color-vocab) 12%, var(--color-surface))',
+                      borderColor: 'var(--color-vocab)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <span>Sổ từ & Phòng tập</span>
+                    <Play className="w-3.5 h-3.5" style={{ color: 'var(--color-vocab)' }} />
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {zoneReadyGames.map((g) => renderGameCard(g, false))}

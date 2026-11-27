@@ -120,6 +120,8 @@ interface TodayPayload {
   onboardingSkipped: boolean;
   placementVocabBand: number | null;
   dueCardsCount: number;
+  personalVocabDueCount: number;
+  personalVocabInboxCount: number;
   totalCardsCount: number;
   recentAttempts: AttemptRecord[];
   plan: DailyPlan | null;
@@ -186,6 +188,7 @@ export const TodayDashboard: React.FC = () => {
       bandGateStore,
       weeklyFocusRow,
       topicWeights,
+      personalVocabInboxCount,
     ] = await Promise.all([
       profileRepo.getOrCreate(),
       cardRepo.getAll(),
@@ -209,8 +212,15 @@ export const TodayDashboard: React.FC = () => {
         .catch(() => null),
       db.kv.get('x1_weekly_focus_recommendation').catch(() => undefined),
       fetchTopicTrendsWeights(baseUrl).catch(() => null),
+      db.personalVocab
+        .where('status')
+        .equals('inbox')
+        .filter((r) => r.deletedAt == null)
+        .count()
+        .catch(() => 0),
     ]);
     const dueCards = allCards.filter((c) => c.unlocked && !c.suspended && !c.muted && c.due <= nowMs);
+    const personalVocabDueCount = dueCards.filter((c) => c.itemId.startsWith('pvocab:')).length;
     const activeBosses: PlannerBossInput[] = topBosses.map((b) => ({
       code: b.code,
       titleVi: b.titleVi,
@@ -373,6 +383,8 @@ export const TodayDashboard: React.FC = () => {
       onboardingSkipped,
       placementVocabBand,
       dueCardsCount: dueCards.length,
+      personalVocabDueCount,
+      personalVocabInboxCount,
       totalCardsCount: allCards.length,
       recentAttempts,
       plan,
@@ -1082,6 +1094,45 @@ export const TodayDashboard: React.FC = () => {
               />
             </div>
           </Card>
+
+          {/* Cầu nối nhanh Sổ từ cá nhân (chỉ hiện khi có từ đến hạn hoặc Hộp chờ) */}
+          {!loading && data && (data.personalVocabDueCount > 0 || data.personalVocabInboxCount > 0) && (
+            <Card
+              skillAccent="vocab"
+              padding="sm"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              data-testid="today-personal-vocab-bridge"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                  Sổ từ cá nhân
+                </div>
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  {data.personalVocabDueCount > 0
+                    ? `${data.personalVocabDueCount} thẻ đến hạn ôn`
+                    : 'Chưa có thẻ đến hạn'}
+                  {data.personalVocabInboxCount > 0
+                    ? ` · ${data.personalVocabInboxCount} từ trong Hộp chờ`
+                    : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {data.personalVocabDueCount > 0 && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    skill="vocab"
+                    onClick={() => navigate('/vocab/study')}
+                  >
+                    Ôn ngay · {data.personalVocabDueCount} thẻ
+                  </Button>
+                )}
+                <Button size="sm" variant="secondary" onClick={() => navigate('/vocab')}>
+                  Mở Sổ từ
+                </Button>
+              </div>
+            </Card>
+          )}
 
           <div className="min-h-[360px]">
           {loading ? (

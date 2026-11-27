@@ -53,6 +53,9 @@ const VocabStudioScreen = lazyWithMotion(() =>
 const FlashcardStudyScreen = lazyWithMotion(() =>
   import('../features/vocab/FlashcardStudyScreen').then((m) => ({ default: m.FlashcardStudyScreen })),
 );
+const VocabGymScreen = lazyWithMotion(() =>
+  import('../features/vocab/VocabGymScreen').then((m) => ({ default: m.VocabGymScreen })),
+);
 const LegacyScreen = lazy(() =>
   import('./screens/LegacyScreen').then((m) => ({ default: m.LegacyScreen })),
 );
@@ -161,6 +164,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="/exam">{() => <PlayScreen gameId="x1" />}</Route>
           <Route path="/stats" component={StatsScreen} />
           <Route path="/vocab/study">{() => <FlashcardStudyScreen />}</Route>
+          <Route path="/vocab/gym/:mode">
+            {(params) => <VocabGymScreen mode={params.mode} />}
+          </Route>
           <Route path="/vocab" component={VocabStudioScreen} />
           <Route path="/portfolio" component={PortfolioScreen} />
           <Route path="/writing/portfolio" component={PortfolioScreen} />

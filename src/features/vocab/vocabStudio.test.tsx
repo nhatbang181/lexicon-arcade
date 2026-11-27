@@ -16,6 +16,10 @@ vi.mock('../../core/audio/sfx', () => ({
 
 import { FlashcardStudyScreen } from './FlashcardStudyScreen';
 import { VocabStudioScreen } from './VocabStudioScreen';
+import { VocabGymHub } from './VocabGymScreen';
+import { VocabDetailPanel } from './VocabDetailPanel';
+import { BulkImportModal } from './BulkImportModal';
+import { VocabStatsPanel } from './VocabStatsPanel';
 
 function makeStudyItem(overrides: {
   id?: string;
@@ -196,5 +200,83 @@ describe('TDD-9 · VocabStudioScreen & FlashcardStudyScreen MVP', () => {
     await waitFor(() => {
       expect(screen.getByTestId('vocab-study-cta').textContent).toContain('Ôn ngay · 1 thẻ');
     });
+  });
+
+  it('VocabGymHub: renders real-word suggestion + 6 modes in 3 groups, puts not-ready modes at bottom without lock icon or banned jargon', () => {
+    const item = makeStudyItem({ reps: 1, lapses: 0 });
+    item.record.collocations = ['mitigate adverse effects'];
+    const onStartMode = vi.fn();
+
+    render(
+      <VocabGymHub
+        records={[item.record]}
+        cards={[item.card]}
+        reviews={[]}
+        onStartMode={onStartMode}
+      />,
+    );
+
+    const suggestion = screen.getByTestId('vocab-gym-daily-suggestion');
+    expect(suggestion.textContent).toContain('mitigate adverse effects');
+    expect(screen.getByTestId('vocab-gym-not-ready-section')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('10 phương pháp');
+    expect(document.body.textContent).not.toContain('Phòng Tập Chuyên Sâu');
+
+    fireEvent.click(screen.getByTestId('vocab-gym-row-collocation'));
+    expect(onStartMode).toHaveBeenCalledWith('collocation');
+  });
+
+  it('VocabDetailPanel: switches polysemy tabs for same lemma and renders Word Network SVG', () => {
+    const s1 = makeStudyItem({ id: 'pvocab:sanction_111111', term: 'sanction' }).record;
+    s1.meaningVi = 'trừng phạt';
+    s1.contextTagVi = 'Chính trị';
+    s1.collocations = ['impose sanctions'];
+    s1.confusables = ['penalty'];
+    const s2 = makeStudyItem({ id: 'pvocab:sanction_222222', term: 'sanction' }).record;
+    s2.meaningVi = 'phê chuẩn';
+    s2.contextTagVi = 'Pháp lý';
+
+    const onSelect = vi.fn();
+    render(
+      <VocabDetailPanel
+        record={s1}
+        allRecords={[s1, s2]}
+        onClose={vi.fn()}
+        onSelectRecord={onSelect}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('vocab-polysemy-tabs')).toBeTruthy();
+    expect(screen.getByTestId('vocab-word-network').querySelector('svg')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('polysemy-tab-1'));
+    expect(onSelect).toHaveBeenCalledWith(s2);
+  });
+
+  it('BulkImportModal & VocabStatsPanel: imports manual list to Inbox and renders retention/transfer metrics', async () => {
+    const onImported = vi.fn();
+    render(
+      <BulkImportModal
+        open={true}
+        records={[]}
+        onClose={vi.fn()}
+        onImported={onImported}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('bulk-input-textarea'), {
+      target: { value: 'mitigate - giảm nhẹ\nbolster - củng cố' },
+    });
+    fireEvent.click(screen.getByTestId('bulk-import-submit'));
+
+    await waitFor(() => expect(onImported).toHaveBeenCalled());
+    const stored = await db.personalVocab.toArray();
+    expect(stored.length).toBe(2);
+
+    cleanup();
+    const item = makeStudyItem({ reps: 3 });
+    item.record.usedInOutputCount = 1;
+    render(<VocabStatsPanel records={[item.record]} cards={[item.card]} reviews={[]} />);
+    expect(screen.getByTestId('vocab-stat-transfer').textContent).toBe('100%');
   });
 });
