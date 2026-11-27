@@ -1,0 +1,90 @@
+# Biên Bản Kiểm Định Độc Lập Cổng `G5` — Cụm Speaking Zero-AI (`S2`, `S1 v2`, `N5`, `15 Master Stories`, `Ngược-S`, `src/core/speech/**`, `_shared/shadow/**`)
+
+- **Người kiểm định:** `rv-g5` (`gemini-4-carbon-high`, độc lập hoàn toàn với đội thực thi `Neon`)
+- **Nhánh & Worktree kiểm định:** `qa/gate-g5` tại `D:\English-wt\L2` (tách sạch từ `master` @ `6de82a2`, cổng cô lập `PW_PORT=5420`)
+- **Ngày kiểm định:** `2026-11-26`
+- **Căn cứ đối chiếu:** [03-LUAT-BAY-CONG-DO.md](file:///D:/English/docs/plan-tong-max/03-LUAT-BAY-CONG-DO.md) §1–§3 (`D-MAX-03`, `INV-PED-02/04/05`, `INV-UI-01`, Bẫy `B3`, `Cổng G5`), [02-CO-CHE-HOC-CHAM-UI-ASSET-MAX.md](file:///D:/English/docs/plan-tong-max/02-CO-CHE-HOC-CHAM-UI-ASSET-MAX.md) §2.3, và [04-LUAT-CUNG.md](file:///D:/English/docs/nang-cap-max/04-LUAT-CUNG.md) (`NC-SR-12`, `NC-SR-20`).
+
+---
+
+## 1. Phán Quyết Cổng `G5` & Bảng Kết Quả Từng Lệnh
+
+> **PHÁN QUYẾT: `CẦN VÁ` (`G5` chưa đóng — đạt trọn vẹn kiến trúc DSP Zero-AI, Bẫy `B3` user-gesture, `0` rò rỉ `AudioContext`, `S2` 3 vòng, `N5` 4 track và toàn bộ luồng chức năng 4 bước của `S1` + `Ngược-S`; cần vá **2 lỗi CHẶN** và **2 lỗi NẶNG** trước khi khóa cổng).**
+
+| # | Lệnh kiểm tra thực tế | Mã thoát | Kết quả đo chi tiết | Phán quyết lệnh |
+|---|---|---:|---|---|
+| 1 | `npx tsc --noEmit -p .` | `0` | `0` lỗi kiểu trên toàn dự án. | **ĐẠT** |
+| 2 | `npx vitest run src/core/speech/ src/games/s1-mock-examiner/ src/games/s2-3-second-rule/ src/games/n5-prosody-lab/ src/games/_shared/shadow/` | `0` | `9/9` file test pass, **`70/70`** unit & component test pass (`10.49s`). | **ĐẠT** |
+| 3 | `npm test -- --run` | `0` | `89/89` file test pass, **`858/858`** test toàn kho pass (`16.94s`). | **ĐẠT** |
+| 4 | `$env:PW_PORT='5420'; npx playwright test e2e/speaking-suite.spec.ts` | `1` | **`5/6` bài E2E PASS**, **`1/6` FAIL** (Test #3 bắt đúng lỗi tràn ngang `+3..+10 px` trên mobile `390×844` ở màn Recap `S1` do huy hiệu tên file ghi âm `s1-export-file-badge` không xuống dòng/cắt chữ). | **CHƯA ĐẠT (`5/6`)** |
+| 5 | `node scripts/qa/hardcoded-colors.mjs` | `0` | `0` màu cứng trên `288` file quét. | **ĐẠT** |
+| 6 | `node scripts/qa/contrast.mjs` | `0` | `144/144` cặp token đạt ngưỡng WCAG AA trên cả 3 giao diện (`dark`, `light`, `exam`). | **ĐẠT** |
+| 7 | `node scripts/validate/run_all.mjs` | `0` | `841/841` file âm thanh Speaking tồn tại khác rỗng, `114/114` SHA-256 manifest khớp 100%. | **ĐẠT** |
+| 8 | `node scripts/qa/internal-jargon.mjs` | `1` | **FAIL (`2` chỗ lộ `[FSRS]`)**, trong đó có `1` chỗ thuộc phạm vi `G5`: [ReverseSpeakingFlow.tsx#L716](file:///D:/English/src/games/s1-mock-examiner/ReverseSpeakingFlow.tsx#L716) (chỗ còn lại ở `PostMortem.tsx:44` của Chặng 4). | **CHƯA ĐẠT** |
+
+---
+
+## 2. Kết Quả Kiểm Thử Trình Duyệt Thực Tế (`e2e/speaking-suite.spec.ts`)
+
+Bộ E2E mới tại [speaking-suite.spec.ts](file:///D:/English/e2e/speaking-suite.spec.ts) chạy trên Chrome thật với giả lập luồng âm thanh `MediaStream` (`--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`):
+
+| Bài E2E trong `speaking-suite.spec.ts` | Thời gian | Nội dung đã xác minh thực tế trên trình duyệt | Kết quả |
+|---|---:|---|---|
+| **1. `S2 · 3-Second Rule` (`#/play/s2`)** | `26.9s` | Đi trọn cả **3 vòng**: (a) *Liền mạch 30/60/90s* qua đủ 6 câu, VAD bắt tiếng nói `< 3s` bật huy hiệu `⚡ Vào bài ≤ 3s`, đổi cược 30/60/90s; (b) *4/3/2 Replay* (`02:00 → 01:30 → 01:00`) xuất đủ 3 cột đối chiếu mật độ nói; (c) *Commute Monologue 60"* hiện khung PEEL + 4 trục lái, kiểm IndexedDB `attempts` xác nhận `score = 0, total = 0, xp = 0`. `0 console.error`, `0 px` tràn ngang ở `390×844`. | **PASS** |
+| **2. `S1 · Mock Examiner v2` (`#/play/s1` — Luồng 4 bước)** | `15.9s` | Mở ngăn **15 Master Stories**, điền chi tiết cá nhân → lưu bền vào `db.kv['s1_master_stories_user']` → reload trang vẫn giữ nguyên. Chạy kiểm tra mic + thu âm Part 2 thật + cảnh báo dừng sớm `< 60s`. Tại Recap: **Bước 2 `VerbatimGate`** hiện dải khựng `s1-pause-timeline`, gõ mẫu Band 8 kích hoạt ngay cảnh báo học thuộc **`≥ 60%` n-gram**, gõ bản tự chép có *"um/like"* chèn thẳng vào gói chấm `s-2.0`. **Bước 3 Bẫy `B3`**: probe `window` `capture/bubble` xác nhận cả 2 nút `Copy Prompt` và `Share Audio` gọi `clipboard.writeText` / `navigator.share` **đồng bộ ngay trong ngăn xếp click** khi `navigator.userActivation.isActive === true`, xuất đúng `.m4a` (`audio/mp4`) có `fileSize > 0`. Dán JSON `s-2.0` mở khoảng Band hiệu chỉnh (`≥ 3` trích dẫn) + nâng cấp **Bước 4 `Take 2 Cue Card HUD`** (5 từ khóa, 3 cụm C1, 2 lời nhắc) và thu đối chiếu Lần 1 ↔ Lần 2. `0 console.error`. | **PASS** |
+| **3. `S1 · Mobile 390×844 & 375×667 Overflow`** | `6.9s` | Đo `document.documentElement.scrollWidth` tại màn Recap `S1` ngay sau khi thu âm thật: trên `390×844`, `scrollWidth = 393–400 px > 390 px` (tràn ngang `+3..+10 px`; trên `375×667` tràn `+18..+25 px`). Phần tử thủ phạm chính xác: `span[data-testid="s1-export-file-badge"]` (`right = 393..400 px`). | **FAIL (CHẶN)** |
+| **4. `S1 · Ngược-S` (`#/play/s1?reverse=1`)** | `5.4s` | Vào thẳng qua query `?reverse=1`, đi đủ 4 bước (*Đọc/nhại mẫu Band 8 → Lọc 3 cụm C1 → Ẩn mẫu nói trải nghiệm thật có kiểm tra học thuộc `≥ 60%` + ghi âm → Chuyển giao sang câu hỏi mới & Phrase Harvest lưu 3 cụm vào V1*). `0 console.error`, `0 px` tràn ngang ở `390×844`. | **PASS** |
+| **5. `N5 · Prosody Lab` (`#/play/n5`)** | `15.5s` | Đi trọn cả **4 track**: (1) *Ending Sound Sniper* 10 cặp (`getUserMedia = 0` lần gọi); (2) *Word Production Proxy* 6 từ trả đúng nhãn 3 mức `Đúng / Gần / Chưa`, hiển thị nguyên văn `PRONUNCIATION_PROXY_DISCLAIMER_VI`, tuyệt đối không có điểm `0–100`; (3) *Stress Tap* 10 từ học thuật (`getUserMedia` không tăng, ô âm tiết cao `56 px ≥ 44 px`); (4) *Shadow* 4 câu × 2 lượt nhại có dấu ngắt cụm `/`, chữ nhấn đậm, sóng âm 2 lớp chồng nhau và heatmap nhịp từng cụm. `0 console.error`, `0 px` tràn ngang ở `390×844`. | **PASS** |
+| **6. Cổng chống rò rỉ `AudioContext` (10 chu kỳ × 3 mode)** | `29.3s` | Lặp **10 chu kỳ liên tiếp** vào `#/play/s2` (bật ghi âm VAD) → `#/hub` → `#/play/n5` Track 2 (bật ghi âm VAD) → `#/hub` → `#/play/s1` Mic Check (bật VAD) → `#/hub`. Tổng cộng tạo `≥ 30` `AudioContext` của VAD, đóng sạch `≥ 30` (`state === 'closed'`), số `AudioContext` `'running'` không tăng dồn (`≤ 1` singleton SFX của vỏ app, **`0` rò rỉ**). | **PASS** |
+
+---
+
+## 3. Bảng Soi Chéo Mã Nguồn Theo Bộ Bất Biến (`D-MAX-03`, `INV-PED-*`, `B3`, `NC-SR-*`)
+
+| Mã luật / Bất biến | File đối chiếu | Kết quả soi mã độc lập | Đánh giá |
+|---|---|---|---|
+| **`D-MAX-03`** *(0 mô hình ML ASR/Phoneme nặng; DSP WebAudio nhẹ `< 15 KB`)* | [package.json](file:///D:/English/package.json), [vad.ts](file:///D:/English/src/core/speech/vad.ts), [metrics.ts](file:///D:/English/src/core/speech/metrics.ts), [ShadowEngine.ts](file:///D:/English/src/games/_shared/shadow/ShadowEngine.ts) | `0` phụ thuộc ONNX/Whisper/Moonshine/wav2vec2/WASM. Toàn bộ đo RMS, hiệu chỉnh nhiễu nền bằng trung vị, phân loại khoảng ngừng `mid_clause` (`> 1.0s`) vs `clause_boundary`, cắt cửa sổ vấp 25–35s (`findHighestHesitationWindow`) và so khớp sóng âm cosine ±2 khung chạy thuần `Float32Array` cực nhẹ. | **ĐẠT** |
+| **`Bẫy B3`** *(Đúng cặp MIME `.m4a`/`.webm` + giữ nguyên user-gesture 2 nút độc lập)* | [recorder.ts#L19-L213](file:///D:/English/src/core/speech/recorder.ts#L19-L213), [MultimodalExportCard.tsx#L38-L163](file:///D:/English/src/games/s1-mock-examiner/MultimodalExportCard.tsx#L38-L163) | `EXPORT_AUDIO_MIME_CANDIDATES` ưu tiên `audio/mp4` trước `audio/webm`; `buildExportAudioFile` gắn đuôi `.m4a` khi và chỉ khi container thật là MP4/AAC, không bao giờ gắn `.m4a` lên luồng WebM. `readyFile` và chuỗi Prompt được dựng sẵn trong `useRef` trước khi bấm; 2 nút gọi thẳng `clipboard.writeText` và `navigator.share` ở dòng đồng bộ đầu tiên không có `await` chắn trước. | **ĐẠT** |
+| **`INV-PED-02` & `NC-SR-10`** *(Khoảng Band hiệu chỉnh + `≥ 3` trích dẫn + cận dưới Band Gate)* | [S1MockExaminer.tsx#L1279-L1287](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1279-L1287), [S1MockExaminer.tsx#L2765-L2822](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L2765-L2822), [GradingPanel.tsx#L1089-L1145](file:///D:/English/src/games/_shared/GradingPanel.tsx#L1089-L1145) | Thẻ `s1-calibrated-band-card` của `S1` hiển thị chuẩn khoảng Band hiệu chỉnh (`"7.0 – 7.5 · ước lượng"`), trích dẫn nguyên văn và lưu `evaluation.range.lowerBound` vào `bandRepo`. Tuy nhiên `<GradingPanel>` dùng chung đặt ngay bên dưới vẫn hiển thị thêm 1 con số đơn lẻ cỡ lớn `{computedBand.toFixed(1)}` (`grading-overall-band`) — xem `[NHẸ 1]`. | **ĐẠT CÓ LƯU Ý** |
+| **`INV-PED-04` & `D-MAX-06`** *(Hoàn thành phiên = `0 XP`; chỉ thưởng Mastery XP có trần `400/ngày`)* | [s2/engine.ts#L422-L506](file:///D:/English/src/games/s2-3-second-rule/engine.ts#L422-L506), [N5ProsodyLab.tsx#L348-L352](file:///D:/English/src/games/n5-prosody-lab/N5ProsodyLab.tsx#L348-L352), [S1MockExaminer.tsx#L1131-L1147](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1131-L1147), [s1/engine.ts#L82-L87](file:///D:/English/src/games/s1-mock-examiner/engine.ts#L82-L87) | `S2` và `N5` tuân thủ nghiêm (`session_complete = 0 XP`, `S2` chỉ thưởng `+30 XP` khi phá kỷ lục `≥ 30s` tối đa 1 lần/tuần). **Riêng `S1` vi phạm trực tiếp `INV-PED-04`** ở 3 chỗ: cộng cứng `+25/+40/+80 XP` mỗi lần hoàn thành phiên vào `profile.xp` không qua `awardMasteryXp`/trần 400, cộng `+20 XP` `calibration_accurate` dù không có bước tự dự đoán band, và cộng `+10 XP` `harvested_chunk_used` ngay Ngày 0 ở `Ngược-S` — xem `[CHẶN 2]`. | **VI PHẠM Ở `S1`** |
+| **`INV-PED-05`** *(Boss N1 chỉ bị hạ sau 3 bài đầu ra thật liên tiếp sạch lỗi)* | [S1MockExaminer.tsx#L1289-L1318](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1289-L1318), [s1/engine.ts#L1575-L1628](file:///D:/English/src/games/s1-mock-examiner/engine.ts#L1575-L1628) | `S1` nạp Top 3 Boss đang sống bơm vào gói chấm `s-2.0` (`activeErrorBosses`), trích xuất lỗi từ `bossRecurrence` + `issues` và cập nhật qua `recordRealOutputInDb` (hồi `+50%` HP khi tái phát, chỉ hạ Boss sau 3 bài sạch liên tiếp). | **ĐẠT** |
+| **`NC-SR-12`** *(Mọi điểm phát âm cục bộ là proxy, không điểm `0–100`, có disclaimer)* | [N5ProsodyLab.tsx#L1255-L1318](file:///D:/English/src/games/n5-prosody-lab/N5ProsodyLab.tsx#L1255-L1318), [S1MockExaminer.tsx#L2639-L2641](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L2639-L2641) | `N5` Track 2 chỉ trả 3 nhãn `Đúng / Gần / Chưa` + khóa chuẩn mastery dưới `85%` Track 1 + luôn hiện `PRONUNCIATION_PROXY_DISCLAIMER_VI`. `S1` hiển thị rõ cảnh báo proxy ở Recap và `calibratedEval`. | **ĐẠT** |
+| **`NC-SR-20` & Giới hạn 300 bản ghi** *(Riêng tư thiết bị; Web Speech chỉ khi tự bật **và có cảnh báo**)* | [S1MockExaminer.tsx#L1129](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1129), [s1/engine.ts#L1964-L1993](file:///D:/English/src/games/s1-mock-examiner/engine.ts#L1964-L1993), [N5ProsodyLab.tsx#L1202-L1218](file:///D:/English/src/games/n5-prosody-lab/N5ProsodyLab.tsx#L1202-L1218) | `S1` và `S2` không gọi Web Speech API; `pruneExcessRecordingBlobs` giữ tối đa 300 blob ghi âm gần nhất và bảo toàn toàn bộ điểm/transcript cũ. Tuy nhiên ở **`N5` Track 2**, nút tự bật `SpeechRecognition` phụ trợ chưa hiển thị cảnh báo gửi âm thanh tới máy chủ trình duyệt — xem `[NẶNG 2]`. | **CẦN VÁ Ở `N5`** |
+| **`INV-UI-01`** *(Tiếng Việt sạch `0` thuật ngữ nội bộ & `0 px` tràn ngang mobile)* | [MultimodalExportCard.tsx#L174](file:///D:/English/src/games/s1-mock-examiner/MultimodalExportCard.tsx#L174), [ReverseSpeakingFlow.tsx#L716](file:///D:/English/src/games/s1-mock-examiner/ReverseSpeakingFlow.tsx#L716) | Tràn ngang `+3..+10 px` ở `390×844` tại Recap `S1` (`[CHẶN 1]`) và `internal-jargon.mjs` báo lỗi `[FSRS]` ở `ReverseSpeakingFlow.tsx:716` cùng vài thuật ngữ kỹ thuật lộ ra UI (`[NẶNG 1]`). | **VI PHẠM** |
+
+---
+
+## 4. Danh Sách Lỗi Cần Vá Chi Tiết Để Đóng Cổng `G5`
+
+### Mức `CHẶN` (Bắt buộc sửa trước khi qua `G5`)
+
+1. **`[CHẶN 1 · INV-UI-01]` Tràn ngang `+3..+10 px` trên mobile `390×844` (`+18..+25 px` trên `375×667`) tại màn Recap `S1` khi có file ghi âm:**
+   - **Vị trí:** [MultimodalExportCard.tsx#L174-L176](file:///D:/English/src/games/s1-mock-examiner/MultimodalExportCard.tsx#L174-L176), [MultimodalExportCard.tsx#L245-L248](file:///D:/English/src/games/s1-mock-examiner/MultimodalExportCard.tsx#L245-L248) và [S1MockExaminer.tsx#L2494-L2495](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L2494-L2495).
+   - **Bằng chứng E2E:** Bài test #3 trong `e2e/speaking-suite.spec.ts` đo được `scrollWidth = 393–400 > innerWidth = 390` do `<Pill data-testid="s1-export-file-badge">` có lớp mặc định `whitespace-nowrap` nhưng chứa chuỗi dài `"speaking-att-s1-part2-xxxx.m4a · audio/mp4"` (thậm chí dài hơn nếu rơi vào fallback `"audio/webm;codecs=opus"` hoặc chế độ `full`).
+   - **Cách sửa gọn:** Thêm `max-w-full whitespace-normal break-all` (hoặc `max-w-full truncate`) cho `s1-export-file-badge` và nút `s1-share-audio-btn` trong `MultimodalExportCard.tsx`, đồng thời thêm `overflow-x-hidden` vào khung ngoài `data-testid="s1-recap"` ở `S1MockExaminer.tsx:2494`.
+
+2. **`[CHẶN 2 · INV-PED-04 / D-MAX-06]` Lạm phát XP hoàn thành phiên và cộng sai điều kiện Mastery XP trong `S1`:**
+   - **Vị trí:**
+     - **(a)** [s1-mock-examiner/engine.ts#L82-L87](file:///D:/English/src/games/s1-mock-examiner/engine.ts#L82-L87), [#L1062-L1070](file:///D:/English/src/games/s1-mock-examiner/engine.ts#L1062-L1070), [#L1264-L1267](file:///D:/English/src/games/s1-mock-examiner/engine.ts#L1264-L1267) và [S1MockExaminer.tsx#L1131-L1147](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1131-L1147): `computeMockXp` cấp cứng `25 / 40 / 80 XP` (+ `20 XP`) cho mọi phiên hoàn thành rồi ghi thẳng vào `attemptRepo.saveSession({ attempt: { xp: sessionSummary.xpEarned } })` → cộng trực tiếp vào `profile.xp` bất chấp `INV-PED-04` (*"Hoàn thành phiên ... đều nhận 0 XP"*) và vượt ngoài trần `400 XP/ngày`.
+     - **(b)** [S1MockExaminer.tsx#L1320-L1323](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1320-L1323): tự động gọi `awardS1MasteryXp('calibration_accurate')` (`+20 XP`) mỗi khi dán kết quả chấm dù người học chưa hề tự dự đoán band trước khi chấm (hoặc cần thêm bước chọn band dự đoán và kiểm `|predicted - actual| <= 0.5`).
+     - **(c)** [ReverseSpeakingFlow.tsx#L235-L237](file:///D:/English/src/games/s1-mock-examiner/ReverseSpeakingFlow.tsx#L235-L237): gọi `awardS1MasteryXp('harvested_chunk_used')` ngay lúc vừa bấm thu hoạch cụm ở Bước 4 thay vì khi cụm đã thu hoạch được dùng lại đúng sau `≥ 7` ngày; đồng thời đồng bộ khóa đếm trần `400 XP/ngày` giữa `S1` và `S2`.
+
+### Mức `NẶNG` (Cần sửa cùng đợt vá `G5`)
+
+3. **`[NẶNG 1 · INV-UI-01]` Lộ thuật ngữ kỹ thuật nội bộ ra giao diện (`qa:jargon` thoát mã `1`):**
+   - **Vị trí:**
+     - [ReverseSpeakingFlow.tsx#L716](file:///D:/English/src/games/s1-mock-examiner/ReverseSpeakingFlow.tsx#L716) (`"đưa vào lịch ôn FSRS"` — làm `node scripts/qa/internal-jargon.mjs` FAIL trực tiếp) và [#L693](file:///D:/English/src/games/s1-mock-examiner/ReverseSpeakingFlow.tsx#L693) (`"nhịp FSRS"`).
+     - [S1MockExaminer.tsx#L3092-L3095](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L3092-L3095), [#L3189](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L3189), [#L1372](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1372), [#L1398](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L1398) (`FSRS`, `SRS`) và nhãn chỉ số tiếng Anh ở [#L2445-L2467](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L2445-L2467) (`Mean run length`, `Fillers / phút`, `Lexical variety (MATTR)`).
+     - [N5ProsodyLab.tsx#L1149-L1150](file:///D:/English/src/games/n5-prosody-lab/N5ProsodyLab.tsx#L1149-L1150) (`HVPT`) và [#L1216](file:///D:/English/src/games/n5-prosody-lab/N5ProsodyLab.tsx#L1216) (`SpeechRecognition`).
+   - **Cách sửa gọn:** Đổi `FSRS`/`SRS` thành *"Sổ ôn tập thông minh"* / *"Lịch ôn V1"*, Việt hóa `SpeechRecognition` thành *"Nhận diện giọng nói của trình duyệt"*, `HVPT` thành *"Nghe phân biệt"*, `Mean run length` thành *"Độ dài cụm nói liền"*, `Lexical variety (MATTR)` thành *"Độ đa dạng từ vựng"*.
+
+4. **`[NẶNG 2 · NC-SR-20]` Nút bật nhận diện giọng nói trình duyệt ở `N5` Track 2 thiếu cảnh báo gửi âm thanh ra ngoài:**
+   - **Vị trí:** [N5ProsodyLab.tsx#L1202-L1218](file:///D:/English/src/games/n5-prosody-lab/N5ProsodyLab.tsx#L1202-L1218).
+   - **Chi tiết:** Mặc định tắt (`prodUseOptionalAsr = false`) đã đúng nửa đầu luật `NC-SR-20`, nhưng khi người học bấm bật thì chưa có dòng cảnh báo rõ rằng Web Speech API sẽ gửi luồng âm thanh micro tới dịch vụ nhận dạng của trình duyệt (`NC-SR-20` / `L17`).
+   - **Cách sửa gọn:** Khi `prodUseOptionalAsr === true` (hoặc ngay dưới nút bật), hiển thị hộp lưu ý ngắn bằng tiếng Việt nêu rõ âm thanh từ lẻ được trình duyệt gửi lên dịch vụ nhận dạng trực tuyến khi bật tùy chọn này.
+
+### Mức `NHẸ` & Lưu Ý Liên Chặng
+
+5. **`[NHẸ 1 · INV-PED-02 xuyên component]`** Trong [GradingPanel.tsx#L1089-L1145](file:///D:/English/src/games/_shared/GradingPanel.tsx#L1089-L1145) (ngoài phạm vi file của `r-5b`), khối `grading-overall-band` vẫn hiển thị 1 con số đơn lẻ `{computedBand.toFixed(1)}` bên dưới thẻ khoảng Band hiệu chỉnh của `S1`. Nên cập nhật `GradingPanel` hiển thị luôn khoảng hiệu chỉnh `computeCalibratedBandRange` cho cả Writing & Speaking để nhất quán 100% `INV-PED-02`.
+6. **`[NHẸ 2 · Dọn Object URL khi unmount `S1`]`** Tại [S1MockExaminer.tsx#L550-L556](file:///D:/English/src/games/s1-mock-examiner/S1MockExaminer.tsx#L550-L556), `useEffect(..., [])` đóng trên giá trị khởi tạo rỗng `{}` của state `turnAudioUrls` nên không thu hồi được các `blob:` URL sinh ra trong phiên khi rời trang; nên giữ thêm `turnAudioUrlsRef` để `URL.revokeObjectURL` thu hồi sạch.
+7. **`[LƯU Ý CHẶNG 7 · `vite.config.ts`]** Ghi nhận `LAZY_CHUNK_GLOBS` và `runtimeCaching` audio hiện chưa thêm `s2`, `n5` và đuôi `.m4a` (đúng lịch phân công cho `r-7b-cf-polish` ở Chặng 7 theo `04-KE-HOACH-DIEU-PHOI-TONG.md:141`).
