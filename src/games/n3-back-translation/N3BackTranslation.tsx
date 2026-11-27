@@ -20,6 +20,7 @@ import {
 import type { GameProps } from '../registry';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import type { N3QueueRecord } from '../../core/storage/db';
+import { emitProfileUpdated } from '../_shared/charms';
 import {
   Button,
   Card,
@@ -349,6 +350,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
       calibrationAccurate: calibration.isAccurate,
       rewriteImproved,
       nowMs,
+      persistDailyLedger: false,
     });
 
     if (targetPath === 'path_b' && activeQueueItem) {
@@ -379,6 +381,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
         })),
       },
     });
+    emitProfileUpdated();
 
     const accuracyPercent = diffResult?.coveragePct ?? 0;
     const winParts: string[] = [];

@@ -201,7 +201,7 @@ export const ConnectorDiet: React.FC<ConnectorDietProps> = ({
           {report.hits.slice(0, 6).map((h) => (
             <span
               key={h.connector}
-              className="rounded-full border px-2 py-0.5 font-mono text-[11px]"
+              className="rounded-full border px-2 py-0.5 font-mono text-xs"
               style={{
                 backgroundColor: 'var(--color-surface)',
                 borderColor: 'var(--color-border)',

@@ -17,7 +17,13 @@ import type { ReadingPassage } from '../../core/content/schemas';
 import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
 import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
+import {
+  DAILY_MASTERY_XP_CAP,
+  awardMasteryXp,
+  readDailyMasteryXpEarnedInDb,
+} from '../../core/gamification/xp';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
+import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import {
@@ -46,6 +52,13 @@ import {
   buildFallbackExplanationV2,
 } from '../_shared/ExplanationV2Card';
 import { PostMortem, type PostMortemItem } from '../_shared/PostMortem';
+import {
+  READING_PAPER_MODES,
+  persistReadingPaperMode,
+  readInitialPaperMode,
+  toCanonicalDataPaper,
+  type ReadingPaperMode,
+} from '../_shared/PassageView';
 import { SafeRedo, type SafeRedoItem } from '../_shared/SafeRedo';
 import {
   SyntacticCardList,
@@ -161,6 +174,21 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   const [passageSheetOpen, setPassageSheetOpen] = useState(false);
   const [reverseMode, setReverseMode] = useState<boolean>(readR2ReverseFromHash);
   const [safeRedoOpen, setSafeRedoOpen] = useState(false);
+  const [paperMode, setPaperMode] = useState<ReadingPaperMode>(readInitialPaperMode);
+  const [persistedMasteryXp, setPersistedMasteryXp] = useState(0);
+  const [persistedCharmTriggers, setPersistedCharmTriggers] = useState<
+    ReturnType<typeof charms.evaluateSession>['triggered']
+  >([]);
+
+  const activePaperMode: ReadingPaperMode = isExam ? 'exam_white' : paperMode;
+  const activePaperSpec =
+    READING_PAPER_MODES.find((m) => m.id === activePaperMode) ?? READING_PAPER_MODES[0];
+
+  const handleSelectPaperMode = (nextMode: ReadingPaperMode) => {
+    if (isExam) return;
+    setPaperMode(nextMode);
+    persistReadingPaperMode(nextMode);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -196,7 +224,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   );
 
   const evaluateR2Charms = useCallback(
-    (target: HeadlineSessionState) => {
+    (target: HeadlineSessionState, baseMasteryXp: number) => {
       const editableTasks = target.tasks.filter((t) => !t.isExample);
       const results = editableTasks
         .map((t) => target.results[t.paragraphLabel])
@@ -204,7 +232,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       const correctCount = results.filter((r) => r.headingCorrect).length;
       const accuracyPct =
         editableTasks.length > 0 ? Math.round((correctCount / editableTasks.length) * 100) : 0;
-      const baseXp = isExam || target.isRetry ? 0 : target.totalXp;
+      const baseXp = isExam || target.isRetry ? 0 : baseMasteryXp;
       const noHintsOrSkips =
         editableTasks.length > 0 && results.length === editableTasks.length;
       return charmsRef.current.evaluateSession(
@@ -226,10 +254,53 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       const snap = buildR2ProgressSnapshot(target, pendingSrsCardsRef.current, Date.now());
       if (!snap) return saverRef.current.persist(null, final);
       if (final) {
-        const charmEval = evaluateR2Charms(target);
-        if (charmEval.bonusXp > 0) {
-          snap.progress.attempt.xp += charmEval.bonusXp;
+        const nowMs = Date.now();
+        const editableTasks = target.tasks.filter((t) => !t.isExample);
+        const results = editableTasks
+          .map((t) => target.results[t.paragraphLabel])
+          .filter((r): r is ParagraphGradeResult => Boolean(r));
+        const correctCount = results.filter((r) => r.headingCorrect).length;
+        const total = editableTasks.length;
+        const wrongCount = Math.max(0, total - correctCount);
+        const accuracyRatio = total > 0 ? correctCount / total : 0;
+        const qualifiesTier3 =
+          !isExam &&
+          !target.isRetry &&
+          target.level >= 7 &&
+          total > 0 &&
+          (wrongCount <= 2 || accuracyRatio >= 0.8);
+        const clearedIds = await getR2Kv<string[]>('r2_tier3_clean_passages_v1', []);
+        const isFirstClean = qualifiesTier3 && !clearedIds.includes(target.passageId);
+        const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, nowMs);
+        const award = isFirstClean
+          ? awardMasteryXp({ event: 'lr_section_tier3_budget', dailyXpEarnedSoFar: dailyBefore })
+          : awardMasteryXp({
+              event: 'session_complete',
+              dailyXpEarnedSoFar: dailyBefore,
+              isRetry: target.isRetry,
+            });
+        const baseMasteryXp = award.awardedXp;
+        const charmEval = evaluateR2Charms(target, baseMasteryXp);
+        const remainingAfterBase = Math.max(
+          0,
+          DAILY_MASTERY_XP_CAP - dailyBefore - baseMasteryXp,
+        );
+        const cappedCharmBonus =
+          baseMasteryXp > 0 && !isExam && !target.isRetry
+            ? Math.min(charmEval.bonusXp, remainingAfterBase)
+            : 0;
+        const finalMasteryXp = baseMasteryXp + cappedCharmBonus;
+        snap.progress.attempt.xp = finalMasteryXp;
+        setPersistedMasteryXp(finalMasteryXp);
+        setPersistedCharmTriggers(baseMasteryXp > 0 ? charmEval.triggered : []);
+        if (isFirstClean && baseMasteryXp > 0) {
+          await setR2Kv(
+            'r2_tier3_clean_passages_v1',
+            Array.from(new Set([...clearedIds, target.passageId])),
+          );
         }
+      } else {
+        snap.progress.attempt.xp = 0;
       }
       const before =
         snap.items.length > 0
@@ -666,8 +737,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         note: r.feedbackVi,
       }));
 
-    const r2CharmEval = evaluateR2Charms(session);
-    const totalR2Xp = (isExam || session.isRetry ? 0 : session.totalXp) + r2CharmEval.bonusXp;
+    const totalR2Xp = isExam || session.isRetry ? 0 : persistedMasteryXp;
 
     const r2SafeRedoItems: SafeRedoItem[] = results
       .filter((r) => !r.headingCorrect)
@@ -699,6 +769,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         <RecapScreen
           scoreLabel={`${correctCount}/${editableTasks.length}`}
           xpEarned={totalR2Xp}
+          baseXp={totalR2Xp}
           winStatement={winStatement}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
@@ -709,7 +780,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               ? '📰 Tòa soạn hoàn hảo!'
               : undefined
           }
-          charmBonuses={isExam ? [] : r2CharmEval.triggered}
+          charmBonuses={isExam || totalR2Xp === 0 ? [] : persistedCharmTriggers}
           mascotSay={
             accuracyPercent === 100
               ? `Tiêu đề sắc bén! Chuẩn trọn ${correctCount}/${editableTasks.length} đoạn (${accuracyPercent}%).`
@@ -910,7 +981,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                   gameId: 'r2',
                   score: correctCount,
                   maxScore: editableTasks.length,
-                  xp: isExam ? 0 : session.totalXp,
+                  xp: totalR2Xp,
                 })
               }
             >
@@ -1468,6 +1539,49 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                 </button>
               )}
 
+              {/* 4 Chế độ Giấy Đọc (L-05: đồng bộ R1/R3/N4, ẩn khi Exam khóa giấy trắng) */}
+              {!isExam && (
+                <div
+                  className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] border"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                  role="group"
+                  aria-label="Chế độ giấy đọc"
+                  data-testid="r2-paper-mode-group"
+                >
+                  {READING_PAPER_MODES.map((pm) => {
+                    const active = activePaperMode === pm.id;
+                    return (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={`Giấy đọc: ${pm.labelVi}`}
+                        title={pm.labelVi}
+                        data-testid={`r2-paper-mode-${pm.id}`}
+                        onClick={() => handleSelectPaperMode(pm.id)}
+                        className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2 py-1 rounded-[var(--radius-sm)] text-xs font-medium cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: active
+                            ? 'color-mix(in srgb, var(--color-reading) 16%, var(--color-surface))'
+                            : 'transparent',
+                          color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-3.5 h-3.5 rounded-full border shrink-0"
+                          style={pm.swatchStyle}
+                        />
+                        <span className="hidden lg:inline whitespace-nowrap">{pm.shortLabelVi}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {session.config.mainIdeaStep !== 'off' && (
                 <button
                   type="button"
@@ -1500,7 +1614,16 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           </div>
 
           {/* Paragraph List */}
-          <div className="p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto">
+          <div
+            data-paper-mode={activePaperMode}
+            data-paper={toCanonicalDataPaper(activePaperMode)}
+            className="reading-prose p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto transition-colors"
+            style={{
+              ...activePaperSpec.surfaceStyle,
+              backgroundColor: 'var(--color-surface)',
+              color: 'var(--color-text)',
+            }}
+          >
             {passage.paragraphs.map((para, paraIdx) => {
               const taskIdx = session.tasks.findIndex((t) => t.paragraphLabel === para.label);
               const task = taskIdx >= 0 ? session.tasks[taskIdx] : null;

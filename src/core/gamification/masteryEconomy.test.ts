@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LexiconV3DB } from '../storage/db';
+import { attemptRepo } from '../storage/repos/attemptRepo';
+import { evaluateStep4Completion } from '../../games/n2-overview-forge/engine';
+import { awardN3MasteryXp } from '../../games/n3-back-translation/engine';
+import { recordN4KnownWordsAndAwardXp } from '../../games/n4-input-garden/engine';
+import { recordS2FluencyAndAwardXp } from '../../games/s2-3-second-rule/engine';
+import { awardS1MasteryXp } from '../../games/s1-mock-examiner/engine';
 import {
   DAILY_MASTERY_XP_CAP,
   DAILY_MASTERY_XP_KV_KEY,
@@ -8,6 +14,7 @@ import {
   claimDailyMasteryXpInDb,
   dailyMasteryXpDateKvKey,
   masteryXpRequiredForLevel,
+  readDailyMasteryXpEarnedInDb,
 } from './xp';
 import {
   checkStreakStatus,
@@ -199,5 +206,168 @@ describe('Mastery XP Economy (D-MAX-06), Planned Rest Streak, and Mastery Badges
     const bypassRes = await claimDailyMasteryXpInDb(tempDb, 500, fixedDate, { bypassDailyCap: true });
     expect(bypassRes.awardedXp).toBe(500);
     expect(bypassRes.bypassedDailyCap).toBe(true);
+  });
+
+  it('N2 Overview Forge persists attempts + profile.xp + unified KV ledger exactly 1×', async () => {
+    tempDb = new LexiconV3DB(`N2LedgerSync_${Date.now()}`);
+    await tempDb.open();
+    const fixedDate = new Date(2026, 10, 27, 11, 0, 0);
+    const fixedMs = fixedDate.getTime();
+
+    const { earned: before } = await readDailyMasteryXpEarnedInDb(tempDb, fixedMs);
+    expect(before).toBe(0);
+
+    const step4 = evaluateStep4Completion({
+      overviewText:
+        'Overall, renewable energy rose steadily across all regions while coal declined sharply over the entire period shown in the chart, with solar becoming the dominant source.',
+      checklist: {
+        hasMainTrend: true,
+        hasKeyComparison: true,
+        noRawDetails: true,
+      },
+      chartKind: 'line',
+      masteredKinds: [],
+      dailyXpEarnedSoFar: before,
+    });
+    expect(step4.isNewChartKindMastered).toBe(true);
+    expect(step4.xpAward?.awardedXp).toBe(30);
+
+    await attemptRepo.saveSession(
+      {
+        attempt: {
+          gameId: 'n2',
+          mode: 'training',
+          startedAt: fixedMs - 60_000,
+          endedAt: fixedMs,
+          score: step4.checklistScore,
+          total: 3,
+          xp: step4.xpAward?.awardedXp ?? 0,
+          items: [{ itemId: 'n2-line-01', correct: true }],
+          turnKind: 'production',
+        },
+      },
+      tempDb,
+    );
+
+    const attempts = await tempDb.attempts.where('gameId').equals('n2').toArray();
+    const profile = await tempDb.profile.get('me');
+    const v1Row = await tempDb.kv.get(DAILY_MASTERY_XP_KV_KEY);
+    const datedRow = await tempDb.kv.get(dailyMasteryXpDateKvKey('2026-11-27'));
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.xp).toBe(30);
+    expect(profile?.xp).toBe(30);
+    expect(v1Row?.value).toEqual({ date: '2026-11-27', earned: 30 });
+    expect(datedRow?.value).toBe(30);
+  });
+
+  it('N3 / N4 / S2 runtime flow (persistDailyLedger: false + attemptRepo.saveSession) awards +20 XP at 380/400 without 2× debit', async () => {
+    const fixedDate = new Date(2026, 10, 27, 12, 0, 0);
+    const fixedMs = fixedDate.getTime();
+
+    const runNearCapScenario = async (
+      label: string,
+      computeXp: (database: LexiconV3DB) => Promise<number>,
+      gameId: 'n3' | 'n4' | 's2',
+    ) => {
+      const dbCase = new LexiconV3DB(`NearCap_${label}_${Date.now()}_${Math.random()}`);
+      await dbCase.open();
+      try {
+        // Seed 380/400 earned today
+        await claimDailyMasteryXpInDb(dbCase, 380, fixedMs);
+        const xpToSave = await computeXp(dbCase);
+        expect(xpToSave).toBe(20);
+
+        // Ensure engine with persistDailyLedger: false did NOT pre-debit the daily KV ledger
+        const midLedger = await readDailyMasteryXpEarnedInDb(dbCase, fixedMs);
+        expect(midLedger.earned).toBe(380);
+
+        await attemptRepo.saveSession(
+          {
+            attempt: {
+              gameId,
+              mode: 'training',
+              startedAt: fixedMs - 60_000,
+              endedAt: fixedMs,
+              score: 1,
+              total: 1,
+              xp: xpToSave,
+              items: [{ itemId: `${gameId}_item_1`, correct: true }],
+              turnKind: 'production',
+            },
+          },
+          dbCase,
+        );
+
+        const profile = await dbCase.profile.get('me');
+        const v1Row = await dbCase.kv.get(DAILY_MASTERY_XP_KV_KEY);
+        const datedRow = await dbCase.kv.get(dailyMasteryXpDateKvKey('2026-11-27'));
+
+        expect(profile?.xp).toBe(20);
+        expect(v1Row?.value).toEqual({ date: '2026-11-27', earned: 400 });
+        expect(datedRow?.value).toBe(400);
+      } finally {
+        await dbCase.delete();
+      }
+    };
+
+    await runNearCapScenario(
+      'n3',
+      async (database) =>
+        (
+          await awardN3MasteryXp({
+            calibrationAccurate: false,
+            rewriteImproved: true, // +60 raw -> capped to 20 at 380/400
+            nowMs: fixedMs,
+            database,
+            persistDailyLedger: false,
+          })
+        ).totalAwarded,
+      'n3',
+    );
+
+    await runNearCapScenario(
+      'n4',
+      async (database) =>
+        (
+          await recordN4KnownWordsAndAwardXp({
+            knownWordsInSession: 500, // +50 raw -> capped to 20 at 380/400
+            nowMs: fixedMs,
+            database,
+            persistDailyLedger: false,
+          })
+        ).totalAwardedXp,
+      'n4',
+    );
+
+    await runNearCapScenario(
+      's2',
+      async (database) =>
+        (
+          await recordS2FluencyAndAwardXp(45, fixedMs, database, {
+            persistDailyLedger: false,
+          })
+        ).xpResult.awardedXp,
+      's2',
+    );
+  });
+
+  it('S1 awardS1MasteryXp syncs both daily_mastery_xp_v1 and mastery_xp_daily_<date>', async () => {
+    tempDb = new LexiconV3DB(`S1LedgerSync_${Date.now()}`);
+    await tempDb.open();
+    const fixedDate = new Date(2026, 10, 27, 14, 0, 0);
+
+    const res = await awardS1MasteryXp('calibration_accurate', {
+      database: tempDb,
+      now: fixedDate,
+    });
+    expect(res.awardedXp).toBe(20);
+
+    const v1Row = await tempDb.kv.get(DAILY_MASTERY_XP_KV_KEY);
+    const datedRow = await tempDb.kv.get(dailyMasteryXpDateKvKey('2026-11-27'));
+    const profile = await tempDb.profile.get('me');
+    expect(profile?.xp).toBe(20);
+    expect(v1Row?.value).toEqual({ date: '2026-11-27', earned: 20 });
+    expect(datedRow?.value).toBe(20);
   });
 });

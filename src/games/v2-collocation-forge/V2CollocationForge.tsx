@@ -281,36 +281,13 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     }),
   );
 
-  const evaluateV2Charms = useCallback(
-    (targetState: V2EngineState) => {
-      const baseXp = isExam || targetState.isRetry ? 0 : targetState.xp;
-      const noHintsOrSkips =
-        !targetState.dapQuestions.some((q) => q.hintUsed) &&
-        !targetState.reviews.some((r) => r.hintUsed);
-      return charmsRef.current.evaluateSession(
-        {
-          baseSessionXp: baseXp,
-          hasValidCorrectWork: targetState.correctCount > 0 && baseXp > 0,
-          noHintsOrSkips,
-          firstAttemptProductionXp: firstAttemptProdXpRef.current,
-        },
-        { isRetry: targetState.isRetry },
-      );
-    },
-    [isExam],
-  );
-
   const persistSnapshot = useCallback(
     async (targetState: V2EngineState | null, final: boolean) => {
       if (!targetState) return;
       const snap = buildV2ProgressSnapshot(targetState, Date.now());
       if (!snap) return saverRef.current.persist(null, final);
-      if (final) {
-        const charmEval = evaluateV2Charms(targetState);
-        if (charmEval.bonusXp > 0) {
-          snap.progress.attempt.xp += charmEval.bonusXp;
-        }
-      }
+      // INV-PED-04: Phiên luyện collocation thường / chuỗi combo = 0 Mastery XP lưu DB
+      snap.progress.attempt.xp = 0;
       const before =
         snap.items.length > 0
           ? async () => {
@@ -324,7 +301,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         emitProfileUpdated();
       }
     },
-    [evaluateV2Charms, isExam],
+    [isExam],
   );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02, HANDOFF T1-B #5)
@@ -939,12 +916,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       state.mode === 'sprint'
         ? `${state.sprintCorrectCount} cụm`
         : `${state.correctCount}/${state.totalQuestions}`;
-    // bonusLabel + comboMultiplier: tránh lặp đôi chữ "Combo" (RecapScreen đã in "Thưởng chuỗi ×...")
-    const peakCombo = state.maxCombo;
-    const comboMultiplier = peakCombo >= 10 ? 2 : peakCombo >= 5 ? 1.5 : undefined;
     const bonusLabel =
       !state.isRetry && state.mode !== 'sprint'
-        ? `Hoàn thành lò (+${V2_XP.FORGE_COMPLETE_BONUS} XP)`
+        ? 'Hoàn thành lò rèn'
         : !state.isRetry && state.mode === 'sprint' && state.sprintPersonalBestXp === state.xp && state.xp > 0
           ? 'Kỷ lục Sprint mới'
           : undefined;
@@ -955,21 +929,21 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       accuracyPercent >= 60 ? 'Khá ổn! Vài cụm cần thêm luyện tập.' :
       'Tiếp tục ôn — cụm khó cần thêm thời gian trên đe.';
 
-    const charmEval = evaluateV2Charms(state);
-    const totalXpWithCharms = (isExam || state.isRetry ? 0 : state.xp) + charmEval.bonusXp;
+    const totalXpWithCharms = 0;
     return (
       <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
         <RecapScreen
           scoreLabel={scoreLabel}
           xpEarned={totalXpWithCharms}
+          baseXp={0}
           examMode={isExam}
           winStatement={formatV2WinStatement(state)}
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={state.correctCount}
           bonusLabel={isExam ? undefined : bonusLabel}
-          charmBonuses={isExam ? [] : charmEval.triggered}
-          comboMultiplier={isExam ? undefined : comboMultiplier}
+          charmBonuses={[]}
+          comboMultiplier={undefined}
           mascotSay={mascotSay}
           mistakes={state.mistakes}
           onRetryMistakes={startRetrySession}

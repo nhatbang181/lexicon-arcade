@@ -361,37 +361,37 @@ export const LibraryPlaceholderScreen: React.FC = () => {
           {STABILITY_VAULT_TIERS.map((tier) => (
             <div
               key={tier.id}
-              className="p-3 rounded-[var(--radius-md)] border space-y-1.5"
+              className="p-3 rounded-[var(--radius-md)] border space-y-2"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: STABILITY_COLORS[tier.id] }}
-                  />
-                  <span className="truncate" style={{ color: 'var(--color-text-dim)' }}>
-                    {tier.labelVi}
-                  </span>
+                <div
+                  className="text-xl font-bold tabular-nums"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+                >
+                  {vaultCounts[tier.id]}
                 </div>
                 <img
                   src={`${baseUrl}${STABILITY_TIER_ICONS[tier.id]}`}
                   alt=""
-                  width={36}
-                  height={36}
+                  width={32}
+                  height={32}
                   loading="eager"
                   decoding="async"
-                  className="w-9 h-9 object-contain shrink-0"
+                  className="w-8 h-8 object-contain shrink-0"
                 />
               </div>
-              <div
-                className="text-xl font-bold tabular-nums"
-                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
-              >
-                {vaultCounts[tier.id]}
+              <div className="flex items-center gap-1.5 text-xs font-semibold leading-snug">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: STABILITY_COLORS[tier.id] }}
+                />
+                <span style={{ color: 'var(--color-text-dim)' }}>
+                  {tier.labelVi}
+                </span>
               </div>
             </div>
           ))}

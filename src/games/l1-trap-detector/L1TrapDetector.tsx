@@ -34,6 +34,7 @@ import type {
   ListeningEpisode,
   ListeningQuestionGroup,
 } from '../../core/content/schemas';
+import { DAILY_MASTERY_XP_CAP, readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
 import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
@@ -78,6 +79,7 @@ import {
   buildL1UserItems,
   buildL1WinStatement,
   canSubmitNow,
+  computeL1MasteryXpAward,
   createL1RetrySession,
   createL1Session,
   extractQuestionOptions,
@@ -319,9 +321,14 @@ export const L1TrapDetector: React.FC<GameProps> = ({
   const charmsRef = useRef(charms);
   charmsRef.current = charms;
 
-  const evaluateL1Charms = useCallback((target: L1SessionState) => {
+  const [persistedMasteryXp, setPersistedMasteryXp] = useState(0);
+  const [persistedCharmTriggers, setPersistedCharmTriggers] = useState<
+    ReturnType<typeof charms.evaluateSession>['triggered']
+  >([]);
+
+  const evaluateL1Charms = useCallback((target: L1SessionState, baseMasteryXp: number) => {
     const isL1Exam = target.mode === 'exam';
-    const baseXp = isL1Exam || target.isRetry ? 0 : target.totalXp;
+    const baseXp = isL1Exam || target.isRetry ? 0 : baseMasteryXp;
     const sharpEarHits = Object.values(target.selfTrapLabels).filter((r) => r.matched).length;
     const noHintsOrSkips =
       target.results.length > 0 &&
@@ -424,6 +431,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     if (answeredCount === 0 && cur.results.length === 0) return;
     try {
       const payload = buildL1ProgressPayload(cur);
+      payload.attempt.xp = 0;
       const res = await attemptRepo.saveProgress({
         attemptId: attemptIdRef.current ?? undefined,
         ...payload,
@@ -634,10 +642,23 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           audioMissing: trackStateRef.current.status === 'audio_missing',
         };
         const payload = buildL1SessionSavePayload(recapState, endedAt, saveOpts);
-        const charmEval = evaluateL1Charms(recapState);
-        if (charmEval.bonusXp > 0 && recapState.mode !== 'exam' && !recapState.isRetry) {
-          payload.attempt.xp += charmEval.bonusXp;
-        }
+        const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, endedAt);
+        const masteryAward = computeL1MasteryXpAward(recapState, dailyBefore);
+        const baseMasteryXp =
+          recapState.mode === 'exam' || recapState.isRetry ? 0 : masteryAward.awardedXp;
+        const charmEval = evaluateL1Charms(recapState, baseMasteryXp);
+        const remainingAfterBase = Math.max(
+          0,
+          DAILY_MASTERY_XP_CAP - dailyBefore - baseMasteryXp,
+        );
+        const cappedCharmBonus =
+          baseMasteryXp > 0 && recapState.mode !== 'exam' && !recapState.isRetry
+            ? Math.min(charmEval.bonusXp, remainingAfterBase)
+            : 0;
+        const finalMasteryXp = baseMasteryXp + cappedCharmBonus;
+        payload.attempt.xp = finalMasteryXp;
+        setPersistedMasteryXp(finalMasteryXp);
+        setPersistedCharmTriggers(baseMasteryXp > 0 ? charmEval.triggered : []);
         if (attemptIdRef.current !== null) {
           await attemptRepo.finalize(attemptIdRef.current, payload);
         } else {
@@ -774,12 +795,12 @@ export const L1TrapDetector: React.FC<GameProps> = ({
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/compass.webp'),
         title: 'Đoán loại từ',
-        sub: '+2 XP / đúng',
+        sub: 'Điểm phán đoán phiên',
       },
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/shield.webp'),
         title: 'Gắn nhãn bẫy',
-        sub: '+5 XP / bẫy',
+        sub: '+50 Mastery XP chuẩn nấc 3',
       },
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/clock.webp'),
@@ -1354,9 +1375,8 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         note: `${formatErrorBadge(r.errorCategory)}${r.explanationVi ? ` — ${r.explanationVi}` : ''}`,
       }));
 
-    const l1CharmEval = evaluateL1Charms(session);
     const totalL1Xp =
-      (session.mode === 'exam' || session.isRetry ? 0 : session.totalXp) + l1CharmEval.bonusXp;
+      session.mode === 'exam' || session.isRetry ? 0 : persistedMasteryXp;
 
     return (
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-4" data-testid="l1-recap">
@@ -1367,9 +1387,9 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           accuracyPercent={accuracyPercent}
           durationSec={durationSec}
           correctCount={session.correctCount}
-          baseXp={session.baseXp}
-          bonusLabel={buildL1BonusLabel(session)}
-          charmBonuses={session.mode === 'exam' ? [] : l1CharmEval.triggered}
+          baseXp={totalL1Xp}
+          bonusLabel={totalL1Xp > 0 ? buildL1BonusLabel(session) : undefined}
+          charmBonuses={session.mode === 'exam' || totalL1Xp === 0 ? [] : persistedCharmTriggers}
           mascotSay={buildL1MascotSay(session)}
           examMode={session.mode === 'exam'}
           autoCelebrate={true}

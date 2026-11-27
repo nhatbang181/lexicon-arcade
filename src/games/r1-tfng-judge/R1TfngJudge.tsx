@@ -27,6 +27,12 @@ import type {
 } from '../../core/content/schemas';
 import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
 import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
+import {
+  DAILY_MASTERY_XP_CAP,
+  awardMasteryXp,
+  readDailyMasteryXpEarnedInDb,
+} from '../../core/gamification/xp';
+import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import {
@@ -547,9 +553,18 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     }),
   );
 
+  const [persistedJudgeXp, setPersistedJudgeXp] = useState(0);
+  const [persistedJudgeCharms, setPersistedJudgeCharms] = useState<
+    ReturnType<typeof charms.evaluateSession>['triggered']
+  >([]);
+  const [persistedPassageXp, setPersistedPassageXp] = useState(0);
+  const [persistedPassageCharms, setPersistedPassageCharms] = useState<
+    ReturnType<typeof charms.evaluateSession>['triggered']
+  >([]);
+
   const evaluateR1JudgeCharms = useCallback(
-    (target: JudgeSessionState) => {
-      const baseXp = isExam || target.isRetry ? 0 : target.totalXp;
+    (target: JudgeSessionState, baseMasteryXp: number) => {
+      const baseXp = isExam || target.isRetry ? 0 : baseMasteryXp;
       const correctCount = target.results.filter((r) => r.answerCorrect).length;
       const noHintsOrSkips =
         target.results.length > 0 && !target.results.some((r) => r.hintUsed);
@@ -570,10 +585,10 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     [isExam],
   );
 
-  const evaluateR1PassageCharms = useCallback((target: PassageSessionState) => {
+  const evaluateR1PassageCharms = useCallback((target: PassageSessionState, baseMasteryXp: number) => {
     const isPassageExam = target.mode === 'exam';
     const summary = target.summary;
-    const baseXp = isPassageExam || target.isRetry || !summary ? 0 : summary.xp;
+    const baseXp = isPassageExam || target.isRetry || !summary ? 0 : baseMasteryXp;
     const noHintsOrSkips = Boolean(
       summary &&
         summary.grades.length > 0 &&
@@ -602,10 +617,49 @@ export const R1TfngJudge: React.FC<GameProps> = ({
       const snap = buildR1JudgeProgressSnapshot(target, Date.now());
       if (!snap) return judgeSaverRef.current.persist(null, final);
       if (final) {
-        const charmEval = evaluateR1JudgeCharms(target);
-        if (charmEval.bonusXp > 0) {
-          snap.progress.attempt.xp += charmEval.bonusXp;
+        const nowMs = Date.now();
+        const total = target.results.length;
+        const wrongCount = target.results.filter((r) => !r.answerCorrect).length;
+        const accuracyRatio = total > 0 ? (total - wrongCount) / total : 0;
+        const qualifiesTier3 =
+          !isExam &&
+          !target.isRetry &&
+          level >= 7 &&
+          total > 0 &&
+          (wrongCount <= 2 || accuracyRatio >= 0.8);
+        const clearedIds = await getR1Kv<string[]>('r1_tier3_clean_passages_v1', []);
+        const passageKey = `judge:${target.passage.id}`;
+        const isFirstClean = qualifiesTier3 && !clearedIds.includes(passageKey);
+        const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, nowMs);
+        const award = isFirstClean
+          ? awardMasteryXp({ event: 'lr_section_tier3_budget', dailyXpEarnedSoFar: dailyBefore })
+          : awardMasteryXp({
+              event: 'session_complete',
+              dailyXpEarnedSoFar: dailyBefore,
+              isRetry: target.isRetry,
+            });
+        const baseMasteryXp = award.awardedXp;
+        const charmEval = evaluateR1JudgeCharms(target, baseMasteryXp);
+        const remainingAfterBase = Math.max(
+          0,
+          DAILY_MASTERY_XP_CAP - dailyBefore - baseMasteryXp,
+        );
+        const cappedCharmBonus =
+          baseMasteryXp > 0 && !isExam && !target.isRetry
+            ? Math.min(charmEval.bonusXp, remainingAfterBase)
+            : 0;
+        const finalMasteryXp = baseMasteryXp + cappedCharmBonus;
+        snap.progress.attempt.xp = finalMasteryXp;
+        setPersistedJudgeXp(finalMasteryXp);
+        setPersistedJudgeCharms(baseMasteryXp > 0 ? charmEval.triggered : []);
+        if (isFirstClean && baseMasteryXp > 0) {
+          await setR1Kv(
+            'r1_tier3_clean_passages_v1',
+            Array.from(new Set([...clearedIds, passageKey])),
+          );
         }
+      } else {
+        snap.progress.attempt.xp = 0;
       }
       const before =
         snap.items.length > 0
@@ -620,7 +674,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
         emitProfileUpdated();
       }
     },
-    [evaluateR1JudgeCharms, isExam],
+    [evaluateR1JudgeCharms, isExam, level],
   );
 
   // Đăng ký lưu tiến độ cho nút "Lưu và thoát" của PlayScreen (TU-02)
@@ -865,9 +919,45 @@ export const R1TfngJudge: React.FC<GameProps> = ({
             await userItemRepo.upsertWithCard(item, 'tfng_retry', { cardSource: 'user' });
           }
         }
+        const wrongCount = summary.total - summary.score;
+        const qualifiesTier3 =
+          !isPassageExam &&
+          !passageState.isRetry &&
+          level >= 7 &&
+          summary.total > 0 &&
+          (wrongCount <= 2 || summary.accuracy >= 0.8);
+        const clearedIds = await getR1Kv<string[]>('r1_tier3_clean_passages_v1', []);
+        const passageKey = `passage:${passageState.passage.id}`;
+        const isFirstClean = qualifiesTier3 && !clearedIds.includes(passageKey);
+        const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, nowMs);
+        const award = isFirstClean
+          ? awardMasteryXp({ event: 'lr_section_tier3_budget', dailyXpEarnedSoFar: dailyBefore })
+          : awardMasteryXp({
+              event: 'session_complete',
+              dailyXpEarnedSoFar: dailyBefore,
+              isRetry: passageState.isRetry,
+            });
+        const baseMasteryXp = isPassageExam ? 0 : award.awardedXp;
         const passageCharmEval = isPassageExam
           ? { bonusXp: 0, triggered: [] }
-          : evaluateR1PassageCharms(passageState);
+          : evaluateR1PassageCharms(passageState, baseMasteryXp);
+        const remainingAfterBase = Math.max(
+          0,
+          DAILY_MASTERY_XP_CAP - dailyBefore - baseMasteryXp,
+        );
+        const cappedCharmBonus =
+          baseMasteryXp > 0 && !isPassageExam
+            ? Math.min(passageCharmEval.bonusXp, remainingAfterBase)
+            : 0;
+        const finalMasteryXp = baseMasteryXp + cappedCharmBonus;
+        setPersistedPassageXp(finalMasteryXp);
+        setPersistedPassageCharms(baseMasteryXp > 0 ? passageCharmEval.triggered : []);
+        if (isFirstClean && baseMasteryXp > 0) {
+          await setR1Kv(
+            'r1_tier3_clean_passages_v1',
+            Array.from(new Set([...clearedIds, passageKey])),
+          );
+        }
         await attemptRepo.saveSession({
           attempt: {
             gameId: 'r1',
@@ -876,7 +966,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
             endedAt: nowMs,
             score: summary.score,
             total: summary.total,
-            xp: isPassageExam ? 0 : summary.xp + passageCharmEval.bonusXp,
+            xp: finalMasteryXp,
             items: summary.grades.map((g) => ({
               itemId: g.qid,
               correct: g.scoreResult.correct,
@@ -1737,14 +1827,13 @@ export const R1TfngJudge: React.FC<GameProps> = ({
             passageHeading={`Luyện cả bài · Bài ${passageNum} (${passage.wordCount} từ)`}
           >
             {passageState.submitted && passageState.summary ? (() => {
-              const passageCharmEval = evaluateR1PassageCharms(passageState);
-              const totalPassageXp =
-                (passageState.isRetry ? 0 : passageState.summary.xp) + passageCharmEval.bonusXp;
+              const totalPassageXp = passageState.isRetry ? 0 : persistedPassageXp;
               return (
               <div className="space-y-4">
                 <RecapScreen
                   scoreLabel={`${passageState.summary.score}/${passageState.summary.total}`}
                   xpEarned={totalPassageXp}
+                  baseXp={totalPassageXp}
                   accuracyPercent={Math.round(passageState.summary.accuracy * 100)}
                   durationSec={Math.max(
                     1,
@@ -1753,7 +1842,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                     ),
                   )}
                   correctCount={passageState.summary.score}
-                  charmBonuses={passageCharmEval.triggered}
+                  charmBonuses={totalPassageXp > 0 ? persistedPassageCharms : []}
                   examMode={false}
                   nextTask={nextTask}
                   onNextTask={onNextTask}
@@ -1906,8 +1995,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
       [ReadingTrap, { total: number; wrong: number }]
     >;
 
-    const judgeCharmEval = evaluateR1JudgeCharms(judgeState);
-    const totalJudgeXp = (isExam || judgeState.isRetry ? 0 : judgeState.totalXp) + judgeCharmEval.bonusXp;
+    const totalJudgeXp = isExam || judgeState.isRetry ? 0 : persistedJudgeXp;
 
     const r1SafeRedoItems: SafeRedoItem[] = judgeState.results
       .filter((r) => r.outcome !== 'perfect')
@@ -1956,13 +2044,14 @@ export const R1TfngJudge: React.FC<GameProps> = ({
           <RecapScreen
             scoreLabel={`${perfectCount}/${total} chuẩn`}
             xpEarned={totalJudgeXp}
+            baseXp={totalJudgeXp}
             winStatement={buildJudgeWinStatement(judgeState)}
             accuracyPercent={accuracyPercent}
             durationSec={durationSec}
             correctCount={correctCount}
             examMode={isExam}
             bonusLabel={!isExam && perfectCount === total ? '🔏 Toàn phán quyết chuẩn!' : undefined}
-            charmBonuses={isExam ? [] : judgeCharmEval.triggered}
+            charmBonuses={isExam || totalJudgeXp === 0 ? [] : persistedJudgeCharms}
             mascotSay={
               accuracyPercent === 100
                 ? `Phán quyết sắc bén! Chuẩn ${perfectCount}/${total} câu (${accuracyPercent}%).`

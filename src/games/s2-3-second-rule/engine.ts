@@ -8,7 +8,12 @@
  *  (c) Commute Monologue 60" (ungraded hands-free mode with PEEL + 4 steering axes)
  */
 
-import { awardMasteryXp, type MasteryXpAwardResult } from '../../core/gamification/xp';
+import {
+  awardMasteryXp,
+  claimDailyMasteryXpInDb,
+  readDailyMasteryXpEarnedInDb,
+  type MasteryXpAwardResult,
+} from '../../core/gamification/xp';
 import type { VadSegment, VadSummary } from '../../core/speech/vad';
 import { db as defaultDb, type LexiconV3DB } from '../../core/storage/db';
 import type { S2PromptCard } from './s2Loader';
@@ -411,31 +416,25 @@ export function compareReplay432Rounds(
   };
 }
 
-function getLocalDateKey(nowMs: number): string {
-  const d = new Date(nowMs);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 /**
  * Award S2 Mastery XP (`s2_fluency_record` = 30 XP) max 1x/week when learner sets a new personal record (>= 30s).
  * Respects `INV-PED-04` (uses `awardMasteryXp`) and `INV-PED-01` (never writes Band).
+ * Pass `options.persistDailyLedger = false` when caller immediately invokes `attemptRepo.saveSession`.
  */
 export async function recordS2FluencyAndAwardXp(
   longestRunSec: number,
   nowMs = Date.now(),
   database: LexiconV3DB = defaultDb,
+  options: { persistDailyLedger?: boolean } = {},
 ): Promise<S2FluencyRecordXpOutcome> {
   const safeRun = round1(Math.max(0, longestRunSec));
-  const todayKey = getLocalDateKey(nowMs);
-  const sharedDatedKey = `mastery_xp_daily_${todayKey}`;
-  const [bestRow, lastXpRow, dailyDateRow, dailyAmtRow, sharedV1Row, sharedDatedRow] =
+  const [{ dateKey: todayKey, earned: sharedEarned }, bestRow, lastXpRow, dailyDateRow, dailyAmtRow] =
     await Promise.all([
+      readDailyMasteryXpEarnedInDb(database, nowMs),
       database.kv.get(S2_KV_KEYS.bestFluencySec),
       database.kv.get(S2_KV_KEYS.lastFluencyXpTs),
       database.kv.get(S2_KV_KEYS.dailyMasteryXpDate),
       database.kv.get(S2_KV_KEYS.dailyMasteryXpAmount),
-      database.kv.get(S2_KV_KEYS.sharedDailyMasteryXpV1),
-      database.kv.get(sharedDatedKey),
     ]);
 
   const previousBestSec = typeof bestRow?.value === 'number' ? bestRow.value : 0;
@@ -444,21 +443,7 @@ export async function recordS2FluencyAndAwardXp(
     dailyDateRow?.value === todayKey && typeof dailyAmtRow?.value === 'number'
       ? Math.max(0, dailyAmtRow.value)
       : 0;
-  const sharedV1Val = sharedV1Row?.value as { date?: unknown; earned?: unknown } | undefined;
-  const sharedV1XpSoFar =
-    sharedV1Val && sharedV1Val.date === todayKey && typeof sharedV1Val.earned === 'number'
-      ? Math.max(0, sharedV1Val.earned)
-      : 0;
-  const sharedDatedRaw = sharedDatedRow?.value;
-  const sharedDatedXpSoFar =
-    typeof sharedDatedRaw === 'number'
-      ? Math.max(0, sharedDatedRaw)
-      : sharedDatedRaw &&
-          typeof sharedDatedRaw === 'object' &&
-          typeof (sharedDatedRaw as { earned?: unknown }).earned === 'number'
-        ? Math.max(0, (sharedDatedRaw as { earned: number }).earned)
-        : 0;
-  const dailyXpSoFar = Math.max(s2DailyXpSoFar, sharedV1XpSoFar, sharedDatedXpSoFar);
+  const dailyXpSoFar = Math.max(s2DailyXpSoFar, sharedEarned);
 
   const isNewRecord = safeRun >= 30 && safeRun > previousBestSec;
   const newBestSec = isNewRecord ? safeRun : previousBestSec;
@@ -508,16 +493,17 @@ export async function recordS2FluencyAndAwardXp(
   });
 
   if (xpResult.awardedXp > 0) {
-    await Promise.all([
+    const writes: Array<Promise<unknown>> = [
       database.kv.put({ key: S2_KV_KEYS.lastFluencyXpTs, value: nowMs }),
-      database.kv.put({ key: S2_KV_KEYS.dailyMasteryXpDate, value: todayKey }),
-      database.kv.put({ key: S2_KV_KEYS.dailyMasteryXpAmount, value: xpResult.nextDailyCappedXp }),
-      database.kv.put({
-        key: S2_KV_KEYS.sharedDailyMasteryXpV1,
-        value: { date: todayKey, earned: xpResult.nextDailyCappedXp },
-      }),
-      database.kv.put({ key: sharedDatedKey, value: xpResult.nextDailyCappedXp }),
-    ]);
+    ];
+    if (options.persistDailyLedger !== false) {
+      writes.push(
+        claimDailyMasteryXpInDb(database, xpResult.awardedXp, nowMs),
+        database.kv.put({ key: S2_KV_KEYS.dailyMasteryXpDate, value: todayKey }),
+        database.kv.put({ key: S2_KV_KEYS.dailyMasteryXpAmount, value: xpResult.nextDailyCappedXp }),
+      );
+    }
+    await Promise.all(writes);
   }
 
   return {

@@ -18,6 +18,8 @@ import {
 } from '../../core/boss';
 import {
   awardMasteryXp,
+  claimDailyMasteryXpInDb,
+  readDailyMasteryXpEarnedInDb,
   type MasteryXpAwardResult,
   type MasteryXpEventType,
 } from '../../core/gamification/xp';
@@ -2038,22 +2040,18 @@ export async function awardS1MasteryXp(
 ): Promise<MasteryXpAwardResult> {
   const database = options.database ?? defaultDb;
   const now = options.now ?? new Date();
-  const todayKey = getLocalDateKey(now);
+  let todayKey = getLocalDateKey(now);
 
   let dailyEarned = 0;
   try {
-    const [sharedRow, legacyS1Row, s2DateRow, s2AmtRow] = await Promise.all([
-      database.kv.get(S1_DAILY_MASTERY_XP_KV_KEY),
+    const [sharedRes, legacyS1Row, s2DateRow, s2AmtRow] = await Promise.all([
+      readDailyMasteryXpEarnedInDb(database, now),
       database.kv.get(LEGACY_S1_DAILY_XP_KV_KEY),
       database.kv.get(S2_DAILY_XP_DATE_KV_KEY),
       database.kv.get(S2_DAILY_XP_AMOUNT_KV_KEY),
     ]);
-    const sharedVal = sharedRow?.value as DailyMasteryXpRecord | undefined;
+    todayKey = sharedRes.dateKey;
     const legacyVal = legacyS1Row?.value as DailyMasteryXpRecord | undefined;
-    const sharedEarned =
-      sharedVal && sharedVal.date === todayKey && typeof sharedVal.earned === 'number'
-        ? Math.max(0, sharedVal.earned)
-        : 0;
     const legacyEarned =
       legacyVal && legacyVal.date === todayKey && typeof legacyVal.earned === 'number'
         ? Math.max(0, legacyVal.earned)
@@ -2062,7 +2060,7 @@ export async function awardS1MasteryXp(
       s2DateRow?.value === todayKey && typeof s2AmtRow?.value === 'number'
         ? Math.max(0, s2AmtRow.value)
         : 0;
-    dailyEarned = Math.max(sharedEarned, legacyEarned, s2Earned);
+    dailyEarned = Math.max(sharedRes.earned, legacyEarned, s2Earned);
   } catch {
     dailyEarned = 0;
   }
@@ -2076,12 +2074,11 @@ export async function awardS1MasteryXp(
 
   if (result.awardedXp > 0) {
     try {
+      await claimDailyMasteryXpInDb(database, result.awardedXp, now, {
+        bypassDailyCap: result.bypassedDailyCap,
+      });
       if (!result.bypassedDailyCap) {
         await Promise.all([
-          database.kv.put({
-            key: S1_DAILY_MASTERY_XP_KV_KEY,
-            value: { date: todayKey, earned: result.nextDailyCappedXp },
-          }),
           database.kv.put({ key: S2_DAILY_XP_DATE_KV_KEY, value: todayKey }),
           database.kv.put({ key: S2_DAILY_XP_AMOUNT_KV_KEY, value: result.nextDailyCappedXp }),
         ]);

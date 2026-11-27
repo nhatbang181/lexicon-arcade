@@ -15,10 +15,13 @@ import {
   Waves,
 } from 'lucide-react';
 import { playSfx } from '../../core/audio/sfx';
-import type { UserItemRecord } from '../../core/storage/db';
+import { awardMasteryXp, readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
+import { db, type UserItemRecord } from '../../core/storage/db';
+import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import { haptic } from '../../design/fx';
 import { AnswerInput, Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
+import { emitProfileUpdated } from '../_shared/charms';
 import { HarvestSheet, saveHarvestCandidates, type HarvestCandidate } from '../_shared/HarvestSheet';
 import { getV3Kv, loadV3DailyPuzzles, setV3Kv } from './loader';
 import {
@@ -179,6 +182,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
 
     if (!isBonusPuzzle) {
       const history = await getV3Kv<Record<string, SavedDailyRecord>>(V3_DAILY_HISTORY_KV, {});
+      const alreadySolvedToday = Boolean(history?.[todayKey]);
       await setV3Kv(V3_DAILY_HISTORY_KV, {
         ...history,
         [todayKey]: {
@@ -187,6 +191,37 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
           summary: scored,
         },
       });
+      // INV-PED-04: +10 Mastery XP (`daily_paraphrase_perfect`) lần đầu trong ngày đạt 3/3 ô
+      if (!alreadySolvedToday && !isExam) {
+        const nowMs = Date.now();
+        let masteryXp = 0;
+        if (scored.perfectSlots === 3) {
+          const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, nowMs);
+          masteryXp = awardMasteryXp({
+            event: 'daily_paraphrase_perfect',
+            dailyXpEarnedSoFar: dailyBefore,
+          }).awardedXp;
+        }
+        await attemptRepo
+          .saveSession({
+            attempt: {
+              gameId: 'v3',
+              mode: 'sprint',
+              startedAt: nowMs - 60_000,
+              endedAt: nowMs,
+              score: scored.perfectSlots,
+              total: 3,
+              xp: masteryXp,
+              items: scored.slotResults.map((s) => ({
+                itemId: s.slotId,
+                correct: s.passedAxes === 3,
+              })),
+              turnKind: 'production',
+            },
+          })
+          .catch(() => undefined);
+        emitProfileUpdated();
+      }
     }
   };
 

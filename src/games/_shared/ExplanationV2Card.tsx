@@ -316,7 +316,7 @@ export const ExplanationV2Card: React.FC<ExplanationV2CardProps> = ({
                   [{d.optionKey}]
                 </span>
                 <span
-                  className="inline-block px-1.5 py-0.5 mr-1.5 rounded text-[11px] font-semibold"
+                  className="inline-block px-1.5 py-0.5 mr-1.5 rounded text-xs font-semibold"
                   style={{
                     backgroundColor: 'color-mix(in srgb, var(--color-partial) 18%, var(--color-surface-2))',
                     color: 'var(--color-partial)',

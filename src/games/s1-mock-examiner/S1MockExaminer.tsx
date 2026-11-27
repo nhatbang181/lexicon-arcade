@@ -1682,16 +1682,22 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         />
 
         {/* 4 Modes Selection */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {MODE_OPTIONS.map((opt) => {
             const active = selectedMode === opt.id;
+            const modeIconMap: Record<string, string> = {
+              full: 'assets/icons/fluent/badges/first-speaking.webp',
+              part1: 'assets/icons/fluent/ui/compass.webp',
+              part2: 'assets/icons/fluent/ui/lightbulb.webp',
+              part3: 'assets/icons/fluent/ui/brain.webp',
+            };
             return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setSelectedMode(opt.id)}
                 data-testid={`s1-mode-${opt.id}`}
-                className="text-left rounded-[var(--radius-lg)] border p-5 transition-colors cursor-pointer space-y-2"
+                className="text-left rounded-[var(--radius-lg)] border p-3.5 sm:p-4 transition-colors cursor-pointer space-y-1.5"
                 style={{
                   backgroundColor: active
                     ? 'color-mix(in srgb, var(--color-speaking) 12%, var(--color-surface))'
@@ -1701,9 +1707,20 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                    {opt.title}
-                  </span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={`${import.meta.env.BASE_URL}${modeIconMap[opt.id]}`}
+                      alt=""
+                      aria-hidden="true"
+                      loading="eager"
+                      width={32}
+                      height={32}
+                      className="w-8 h-8 shrink-0 object-contain"
+                    />
+                    <span className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
+                      {opt.title}
+                    </span>
+                  </div>
                   <Pill tone={active ? 'speaking' : 'neutral'} size="sm">
                     0 XP phiên
                   </Pill>
@@ -2735,7 +2752,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                 {m.value}
               </div>
               <div className="flex items-center justify-between gap-1 pt-0.5">
-                <span className="text-[11px]" style={{ color: 'var(--color-text-faint)' }}>
+                <span className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
                   {m.target}
                 </span>
                 <Pill tone={benchmarkTone(m.status)} size="sm">

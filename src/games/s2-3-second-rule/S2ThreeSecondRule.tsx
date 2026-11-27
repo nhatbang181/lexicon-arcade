@@ -27,6 +27,7 @@ import {
 } from '../../core/speech';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { Button, Card, Pill, RecapScreen, Skeleton } from '../../design/components';
+import { emitProfileUpdated } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import {
   S2_COMMUTE_DEFAULT_SEC,
@@ -63,24 +64,28 @@ const MODE_META: ReadonlyArray<{
   titleVi: string;
   badgeVi: string;
   descVi: string;
+  iconPath: string;
 }> = [
   {
     id: 'continuous',
     titleVi: 'Liền mạch 30 / 60 / 90s',
     badgeVi: 'Quy tắc ≤ 3s ⚡',
     descVi: 'Cược mốc 30/60/90s trước mỗi câu, vào bài ≤ 3s và giữ mạch không ngập ngừng > 1s (6 câu).',
+    iconPath: 'assets/icons/fluent/ui/rocket.webp',
   },
   {
     id: 'replay_432',
     titleVi: '4/3/2 Replay',
     badgeVi: "2' → 1'30\" → 1'",
     descVi: 'Nói cùng 1 chủ đề qua 3 vòng rút ngắn thời gian để tăng mật độ nói và giảm ngắt quãng.',
+    iconPath: 'assets/icons/fluent/ui/clock.webp',
   },
   {
     id: 'commute',
     titleVi: 'Commute Monologue 60"',
     badgeVi: 'Rảnh tay · Không chấm',
     descVi: 'Màn tối 1 nút lớn để luyện nói khi đi đường, hỗ trợ khung PEEL và 4 trục lái mở ý.',
+    iconPath: 'assets/icons/fluent/ui/compass.webp',
   },
 ];
 
@@ -250,14 +255,18 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
           (max, r) => Math.max(max, r.longestContinuousRunSec),
           0,
         );
-        outcome = await recordS2FluencyAndAwardXp(bestRun, now);
+        outcome = await recordS2FluencyAndAwardXp(bestRun, now, undefined, {
+          persistDailyLedger: false,
+        });
         xpToAward = outcome.xpResult.awardedXp;
       } else if (finalMode === 'replay_432') {
         const bestSpeech = finalReplay.reduce(
           (max, r) => Math.max(max, r.speechDurationSec),
           0,
         );
-        outcome = await recordS2FluencyAndAwardXp(bestSpeech, now);
+        outcome = await recordS2FluencyAndAwardXp(bestSpeech, now, undefined, {
+          persistDailyLedger: false,
+        });
         xpToAward = outcome.xpResult.awardedXp;
       }
 
@@ -297,6 +306,7 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
             turnKind: 'production',
           },
         });
+        emitProfileUpdated();
       } catch {
         // Non-blocking storage fallback
       }
@@ -552,45 +562,45 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
   if (stage === 'setup') {
     return (
       <div
-        className="max-w-3xl mx-auto space-y-5 overflow-x-hidden"
+        className="max-w-3xl mx-auto space-y-3 sm:space-y-4 overflow-x-hidden"
         data-testid="s2-setup"
       >
-        <Card skillAccent="speaking" padding="lg" className="space-y-4">
+        <Card skillAccent="speaking" padding="md" className="space-y-3 sm:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <img
                 src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/s2.webp`}
                 alt=""
                 aria-hidden="true"
                 loading="eager"
-                width={40}
-                height={40}
-                className={`w-10 h-10 shrink-0 object-contain ${mode !== 'exam' ? 'lexi-idle-breathe' : ''}`}
+                width={36}
+                height={36}
+                className={`w-9 h-9 shrink-0 object-contain ${mode !== 'exam' ? 'lexi-idle-breathe' : ''}`}
               />
               <Pill tone="speaking" icon={<Zap className="w-3.5 h-3.5" />}>
                 S2 · 3-Second Rule
               </Pill>
               <Pill tone="neutral">Speaking Fluency · 0 AI nặng</Pill>
             </div>
-            <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <span className="text-xs shrink-0" style={{ color: 'var(--color-text-dim)' }}>
               Cấp độ {level} · 5–8 phút
             </span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <h2
-              className="font-display text-2xl sm:text-3xl font-extrabold"
+              className="font-display text-xl sm:text-2xl font-extrabold"
               style={{ color: 'var(--color-text)' }}
             >
               Phá thói quen dịch — Bắt đầu nói trong ≤ 3 giây
             </h2>
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
               Chỉ dùng cảm biến âm lượng VAD cục bộ, không gọi mô hình ASR nặng. Chọn 1 trong 3 vòng luyện độ trôi chảy chuẩn Band 8.
             </p>
           </div>
 
           {/* Mode selector cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
             {MODE_META.map((item) => {
               const selected = roundMode === item.id;
               return (
@@ -600,7 +610,7 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
                   onClick={() => setRoundMode(item.id)}
                   data-testid={`s2-mode-${item.id}`}
                   aria-pressed={selected}
-                  className="text-left p-4 rounded-[var(--radius-md)] border transition-transform active:scale-[0.98] min-h-[44px] cursor-pointer space-y-2"
+                  className="text-left p-3 sm:p-3.5 rounded-[var(--radius-md)] border transition-transform active:scale-[0.98] min-h-[44px] cursor-pointer space-y-1.5"
                   style={{
                     backgroundColor: selected
                       ? 'color-mix(in srgb, var(--color-speaking) 14%, var(--color-surface-2))'
@@ -608,9 +618,18 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
                     borderColor: selected ? 'var(--color-speaking)' : 'var(--color-border)',
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={`${import.meta.env.BASE_URL}${item.iconPath}`}
+                      alt=""
+                      aria-hidden="true"
+                      loading="eager"
+                      width={32}
+                      height={32}
+                      className="w-8 h-8 shrink-0 object-contain"
+                    />
                     <span
-                      className="text-sm font-bold"
+                      className="text-sm font-bold leading-snug"
                       style={{ color: 'var(--color-text)' }}
                     >
                       {item.titleVi}
@@ -628,7 +647,7 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
           {/* Bet selector preview for Continuous mode */}
           {roundMode === 'continuous' && (
             <div
-              className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
+              className="p-3 rounded-[var(--radius-md)] border space-y-2"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',

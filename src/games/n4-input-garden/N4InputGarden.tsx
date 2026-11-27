@@ -36,6 +36,7 @@ import {
   Skeleton,
 } from '../../design/components';
 import { SyntacticCardList } from '../_shared/SyntacticCardList';
+import { emitProfileUpdated } from '../_shared/charms';
 import {
   calculateReadingWpm,
   computeKnownWordCoverage,
@@ -460,7 +461,11 @@ export const N4InputGarden: React.FC<GameProps> = ({
 
     const [loopEntry, xpOutcome] = await Promise.all([
       recordSourceLoopVisit(activeArticle.source, activeArticle.id, nowMs),
-      recordN4KnownWordsAndAwardXp({ knownWordsInSession: knownInArticle, nowMs }),
+      recordN4KnownWordsAndAwardXp({
+        knownWordsInSession: knownInArticle,
+        nowMs,
+        persistDailyLedger: false,
+      }),
     ]);
     setSourceLoops(await loadSourceLoops());
 
@@ -485,6 +490,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
             : dugLemmas.map((l) => ({ itemId: `${activeArticle.id}:${l}`, correct: true })),
       },
     });
+    emitProfileUpdated();
 
     const parts: string[] = [];
     if (sessionKind === 'flow') {
@@ -553,7 +559,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
               leftIcon={isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               onClick={() => toggleSpeech(article)}
             >
-              {isSpeaking ? 'Dừng nghe' : 'Nghe bài'}
+              {isSpeaking ? 'Dừng giọng trình duyệt' : 'Nghe giọng trình duyệt (dự phòng)'}
             </Button>
           )}
           <div
