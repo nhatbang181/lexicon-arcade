@@ -24,9 +24,9 @@
 - [x] **1.2 Báo cáo tổng hợp 26 nền tảng VN & quốc tế:** Đã hoàn tất tại `D:\Booking\reports\Cách dạy 4 kỹ năng web IELTS.md` (113 KB).
 - [x] **1.3 & 1.7 Hợp nhất toàn bộ Plan cũ + Plan mới + Blueprint Data/Asset + Research & Chốt xung đột:** Đã kết tinh vào `docs/plan-tong-max/` và ghi `DECISIONS.md` mục `E (D-MAX-01..11)`.
 - [x] **1.4 Đồng bộ toàn bộ ghi chú nghiên cứu vào repo:** Đã chép đủ 9 file vào `docs/nang-cap-max/nghien-cuu/web-ielts/`.
-- [x] **1.5 Thực thi `/dieu-phoi` Toàn Cục (Chặng 0 → Chặng 7 — Đã hoàn tất 100% code, kho Vault/Asset, hạ tầng Cloudflare & vá xong 2 lỗi `NẶNG` cuối của Cổng `G7` trên `master`):**
+- [x] **1.5 Thực thi `/dieu-phoi` Toàn Cục (Chặng 0 → Chặng 7 — HOÀN TẤT 100% & VƯỢT CHÍNH THỨC CỔNG CUỐI `G7` TRÊN `master`):**
   - **Cổng `G0 → G6`:** Đã vượt 100% (`PB` + `M5`, `D:\English-vault\` 26 nguồn mở + `Road to IELTS`, `D:\English-assets\` 241 asset, Lõi V3, đủ **18/18 chế độ** + Lớp `Ngược` + `X1 Exam Room` + `Hôm nay v2` + BYOD `.lexpack` + Cloudflare R2 `/vault/*`, [`HUONG-DAN-CLOUDFLARE-PRIVATE.md`](plan-tong-max/HUONG-DAN-CLOUDFLARE-PRIVATE.md)).
-  - **Cổng `G7` (Cuối):** Vòng R2 chấm mù độc lập đạt **`9.23/10` (`Δ +5.37`)** tại [REVIEW-G7-R2-A.md](plan-tong-max/REVIEW-G7-R2-A.md) và **`9.03/10` (`Δ +4.03`)** tại [REVIEW-G7-R2-B.md](plan-tong-max/REVIEW-G7-R2-B.md); `r-fix-g7-r2` (`3ff9dcf` → `7c781f7`) đã vá sạch 100% 2 điểm `NẶNG` sổ trần Mastery XP + `NHẸ` UI (`893/893` Vitest + `125/125` E2E PASS). Chỉ còn bước hậu kiểm hẹp xác nhận `0 NẶNG` ngay khi hồi quota.
+  - **Cổng `G7` (Cuối — ĐẠT CHÍNH THỨC `9.35/10`, `0 CHẶN · 0 NẶNG`):** Chấm mù 160 ảnh đạt **`Δ = +5.37`** ([REVIEW-G7-R2-A.md](plan-tong-max/REVIEW-G7-R2-A.md)) & **`Δ = +4.03`** ([REVIEW-G7-R2-B.md](plan-tong-max/REVIEW-G7-R2-B.md)); ký khóa nghiệm thu cuối cùng đạt **`9.42/10` (`ĐẠT`)** tại [REVIEW-G7-LOCK-A.md](plan-tong-max/REVIEW-G7-LOCK-A.md) và **`9.27/10` (`ĐẠT`)** tại [REVIEW-G7-LOCK-B.md](plan-tong-max/REVIEW-G7-LOCK-B.md) (`893/893` Vitest + `17/17` bộ Playwright E2E + `40/40` `a11y` PASS).
 
 ---
 

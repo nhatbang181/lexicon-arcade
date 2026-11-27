@@ -1,12 +1,15 @@
 # PROGRESS.md – Lexicon Arcade V3 "Lộ trình 8.0" (Level Max)
 
-## Trạng thái hiện tại: **TẠM DỪNG AN TOÀN THEO LỆNH BANG (`17:20 VN`)** · `master` sạch tại `a1aac8c` (`REVIEW-G7-FINAL-A/B` đã xác nhận **Sổ cái Mastery XP 18/18 mode ĐẠT 100%**); bản vá A11y/Contrast cuối (`fix/g7-r3-clean` trên `D:\English-wt\L1`) đã sửa xong 13 file và sẵn sàng chạy nốt test & ký khóa Cổng `G7`
-- 2026-11-27 17:20 · **TẠM DỪNG NGAY LẬP TỨC (`0` worker đang chạy):**
-  - **Đã gộp lên `master` (`a1aac8c`):**
-    - [`REVIEW-G7-FINAL-A.md`](docs/plan-tong-max/REVIEW-G7-FINAL-A.md) (`Carbon High`, tổng `9.19/10`, `0 NẶNG`, xác nhận sổ cái Mastery XP `INV-PED-04` trên 18/18 mode **ĐẠT 100%** `R8 = 9.5/10`; phát hiện 1 lỗi hồi quy tương phản `R2HeadlineEditor` ở Theme Sáng `1.16:1`).
-    - [`REVIEW-G7-FINAL-B.md`](docs/plan-tong-max/REVIEW-G7-FINAL-B.md) (`Hydrogen XHigh`, xác nhận sổ cái Mastery XP 18/18 mode **ĐẠT 100%**; chỉ ra cùng lỗi tương phản `R2` Theme Sáng + nút `s1-style-*` `4.30:1`, chip từ `N1` `min-w-[44px]`, `R3` `tabIndex={0}`, và `J9` sảnh `N1/N2/N4`).
-  - **Trạng thái nhánh đang dở trên `D:\English-wt\L1` (`fix/g7-r3-clean`):** `r-fix-g7-r3` đã sửa xong đủ 13 file (`R2HeadlineEditor.tsx`, `S1MockExaminer.tsx`, `N1ErrorBoss.tsx`, `R3GapFiller.tsx`, `N2OverviewForge.tsx`, `N4InputGarden.tsx`, `L1`, `L2`, `W2`, `PassageView.tsx`, `tokens.css`, `e2e/a11y.spec.ts`), đã dừng sạch worker theo lệnh Bang trước bước chạy cổng E2E & commit.
-  - **Việc duy nhất khi chạy lại (`/dieu-phoi`):** Chạy nốt cổng kiểm thử + commit nhánh `fix/g7-r3-clean` trên `L1` → merge `master` → hậu kiểm hẹp xác nhận `0 CHẶN · 0 NẶNG` (`>= 9.3/10`) khóa chính thức Cổng `G7`.
+## Trạng thái hiện tại: **HOÀN TẤT 100% TOÀN DỰ ÁN LEVEL MAX (`Chặng 0 → Chặng 7` · `Cổng G0 → G7` ĐẠT CHÍNH THỨC TRÊN `master`)**
+- 2026-11-27 19:04 · **KÝ KHÓA CHÍNH THỨC CỔNG CUỐI `G7` (`9.35 / 10` · `0 CHẶN` · `0 NẶNG` · `Δ = +4.70`):**
+  - **2 Reviewer độc lập ký khóa nghiệm thu cuối cùng trên `master` (`1447f50`):**
+    - [`REVIEW-G7-LOCK-A.md`](docs/plan-tong-max/REVIEW-G7-LOCK-A.md) (`rv-g7-lock-a` · `Gemini 4 Carbon High`): **`ĐẠT`** · Điểm tổng có trọng số **`9.42 / 10`** (thấp nhất `9.3 >= 8.5`), **`0 CHẶN · 0 NẶNG · 0 NHẸ`**, chênh lệch chấm mù 160 ảnh **`Δ = +5.37 >= +3.00`** ([`REVIEW-G7-R2-A.md`](docs/plan-tong-max/REVIEW-G7-R2-A.md)).
+    - [`REVIEW-G7-LOCK-B.md`](docs/plan-tong-max/REVIEW-G7-LOCK-B.md) (`rv-g7-lock-b` · `Gemini 4 Hydrogen High`): **`ĐẠT CỔNG G7`** · Điểm tổng có trọng số **`9.27 / 10`** (thấp nhất `9.0 >= 8.5`), **`0 CHẶN · 0 NẶNG · 3 NHẸ`**, chênh lệch chấm mù 160 ảnh **`Δ = +4.03 >= +3.00`** ([`REVIEW-G7-R2-B.md`](docs/plan-tong-max/REVIEW-G7-R2-B.md)).
+  - **Tổng kết các cổng tự động toàn cục (`100%` XANH):**
+    - `tsc --noEmit`: `0` lỗi · `vitest`: **`93/93` file (`893/893` tests PASS)** · `validate:data:release`: `2207/2207` vocab MP3, `841/841` speaking MP3, `115/115` SHA-256, `0` lỗi blind-solve · `assets_credits.mjs`: `176/176` credit, `177/177` SHA-256.
+    - Ngân sách hiệu năng & PWA (`size-budget.mjs --strict-leaks`): JS `#/` **`160.88 KB gz`** (`<= 250`), CSS **`87.80 KB`** (`<= 130`), Max lazy **`48.76 KB gz`** (`<= 120`), Precache **`1312.82 KiB`** (`<= 1500`), **`0` chuỗi rò**; `CLS = 0.0000–0.0099 <= 0.02`; `INP` (`CPU ×4`) = `24–136 ms <= 200 ms`; `0` rò `AudioContext`.
+    - Giao diện & Truy cập: `qa:colors = 0/295`, `qa:contrast = 144/144`, `qa:jargon = 0/295`, `fold.mjs = 12/12 PASS`, `tap-targets.mjs = 0/23` route (`360×800` & `1280×800`), `audit-ui.mjs = 0 CHẶN · 0 NẶNG thật · 0 NHẸ`, `e2e/a11y.spec.ts = 40/40 PASS` (`chromium` + `mobile`), toàn bộ **17 bộ Playwright E2E PASS 100%**.
+    - Kho riêng tư ngoài Git (`INV-PRIV-01` & `INV-DISK-01`): `D:\English-vault\` (26 nguồn mở + `Road to IELTS Academic`, 127 shard, `3.466` `.m4a`) + `D:\English-assets\` (`241` asset Soft 3D Pastel & Foley), ổ `D:` trống **`~87.9 GiB`** (`>= 8 GB`), sẵn sàng triển khai Private qua [`HUONG-DAN-CLOUDFLARE-PRIVATE.md`](docs/plan-tong-max/HUONG-DAN-CLOUDFLARE-PRIVATE.md).
 - 2026-11-27 16:35 · **HOÀN TẤT VÁ DỨT ĐIỂM TOÀN BỘ LỖI `NẶNG` + `NHẸ` CỦA CỔNG `G7` VÒNG R2 & MERGE `master` (`7c781f7`) — Dừng an toàn theo Luật Quota `< 10%`:**
   - **Kết quả Chấm Mù Độc Lập Vòng R2 Cổng `G7` (`6aa0605`):**
     - [`REVIEW-G7-R2-A.md`](docs/plan-tong-max/REVIEW-G7-R2-A.md) (`rv-g7-r2-a` · `Gemini 4 Carbon High`): Điểm tổng có trọng số **`9.23 / 10`** (thấp nhất `R8 = 8.5 >= 8.5`), chênh lệch mù 160 ảnh **`Δ = +5.37 >= +3.00`** (`9.25` mới vs `3.89` gốc, `20/20` route đạt), `111/111` E2E PASS, **`0 CHẶN · 2 NẶNG · 5 NHẸ`**.
@@ -68,18 +71,18 @@
 | M2 | Reading R1–R2 + 24 passages + blind-solve | ✅ Hoàn tất 100% |
 | M3 | Listening L1–L2 + 32 episodes + 300 dictation + audio | ✅ Hoàn tất 100% |
 | M4 | Writing W1–W2 + chấm qua Claude chat (copy/dán, 0 đồng) | ✅ Hoàn tất 100% (353/353 tests, rv-data-writing 100% PASS, E2E M4 PASS + 6 ảnh) |
-| M5 | Speaking S1–S2 + speech core + audio speaking | 🔄 Đang chạy Đợt 1 (`r-speech-core` ∥ `r-data-speaking`) |
-| M6 | Exam X1, band, thống kê, polish, PWA, deploy | ⏳ |
-| M7 | Mở rộng dữ liệu tới mức đầy đủ (liên tục) | ⏳ |
+| M5 | Speaking S1–S2 + N5 Prosody Lab + 15 Master Stories + audio speaking (`841/841`) | ✅ Hoàn tất 100% (`REVIEW-G5-FINAL.md` `9.5/10` PASS) |
+| M6 | Exam X1, Today v2, 6 Khu Arcade, BYOD `.lexpack`, 4 Tab Nav, PWA, Cloudflare Private | ✅ Hoàn tất 100% (`REVIEW-G6-FINAL.md` PASS) |
+| M7 | Level Max Master Unification (`Chặng 0 → 7` · `Cổng G0 → G7` · 18/18 Mode + Ngược + Vault) | ✅ Hoàn tất 100% (`REVIEW-G7-LOCK-A/B` **ĐẠT `9.42` & `9.27 / 10`**, `0 CHẶN · 0 NẶNG`) |
 
 ## Task theo mốc
-### M4 (Hoàn tất 100%)
-- ✅ r-grading-core (`f3accaa`) · ✅ r-data-writing (`8f1c8ca`) · ✅ rv-data-writing (Claude Sonnet 5.5, PASS) · ✅ r-chart (`2ff7398`) · ✅ r-game-w1 (`fbf8587`) · ✅ r-game-w2 (`810fdc9`)
-
-### M5 (Đang chạy)
-- 🔄 r-speech-core · 🔄 r-data-speaking · ⏳ r-game-s1 · ⏳ r-audio-speaking · ⏳ r-game-s2
+### Level Max (`Chặng 0 → Chặng 7` — Hoàn tất 100%)
+- ✅ Chặng 0 (`G0`): `r-0a-fix-pb` + `r-0b-merge-m5` + `r-0c-audio-m5` (`5e56f6f`)
+- ✅ Chặng 1 & 2 (`G1`, `G2`): `r-1a-vault-pull`, `r-1b-asset-hunt`, `r-2a..2d` (`D:\English-vault\` & `D:\English-assets\`)
+- ✅ Chặng 3 (`G3`): `r-3a-core-srs` + `r-3b-core-grade` (`eeb6348`)
+- ✅ Chặng 4 & 5 (`G4-M`, `G5`): `r-4a..4e` + `r-5a..5b` + `r-fix-g4m` + `r-fix-g5` (`e8ab6d3`)
+- ✅ Chặng 6 (`G6`): `r-6a-x1` + `r-6b-today-byod` (`382083f`)
+- ✅ Chặng 7 (`G7` Cuối): `r-7a-fx-assets` + `r-7b-cf-polish` + `r-fix-g7-*` → `rv-g7-lock-a` (**`9.42/10` ĐẠT**) & `rv-g7-lock-b` (**`9.27/10` ĐẠT**)
 
 ## Lỗi đã biết
-- 1 câu YNNG `p2_004_q05` hơi mơ hồ theo blind-solve M2 (83/84) — tinh chỉnh ở M6/M7.
-- Gợi ý từ `rv-data-listening`: cân nhắc chuẩn hóa số điện thoại có dấu cách (`07741 829 360`) trong `listeningAnswer.ts`.
-- Minor từ `rv-data-writing`: tinh chỉnh câu mô tả `w1:022` ("waterside land"), `w1:014` ("Oakridge"), và 4 cliché gợi ý (`goes_without_saying`, `with_the_advent_of`, `in_this_day_and_age`, `around_the_clock`) ở M6/M7; mở rộng số lượng Writing từ M4 (60 T2 / 24 T1) lên mức đầy đủ (90 T2 / 42 T1) ở M7.
+- **`0 CHẶN` · `0 NẶNG`** trên toàn sản phẩm (chỉ còn 3 ghi chú thẩm mỹ mức `NHẸ` không chặn phát hành được ghi lại trong `docs/plan-tong-max/REVIEW-G7-LOCK-B.md` Mục 3).
