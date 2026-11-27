@@ -521,10 +521,11 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
                 )}
                 {record.cefr && (
                   <span
-                    className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-pill)]"
+                    className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] border"
                     style={{
                       backgroundColor: 'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
-                      color: 'var(--color-vocab)',
+                      borderColor: 'var(--color-vocab)',
+                      color: 'var(--color-text)',
                     }}
                   >
                     {record.cefr}

@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BookmarkCheck,
   Image as ImageIcon,
   Network,
   Save,
+  Sparkles,
   Trash2,
   Volume2,
   X,
@@ -12,6 +13,10 @@ import { personalVocabRepo } from '../../core/storage/repos/personalVocabRepo';
 import { blobToDataUrl, compressImageBlob } from '../../core/vocab/imageCompress';
 import { hasRealAudioUrl } from '../../core/vocab/queuePersonal';
 import type { PersonalVocabRecord } from '../../core/vocab/types';
+
+const LazyImagePickerSheet = lazy(() =>
+  import('./ImagePickerSheet').then((m) => ({ default: m.ImagePickerSheet })),
+);
 
 export interface VocabDetailPanelProps {
   record: PersonalVocabRecord;
@@ -59,6 +64,7 @@ export const VocabDetailPanel: React.FC<VocabDetailPanelProps> = ({
   const [tagsText, setTagsText] = useState((record.tags ?? []).join(', '));
   const [priorityOutput, setPriorityOutput] = useState(Boolean(record.priorityOutput));
   const [imageUrl, setImageUrl] = useState<string | undefined>(record.imageUrl);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -254,10 +260,11 @@ export const VocabDetailPanel: React.FC<VocabDetailPanelProps> = ({
               )}
               {record.cefr && (
                 <span
-                  className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-pill)]"
+                  className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] border"
                   style={{
                     backgroundColor: 'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
-                    color: 'var(--color-vocab)',
+                    borderColor: 'var(--color-vocab)',
+                    color: 'var(--color-text)',
                   }}
                 >
                   {record.cefr}
@@ -337,7 +344,7 @@ export const VocabDetailPanel: React.FC<VocabDetailPanelProps> = ({
             borderColor: 'var(--color-border)',
           }}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className="inline-flex items-center gap-1.5 text-xs font-semibold"
               style={{ color: 'var(--color-text-dim)' }}
@@ -345,17 +352,33 @@ export const VocabDetailPanel: React.FC<VocabDetailPanelProps> = ({
               <ImageIcon className="w-4 h-4" style={{ color: 'var(--color-vocab)' }} />
               <span>Ảnh gợi nhớ 16:10 (bấm Ctrl+V để dán)</span>
             </span>
-            {imageUrl && (
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setImageUrl(undefined)}
-                className="min-h-[36px] px-2 text-xs inline-flex items-center gap-1 cursor-pointer"
-                style={{ color: 'var(--color-wrong)' }}
+                onClick={() => setPickerOpen(true)}
+                data-testid="vocab-detail-open-image-picker"
+                className="min-h-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface)',
+                  borderColor: 'var(--color-vocab)',
+                  color: 'var(--color-text)',
+                }}
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Gỡ ảnh
+                <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--color-vocab)' }} />
+                <span>Tìm / vẽ ảnh</span>
               </button>
-            )}
+              {imageUrl && (
+                <button
+                  type="button"
+                  onClick={() => setImageUrl(undefined)}
+                  className="min-h-[44px] px-2.5 text-xs inline-flex items-center gap-1 cursor-pointer"
+                  style={{ color: 'var(--color-wrong)' }}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Gỡ ảnh
+                </button>
+              )}
+            </div>
           </div>
           {imageUrl ? (
             <div
@@ -663,6 +686,21 @@ export const VocabDetailPanel: React.FC<VocabDetailPanelProps> = ({
           </button>
         </div>
       </aside>
+      {pickerOpen && (
+        <Suspense fallback={null}>
+          <LazyImagePickerSheet
+            open={pickerOpen}
+            recordId={record.id}
+            term={record.term}
+            meaningVi={meaningVi || record.meaningVi}
+            onPicked={(url, msg) => {
+              setImageUrl(url);
+              if (msg) setNotice(`${msg} — bấm Lưu để giữ lại`);
+            }}
+            onClose={() => setPickerOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
