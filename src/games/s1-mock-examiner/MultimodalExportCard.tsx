@@ -163,19 +163,26 @@ export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
   };
 
   return (
-    <Card padding="md" skillAccent="speaking" className="space-y-4 min-w-0 max-w-full" data-testid="s1-multimodal-export">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Pill tone="speaking" size="sm">
+    <Card padding="md" skillAccent="speaking" className="space-y-4 min-w-0 max-w-full overflow-hidden" data-testid="s1-multimodal-export">
+      <div className="flex flex-wrap items-start justify-between gap-2 min-w-0 max-w-full">
+        <div className="space-y-1 min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            <Pill tone="speaking" size="sm" className="max-w-full min-w-0 shrink !whitespace-normal" style={{ whiteSpace: 'normal' }}>
               Bước 3/4 · Chấm đa phương thức 0đ (s-2.0)
             </Pill>
             {readyFile ? (
-              <Pill tone="correct" size="sm" icon={<FileAudio className="w-3 h-3" />} data-testid="s1-export-file-badge">
+              <Pill
+                tone="correct"
+                size="sm"
+                icon={<FileAudio className="w-3 h-3" />}
+                className="max-w-full min-w-0 shrink !whitespace-normal break-all text-left"
+                style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                data-testid="s1-export-file-badge"
+              >
                 {readyFile.name} · {readyFile.type}
               </Pill>
             ) : (
-              <Pill tone="neutral" size="sm">
+              <Pill tone="neutral" size="sm" className="max-w-full min-w-0 shrink !whitespace-normal" style={{ whiteSpace: 'normal' }}>
                 Không có file âm thanh (chấm theo transcript)
               </Pill>
             )}
@@ -220,10 +227,11 @@ export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
       </div>
 
       {/* 2 Separate Synchronous User-Gesture Buttons (Bẫy B3) */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
         <Button
           variant="primary"
           skill="speaking"
+          className="max-w-full min-w-0"
           leftIcon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           onClick={handleCopyPromptClick}
           data-testid="s1-copy-prompt-btn"
@@ -234,6 +242,8 @@ export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
         <Button
           variant="secondary"
           disabled={!readyFile}
+          className="max-w-full min-w-0 whitespace-normal break-all text-left"
+          style={{ overflowWrap: 'anywhere' }}
           leftIcon={
             typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? (
               <Share2 className="w-4 h-4" />
@@ -251,7 +261,7 @@ export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
       {shareStatusVi && (
         <p
           role="status"
-          className="text-xs rounded-[var(--radius-sm)] border px-3 py-2"
+          className="text-xs rounded-[var(--radius-sm)] border px-3 py-2 break-words"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',

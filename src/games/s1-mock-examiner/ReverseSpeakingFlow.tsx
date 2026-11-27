@@ -27,7 +27,6 @@ import { HarvestSheet, type HarvestCandidate } from '../_shared/HarvestSheet';
 import { ShadowPlayer } from '../_shared/shadow';
 import {
   advanceReverseSpeakingStep,
-  awardS1MasteryXp,
   buildReverseSpeakingLessons,
   createReverseSpeakingState,
   evaluateReverseSpeakingAnswer,
@@ -232,10 +231,9 @@ export const ReverseSpeakingFlow: React.FC<ReverseSpeakingFlowProps> = ({
       saved.push(id);
     }
     setState((prev) => ({ ...prev, harvestedIds: saved }));
-    if (transferEval.usedCount >= 2) {
-      await awardS1MasteryXp('harvested_chunk_used');
-    }
-    setSavedNotice(`Đã thu hoạch ${saved.length} cụm C1 vào Sổ ôn tập V1!`);
+    setSavedNotice(
+      `Đã thu hoạch ${saved.length} cụm C1 vào Sổ ôn tập V1! Dùng lại đúng trong bài thật sau ≥ 7 ngày để nhận +10 Mastery XP.`,
+    );
   };
 
   if (!currentLesson) return null;
@@ -690,7 +688,7 @@ export const ReverseSpeakingFlow: React.FC<ReverseSpeakingFlowProps> = ({
             Bạn đã biến 3 cụm từ bài mẫu thành vốn nói chủ động của riêng mình!
           </h2>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-            Các cụm đã thu hoạch sẽ tự hiện trong V1 để nhắc lại đúng nhịp FSRS và thưởng Mastery XP khi bạn dùng lại trong bài S1/W1 sau 7 ngày.
+            Các cụm đã thu hoạch sẽ tự hiện trong V1 để nhắc lại đúng nhịp ôn ngắt quãng và thưởng Mastery XP khi bạn dùng lại trong bài S1/W1 sau 7 ngày.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -713,7 +711,7 @@ export const ReverseSpeakingFlow: React.FC<ReverseSpeakingFlowProps> = ({
         candidates={harvestCandidates}
         defaultSource="s1_reverse_harvest"
         title="Thu hoạch cụm nói Band 8 vào V1"
-        subtitle="Chọn các cụm C1 đắt giá nhất vừa luyện trong Ngược-S để đưa vào lịch ôn FSRS."
+        subtitle="Chọn các cụm C1 đắt giá nhất vừa luyện trong Ngược-S để đưa vào Sổ ôn tập thông minh."
         onHarvested={(count, ids) => {
           setState((prev) => ({ ...prev, harvestedIds: ids }));
           setSavedNotice(`Đã thu hoạch ${count} cụm C1 vào Sổ ôn tập V1!`);
