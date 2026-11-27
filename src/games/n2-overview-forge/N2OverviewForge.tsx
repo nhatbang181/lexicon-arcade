@@ -47,6 +47,14 @@ const ALL_CHART_KINDS: readonly ChartKind[] = [
   'map',
 ];
 
+function getDailyMasteryXpKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `mastery_xp_daily_${y}-${m}-${day}`;
+}
+
 type ForgePhase = 'lobby' | 'step1' | 'step2' | 'step3' | 'step4';
 
 export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
@@ -208,19 +216,29 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
 
   const handleConfirmStep4 = async () => {
     if (!activeItem) return;
+    const dailyXpKey = getDailyMasteryXpKey();
+    const dailyXpRow = await db.kv.get(dailyXpKey).catch(() => undefined);
+    const dailyXpEarnedSoFar = typeof dailyXpRow?.value === 'number' ? dailyXpRow.value : 0;
+
     const result = evaluateStep4Completion({
       overviewText,
       checklist,
       chartKind: activeItem.kind,
       masteredKinds,
-      dailyXpEarnedSoFar: 0,
+      dailyXpEarnedSoFar,
     });
     setStep4Result(result);
 
     if (result.isNewChartKindMastered) {
       const nextKinds = Array.from(new Set([...masteredKinds, activeItem.kind]));
       setMasteredKinds(nextKinds);
-      await db.kv.put({ key: N2_MASTERED_KINDS_KV_KEY, value: nextKinds }).catch(() => undefined);
+      const kvWrites: Array<{ key: string; value: unknown }> = [
+        { key: N2_MASTERED_KINDS_KV_KEY, value: nextKinds },
+      ];
+      if (result.xpAward && result.xpAward.awardedXp > 0) {
+        kvWrites.push({ key: dailyXpKey, value: result.xpAward.nextDailyCappedXp });
+      }
+      await db.kv.bulkPut(kvWrites).catch(() => undefined);
       playSfx('levelUp');
       if (fx.allowParticles) {
         emit('confetti', { x: 200, y: 120, count: 18 });
@@ -632,19 +650,28 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                     {buckets[bIdx].map((label) => (
                       <span
                         key={label}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeFromBucket(label);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium"
+                        className="inline-flex items-center gap-1 rounded-full border pl-2.5 pr-1 py-0.5 text-xs font-medium"
                         style={{
                           backgroundColor: 'var(--color-surface)',
                           borderColor: 'var(--color-writing)',
                           color: 'var(--color-text)',
                         }}
-                        title="Bấm để gỡ khỏi nhóm"
                       >
-                        {label} ×
+                        <span>{label}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            if (activeChip) return;
+                            e.stopPropagation();
+                            removeFromBucket(label);
+                          }}
+                          aria-label={`Gỡ ${label} khỏi nhóm`}
+                          title={activeChip ? `Thả "${activeChip}" vào nhóm này` : 'Gỡ khỏi nhóm'}
+                          className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs leading-none cursor-pointer"
+                          style={{ color: 'var(--color-text-dim)' }}
+                        >
+                          ×
+                        </button>
                       </span>
                     ))}
                     {buckets[bIdx].length === 0 && (

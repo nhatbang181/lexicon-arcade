@@ -8,6 +8,7 @@ import { scoreReadingAnswer } from '../../core/scoring/readingAnswer';
 import { levenshteinDistance } from '../../core/text/answerMatch';
 import type { LrSubskill, SubskillEloUpdateInput } from '../../core/adaptive/subskillElo';
 import { levelToItemElo } from '../../core/adaptive/subskillElo';
+import { awardMasteryXp, type MasteryXpAwardResult } from '../../core/gamification/xp';
 import type { SessionSavePayload } from '../../core/storage/repos/attemptRepo';
 import type {
   R3GroupV2,
@@ -22,6 +23,15 @@ export const R3_ERROR_BUDGET_MAX = 5;
 export const R3_POS_BONUS_POINTS = 15;
 export const R3_CORRECT_BASE_POINTS = 100;
 export const R3_EXAM_DURATION_SEC = 15 * 60;
+export const R3_TIER3_CLEAN_KV_KEY = 'r3_tier3_clean_passages_v1';
+
+export function getR3DailyMasteryXpKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `mastery_xp_daily_${y}-${m}-${day}`;
+}
 
 export const R3_QTYPE_LABELS_VI: Record<R3QuestionType, string> = {
   summary_completion: 'Điền tóm tắt',
@@ -513,7 +523,66 @@ export function submitR3ExamSession(
   };
 }
 
-export function getR3SessionStats(state: R3SessionState): {
+export interface R3MasteryXpOptions {
+  /** Mastery XP already earned today (counted toward the 400 XP/day cap). */
+  dailyXpEarnedSoFar?: number;
+  /** True only on first-time Tier-3 clean completion (level >= 7, <= 5 mistakes, >= 80%). */
+  isFirstTier3Clean?: boolean;
+  /** True only when unlocking a new time tier for an R3 question type. */
+  unlockedNewTimeTier?: boolean;
+  /** Retry / Safe Redo always awards 0 Mastery XP. */
+  isRetry?: boolean;
+}
+
+/**
+ * Compute Mastery XP strictly via `awardMasteryXp` (`D-MAX-06` / `INV-PED-04`):
+ * - Regular training session completion = `0 XP` (`session_complete`).
+ * - Exam mode or retry = `0 XP`.
+ * - Only real mastery milestones (`lr_section_tier3_budget` or `lr_time_tier_unlock`) earn XP,
+ *   capped at `400 XP/day`.
+ */
+export function computeR3MasteryXpAward(
+  state: R3SessionState,
+  options: R3MasteryXpOptions = {},
+): MasteryXpAwardResult {
+  const dailyXpEarnedSoFar = options.dailyXpEarnedSoFar ?? 0;
+  if (options.isRetry) {
+    return awardMasteryXp({ event: 'safe_redo', dailyXpEarnedSoFar, isRetry: true });
+  }
+  const list = Object.values(state.results);
+  const total = state.entries.length;
+  const correctCount = list.filter((r) => r.correct).length;
+  const wrongCount = total - correctCount;
+  const accuracyPercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+  if (state.mode === 'exam' || !state.completed || total === 0) {
+    return awardMasteryXp({ event: 'session_complete', dailyXpEarnedSoFar });
+  }
+
+  const cleanWithinBudget = wrongCount <= state.errorBudgetMax && accuracyPercent >= 80;
+  if (options.isFirstTier3Clean && cleanWithinBudget) {
+    return awardMasteryXp({
+      event: 'lr_section_tier3_budget',
+      dailyXpEarnedSoFar,
+    });
+  }
+  if (options.unlockedNewTimeTier && cleanWithinBudget) {
+    return awardMasteryXp({
+      event: 'lr_time_tier_unlock',
+      dailyXpEarnedSoFar,
+    });
+  }
+
+  return awardMasteryXp({
+    event: 'session_complete',
+    dailyXpEarnedSoFar,
+  });
+}
+
+export function getR3SessionStats(
+  state: R3SessionState,
+  xpOptions?: R3MasteryXpOptions,
+): {
   total: number;
   correctCount: number;
   wrongCount: number;
@@ -539,13 +608,7 @@ export function getR3SessionStats(state: R3SessionState): {
     byDiagnostic[r.diagnostic] = (byDiagnostic[r.diagnostic] ?? 0) + 1;
   }
 
-  // D-MAX-06: Mastery XP only (e.g. completing a passage within <= 5 error budget and >= 80% accuracy in training)
-  const masteryXp =
-    state.mode === 'exam'
-      ? 0
-      : wrongCount <= state.errorBudgetMax && accuracyPercent >= 80 && total > 0
-        ? 40
-        : 0;
+  const masteryXp = computeR3MasteryXpAward(state, xpOptions).awardedXp;
 
   return {
     total,
@@ -574,6 +637,7 @@ export function buildR3SubskillEloUpdates(
 export function buildR3AttemptPayload(
   state: R3SessionState,
   nowMs: number = Date.now(),
+  masteryXpOverride?: number,
 ): SessionSavePayload {
   const stats = getR3SessionStats(state);
   const list = Object.values(state.results);
@@ -585,7 +649,7 @@ export function buildR3AttemptPayload(
       endedAt: state.endedAt ?? nowMs,
       score: stats.correctCount,
       total: stats.total,
-      xp: stats.masteryXp,
+      xp: masteryXpOverride ?? stats.masteryXp,
       turnKind: 'retrieval',
       items: list.map((r) => ({
         itemId: r.qid,

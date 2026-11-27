@@ -41,7 +41,7 @@ export const POST_MORTEM_REASONS: readonly PostMortemReasonMeta[] = [
     id: 'vocab_gap',
     labelVi: 'Thiếu từ',
     shortDescVi: 'Không nhận ra từ đồng nghĩa / paraphrase trong bài',
-    adviceVi: 'Lưu ngay cặp paraphrase vào V3 Ao cặp để FSRS nhắc ôn tuần này.',
+    adviceVi: 'Lưu ngay cặp paraphrase vào V3 Ao cặp để lịch ôn thông minh nhắc lại tuần này.',
   },
 ];
 

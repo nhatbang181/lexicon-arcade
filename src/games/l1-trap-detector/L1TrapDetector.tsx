@@ -913,22 +913,20 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             <button
               type="button"
               onClick={() => {
+                const next = !reverseToggle;
                 setSelectedMode('training');
-                setReverseToggle((prev) => {
-                  const next = !prev;
-                  if (typeof window !== 'undefined' && window.location.hash.includes('/play/l1')) {
-                    const qIdx = window.location.hash.indexOf('?');
-                    const params = new URLSearchParams(
-                      qIdx >= 0 ? window.location.hash.slice(qIdx + 1) : '',
-                    );
-                    params.delete('mode');
-                    if (next) params.set('reverse', '1');
-                    else params.delete('reverse');
-                    const qs = params.toString();
-                    appNavigate(qs ? `/play/l1?${qs}` : '/play/l1', { replace: true });
-                  }
-                  return next;
-                });
+                setReverseToggle(next);
+                if (typeof window !== 'undefined' && window.location.hash.includes('/play/l1')) {
+                  const qIdx = window.location.hash.indexOf('?');
+                  const params = new URLSearchParams(
+                    qIdx >= 0 ? window.location.hash.slice(qIdx + 1) : '',
+                  );
+                  params.delete('mode');
+                  if (next) params.set('reverse', '1');
+                  else params.delete('reverse');
+                  const qs = params.toString();
+                  appNavigate(qs ? `/play/l1?${qs}` : '/play/l1', { replace: true });
+                }
               }}
               aria-pressed={reverseToggle && selectedMode !== 'exam'}
               data-testid="l1-mode-reverse"

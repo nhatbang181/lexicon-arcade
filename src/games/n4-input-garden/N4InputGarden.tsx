@@ -400,12 +400,10 @@ export const N4InputGarden: React.FC<GameProps> = ({
     const info = lookupTermInArticle(activeArticle, rawTerm, lexIndex);
     const normalizedLookup = info.lemma;
 
-    if (!dugLemmas.includes(normalizedLookup)) {
-      if (dugLemmas.length >= MAX_DIG_LOOKUPS) {
-        setDigLimitNotice(`Đã đủ ${MAX_DIG_LOOKUPS}/${MAX_DIG_LOOKUPS} lượt tra trong bài này.`);
-        return;
-      }
-      setDugLemmas((prev) => [...prev, normalizedLookup]);
+    const needsBudgetIncrement = !dugLemmas.includes(normalizedLookup);
+    if (needsBudgetIncrement && dugLemmas.length >= MAX_DIG_LOOKUPS) {
+      setDigLimitNotice(`Đã đủ ${MAX_DIG_LOOKUPS}/${MAX_DIG_LOOKUPS} lượt tra trong bài này.`);
+      return;
     }
 
     const encounter = await recordN4Encounter({
@@ -414,8 +412,18 @@ export const N4InputGarden: React.FC<GameProps> = ({
       exampleEn: info.exampleEn,
       passageId: activeArticle.id,
     });
+    const allEncounters = await db.n4Encounters.toArray();
 
-    setEncounters(await db.n4Encounters.toArray());
+    // Update dig budget pill and lookup sheet in the same React render batch so the pill
+    // never advances ahead of the sheet opening under heavy load.
+    if (needsBudgetIncrement) {
+      setDugLemmas((prev) =>
+        prev.includes(normalizedLookup) || prev.length >= MAX_DIG_LOOKUPS
+          ? prev
+          : [...prev, normalizedLookup],
+      );
+    }
+    setEncounters(allEncounters);
     setLookupSheet({ open: true, info, encounter });
   };
 
@@ -1380,12 +1388,12 @@ export const N4InputGarden: React.FC<GameProps> = ({
                 <div>
                   {lookupSheet.encounter.stage === 'seed_planted' && (
                     <span>
-                      <strong>Đã gieo hạt giống (lần gặp 1/2):</strong> Từ này chưa đẩy ngay vào V1 để tránh quá tải. Gặp lại lần 2 ở bất kỳ bài đọc nào sẽ tự động kết tinh thành thẻ ôn FSRS!
+                      <strong>Đã gieo hạt giống (lần gặp 1/2):</strong> Từ này chưa đẩy ngay vào V1 để tránh quá tải. Gặp lại lần 2 ở bất kỳ bài đọc nào sẽ tự động kết tinh thành thẻ trong Sổ ôn tập thông minh!
                     </span>
                   )}
                   {lookupSheet.encounter.stage === 'crystallized_to_v1' && (
                     <span>
-                      <strong>Đã gặp lần {lookupSheet.encounter.record.count} · Kết tinh thành thẻ V1!</strong> Cụm từ đã được tự động thêm vào kho thẻ FSRS của bạn.
+                      <strong>Đã gặp lần {lookupSheet.encounter.record.count} · Kết tinh thành thẻ V1!</strong> Cụm từ đã được tự động thêm vào Sổ ôn tập thông minh của bạn.
                     </span>
                   )}
                   {lookupSheet.encounter.stage === 'already_harvested' && (
