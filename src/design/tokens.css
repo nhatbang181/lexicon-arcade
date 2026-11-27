@@ -2,6 +2,7 @@
 @source not "../legacy";
 @source not "../../docs";
 @source not "../../scripts";
+@source not "../../extensions";
 
 @theme {
   /* Nền & bề mặt (Focus Arcade / Editorial Academic · theme tối mặc định) */

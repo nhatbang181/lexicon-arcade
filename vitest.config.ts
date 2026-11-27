@@ -23,7 +23,7 @@ export default defineConfig({
           setupFiles,
           environment: 'node',
           pool: 'vmThreads',
-          include: ['src/core/**/*.test.ts', 'scripts/validate/**/*.test.{ts,mjs}'],
+          include: ['src/core/**/*.test.ts', 'scripts/validate/**/*.test.{ts,mjs}', 'functions/**/*.test.ts'],
           exclude: [...CORE_NEEDS_DOM, '**/node_modules/**'],
         },
       },

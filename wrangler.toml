@@ -5,3 +5,12 @@ pages_build_output_dir = "dist"
 [[r2_buckets]]
 binding = "VAULT_BUCKET"
 bucket_name = "lexicon-vault-private"
+
+[[d1_databases]]
+binding = "VOCAB_DB"
+database_name = "iceelse-vocab-db"
+database_id = "REPLACE_WITH_BANG_D1_ID"
+migrations_dir = "functions/migrations"
+
+[ai]
+binding = "AI"

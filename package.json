@@ -20,6 +20,9 @@
     "qa:taps": "node scripts/qa/tap-targets.mjs",
     "qa:fold": "node scripts/qa/fold.mjs",
     "qa:licenses": "node scripts/qa/licenses.mjs",
+    "qa:vocab-acc": "node scripts/qa/vocab-acc.mjs",
+    "build:ext": "npm --prefix extensions/iceelse-clipper run build",
+    "test:ext": "npm --prefix extensions/iceelse-clipper test",
     "verify:all": "node scripts/qa/verify-all.mjs"
   },
   "dependencies": {
@@ -38,7 +41,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^3.0.2",
-    "ts-fsrs": "^6.0.0",
+    "ts-fsrs": "6.0.0",
     "wouter": "^3.13.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"

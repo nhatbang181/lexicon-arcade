@@ -96,6 +96,7 @@ export type CardSource =
   | 'legacy_srs'
   | 'legacy_mistake'
   | 'user'
+  | 'personal_vocab'
   /** Chỉ dùng trong test: dữ liệu giả không bao giờ được ghi vào DB của người dùng. */
   | 'fixture';
 

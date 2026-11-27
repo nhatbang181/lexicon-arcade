@@ -8,8 +8,8 @@
 
 | # | Mốc / Cổng | Làn & Model | Trạng thái | Commit / Nhánh | Ghi chú & Số đo chính |
 |---|---|---|---|---|---|
-| 0 | **Bước 0** (Commit bộ `.md` lên `master`) | Nhạc trưởng (`carbon-high`) | ⬜ Chờ Bang duyệt chạy | — | Commit `docs/dieu-phoi-iceelse-v4/`, `docs/vocab-studio/`, `docs/atmosphere-studio/`, `docs/BAN-GIAO-ANTIGRAVITY.md`. |
-| 1 | **Cổng `GV0`** (Khóa hợp đồng Vocab trên `master`) | Nhạc trưởng (`carbon-high`) | ⬜ Chờ | — | Ghim `"ts-fsrs": "6.0.0"`, `vitest` include `functions/`, `tsconfig.functions.json`, `types.ts`, `profileSubtabs.ts`, `qa:jargon`. |
+| 0 | **Bước 0** (Commit bộ `.md` lên `master`) | Nhạc trưởng | ✅ ĐẠT | `b11ec82` (`master`) | Đã commit đủ 39 file (`BAN-GIAO`, `vocab-studio`, `atmosphere-studio`, `dieu-phoi-iceelse-v4`). Quota Gemini 4: `39%` (reset `02:13 VN`). |
+| 1 | **Cổng `GV0`** (Khóa hợp đồng Vocab trên `master`) | Nhạc trưởng | ✅ ĐẠT | `master` (đang commit) | `tsc src = 0`, `tsc functions = 0`, `vitest 93/93 (893/893 PASS)`, `qa:jargon = 0/297`; ghim `"ts-fsrs": "6.0.0"`; `vitest` include `functions/**/*.test.ts`; thêm `types.ts`, `profileSubtabs.ts`, `D-VS-01..07`. |
 | 2 | **Chặng `V1` + Cổng `GV1`** (Dexie v4 + Core + `/vocab` + `/vocab/study`) | `VS-A`: `neon-high` · `rv`: `hydrogen-high` | ⬜ Chờ | `feat/vocab-studio-a` | — |
 | 3 | **Chặng `V2` + Cổng `GV2`** (D1 6 bảng + Functions + Ext MVP `Alt+Q/S`) | `VS-B`: `neon-high` · `rv`: `carbon-high` | ⬜ Chờ | `feat/vocab-studio-b` | Nhắc Bang Mốc 1 & 2 (D1, AI, Service Auth) trước `V2`. |
 | 4 | **Cổng `GV-ACC`** (60 câu `vocab-golden.json` `≥ 90%`) | Nhạc trưởng + Bang duyệt đáp án | ⬜ Chờ | — | Workers AI: `—%` · Groq: `—%` · Gemini: `—%`. |
