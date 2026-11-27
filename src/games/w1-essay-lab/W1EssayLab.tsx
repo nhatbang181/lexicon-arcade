@@ -60,6 +60,14 @@ import { bandRepo } from '../../core/storage/repos/bandRepo';
 import { essayRepo, type EssayDraftRecord } from '../../core/storage/repos/essayRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
+import { personalVocabRepo } from '../../core/storage/repos/personalVocabRepo';
+import {
+  computeW1PersonalVocabTransfer,
+  incrementVocabOutputUsage,
+  pickW1VocabChips,
+  textContainsVocabLemma,
+} from '../../core/vocab/gymEngines';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 import {
   Button,
   Card,
@@ -520,6 +528,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const [planGateDraft, setPlanGateDraft] = useState<PlanGateDraft>(EMPTY_PLAN_GATE);
   const [completedPromptIds, setCompletedPromptIds] = useState<Set<string>>(new Set());
   const [practicedPhrases, setPracticedPhrases] = useState<string[]>([]);
+  const [personalVocabChips, setPersonalVocabChips] = useState<PersonalVocabRecord[]>([]);
   const [initialBaselineBand, setInitialBaselineBand] = useState<number>(6.0);
   const [priorGradedCount, setPriorGradedCount] = useState<number>(0);
 
@@ -727,24 +736,36 @@ export const W1EssayLab: React.FC<GameProps> = ({
       setLoading(true);
       setLoadError(null);
       try {
-        const [t2, t1Idx, clicheList, existingEssays, savedDraft, profile, userCols, ideas120, topBosses] =
-          await Promise.all([
-            loadTask2Prompts(),
-            loadTask1Index(),
-            loadCliches(),
-            essayRepo.list(),
-            essayRepo.loadDraft(),
-            profileRepo.getOrCreate(),
-            userItemRepo.listByKind('collocation').catch(() => []),
-            loadIdeaBank120().catch(() => []),
-            getTopActiveBossesFromDb(3).catch(() => []),
-          ]);
+        const [
+          t2,
+          t1Idx,
+          clicheList,
+          existingEssays,
+          savedDraft,
+          profile,
+          userCols,
+          ideas120,
+          topBosses,
+          activePersonalVocab,
+        ] = await Promise.all([
+          loadTask2Prompts(),
+          loadTask1Index(),
+          loadCliches(),
+          essayRepo.list(),
+          essayRepo.loadDraft(),
+          profileRepo.getOrCreate(),
+          userItemRepo.listByKind('collocation').catch(() => []),
+          loadIdeaBank120().catch(() => []),
+          getTopActiveBossesFromDb(3).catch(() => []),
+          personalVocabRepo.listByStatus('active').catch(() => [] as PersonalVocabRecord[]),
+        ]);
         if (cancelled) return;
         setTask2Prompts(t2);
         setTask1Entries(t1Idx);
         setCliches(clicheList);
         setIdeaBank120(ideas120);
         setActiveErrorBosses(topBosses);
+        setPersonalVocabChips(pickW1VocabChips(activePersonalVocab, 5));
         const doneIds = new Set(existingEssays.map((e) => e.promptId));
         setCompletedPromptIds(doneIds);
         setPendingDraft(savedDraft);
@@ -1230,11 +1251,27 @@ export const W1EssayLab: React.FC<GameProps> = ({
         setCompletedPromptIds((prev) => new Set([...prev, promptId]));
 
         if (!isRevision) {
-          // INV-PED-04: Nộp Draft 1 nhận 0 XP thô; Mastery XP (+60 XP) chỉ trao khi hoàn thành Draft 2 mở khóa Giai đoạn 2.
-          setSubmitXpEarned(0);
+          // V3: Nhận diện từ sổ cá nhân vận dụng trong bài; XP CHỈ gộp vào `attempt.xp` đi qua `claimDailyMasteryXpInDb` (không trừ đúp trần 400 XP/ngày).
+          const canEarnTransferXp =
+            essayMode !== 'exam' && !pastedFlag && !isRetryPromptRef.current;
+          const vocabTransfer = computeW1PersonalVocabTransfer(essayText, personalVocabChips);
+          if (vocabTransfer.matchedRecords.length > 0) {
+            void incrementVocabOutputUsage(
+              vocabTransfer.matchedRecords.map((r) => r.id),
+              db,
+              now,
+            ).catch(() => undefined);
+          }
+          const transferBonusXp = canEarnTransferXp ? vocabTransfer.bonusXpForAttempt : 0;
+
+          setSubmitXpEarned(transferBonusXp);
           setSessionCharmResult({ bonusXp: 0, triggered: [] });
-          setSessionXpEarned(0);
-          setBonusXpParts([]);
+          setSessionXpEarned(transferBonusXp);
+          setBonusXpParts(
+            transferBonusXp > 0
+              ? [`Vận dụng ${vocabTransfer.matchedRecords.length} từ sổ cá nhân (+${transferBonusXp} XP)`]
+              : [],
+          );
 
           const sessionAttempt = {
             gameId: 'w1' as const,
@@ -1243,7 +1280,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             endedAt: now,
             score: wordEval.meetsMinimum ? 1 : 0,
             total: 1,
-            xp: 0,
+            xp: transferBonusXp,
             items: [{ itemId: promptId, correct: wordEval.meetsMinimum }],
           };
           if (progressAttemptIdRef.current !== null) {
@@ -1264,7 +1301,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             savedAttemptIdRef.current = res.attemptId;
           }
           savedAttemptBaseRef.current = sessionAttempt;
-          syncedAttemptXpRef.current = 0;
+          syncedAttemptXpRef.current = transferBonusXp;
           progressAttemptIdRef.current = null;
           void syncCharmUnlocks({ essaysCount: 1 });
           emitProfileUpdated();
@@ -1316,6 +1353,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
       elapsedSec,
       timerEval.isOvertime,
       pastedFlag,
+      personalVocabChips,
       showToast,
     ],
   );
@@ -3028,6 +3066,44 @@ export const W1EssayLab: React.FC<GameProps> = ({
               {/* Trợ lý Luyện tập (tắt sạch trong Exam để giống thi thật: B7/SR-24) */}
               {!isExam && (
                 <>
+                  {/* Chip gợi ý 3–5 từ từ Sổ từ cá nhân (V3) */}
+                  {personalVocabChips.length > 0 && (
+                    <Card padding="md" className="space-y-2.5" data-testid="w1-personal-vocab-chips">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--color-text)' }}>
+                          <BookOpen className="w-4 h-4" style={{ color: 'var(--color-vocab)' }} />
+                          Từ sổ của bạn
+                        </h3>
+                        <Pill tone="vocab" size="sm">
+                          {personalVocabChips.filter((c) => textContainsVocabLemma(essayText, c)).length}/
+                          {personalVocabChips.length} đã dùng
+                        </Pill>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {personalVocabChips.map((chip) => {
+                          const used = textContainsVocabLemma(essayText, chip);
+                          return (
+                            <span
+                              key={chip.id}
+                              title={chip.meaningVi}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-pill)] border text-xs font-semibold"
+                              style={{
+                                backgroundColor: used
+                                  ? 'color-mix(in srgb, var(--color-correct) 14%, var(--color-surface-2))'
+                                  : 'var(--color-surface-2)',
+                                borderColor: used ? 'var(--color-correct)' : 'var(--color-border)',
+                                color: 'var(--color-text)',
+                              }}
+                            >
+                              {used && <Check className="w-3 h-3" style={{ color: 'var(--color-correct)' }} />}
+                              <span>{chip.term}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </Card>
+                  )}
+
                   {/* Connector Diet live (từ nối / 100 từ) */}
                   <ConnectorDiet text={essayText} />
 

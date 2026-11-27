@@ -24,6 +24,12 @@ import type { GameProps } from '../registry';
 import { db, type N4EncounterRecord } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
+import {
+  buildSenseKey,
+  computeSenseHash6,
+  personalVocabRepo,
+} from '../../core/storage/repos/personalVocabRepo';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 import { shardLoader, type LexIndexView } from '../../core/storage/shardLoader';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import {
@@ -179,6 +185,10 @@ export const N4InputGarden: React.FC<GameProps> = ({
 }) => {
   const [articles, setArticles] = useState<N4Article[]>([]);
   const [cards, setCards] = useState<SRSCard[]>([]);
+  const [personalVocabMap, setPersonalVocabMap] = useState<Map<string, PersonalVocabRecord>>(
+    () => new Map(),
+  );
+  const [savedToStudioTerm, setSavedToStudioTerm] = useState<string | null>(null);
   const [lexIndex, setLexIndex] = useState<LexIndexView | null>(null);
   const [userBand, setUserBand] = useState<number | null>(null);
   const [encounters, setEncounters] = useState<N4EncounterRecord[]>([]);
@@ -231,15 +241,18 @@ export const N4InputGarden: React.FC<GameProps> = ({
     setLoading(true);
     setLoadError(null);
     try {
-      const [loadedArticles, allCards, allEncounters, loops, profile] = await Promise.all([
-        loadN4Articles(),
-        cardRepo.getAll(),
-        db.n4Encounters.toArray(),
-        loadSourceLoops(),
-        db.profile.get('me'),
-      ]);
+      const [loadedArticles, allCards, allEncounters, loops, profile, personalVocabList] =
+        await Promise.all([
+          loadN4Articles(),
+          cardRepo.getAll(),
+          db.n4Encounters.toArray(),
+          loadSourceLoops(),
+          db.profile.get('me'),
+          personalVocabRepo.listAll().catch(() => [] as PersonalVocabRecord[]),
+        ]);
       setArticles(loadedArticles);
       setCards(allCards);
+      setPersonalVocabMap(new Map(personalVocabList.map((r) => [r.id, r])));
       setEncounters(allEncounters);
       setSourceLoops(loops);
       setUserBand(profile?.estimatedBands?.R ?? profile?.estimatedBands?.overall ?? null);
@@ -300,12 +313,13 @@ export const N4InputGarden: React.FC<GameProps> = ({
           article,
           cards,
           lexIndex,
+          personalVocab: personalVocabMap,
           userBandEstimate: userBand,
         }),
       );
     }
     return map;
-  }, [articles, cards, lexIndex, userBand]);
+  }, [articles, cards, lexIndex, personalVocabMap, userBand]);
 
   const topics = useMemo(() => {
     const set = new Set<string>();
@@ -446,7 +460,49 @@ export const N4InputGarden: React.FC<GameProps> = ({
       );
     }
     setEncounters(allEncounters);
+    setSavedToStudioTerm(null);
     setLookupSheet({ open: true, info, encounter });
+  };
+
+  const handleSaveDugTermToPersonalVocab = async () => {
+    if (!lookupSheet.info) return;
+    const info = lookupSheet.info;
+    const senseKey = buildSenseKey({
+      senseSource: 'dict',
+      lemma: info.lemma,
+      pos: 'other',
+      primaryTerm: info.meaningVi,
+    });
+    const res = await personalVocabRepo.upsertSenses({
+      clientId: `n4-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      term: info.displayTerm,
+      lemma: info.lemma,
+      selectedSenses: [
+        {
+          senseKey,
+          senseHash6: computeSenseHash6(senseKey),
+          senseSource: 'dict',
+          pos: 'other',
+          meaningVi: info.meaningVi,
+          contextTagVi: 'Vườn Input N4',
+          definitionEn: info.meaningVi,
+          exampleEn: info.exampleEn || info.displayTerm,
+          concreteness: 'abstract',
+        },
+      ],
+      sourceSentence: info.exampleEn?.slice(0, 300),
+      sourceTitle: activeArticle?.title,
+      captureOrigin: 'n4_garden',
+      learnImmediately: false,
+    });
+    if (res.records.length > 0) {
+      setPersonalVocabMap((prev) => {
+        const next = new Map(prev);
+        for (const r of res.records) next.set(r.id, r);
+        return next;
+      });
+    }
+    setSavedToStudioTerm(info.displayTerm);
   };
 
   const handleFinalizeN4Session = async (sessionKind: 'flow' | 'dig') => {
@@ -1367,13 +1423,24 @@ export const N4InputGarden: React.FC<GameProps> = ({
             : 'Nghĩa dễ hiểu trong ngữ cảnh bài đọc'
         }
         footer={
-          <Button
-            variant="primary"
-            skill="reading"
-            onClick={() => setLookupSheet({ open: false, info: null, encounter: null })}
-          >
-            Đã hiểu, đọc tiếp
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              skill="vocab"
+              data-testid="n4-save-to-personal-vocab"
+              disabled={Boolean(savedToStudioTerm)}
+              onClick={() => void handleSaveDugTermToPersonalVocab()}
+            >
+              {savedToStudioTerm ? `Lưu rồi nha · ${savedToStudioTerm}` : 'Lưu vào Sổ từ'}
+            </Button>
+            <Button
+              variant="primary"
+              skill="reading"
+              onClick={() => setLookupSheet({ open: false, info: null, encounter: null })}
+            >
+              Đã hiểu, đọc tiếp
+            </Button>
+          </div>
         }
       >
         {lookupSheet.info && (

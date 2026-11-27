@@ -4,11 +4,8 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
-  Image as ImageIcon,
-  LifeBuoy,
   Sparkles,
   Volume2,
-  X,
 } from 'lucide-react';
 import { playSfx } from '../../core/audio/sfx';
 import {
@@ -21,7 +18,7 @@ import {
 import { db } from '../../core/storage/db';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { personalVocabRepo } from '../../core/storage/repos/personalVocabRepo';
-import { blobToDataUrl, compressImageBlob } from '../../core/vocab/imageCompress';
+import { loadRealValveSignals } from '../../core/vocab/gymEngines';
 import {
   buildPersonalStudyQueue,
   hasRealAudioUrl,
@@ -31,6 +28,7 @@ import {
   VOCAB_NEW_LIMIT_KV_KEY,
   type PersonalStudyItem,
 } from '../../core/vocab/queuePersonal';
+import { RescueSheet, type RescueSheetSavePayload } from './RescueSheet';
 
 function startOfLocalDay(now: Date): number {
   const d = new Date(now);
@@ -77,13 +75,8 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
   const [ttsFallbackUsed, setTtsFallbackUsed] = useState(false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
 
-  // Rescue Sheet cơ bản khi chấm Chưa nhớ trên thẻ có lapses >= 3
+  // Rescue Sheet đầy đủ khi chấm Chưa nhớ trên thẻ có lapses >= 3
   const [rescueItem, setRescueItem] = useState<PersonalStudyItem | null>(null);
-  const [rescueMeaning, setRescueMeaning] = useState('');
-  const [rescueMnemonic, setRescueMnemonic] = useState('');
-  const [rescueConfusables, setRescueConfusables] = useState('');
-  const [rescueImageUrl, setRescueImageUrl] = useState<string | undefined>(undefined);
-  const [rescueImageNotice, setRescueImageNotice] = useState<string | null>(null);
 
   const cardShownAtRef = useRef<number>(Date.now());
   const audioElRef = useRef<HTMLAudioElement | null>(null);
@@ -95,11 +88,12 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
     void (async () => {
       const now = new Date();
       const dayStart = startOfLocalDay(now);
-      const [activeVocab, allCards, limitRow, newDoneToday] = await Promise.all([
+      const [activeVocab, allCards, limitRow, newDoneToday, valveSignals] = await Promise.all([
         personalVocabRepo.listByStatus('active'),
         cardRepo.getAll(),
         db.kv.get(VOCAB_NEW_LIMIT_KV_KEY),
         cardRepo.countNewCardsStartedSince(dayStart).catch(() => 0),
+        loadRealValveSignals(now),
       ]);
       if (!active) return;
       const baseLimit =
@@ -113,6 +107,8 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
         personalVocab: activeVocab,
         baseLimit,
         newDoneToday,
+        retention7d: valveSignals.retention7d,
+        absenceDays: valveSignals.absenceDays,
       });
       setQueue(built.queue);
       setLoaded(true);
@@ -226,11 +222,6 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
 
       if (rating === Rating.Again && isCardNeedsRescue(scheduled.card)) {
         setRescueItem({ ...currentItem, card: scheduled.card });
-        setRescueMeaning(currentItem.record.meaningVi);
-        setRescueMnemonic(currentItem.record.mnemonicVi ?? '');
-        setRescueConfusables((currentItem.record.confusables ?? []).join(', '));
-        setRescueImageUrl(currentItem.record.imageUrl);
-        setRescueImageNotice(null);
         return;
       }
 
@@ -258,18 +249,14 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
     }
   }, [isFinished, navigate, ratedCount]);
 
-  const handleSaveRescue = async () => {
+  const handleSaveRescue = async (payload: RescueSheetSavePayload) => {
     if (!rescueItem) return;
-    const confList = rescueConfusables
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
     try {
       await personalVocabRepo.updateRecord(rescueItem.record.id, {
-        meaningVi: rescueMeaning.trim() || rescueItem.record.meaningVi,
-        mnemonicVi: rescueMnemonic.trim() || undefined,
-        confusables: confList.length > 0 ? confList : undefined,
-        imageUrl: rescueImageUrl,
+        meaningVi: payload.meaningVi,
+        mnemonicVi: payload.mnemonicVi,
+        confusables: payload.confusables,
+        imageUrl: payload.imageUrl,
         rescueCount: (rescueItem.record.rescueCount ?? 0) + 1,
       });
       await cardRepo.upsert({
@@ -286,28 +273,6 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
   const handleSkipRescue = () => {
     setRescueItem(null);
     advanceToNextCard();
-  };
-
-  const handleRescuePaste = async (e: React.ClipboardEvent) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.type.startsWith('image/')) {
-        const file = it.getAsFile();
-        if (!file) continue;
-        e.preventDefault();
-        try {
-          const compressed = await compressImageBlob(file);
-          const dataUrl = await blobToDataUrl(compressed.blob);
-          setRescueImageUrl(dataUrl);
-          setRescueImageNotice(`Đã dán ảnh gọn (${Math.round(compressed.bytes / 1024)} KB)`);
-        } catch {
-          setRescueImageNotice('Chưa nén được ảnh này, thử ảnh khác nha');
-        }
-        break;
-      }
-    }
   };
 
   // Phím tắt: Space hiện đáp án · 1-4 chấm · A đọc Mỹ · Esc thoát
@@ -810,145 +775,14 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
         </div>
       )}
 
-      {/* Rescue Sheet cơ bản khi lapses >= 3 */}
-      {rescueItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Từ này cứng đầu ghê"
-          data-testid="vocab-rescue-sheet"
-          onPaste={handleRescuePaste}
-          className="fixed inset-0 flex items-end justify-center"
-          style={{ backgroundColor: 'var(--color-backdrop)', zIndex: 'var(--z-sheet)' }}
-        >
-          <div
-            className="w-full max-w-xl max-h-[60dvh] overflow-y-auto rounded-t-[var(--radius-xl)] border-t p-5 space-y-3"
-            style={{
-              backgroundColor: 'var(--color-surface)',
-              borderColor: 'var(--color-border)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <LifeBuoy className="w-5 h-5" style={{ color: 'var(--color-vocab)' }} />
-                <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                  Từ này cứng đầu ghê
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={handleSkipRescue}
-                aria-label="Đóng"
-                className="w-11 h-11 rounded-[var(--radius-sm)] border flex items-center justify-center cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text-dim)',
-                }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Gắn thêm 1 neo nhớ cho &ldquo;{rescueItem.record.term}&rdquo; để lần sau nhớ chắc hơn nha.
-            </p>
-
-            <div className="space-y-2.5">
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
-                  Rút gọn nghĩa tiếng Việt
-                </span>
-                <input
-                  type="text"
-                  value={rescueMeaning}
-                  onChange={(e) => setRescueMeaning(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] border text-base"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
-                  Thêm mẹo nhớ
-                </span>
-                <input
-                  type="text"
-                  value={rescueMnemonic}
-                  onChange={(e) => setRescueMnemonic(e.target.value)}
-                  placeholder="Ví dụ câu liên tưởng vui..."
-                  className="w-full min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] border text-base"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
-                  Từ dễ nhầm (ngăn cách bằng dấu phẩy)
-                </span>
-                <input
-                  type="text"
-                  value={rescueConfusables}
-                  onChange={(e) => setRescueConfusables(e.target.value)}
-                  placeholder="Ví dụ: alleviate, aggravate"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] border text-base"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                />
-              </label>
-
-              <div
-                className="flex items-center gap-2 text-xs px-3 py-2 rounded-[var(--radius-sm)] border"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text-dim)',
-                }}
-              >
-                <ImageIcon className="w-4 h-4 shrink-0" />
-                <span>{rescueImageNotice ?? 'Mẹo: bấm Ctrl+V ngay tại đây để dán ảnh gợi nhớ.'}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleSkipRescue}
-                className="min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] border text-sm font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text-dim)',
-                }}
-              >
-                Để lần sau
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSaveRescue()}
-                className="min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] text-sm font-bold cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--color-vocab)',
-                  color: 'var(--color-on-accent)',
-                }}
-              >
-                Lưu neo nhớ
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Rescue Sheet đầy đủ 4 neo khi lapses >= 3 */}
+      <RescueSheet
+        open={Boolean(rescueItem)}
+        record={rescueItem?.record ?? null}
+        lapses={rescueItem?.card.lapses ?? 0}
+        onSave={handleSaveRescue}
+        onSkip={handleSkipRescue}
+      />
     </div>
   );
 };
