@@ -541,43 +541,81 @@ export function parseWeeklyFocusRecommendation(
 ): WeeklyFocusRecommendation | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
-  if (typeof obj.expiresAt === 'number' && obj.expiresAt < nowMs) return null;
+  const createdAt = typeof obj.createdAt === 'number' ? obj.createdAt : undefined;
+  const expiresAt =
+    typeof obj.expiresAt === 'number'
+      ? obj.expiresAt
+      : createdAt !== undefined
+        ? createdAt + 7 * 86_400_000
+        : undefined;
+  if (typeof expiresAt === 'number' && expiresAt < nowMs) return null;
+
+  const modesArr = Array.isArray(obj.recommendedModes) ? obj.recommendedModes : [];
+  const firstRecommendedMode = typeof modesArr[0] === 'string' ? modesArr[0] : undefined;
+  const weakArr = Array.isArray(obj.topWeakTypes)
+    ? (obj.topWeakTypes as Array<Record<string, unknown>>)
+    : [];
+  const firstWeak = weakArr[0];
+
   const rawGame =
     typeof obj.gameId === 'string'
       ? obj.gameId
       : typeof obj.recommendedGameId === 'string'
         ? obj.recommendedGameId
-        : undefined;
+        : firstRecommendedMode;
   const gameId =
     rawGame && Object.prototype.hasOwnProperty.call(PLANNER_GAMES, rawGame)
       ? (rawGame as GameId)
       : undefined;
   const rawSkill = typeof obj.skill === 'string' ? obj.skill.toUpperCase() : undefined;
+  const weakSkill =
+    firstWeak && typeof firstWeak.skill === 'string' ? firstWeak.skill.toUpperCase() : undefined;
   const skill =
     rawSkill === 'L' || rawSkill === 'R' || rawSkill === 'W' || rawSkill === 'S'
       ? (rawSkill as IeltsSkill)
-      : gameId
-        ? PLANNER_GAMES[gameId].ieltsSkill
-        : undefined;
+      : weakSkill === 'L' || weakSkill === 'R' || weakSkill === 'W' || weakSkill === 'S'
+        ? (weakSkill as IeltsSkill)
+        : gameId
+          ? PLANNER_GAMES[gameId].ieltsSkill
+          : rawSkill === 'LR'
+            ? ('R' as IeltsSkill)
+            : undefined;
 
   if (!gameId && !skill) return null;
 
-  const qtype = typeof obj.qtype === 'string' ? obj.qtype : undefined;
+  const qtype =
+    typeof obj.qtype === 'string'
+      ? obj.qtype
+      : firstWeak && typeof firstWeak.qType === 'string'
+        ? firstWeak.qType
+        : undefined;
+  const weakLabel =
+    firstWeak && typeof firstWeak.labelVi === 'string' && firstWeak.labelVi.trim()
+      ? firstWeak.labelVi.trim()
+      : undefined;
   const labelVi =
     typeof obj.labelVi === 'string' && obj.labelVi.trim()
       ? obj.labelVi.trim()
-      : qtype
-        ? qtype
-        : gameId
-          ? PLANNER_GAMES[gameId].title
-          : skill
-            ? SKILL_LABEL_VI[skill]
-            : 'Chuyên đề yếu';
+      : weakLabel
+        ? weakLabel
+        : qtype
+          ? qtype
+          : gameId
+            ? PLANNER_GAMES[gameId].title
+            : skill
+              ? SKILL_LABEL_VI[skill]
+              : 'Chuyên đề yếu';
   const share =
     typeof obj.share === 'number'
       ? obj.share
       : typeof obj.errorShare === 'number'
         ? obj.errorShare
+        : undefined;
+  const reasonVi =
+    typeof obj.reasonVi === 'string' && obj.reasonVi.trim()
+      ? obj.reasonVi
+      : typeof obj.summaryVi === 'string' && obj.summaryVi.trim()
+        ? obj.summaryVi
         : undefined;
 
   return {
@@ -585,10 +623,10 @@ export function parseWeeklyFocusRecommendation(
     gameId,
     qtype,
     labelVi,
-    reasonVi: typeof obj.reasonVi === 'string' ? obj.reasonVi : undefined,
+    reasonVi,
     share,
-    createdAt: typeof obj.createdAt === 'number' ? obj.createdAt : undefined,
-    expiresAt: typeof obj.expiresAt === 'number' ? obj.expiresAt : undefined,
+    createdAt,
+    expiresAt,
   };
 }
 

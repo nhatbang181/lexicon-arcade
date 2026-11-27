@@ -885,6 +885,8 @@ export async function finalizeX1ExamSession(params: X1FinalizeParams): Promise<X
           total: rep.total,
           band: rep.band,
           sourceGameId: 'x1',
+          provenanceTier: 'GOLD_CAMBRIDGE',
+          isFirstAttempt: true,
         },
         database,
       );
@@ -1056,8 +1058,13 @@ export interface X1WeakTypeEntry {
 
 export interface X1WeeklyFocusRecommendation {
   createdAt: number;
+  expiresAt?: number;
   setId: string;
   skill: 'L' | 'R' | 'LR';
+  gameId?: GameId;
+  qtype?: string;
+  labelVi?: string;
+  reasonVi?: string;
   topWeakTypes: X1WeakTypeEntry[];
   topReasons: Array<{ reason: PostMortemReason; count: number }>;
   recommendedModes: GameId[];
@@ -1149,13 +1156,21 @@ export function buildWeeklyFocusRecommendation(params: {
           .join(', ')}.`
       : 'Hoàn thành phòng thi không lỗi — duy trì nhịp độ giữ phong độ tuần tới.';
 
+  const recommendedModes = Array.from(modeSet);
+  const primaryWeak = topWeakTypes[0];
+
   return {
     createdAt: now,
+    expiresAt: now + 7 * 86_400_000,
     setId: report.setId,
     skill,
+    gameId: recommendedModes[0],
+    qtype: primaryWeak?.qType,
+    labelVi: primaryWeak?.labelVi,
+    reasonVi: summaryVi,
     topWeakTypes,
     topReasons,
-    recommendedModes: Array.from(modeSet),
+    recommendedModes,
     summaryVi,
   };
 }

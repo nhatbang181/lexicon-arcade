@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Grade, State } from 'ts-fsrs';
 import type { SRSCard } from '../srs/fsrsAdapter';
-import type { ConfidenceLevel, IeltsSkill, EvidenceMode } from '../band/estimator';
+import type { ConfidenceLevel, IeltsSkill, EvidenceMode, SourceProvenanceTier } from '../band/estimator';
 import type { StreakState } from '../gamification/streak';
 import type { DailyPlan, GameId } from '../planner/today';
 
@@ -158,6 +158,8 @@ export interface BandSnapshotRecord {
   band?: number;
   taskType?: 'task1' | 'task2';
   sourceGameId?: GameId;
+  provenanceTier?: SourceProvenanceTier;
+  isFirstAttempt?: boolean;
 }
 
 export interface AppEventRecord {

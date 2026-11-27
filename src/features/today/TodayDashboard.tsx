@@ -298,8 +298,11 @@ export const TodayDashboard: React.FC = () => {
         topicWeights,
         weeklyFocus,
       });
+      const hasNewerWeeklyFocus =
+        Boolean(freshPlan.weeklyFocusApplied) &&
+        freshPlan.weeklyFocusApplied !== savedPlan?.weeklyFocusApplied;
       const rawPlan =
-        savedPlan && savedPlan.tasks.length > 0
+        savedPlan && savedPlan.tasks.length > 0 && !hasNewerWeeklyFocus
           ? {
               ...freshPlan,
               ...savedPlan,
