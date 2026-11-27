@@ -54,6 +54,7 @@ export const LiveCard: React.FC<LiveCardProps> = ({
 
   const canLiveMotion = fx.allowE2Living && !disabledMotion && !examMode;
   const canTilt = canLiveMotion && tilt && !flipped;
+  const canFoil = edition === 'mastered' && fx.allowFoilSingleCard && !examMode;
   const can3DFlip = (fx.tier === 'full' || fx.tier === 'medium') && !examMode;
   const hasBack = backContent !== undefined;
   const showDepthShadow = !examMode && fx.tier !== 'reduced';
@@ -74,6 +75,9 @@ export const LiveCard: React.FC<LiveCardProps> = ({
     if (shellRef.current) {
       shellRef.current.style.setProperty('--lc-sx', `${(-nx * 6).toFixed(1)}px`);
       shellRef.current.style.setProperty('--lc-sy', `${(11 - ny * 4).toFixed(1)}px`);
+      if (canFoil) {
+        shellRef.current.style.setProperty('--lc-foil-angle', `${Math.round(115 + nx * 36)}deg`);
+      }
     }
   };
 
@@ -83,6 +87,9 @@ export const LiveCard: React.FC<LiveCardProps> = ({
     if (shellRef.current) {
       shellRef.current.style.setProperty('--lc-sx', '0px');
       shellRef.current.style.setProperty('--lc-sy', '6px');
+      if (canFoil) {
+        shellRef.current.style.setProperty('--lc-foil-angle', '115deg');
+      }
     }
   };
 
@@ -167,13 +174,14 @@ export const LiveCard: React.FC<LiveCardProps> = ({
                 transform: 'rotateY(0deg)',
               }}
             >
-              {edition === 'mastered' && (
+              {canFoil && (
                 <div
                   aria-hidden="true"
+                  data-foil-active="true"
                   className="pointer-events-none absolute inset-0"
                   style={{
                     backgroundImage:
-                      'linear-gradient(115deg, transparent 30%, color-mix(in srgb, var(--color-partial) 18%, transparent) 50%, transparent 70%)',
+                      'linear-gradient(var(--lc-foil-angle, 115deg), transparent 30%, color-mix(in srgb, var(--color-partial) 18%, transparent) 50%, transparent 70%)',
                   }}
                 />
               )}
@@ -216,13 +224,14 @@ export const LiveCard: React.FC<LiveCardProps> = ({
             className="relative w-full h-full rounded-[var(--radius-lg)] border p-5 overflow-hidden"
             style={faceStyle}
           >
-            {edition === 'mastered' && (
+            {canFoil && (
               <div
                 aria-hidden="true"
+                data-foil-active="true"
                 className="pointer-events-none absolute inset-0"
                 style={{
                   backgroundImage:
-                    'linear-gradient(115deg, transparent 30%, color-mix(in srgb, var(--color-partial) 18%, transparent) 50%, transparent 70%)',
+                    'linear-gradient(var(--lc-foil-angle, 115deg), transparent 30%, color-mix(in srgb, var(--color-partial) 18%, transparent) 50%, transparent 70%)',
                 }}
               />
             )}

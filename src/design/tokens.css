@@ -224,6 +224,35 @@
   max-width: 68ch;
 }
 
+/* 4 Chế độ Giấy Đọc (02-CO-CHE §3.1) — tách biệt hoàn toàn khỏi bộ biến theme AA */
+.reading-prose[data-paper="cream"] {
+  background-color: #FAF7F2;
+  color: #1E242B;
+  --color-surface: #FAF7F2;
+  --color-text: #1E242B;
+}
+
+.reading-prose[data-paper="white"] {
+  background-color: #FFFFFF;
+  color: #111111;
+  --color-surface: #FFFFFF;
+  --color-text: #111111;
+}
+
+.reading-prose[data-paper="sepia"] {
+  background-color: #F4ECD8;
+  color: #2B2318;
+  --color-surface: #F4ECD8;
+  --color-text: #2B2318;
+}
+
+.reading-prose[data-paper="night"] {
+  background-color: #17191E;
+  color: #E6E2DA;
+  --color-surface: #17191E;
+  --color-text: #E6E2DA;
+}
+
 @media (max-width: 767px) {
   .reading-prose {
     font-size: 17px;
@@ -234,14 +263,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Trạng thái tương tác chuẩn U14 (hover chỉ con trỏ, active scale .96 / 80ms) */
+/* Trạng thái tương tác chuẩn U14 + xúc giác phím keycap (translateY 2px · 60ms) */
 .design-btn,
 .design-choice {
-  transition: transform var(--dur-instant) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  transition: transform 60ms var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 .design-btn:active:not(:disabled),
 .design-choice:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: translateY(2px) scale(0.985);
 }
 @media (hover: hover) {
   .design-btn[data-variant="primary"]:hover:not(:disabled) { background-color: color-mix(in srgb, var(--btn-accent) 88%, var(--color-text)); }
@@ -288,9 +317,12 @@
 .lexi-choice-wrong { animation: lexi-choice-wrong 300ms var(--ease-in-out) 1; }
 @media (prefers-reduced-motion: reduce) {
   .live-card-depth::before { transform: none; }
+  .design-btn:active:not(:disabled), .design-choice:active:not(:disabled) { transform: none !important; }
   .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+[data-reduced-motion="true"] .design-btn:active:not(:disabled),
+[data-reduced-motion="true"] .design-choice:active:not(:disabled) { transform: none !important; }
 [data-reduced-motion="true"] .lexi-idle-co-vu,
 [data-reduced-motion="true"] .lexi-idle-suy-nghi,
 [data-reduced-motion="true"] .lexi-idle-breathe,
