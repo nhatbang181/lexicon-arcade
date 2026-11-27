@@ -1,0 +1,86 @@
+# Biên Bản Kiểm Định Độc Lập Cổng `G6` — Phòng Thi `X1 Exam Room`, `Hôm nay v2`, `Sảnh 6 Khu`, `Thống kê` & `BYOD .lexpack`
+
+- **Người kiểm định:** `rv-g6` (`gemini-4-hydrogen-high`, độc lập hoàn toàn với đội thực thi `Neon`)
+- **Nhánh & Worktree kiểm định:** `qa/gate-g6` tại `D:\English-wt\L1` (tách sạch từ `master` @ `3707d77`, cổng cô lập `PW_PORT=5410`, `PW_CHANNEL=chrome`)
+- **Ngày kiểm định:** `2026-11-27`
+- **Căn cứ đối chiếu:** [03-LUAT-BAY-CONG-DO.md](file:///D:/English-wt/L1/docs/plan-tong-max/03-LUAT-BAY-CONG-DO.md) §1–§3 (`INV-PED-01..05`, `INV-DATA-01`, `INV-PERF-01`, `INV-UI-01`, `Cổng G6`), [00-SPEC-TONG-LEVEL-MAX.md](file:///D:/English-wt/L1/docs/plan-tong-max/00-SPEC-TONG-LEVEL-MAX.md) (`D-MAX-02/06/11` — biến yêu cầu từ SÀN thành TRẦN), [02-CO-CHE-HOC-CHAM-UI-ASSET-MAX.md](file:///D:/English-wt/L1/docs/plan-tong-max/02-CO-CHE-HOC-CHAM-UI-ASSET-MAX.md) §3.2, và [04-KE-HOACH-DIEU-PHOI-TONG.md](file:///D:/English-wt/L1/docs/plan-tong-max/04-KE-HOACH-DIEU-PHOI-TONG.md) (`r-6a-x1`, `r-6b-today-byod`).
+
+---
+
+## 1. Phán Quyết Cổng `G6` & Bảng Kết Quả Từng Lệnh
+
+> **PHÁN QUYẾT: `CẦN VÁ` (`G6` chưa đóng — từng mảng đơn lẻ của `X1 Exam Room`, `BYOD .lexpack`, `Hôm nay v2`, `Sảnh 6 Khu 18/18` và `Cài đặt` hoạt động mượt với `0 console.error` và `0 px` tràn ngang mobile; tuy nhiên có **2 lỗi CHẶN đứt gãy tích hợp** giữa `X1` ↔ `StatsScreen` (`INV-PED-01`) và `X1` ↔ `Hôm nay v2` (`x1_weekly_focus_recommendation`) cần vá trước khi khóa cổng).**
+
+| # | Lệnh kiểm tra thực tế | Mã thoát | Kết quả đo chi tiết | Phán quyết lệnh |
+|---|---|---:|---|---|
+| 1 | `npx tsc --noEmit -p .` | `0` | `0` lỗi kiểu trên toàn dự án. | **ĐẠT** |
+| 2 | `npm test -- --run` | `0` | `91/91` file test pass, **`875/875`** unit & component test pass (`20.30s`). | **ĐẠT** |
+| 3 | `node scripts/qa/hardcoded-colors.mjs` | `0` | `0` màu cứng trên `295` file quét. | **ĐẠT** |
+| 4 | `node scripts/qa/internal-jargon.mjs` | `0` | `0` thuật ngữ nội bộ lộ ra giao diện trên `295` file quét. | **ĐẠT** |
+| 5 | `$env:PW_PORT='5410'; $env:PW_CHANNEL='chrome'; npx playwright test e2e/daily-loop.spec.ts e2e/shell-flow.spec.ts --project=chromium` | `0` | **`17/17`** bài E2E có sẵn pass (`7/7` `daily-loop`, `10/10` `shell-flow`, `1.5m`). | **ĐẠT** |
+| 6 | `$env:PW_PORT='5410'; $env:PW_CHANNEL='chrome'; npx playwright test e2e/exam-and-planner.spec.ts --project=chromium` | `1` | **`2/4` PASS**, **`2/4` FAIL** (Test #1 và Test #2 pass trọn toàn bộ luồng nhập `.lexpack` → thi `X1` → reload → `PostMortem` → `Band Gate 6.5 +500 XP`, và chỉ gãy đúng tại 2 điểm nối sang `#/` và `#/stats` do `[CHẶN 1]` & `[CHẶN 2]`). | **CHƯA ĐẠT (`2/4`)** |
+| 7 | `node scripts/qa/size-budget.mjs --strict-leaks` *(đối chiếu `INV-PERF-01` trên `dist/`)* | `1` | JS `#/` **`151.66 KB gz`** (`≤ 250 KB`, `0` rò `zod`), CSS `86.47 KB` (`≤ 130 KB`), lazy chunk lớn nhất `48.76 KB gz` (`≤ 120 KB`), `0` chuỗi rò; riêng Precache PWA `1945.34 KiB > 1500 KiB` *(chờ `r-7b-cf-polish` ở Chặng 7)*. | **ĐẠT PHẦN JS/LCP (CHỜ `G7` PRECACHE)** |
+
+---
+
+## 2. Kết Quả Kiểm Thử Trình Duyệt Thực Tế (`e2e/exam-and-planner.spec.ts`)
+
+| Bài E2E trong `e2e/exam-and-planner.spec.ts` | Thời gian | Nội dung đã xác minh thực tế trên Chrome (`PW_PORT=5410`) | Kết quả |
+|---|---:|---|---|
+| **1. Nhập `.lexpack` `GOLD_CAMBRIDGE` → `X1` Tier 0 → `Ctrl+F` → `INV-DATA-01` → Highlight/Note → Reload → `PostMortem` → Hôm nay v2** | `17.8s` | Nạp tệp nén `.lexpack` qua `#/library` (`byod-file-input`) → bấm mở `#/exam` thấy ngay bộ đề `cam-g6-t1`. Khóa Tier 0 chuẩn (`0` `[data-mascot]`, `0` `[data-testid="play-charms-hud"]`, chip `"Thi"`, `0` `"Band ≈"`, `0` `"Luyện"`). `Ctrl+F` hiện `x1-ctrlf-notice`. `INV-DATA-01`: `color` khớp `colour`, `19th century` khớp `(the) 19th century` (`40/40`), chặn vượt `ONE WORD ONLY` (`2/3`). Highlight + ghi chú Reading và toàn bộ đáp án L/R sống sót sau `page.reload()`. `PostMortem` khóa nút thoát cho đến khi gắn đủ nguyên nhân và ghi `db.kv['x1_weekly_focus_recommendation']`. **Gãy ở bước cuối:** về `#/` không thấy `today-weekly-focus-banner` (`[CHẶN 2]`). `0 console.error`. | **FAIL (`[CHẶN 2]`)** |
+| **2. `INV-PED-01` & `Band Gate 6.5 (+500 XP)` & `StatsScreen` (`strictGoldFirstAttempt`)** | `25.2s` | Đề `VERIFIED_OPEN` (`open-sim-1`) không ghi `bandSnapshots` (`0`) và không mở Gate (`0 XP`). Đề `GOLD_CAMBRIDGE` #1 (`40` câu TFNG, `28/40`) lần đầu ghi `1` snapshot; làm lại chính đề #1 lần 2 bị chặn (`"Lần làm lại"`, `bandSnapshots` giữ nguyên `1`). Đề `GOLD_CAMBRIDGE` #2 khác đề (`28/40`) mở **`Cổng 6.5` (`+500 Mastery XP`)** tại `x1-band-gate-celebration`. **Gãy ở bước cuối:** sang `#/stats`, dù Gate `6.5` đã sáng xanh nhưng `Reading (R)` vẫn hiện `"— · Cần thi X1 Chuẩn Vàng lần đầu"` và `Overall chuẩn: Chưa đủ dữ liệu` (`[CHẶN 1]`). `0 console.error`. | **FAIL (`[CHẶN 1]`)** |
+| **3. `Hôm nay v2` & `Sảnh 6 Khu (18/18 ready)` & Boss `N1` & `Ngược` & `0 zod` trên `#/`** | `3.8s` | `#/` hiển thị 1 Hero CTA (`today-next-action`), Ngã ba Làm sâu (*Đường Thường* / *Thử thách Elite*), thẻ *Câu đố Paraphrase Hôm nay* (`today-daily-puzzle`), bật *Ngày bận* chuyển sang `10p/ngày` (ẩn Ngã ba); `performance.getEntriesByType('resource')` xác nhận `0` chunk `zod`/`schemas` nạp ở `#/`. `#/hub` đủ 6 Khu × `18/18` chế độ `ready` (`0` `Sắp có`), `hub-band-gates`, `hub-n1-boss-badge` (`1 Boss đang sống`), nút `Ngược` mở `#/play/r1?reverse=1`. `0 console.error`. | **PASS** |
+| **4. `Cài đặt` (`plannedRestDays` + 21 trọng số + `0 FSRS`) & Mobile `375×667` / `390×844` (6 route)** | `7.3s` | Chọn tối đa `2` ngày nghỉ kế hoạch/tuần (ngày thứ 3 bị chặn), lưu `21` trọng số lịch ôn, reload giữ nguyên bền vững, `0` chữ `"FSRS"`. Kiểm tra `375×667` và `390×844` trên đủ 6 route (`#/`, `#/hub`, `#/library`, `#/stats`, `#/settings`, `#/exam`): **`0 px` tràn ngang**, **`0 console.error`**. | **PASS** |
+
+---
+
+## 3. Bảng Soi Chéo Mã Nguồn Theo Bất Biến (`INV-PED-01..05`, `INV-DATA-01`, `INV-PERF-01`, `INV-UI-01`, `D-MAX-11`)
+
+| Mã luật / Bất biến | File đối chiếu | Kết quả soi mã độc lập | Đánh giá |
+|---|---|---|---|
+| **`INV-PED-01`** *(Độc quyền tính Band thật ở `X1` `GOLD_CAMBRIDGE` lần đầu chưa xem đáp án)* | [x1/engine.ts#L856-L929](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L856-L929), [bandGate.ts#L154-L162](file:///D:/English-wt/L1/src/core/band/bandGate.ts#L154-L162), [StatsScreen.tsx#L273-L297](file:///D:/English-wt/L1/src/features/stats/StatsScreen.tsx#L273-L297), [estimator.ts#L143-L152](file:///D:/English-wt/L1/src/core/band/estimator.ts#L143-L152) | `X1` ghi `BandGate` chuẩn xác (chặn `VERIFIED_OPEN`, chặn làm lại lần 2 qua `x1_attempted_sets_v1`). **Tuy nhiên**, `x1/engine.ts:879-890` gọi `bandRepo.add(...)` thiếu `provenanceTier` & `isFirstAttempt`, làm `StatsScreen` (`strictGoldFirstAttempt: true`) loại bỏ sạch kết quả `X1` Chuẩn Vàng (`[CHẶN 1]`). | **VI PHẠM (`[CHẶN 1]`)** |
+| **`INV-PED-02`** *(Chấm khoảng + Bằng chứng trước điểm, lấy cận dưới cho Gate)* | [x1/engine.ts#L625-L640](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L625-L640), [X1ExamRoom.tsx#L1948-L1964](file:///D:/English-wt/L1/src/games/x1-exam-room/X1ExamRoom.tsx#L1948-L1964), [StatsScreen.tsx#L673-L678](file:///D:/English-wt/L1/src/features/stats/StatsScreen.tsx#L673-L678) | `X1` tính `buildCalibratedBounds(band, 0.5)` hiển thị `"x.x – y.y · ước lượng"` kèm ngân sách lỗi `5 ngọc (35/40)` và đối chiếu từng câu + giải thích; `StatsScreen` đọc `strictBandReport[sk].rangeDisplayVi`. *(Chưa đụng `W/S` trực tiếp ở `G6` nhưng `StatsScreen` giữ nguyên logic `writingBiasOffset` & khoảng ước lượng).* | **ĐẠT** |
+| **`INV-PED-03`** *(Cổng Draft 2 trước bài mẫu ở `W1`)* | [X1ExamRoom.tsx#L1503-L1612](file:///D:/English-wt/L1/src/games/x1-exam-room/X1ExamRoom.tsx#L1503-L1612) | Phần Writing trong `X1` chỉ là editor làm bài thi thật không lộ bài mẫu hay gợi ý, lưu bài vào `db.essays` để chấm sau tại Hồ sơ/W1; không phá vỡ cổng Draft 2 ở `W1`. | **ĐẠT** |
+| **`INV-PED-04`** *(Hoàn thành phiên = `0 XP`, chỉ thưởng Mastery XP có trần `400/ngày`, trừ Gate/Boss)* | [x1/engine.ts#L946-L977](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L946-L977), [bandGate.ts#L15](file:///D:/English-wt/L1/src/core/band/bandGate.ts#L15) | `awardMasteryXp({ event: 'session_complete' })` trả `0 XP`; chỉ thưởng `+20 XP` hiệu chuẩn (chỉ ở lần đầu và `|predicted - achieved| <= 0.5`, qua trần 400/ngày) và `+500 XP` cho mỗi `Band Gate` mới mở (ngoài trần ngày). | **ĐẠT** |
+| **`INV-PED-05`** *(Boss `N1` chỉ chết khi sạch lỗi 3 bài đầu ra thật liên tiếp)* | [TodayDashboard.tsx#L185-L202](file:///D:/English-wt/L1/src/features/today/TodayDashboard.tsx#L185-L202), [HubScreen.tsx#L228-L245](file:///D:/English-wt/L1/src/app/screens/HubScreen.tsx#L228-L245), [PlaceholderScreens.tsx#L229-L355](file:///D:/English-wt/L1/src/app/screens/PlaceholderScreens.tsx#L229-L355) | `TodayDashboard`, `HubScreen` và `/library` đọc đồng bộ từ `bossRepo` (`readBossStore` / `getTopActiveBossesFromDb`), chỉ lọc Boss chưa `defeated` (`hp > 0`) và hiển thị `cleanOutputStreak/3`. | **ĐẠT** |
+| **`INV-DATA-01`** *(Chấp nhận Anh–Anh/Anh–Mỹ, tùy chọn trong ngoặc `(the)` và kiểm cứng `word_limit`)* | [x1/engine.ts#L453-L456](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L453-L456), [#L538-L542](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L538-L542), [listeningAnswer.ts](file:///D:/English-wt/L1/src/core/scoring/listeningAnswer.ts), [readingAnswer.ts](file:///D:/English-wt/L1/src/core/scoring/readingAnswer.ts) | `X1` nối trực tiếp `scoreListeningAnswer` và `scoreReadingAnswer` kèm `wordLimit`. Đã xác minh trên trình duyệt thật: `color` ↔ `colour`, `19th century` ↔ `(the) 19th century` chấm đúng, và `surface heat` ở câu `ONE WORD ONLY` bị chặn đúng. | **ĐẠT** |
+| **`INV-PERF-01`** *(Tải `#/` nhẹ `≤ 250 KB gz`, không rò `zod` vào `#/`)* | [App.tsx](file:///D:/English-wt/L1/src/app/App.tsx), [routes.tsx](file:///D:/English-wt/L1/src/app/routes.tsx), [HubScreen.tsx#L175-L208](file:///D:/English-wt/L1/src/app/screens/HubScreen.tsx#L175-L208), [TodayDashboard.tsx#L139-L193](file:///D:/English-wt/L1/src/features/today/TodayDashboard.tsx#L139-L193) | Entry JS của `#/` trên `dist/` đạt **`151.66 KB gz`**, `0` ký hiệu `ZodError`/`ZodObject` trong `index-*.js` và `vendor-*.js`; `zod` được tách sạch vào lazy chunk `schemas-*.js` (nạp lười qua `ByodManagerCard`, `bandGate`, `bossRepo`). Đã xác minh trên Chrome ở `#/` không tải chunk `schemas`/`zod`. | **ĐẠT** |
+| **`INV-UI-01`** *(Tiếng Việt sạch `0` thuật ngữ nội bộ & `0 px` tràn ngang mobile)* | [SettingsScreen.tsx#L1080-L1185](file:///D:/English-wt/L1/src/features/settings/SettingsScreen.tsx#L1080-L1185), [X1ExamRoom.tsx](file:///D:/English-wt/L1/src/games/x1-exam-room/X1ExamRoom.tsx), [TodayDashboard.tsx](file:///D:/English-wt/L1/src/features/today/TodayDashboard.tsx) | `internal-jargon.mjs` trả `0` lỗi trên `295` file; Cài đặt dùng `"Tham số lịch ôn cá nhân (21 trọng số)"` (`0` chữ `FSRS`); `0 px` tràn ngang ở `375×667` & `390×844` trên 6 route chính. | **ĐẠT** |
+| **`D-MAX-11` *(Biến gói là SÀN, không phải TRẦN — `00-SPEC` §3)*** | [lexpackImporter.ts#L47-L58](file:///D:/English-wt/L1/src/features/byod/lexpackImporter.ts#L47-L58), [x1Loader.ts#L60-L69](file:///D:/English-wt/L1/src/games/x1-exam-room/x1Loader.ts#L60-L69), [TodayDashboard.tsx](file:///D:/English-wt/L1/src/features/today/TodayDashboard.tsx) | `ByodExamSetSchema.passthrough()` cho phép Bang nạp bất kỳ gói `.lexpack`/`.json.gz` Cambridge cá nhân nào ngoài 2 đề tích hợp sẵn (`xt:set_001/002`), đồng thời giữ R2 `/vault/*` tùy chọn để mở rộng không giới hạn kích thước kho đề ngoài Git. Tuy nhiên luồng khép vòng `X1 → Hôm nay v2` bị đứt ở `[CHẶN 2]` khiến đề thi mới nạp không tự biến thành kế hoạch bù tuần sau. | **CẦN VÁ (`[CHẶN 2]`)** |
+
+---
+
+## 4. Danh Sách Lỗi Cần Vá Chi Tiết Để Đóng Cổng `G6`
+
+### Mức `CHẶN` (Bắt buộc sửa trước khi qua `G6`)
+
+1. **`[CHẶN 1 · INV-PED-01 / StatsScreen]` `X1` ghi `bandSnapshots` thiếu `provenanceTier` & `isFirstAttempt`, làm `StatsScreen` (`strictGoldFirstAttempt: true`) loại bỏ sạch điểm Band từ đề `GOLD_CAMBRIDGE` lần đầu:**
+   - **Vị trí:**
+     - [src/core/storage/db.ts#L151-L161](file:///D:/English-wt/L1/src/core/storage/db.ts#L151-L161) (`BandSnapshotRecord` chưa khai báo `provenanceTier?: SourceProvenanceTier` và `isFirstAttempt?: boolean`).
+     - [src/games/x1-exam-room/engine.ts#L879-L890](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L879-L890) (`bandRepo.add(...)` chỉ truyền `{ skill, mode: 'exam', ts, correct, total, band, sourceGameId: 'x1' }`).
+     - [src/features/stats/StatsScreen.tsx#L273-L297](file:///D:/English-wt/L1/src/features/stats/StatsScreen.tsx#L273-L297) & [src/core/band/estimator.ts#L147-L150](file:///D:/English-wt/L1/src/core/band/estimator.ts#L147-L150) (`strictGoldFirstAttempt: true` yêu cầu `e.provenanceTier === 'GOLD_CAMBRIDGE'`).
+   - **Cách tái hiện:** Chạy Test #2 trong `e2e/exam-and-planner.spec.ts` — nộp 2 đề `GOLD_CAMBRIDGE` Reading 40 câu lần đầu (`28/40`, mở được `Band Gate 6.5` trên `X1`), sau đó mở `#/stats`: khối `stats-band-gates` vẫn hiển thị `Reading (R) — Cần thi X1 Chuẩn Vàng lần đầu` và `Overall chuẩn: Chưa đủ dữ liệu`.
+   - **Cách sửa gọn:** Thêm 2 trường tùy chọn `provenanceTier?: SourceProvenanceTier` và `isFirstAttempt?: boolean` vào `BandSnapshotRecord` (`db.ts`) và truyền `provenanceTier: 'GOLD_CAMBRIDGE', isFirstAttempt: true` tại `x1-exam-room/engine.ts:879-890` (cũng kiểm lại `backup.ts` nếu cần bảo toàn 2 trường này khi sao lưu/khôi phục).
+
+2. **`[CHẶN 2 · X1 → Hôm nay v2]` Đứt hợp đồng dữ liệu `x1_weekly_focus_recommendation` giữa `X1` (`buildWeeklyFocusRecommendation`) và `Hôm nay v2` (`parseWeeklyFocusRecommendation`):**
+   - **Vị trí:**
+     - Bên ghi ([src/games/x1-exam-room/engine.ts#L1057-L1161](file:///D:/English-wt/L1/src/games/x1-exam-room/engine.ts#L1057-L1161)): ghi `{ createdAt, setId, skill: 'L' | 'R' | 'LR', topWeakTypes, topReasons, recommendedModes: GameId[], summaryVi }`.
+     - Bên đọc ([src/core/planner/today.ts#L538-L593](file:///D:/English-wt/L1/src/core/planner/today.ts#L538-L593)): đọc `obj.gameId` / `obj.recommendedGameId`, `obj.labelVi`, `obj.reasonVi`, và chỉ chấp nhận `rawSkill` thuộc `'L' | 'R' | 'W' | 'S'`.
+   - **Hệ quả thực tế (đã tái hiện ở Test #1 `e2e/exam-and-planner.spec.ts:367`):**
+     - Khi thi đủ `Listening + Reading` (`full_lr`), `X1` lưu `skill: 'LR'` và không có `gameId` → `parseWeeklyFocusRecommendation` trả về **`null`**, làm mất hoàn toàn banner `today-weekly-focus-banner` và điểm ưu tiên bù trên `#/`.
+     - Ngay cả khi thi riêng 1 kỹ năng (`reading_only` / `listening_only`), `gameId` vẫn là `undefined` → ẩn nút `"Luyện ngay"` tại [TodayDashboard.tsx#L1224](file:///D:/English-wt/L1/src/features/today/TodayDashboard.tsx#L1224), rơi về nhãn chung `"Reading"` thay vì dạng câu yếu (`topWeakTypes[0]`), mất `summaryVi`, và không cộng `+0.35` cho đúng `recommendedModes[0]` (`r2`/`r3`/`l2`).
+   - **Cách sửa gọn:** Đồng bộ ở cả 2 đầu:
+     - `parseWeeklyFocusRecommendation` (`today.ts`) hỗ trợ thêm định dạng của `X1` (`recommendedModes?.[0]` → `gameId`, `topWeakTypes?.[0]?.labelVi` → `labelVi`, `summaryVi` → `reasonVi`, fallback `skill` từ `topWeakTypes?.[0]?.skill` hoặc `PLANNER_GAMES[gameId].ieltsSkill` khi `obj.skill === 'LR'`, và mặc định `expiresAt = createdAt + 7 * 86_400_000` nếu thiếu).
+     - `buildWeeklyFocusRecommendation` (`x1/engine.ts`) xuất kèm luôn `gameId: recommendedModes[0]`, `qtype: topWeakTypes[0]?.qType`, `labelVi: topWeakTypes[0]?.labelVi`, `reasonVi: summaryVi`, `expiresAt: now + 7 * 86_400_000`.
+
+### Mức `NHẸ` & Lưu Ý Liên Chặng
+
+3. **`[NHẸ 1 · TodayDashboard]` Gộp `savedPlan` đè mất kế hoạch mới khi vừa thi xong `X1` trong cùng ngày:**
+   - **Vị trí:** [src/features/today/TodayDashboard.tsx#L301-L312](file:///D:/English-wt/L1/src/features/today/TodayDashboard.tsx#L301-L312).
+   - **Chi tiết:** Nếu người học đã mở `#/` trước đó trong ngày (đã lưu `savedPlan` vào `db.dailyPlans`), rồi mới vào `X1` thi và mổ đề xong quay lại `#/`, thì `rawPlan = { ...freshPlan, ...savedPlan }` giữ nguyên `savedPlan.tasks` cũ nên nhiệm vụ bù yếu từ `X1` không xuất hiện trong `today-plan-list` của hôm nay (nên dựng lại `freshPlan.tasks` cho các task chưa hoàn thành khi `weeklyFocus.createdAt` mới hơn lần lưu kế hoạch, hoặc khi `savedPlan.weeklyFocusApplied !== freshPlan.weeklyFocusApplied`).
+
+4. **`[NHẸ 2 · 02 §3.2 Điều hướng đáy 4 mục vs 5 mục hiện tại]`:**
+   - **Vị trí:** [src/app/App.tsx#L26-L57](file:///D:/English-wt/L1/src/app/App.tsx#L26-L57) & [e2e/shell-flow.spec.ts#L169-L176](file:///D:/English-wt/L1/e2e/shell-flow.spec.ts#L169-L176).
+   - **Chi tiết:** Đặc tả `02-CO-CHE-HOC-CHAM-UI-ASSET-MAX.md §3.2` mục 4 và tiêu chí `Cổng G6` quy định 4 tab điều hướng đáy (*Hôm nay · Sảnh 6 Khu · Hồ sơ & Boss · Kho & Cài đặt*), trong khi `App.tsx` hiện vẫn giữ 5 mục (*Hôm nay · Sảnh 6 Khu · Thống kê · Kho Đề · Cài đặt*) để khớp test `shell-flow.spec.ts` (`toHaveCount(5)`). Cần Nhạc trưởng xác nhận gộp thành 4 tab (và cập nhật `shell-flow.spec.ts`) hoặc chốt giữ nguyên 5 tab.
+
+5. **`[LƯU Ý CHẶNG 7 · Precache PWA]`:** `node scripts/qa/size-budget.mjs --strict-leaks` ghi nhận `Precache PWA (187 file, raw) = 1945.34 KiB > 1500 KiB` (thuộc phạm vi tinh chỉnh `vite.config.ts` của `r-7b-cf-polish` ở Chặng 7).
