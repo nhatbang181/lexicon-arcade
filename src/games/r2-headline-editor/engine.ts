@@ -4,7 +4,6 @@ import type {
   ReadingQuestionGroup,
   Span,
 } from '../../core/content/schemas';
-import { accuracyToBand } from '../../core/band/tables';
 import { evaluateEvidence } from '../../core/scoring/evidence';
 import { isCardRetired } from '../../core/srs/faces';
 import { createNewCard, type SRSCard } from '../../core/srs/fsrsAdapter';
@@ -1127,7 +1126,6 @@ export function buildR2ProgressSnapshot(
 
   const correctCount = results.filter((r) => r.headingCorrect).length;
   const endedAt = state.endedAt ?? now;
-  const accuracy = editable.length > 0 ? correctCount / editable.length : 0;
 
   return {
     progress: {
@@ -1138,7 +1136,7 @@ export function buildR2ProgressSnapshot(
         endedAt,
         score: correctCount,
         total: Math.max(1, editable.length),
-        xp: state.totalXp,
+        xp: state.mode === 'exam' ? 0 : state.totalXp,
         items: results.map((r) => ({
           itemId: `head:${r.qid}`,
           correct: r.headingCorrect,
@@ -1150,20 +1148,8 @@ export function buildR2ProgressSnapshot(
       reviews: [],
     },
     items: Object.values(state.producedItems),
-    bandEvidence:
-      state.mode === 'exam' && state.completed
-        ? [
-            {
-              skill: 'R',
-              mode: 'exam',
-              ts: endedAt,
-              correct: correctCount,
-              total: editable.length,
-              band: accuracyToBand('R', accuracy),
-              sourceGameId: 'r2',
-            },
-          ]
-        : undefined,
+    // INV-PED-01: Chỉ X1 Exam Room (GOLD_CAMBRIDGE lần đầu) mới ghi bandSnapshots L/R.
+    bandEvidence: undefined,
   };
 }
 

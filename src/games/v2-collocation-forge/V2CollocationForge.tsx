@@ -1297,7 +1297,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           {/* Hàng 2: Đe từ khoá hợp nhất (không cắt chữ meaningVi bằng truncate) */}
           {(state.stage === 'nung' || state.stage === 'dap' || state.stage === 'toi') && (
             <div
-              className="pt-1.5 sm:pt-2 border-t space-y-1"
+              className="pt-1 sm:pt-2 border-t space-y-0.5 sm:space-y-1"
               style={{ borderColor: 'var(--color-border)' }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -1474,8 +1474,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 </span>
               </div>
 
-              {/* Desktop lg: lưới 3 cột ngang để nút CTA nằm trọn trong màn 1280×800 */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 sm:gap-3 max-h-[132px] min-[390px]:max-h-[225px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5" tabIndex={0}>
+              {/* Desktop lg: lưới 3 cột ngang để nút CTA nằm trọn trong màn 1280×800; giới hạn gọn trên 375×667 */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-1.5 sm:gap-3 max-h-[108px] min-[390px]:max-h-[210px] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5" tabIndex={0}>
                 {state.forge.collocations.slice(0, V2_NUNG_PREVIEW_COUNT).map((col, idx) => {
                   const activeCard = idx === nungPreviewIdx;
                   return (
@@ -1530,8 +1530,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 </p>
               </div>
 
-              {/* D4 ≥ 17px cho lựa chọn học; giới hạn chiều cao vùng cuộn trên mobile để nút Kiểm tra luôn có bottom ≤ 655px < 667px */}
-              <div className="space-y-2 sm:space-y-3 max-h-[calc(100dvh-255px)] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5">
+              {/* D4 ≥ 17px cho lựa chọn học; giới hạn chiều cao vùng cuộn trên mobile 375×667 để nút Kiểm tra luôn có bottom ≤ 652px < 667px */}
+              <div className="space-y-1.5 sm:space-y-3 max-h-[240px] min-[390px]:max-h-[calc(100dvh-295px)] sm:max-h-none overflow-y-auto sm:overflow-visible pr-0.5">
                 {state.nungChoices.map((choice) => {
                   const selected = state.nungSelected.includes(choice.index);
                   let borderColor = selected ? 'var(--color-writing)' : 'var(--color-border)';
@@ -1555,7 +1555,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                       type="button"
                       disabled={state.nungSubmitted}
                       onClick={() => handleToggleNung(choice.index)}
-                      className="w-full text-left p-3 sm:p-4 rounded-[var(--radius-md)] border transition-colors cursor-pointer disabled:cursor-default space-y-1.5"
+                      className="w-full text-left p-2.5 sm:p-4 rounded-[var(--radius-md)] border transition-colors cursor-pointer disabled:cursor-default space-y-1.5"
                       style={{ backgroundColor: bgColor, borderColor }}
                     >
                       <div className="flex items-start justify-between gap-2.5">

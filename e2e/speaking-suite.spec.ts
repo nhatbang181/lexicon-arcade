@@ -423,7 +423,7 @@ test.describe('Cổng G5 · Cụm Speaking Zero-AI (S2 · S1 v2 · Ngược-S ·
     }
 
     await page.getByTestId('s1-copy-prompt-btn').click();
-    await expect(page.getByTestId('s1-copy-prompt-btn')).toContainText('Đã chép Prompt s-2.0');
+    await expect(page.getByTestId('s1-copy-prompt-btn')).toContainText(/Đã chép Phiếu chấm chi tiết/i);
 
     await page.getByTestId('s1-share-audio-btn').click();
 

@@ -78,7 +78,7 @@ import {
   Toast,
 } from '../../design/components';
 import { dur, ease } from '../../design/motion';
-import { GradingPanel, type GradingPanelGradedPayload } from '../_shared';
+import { GradingPanel, emitProfileUpdated, type GradingPanelGradedPayload } from '../_shared';
 import type { GameProps } from '../registry';
 import {
   PART2_MIN_WARN_SEC,
@@ -1298,13 +1298,37 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       }
 
       if (payload.postcheck.allowBandEvidence) {
-        await bandRepo.add({
-          skill: 'S',
-          mode: examState?.style === 'exam' ? 'exam' : 'training',
-          ts: Date.now(),
-          band: evaluation.range.lowerBound,
-          sourceGameId: 's1',
-        });
+        const totalDurMin =
+          (pauseOverview?.primaryTurnDurationSec || sessionSummary?.totalDurationSec || 0) / 60;
+        const midClausePausesPerMin =
+          pauseOverview && totalDurMin > 0
+            ? Number((pauseOverview.midClauseTimestampsSec.length / totalDurMin).toFixed(2))
+            : undefined;
+        const { gateEvaluation } = await bandRepo.addProductiveWithGate(
+          {
+            skill: 'S',
+            mode: examState?.style === 'exam' ? 'exam' : 'training',
+            ts: Date.now(),
+            band: evaluation.range.lowerBound,
+            sourceGameId: 's1',
+          },
+          {
+            attemptId: examState?.attemptId ?? `s1-${Date.now()}`,
+            lowerBound: evaluation.range.lowerBound,
+            upperBound: evaluation.range.upperBound,
+            midClausePausesPerMin,
+          },
+        );
+        if (gateEvaluation.newlyUnlocked.length > 0) {
+          setSessionMasteryXp((prev) => prev + gateEvaluation.masteryXpEarned);
+          emitProfileUpdated();
+          const labels = gateEvaluation.newlyUnlocked.map((g) => g.level.toFixed(1)).join(', ');
+          showToast(
+            `Mở khóa Cổng Band Speaking ${labels}!`,
+            `+${gateEvaluation.masteryXpEarned} Mastery XP ngoài trần ngày.`,
+            'correct',
+          );
+        }
       }
 
       // Connect N1 Error Bosses (`INV-PED-05`: 3 consecutive clean real outputs defeat a Boss)
@@ -1571,21 +1595,32 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 overflow-x-hidden" data-testid="s1-setup">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="speaking" size="sm">
-                S1 · Mock Examiner · Zero-AI s-2.0
-              </Pill>
-              <Pill tone="neutral" size="sm">
-                Đợt {currentRotation} · {content.part1Topics.length} Part 1 · {content.part2Cards.length} Cue Card · {content.part3Sets.length} Part 3
-              </Pill>
+          <div className="flex items-start gap-3 min-w-0">
+            <img
+              src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/s1.webp`}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              width={40}
+              height={40}
+              className={`w-10 h-10 shrink-0 object-contain mt-0.5 ${sessionStyle !== 'exam' ? 'lexi-idle-breathe' : ''}`}
+            />
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill tone="speaking" size="sm">
+                  S1 · Mock Examiner · Chấm ngoại tuyến 4 bước
+                </Pill>
+                <Pill tone="neutral" size="sm">
+                  Đợt {currentRotation} · {content.part1Topics.length} Part 1 · {content.part2Cards.length} Cue Card · {content.part3Sets.length} Part 3
+                </Pill>
+              </div>
+              <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
+                Phòng thi thử Speaking 4 bước &amp; Kho 15 Master Stories
+              </h1>
+              <p className="text-sm max-w-2xl" style={{ color: 'var(--color-text-dim)' }}>
+                (1) Thu âm &amp; đo nhịp ngập ngừng cục bộ → (2) Tự chép 30 giây đoạn vấp → (3) Xuất tệp ghi âm (.m4a hoặc .webm) + Phiếu chấm chi tiết chấm đa phương thức 0đ → (4) Take 2 Cue Card HUD.
+              </p>
             </div>
-            <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-              Phòng thi thử Speaking 4 bước &amp; Kho 15 Master Stories
-            </h1>
-            <p className="text-sm max-w-2xl" style={{ color: 'var(--color-text-dim)' }}>
-              (1) Thu âm &amp; đo nhịp ngập ngừng cục bộ → (2) Tự chép 30 giây đoạn vấp → (3) Xuất file `.m4a`/`.webm` + Prompt s-2.0 chấm đa phương thức 0đ → (4) Take 2 Cue Card HUD.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1627,7 +1662,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
           <Card padding="sm" className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: 'var(--color-wrong)' }}>
               <ShieldAlert className="w-4 h-4 shrink-0" />
-              Boss lỗi N1 đang theo dõi (sẽ chèn vào Prompt s-2.0):
+              Boss lỗi N1 đang theo dõi (sẽ chèn vào Phiếu chấm chi tiết):
             </span>
             {activeBosses.slice(0, 3).map((b) => (
               <Pill key={b.code} tone={b.status === 'stunned' ? 'partial' : 'wrong'} size="sm">
@@ -1699,7 +1734,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     type="button"
                     onClick={() => setSessionStyle(st)}
                     data-testid={`s1-style-${st}`}
-                    className="px-3.5 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold border cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-sm)] text-xs font-semibold border cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--color-surface-2)' : 'transparent',
                       borderColor: active ? 'var(--color-speaking)' : 'var(--color-border)',
@@ -1719,23 +1754,30 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                 <span className="font-semibold block" style={{ color: 'var(--color-text-dim)' }}>
                   Chủ đề Part 1
                 </span>
-                <select
-                  value={selectedPart1Id}
-                  onChange={(e) => setSelectedPart1Id(e.target.value)}
-                  className="w-full rounded-[var(--radius-sm)] border px-3 py-2 text-sm"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                >
-                  <option value="auto">Ngẫu nhiên theo đợt ({currentRotation})</option>
-                  {content.part1Topics.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.topic} ({t.rotation})
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={selectedPart1Id}
+                    onChange={(e) => setSelectedPart1Id(e.target.value)}
+                    className="w-full appearance-none min-h-[44px] rounded-[var(--radius-sm)] border pl-3 pr-9 py-2 text-sm cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <option value="auto">Ngẫu nhiên theo đợt ({currentRotation})</option>
+                    {content.part1Topics.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.topic} ({t.rotation})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4"
+                    style={{ color: 'var(--color-text-dim)' }}
+                    aria-hidden="true"
+                  />
+                </div>
               </label>
             )}
 
@@ -1744,23 +1786,30 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                 <span className="font-semibold block" style={{ color: 'var(--color-text-dim)' }}>
                   Part 2 Cue Card
                 </span>
-                <select
-                  value={selectedCueCardId}
-                  onChange={(e) => setSelectedCueCardId(e.target.value)}
-                  className="w-full rounded-[var(--radius-sm)] border px-3 py-2 text-sm"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                >
-                  <option value="auto">Ngẫu nhiên theo đợt ({currentRotation})</option>
-                  {content.part2Cards.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      [{c.category}] {c.prompt.slice(0, 56)}…
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={selectedCueCardId}
+                    onChange={(e) => setSelectedCueCardId(e.target.value)}
+                    className="w-full appearance-none min-h-[44px] rounded-[var(--radius-sm)] border pl-3 pr-9 py-2 text-sm cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <option value="auto">Ngẫu nhiên theo đợt ({currentRotation})</option>
+                    {content.part2Cards.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        [{c.category}] {c.prompt.slice(0, 56)}…
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4"
+                    style={{ color: 'var(--color-text-dim)' }}
+                    aria-hidden="true"
+                  />
+                </div>
               </label>
             )}
 
@@ -1769,23 +1818,30 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                 <span className="font-semibold block" style={{ color: 'var(--color-text-dim)' }}>
                   Bộ câu hỏi Part 3
                 </span>
-                <select
-                  value={selectedPart3Id}
-                  onChange={(e) => setSelectedPart3Id(e.target.value)}
-                  className="w-full rounded-[var(--radius-sm)] border px-3 py-2 text-sm"
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text)',
-                  }}
-                >
-                  <option value="auto">Ngẫu nhiên theo level ({level})</option>
-                  {content.part3Sets.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.id} — {s.questions[0]?.text.slice(0, 48)}…
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={selectedPart3Id}
+                    onChange={(e) => setSelectedPart3Id(e.target.value)}
+                    className="w-full appearance-none min-h-[44px] rounded-[var(--radius-sm)] border pl-3 pr-9 py-2 text-sm cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text)',
+                    }}
+                  >
+                    <option value="auto">Ngẫu nhiên theo level ({level})</option>
+                    {content.part3Sets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.id} — {s.questions[0]?.text.slice(0, 48)}…
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4"
+                    style={{ color: 'var(--color-text-dim)' }}
+                    aria-hidden="true"
+                  />
+                </div>
               </label>
             )}
           </div>
@@ -2770,7 +2826,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             setVerbatimDone(true);
             showToast(
               'Đã lưu bản tự chép 30s đoạn vấp',
-              'Bản tự chép đã được chèn sẵn vào Prompt chấm s-2.0 ở Bước 3.',
+              'Bản tự chép đã được chèn sẵn vào Phiếu chấm chi tiết ở Bước 3.',
               'correct',
             );
           }}
@@ -2784,7 +2840,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--color-correct)' }} />
             <span style={{ color: 'var(--color-text-dim)' }}>
               {verbatimText
-                ? `Bước 2 hoàn tất · Đã đính kèm bản tự chép (${verbatimText.split(/\s+/).filter(Boolean).length} từ) vào Prompt s-2.0.`
+                ? `Bước 2 hoàn tất · Đã đính kèm bản tự chép (${verbatimText.split(/\s+/).filter(Boolean).length} từ) vào Phiếu chấm chi tiết.`
                 : 'Bước 2 đã bỏ qua nhanh — bạn vẫn có thể mở lại bất cứ lúc nào.'}
             </span>
           </div>
@@ -2811,7 +2867,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
           fileBaseName={`speaking-${examState.attemptId}`}
           activeBosses={activeBossInputs}
           midClauseTimestampsSec={pauseOverview?.midClauseTimestampsSec ?? []}
-          onCopied={() => showToast('Đã chép Prompt chấm s-2.0!', undefined, 'correct')}
+          onCopied={() => showToast('Đã chép Phiếu chấm chi tiết!', undefined, 'correct')}
         />
       )}
 

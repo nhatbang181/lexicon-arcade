@@ -36,17 +36,25 @@ import type {
 } from '../../core/content/schemas';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import {
+  computeCalibratedBandRange,
   isWritingResult,
+  isWritingResultV2,
   type PreviousIssueRef,
   type SrsFeedbackItem,
+  type TwoStageUnlockState,
   type WritingCapOptions,
   type WritingCriteriaBands,
   type WritingResult,
 } from '../../core/grading';
+import {
+  awardMasteryXp,
+  claimDailyMasteryXpInDb,
+  readDailyMasteryXpEarnedInDb,
+} from '../../core/gamification/xp';
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
-import type { AttemptRecord, EssayRecord } from '../../core/storage/db';
+import { db, type AttemptRecord, type EssayRecord } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { bandRepo } from '../../core/storage/repos/bandRepo';
 import { essayRepo, type EssayDraftRecord } from '../../core/storage/repos/essayRepo';
@@ -98,7 +106,6 @@ import {
   CHART_KIND_LABELS_VI,
   CLICHE_CATEGORY_LABELS_VI,
   compareRevisionBands,
-  computeEssayXp,
   createInitialLifecycle,
   createWritingPacketInput,
   detectPasteEvent,
@@ -540,6 +547,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const [showPlan, setShowPlan] = useState(false);
   const [showHelperBank, setShowHelperBank] = useState(false);
   const [showModel, setShowModel] = useState(false);
+  const [stage2Unlocked, setStage2Unlocked] = useState(false);
   const [showRecap, setShowRecap] = useState(false);
 
   // Timer & autosave
@@ -594,7 +602,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const syncedAttemptXpRef = useRef<number>(0);
   const confettiResetTimerRef = useRef<number | null>(null);
   const firstGradeRecordedRef = useRef(false);
-  const v1GradeXpAwardedRef = useRef(false);
+  const rewriteXpAwardedRef = useRef(false);
   const isRetryPromptRef = useRef(false);
   const examAutoSubmittedRef = useRef(false);
   const v1CapOptionsRef = useRef<WritingCapOptions | undefined>(undefined);
@@ -985,6 +993,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
     setCheckedIds({});
     setChecklistAwarded(false);
     setShowModel(false);
+    setStage2Unlocked(false);
     setShowHelperBank(false);
     setShowPlan(false);
     setShowRecap(false);
@@ -1000,7 +1009,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
     savedAttemptBaseRef.current = null;
     syncedAttemptXpRef.current = 0;
     firstGradeRecordedRef.current = false;
-    v1GradeXpAwardedRef.current = false;
+    rewriteXpAwardedRef.current = false;
     examAutoSubmittedRef.current = false;
     v1CapOptionsRef.current = undefined;
   }, []);
@@ -1121,7 +1130,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
       savedAttemptBaseRef.current = null;
       syncedAttemptXpRef.current = 0;
       firstGradeRecordedRef.current = false;
-      v1GradeXpAwardedRef.current = false;
+      rewriteXpAwardedRef.current = false;
+      setStage2Unlocked(false);
       isRetryPromptRef.current = completedPromptIds.has(pendingDraft.promptId);
       examAutoSubmittedRef.current = false;
       setLifecycle({
@@ -1211,36 +1221,10 @@ export const W1EssayLab: React.FC<GameProps> = ({
         setCompletedPromptIds((prev) => new Set([...prev, promptId]));
 
         if (!isRevision) {
-          const xpBreakdown = computeEssayXp({
-            meetsMinimum: wordEval.meetsMinimum,
-            checklistCompleted: false,
-            claudeGraded: false,
-            improvedRevisionsCount: 0,
-            mode: essayMode,
-            onTime: !timerEval.isOvertime,
-            pasted: pastedFlag,
-            isRetry: isRetryPromptRef.current,
-          });
-          const submittedGoals = evaluateWritingMiniGoals({
-            taskType,
-            essayText,
-            elapsedSec,
-            clicheMatches,
-            targetAcademicPhrases,
-          });
-          const charmEval = charmsRef.current.evaluateSession(
-            {
-              baseSessionXp: xpBreakdown.totalXp,
-              hasValidCorrectWork: wordEval.meetsMinimum && xpBreakdown.totalXp > 0,
-              noHintsOrSkips: !usedHelperBankRef.current,
-              w1AllThreeStars: submittedGoals.starsEarned === 3,
-            },
-            { isRetry: isRetryPromptRef.current },
-          );
-          const totalSubmitXp = xpBreakdown.totalXp + charmEval.bonusXp;
-          setSubmitXpEarned(xpBreakdown.totalXp);
-          setSessionCharmResult(charmEval);
-          setSessionXpEarned(totalSubmitXp);
+          // INV-PED-04: Nộp Draft 1 nhận 0 XP thô; Mastery XP (+60 XP) chỉ trao khi hoàn thành Draft 2 mở khóa Giai đoạn 2.
+          setSubmitXpEarned(0);
+          setSessionCharmResult({ bonusXp: 0, triggered: [] });
+          setSessionXpEarned(0);
           setBonusXpParts([]);
 
           const sessionAttempt = {
@@ -1250,25 +1234,28 @@ export const W1EssayLab: React.FC<GameProps> = ({
             endedAt: now,
             score: wordEval.meetsMinimum ? 1 : 0,
             total: 1,
-            xp: totalSubmitXp,
+            xp: 0,
             items: [{ itemId: promptId, correct: wordEval.meetsMinimum }],
           };
           if (progressAttemptIdRef.current !== null) {
             const res = await attemptRepo.finalize(progressAttemptIdRef.current, {
               attempt: sessionAttempt,
+              xpOptions: { isRetry: isRetryPromptRef.current },
             });
             savedAttemptIdRef.current = res.attemptId;
           } else {
             const prog = await attemptRepo.saveProgress({
               attempt: { ...sessionAttempt, xp: 0 },
+              xpOptions: { isRetry: isRetryPromptRef.current },
             });
             const res = await attemptRepo.finalize(prog.attemptId, {
               attempt: sessionAttempt,
+              xpOptions: { isRetry: isRetryPromptRef.current },
             });
             savedAttemptIdRef.current = res.attemptId;
           }
           savedAttemptBaseRef.current = sessionAttempt;
-          syncedAttemptXpRef.current = sessionAttempt.xp;
+          syncedAttemptXpRef.current = 0;
           progressAttemptIdRef.current = null;
           void syncCharmUnlocks({ essaysCount: 1 });
           emitProfileUpdated();
@@ -1279,19 +1266,17 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 ? 'Đã hết giờ thi. Bài viết dưới 50 từ đã được lưu.'
                 : 'Đã nộp bài thi. Tiếp tục tự chấm & chấm với Claude.',
             );
-          } else if (totalSubmitXp > 0) {
+          } else if (wordEval.meetsMinimum && !pastedFlag && !isRetryPromptRef.current) {
             playSfx('correct', { examMode: false });
             haptic('correct', { examMode: false });
             showToast(
-              charmEval.bonusXp > 0
-                ? `Đã lưu bài viết (+${xpBreakdown.totalXp} XP + ${charmEval.bonusXp} XP Bùa). Tiếp tục tự chấm & nhờ Claude chấm!`
-                : `Đã lưu bài viết (+${xpBreakdown.totalXp} XP). Tiếp tục tự chấm & nhờ Claude chấm!`,
+              'Đã lưu bài viết. Chấm bài & tự sửa Draft 2 để mở khóa bài mẫu (+60 Mastery XP)!',
             );
           } else {
             showToast(
               pastedFlag
                 ? 'Đã lưu bài viết (0 XP do dán đoạn dài). Tiếp tục tự chấm & nhờ Claude chấm.'
-                : 'Đã lưu bài viết lại (0 XP). Tiếp tục tự chấm & nhờ Claude chấm.',
+                : 'Đã lưu bài viết (0 XP phiên). Tiếp tục tự chấm & nhờ Claude chấm.',
             );
           }
         } else {
@@ -1336,20 +1321,16 @@ export const W1EssayLab: React.FC<GameProps> = ({
     void handleSubmitEssay({ forced: true });
   }, [essayMode, lifecycle.stage, timerEval.remainingSec, handleSubmitEssay]);
 
-  // Checklist completion bonus (Training only, non-retry, non-pasted)
+  // Checklist completion feedback (INV-PED-04: tự tick checklist không cộng XP thô)
   useEffect(() => {
     if (manualChecklistDone && !checklistAwarded && lifecycle.stage === 'review') {
       setChecklistAwarded(true);
-      if (essayMode !== 'exam' && !isRetryPromptRef.current && !pastedFlag) {
-        void addSessionBonusXp(10);
-        setBonusXpParts((parts) => [...parts, '+10 tự chấm']);
+      if (essayMode !== 'exam') {
         playSfx('correct', { examMode: false });
-        showToast('Hoàn thành danh mục tự chấm (+10 XP)!');
-      } else {
-        showToast('Đã hoàn thành danh mục tự chấm.');
       }
+      showToast('Đã hoàn thành danh mục tự chấm.');
     }
-  }, [manualChecklistDone, checklistAwarded, lifecycle.stage, essayMode, pastedFlag, addSessionBonusXp, showToast]);
+  }, [manualChecklistDone, checklistAwarded, lifecycle.stage, essayMode, showToast]);
 
   const packetInput = useMemo(() => {
     return createWritingPacketInput({
@@ -1446,6 +1427,53 @@ export const W1EssayLab: React.FC<GameProps> = ({
     [upsertWritingSrsItem, isExam, showToast],
   );
 
+  const handleTwoStageUnlocked = useCallback(
+    async (unlockState: TwoStageUnlockState) => {
+      setStage2Unlocked(true);
+      if (unlockState.emergencyUnlocked) {
+        showToast('Đã mở khóa Giai đoạn 2 nhanh (0 XP sửa bài).');
+        return;
+      }
+      if (
+        !unlockState.draft2Submitted ||
+        essayMode === 'exam' ||
+        isRetryPromptRef.current ||
+        pastedFlag ||
+        rewriteXpAwardedRef.current
+      ) {
+        return;
+      }
+      rewriteXpAwardedRef.current = true;
+      try {
+        const ledger = await readDailyMasteryXpEarnedInDb(db, new Date());
+        const award = awardMasteryXp({
+          event: 'writing_rewrite_delta',
+          dailyXpEarnedSoFar: ledger.earned,
+          emergencyUnlocked: unlockState.emergencyUnlocked,
+          isRetry: isRetryPromptRef.current,
+        });
+        if (award.awardedXp > 0) {
+          const claimed = await claimDailyMasteryXpInDb(db, award.awardedXp, new Date(), {
+            examMode: false,
+            isRetry: isRetryPromptRef.current,
+          });
+          if (claimed.awardedXp > 0) {
+            const p = await profileRepo.getOrCreate();
+            await profileRepo.update({ xp: p.xp + claimed.awardedXp });
+            setSessionXpEarned((x) => x + claimed.awardedXp);
+            setBonusXpParts((prev) => [...prev, `+${claimed.awardedXp} sửa bài Draft 2`]);
+            emitProfileUpdated();
+            playSfx('correct', { examMode: false });
+            showToast(`Hoàn thành Draft 2 — mở khóa Giai đoạn 2 (+${claimed.awardedXp} Mastery XP)!`);
+          }
+        }
+      } catch {
+        // Non-blocking storage fallback
+      }
+    },
+    [essayMode, pastedFlag, showToast],
+  );
+
   // Handle Claude result pasted & validated (W1-05, W1-10, 01 §5, SR-89)
   const handleGraded = useCallback(
     async (payload: GradingPanelGradedPayload) => {
@@ -1489,14 +1517,57 @@ export const W1EssayLab: React.FC<GameProps> = ({
 
       if (canRecordBand) {
         firstGradeRecordedRef.current = true;
-        await bandRepo.add({
-          skill: 'W',
-          mode: essayMode === 'exam' ? 'exam' : 'training',
-          ts: Date.now(),
-          band: overallBand,
-          taskType,
-          sourceGameId: 'w1',
+        const critValues = [criteriaBands.TR_TA, criteriaBands.CC, criteriaBands.LR, criteriaBands.GRA];
+        const criterionSpread = Math.max(...critValues) - Math.min(...critValues);
+        const rawScore = payload.postcheck.rawAverageBand ?? overallBand;
+        const calibratedRange = computeCalibratedBandRange(rawScore, {
+          confidence: result.confidence,
+          criterionSpread,
         });
+        const sentences = essayText
+          .split(/[.!?]+/)
+          .map((s) => s.trim())
+          .filter((s) => s.split(/\s+/).filter(Boolean).length >= 3);
+        const sentenceCount = Math.max(1, sentences.length);
+        const criteriaIssuesCount =
+          result.criteria.TR_TA.issues.length +
+          result.criteria.CC.issues.length +
+          result.criteria.LR.issues.length +
+          result.criteria.GRA.issues.length;
+        const errorCount = Math.min(
+          sentenceCount,
+          Math.max(surfaceLint.issues.length, criteriaIssuesCount),
+        );
+        const errorFreeSentenceRate = Math.max(0, Math.min(1, (sentenceCount - errorCount) / sentenceCount));
+
+        const { gateEvaluation } = await bandRepo.addProductiveWithGate(
+          {
+            skill: 'W',
+            mode: essayMode === 'exam' ? 'exam' : 'training',
+            ts: Date.now(),
+            band: calibratedRange.lowerBound,
+            taskType,
+            sourceGameId: 'w1',
+          },
+          {
+            attemptId: packetInput.attemptId,
+            lowerBound: calibratedRange.lowerBound,
+            upperBound: calibratedRange.upperBound,
+            errorFreeSentenceRate,
+          },
+        );
+        if (gateEvaluation.newlyUnlocked.length > 0) {
+          setSessionXpEarned((x) => x + gateEvaluation.masteryXpEarned);
+          setBonusXpParts((prev) => [
+            ...prev,
+            `+${gateEvaluation.masteryXpEarned} Cổng Band`,
+          ]);
+          emitProfileUpdated();
+          const unlockedLabels = gateEvaluation.newlyUnlocked.map((g) => g.level.toFixed(1)).join(', ');
+          showToast(
+            `Mở khóa Cổng Band Writing ${unlockedLabels} (+${gateEvaluation.masteryXpEarned} Mastery XP)!`,
+          );
+        }
         if (savedEssayId) {
           await essayRepo.saveMeta({
             essayId: savedEssayId,
@@ -1527,6 +1598,19 @@ export const W1EssayLab: React.FC<GameProps> = ({
         setActiveErrorBosses(refreshedBosses);
         if (!bossTransition.skippedDuplicateAttempt) {
           if (bossTransition.defeatedCodes.length > 0) {
+            const claimedBoss = await claimDailyMasteryXpInDb(
+              db,
+              bossTransition.masteryXpEarned,
+              new Date(),
+              { bypassDailyCap: true },
+            );
+            if (claimedBoss.awardedXp > 0) {
+              const p = await profileRepo.getOrCreate();
+              await profileRepo.update({ xp: p.xp + claimedBoss.awardedXp });
+              setSessionXpEarned((x) => x + claimedBoss.awardedXp);
+              setBonusXpParts((prev) => [...prev, `+${claimedBoss.awardedXp} hạ Boss N1`]);
+              emitProfileUpdated();
+            }
             showToast(
               `Hạ gục Boss ${bossTransition.defeatedCodes.join(', ')} (+${bossTransition.masteryXpEarned} XP Mastery)!`,
             );
@@ -1538,16 +1622,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
         // Không làm gián đoạn luồng chấm bài nếu IndexedDB bị hạn chế
       }
 
-      // Kinh tế XP 01 §5: chấm Claude bản 1 +20 XP (bản sửa KHÔNG cộng lặp +20 XP chấm)
-      let bonusXp = 0;
-      const newParts: string[] = [];
-      const eligibleXp = essayMode !== 'exam' && !isRetryPromptRef.current && !pastedFlag;
-      if (lifecycle.revisionNumber === 0 && eligibleXp && !v1GradeXpAwardedRef.current) {
-        v1GradeXpAwardedRef.current = true;
-        bonusXp += 20;
-        newParts.push('+20 chấm bài');
-      }
-
+      // INV-PED-04: Chỉ trao Mastery XP khi nộp Draft 2 (onTwoStageUnlocked) hoặc hạ Boss / vượt Cổng Band;
+      // không cộng XP thô chỉ vì dán kết quả Draft 1.
       let effectiveDelta = 0;
       if (lifecycle.revisionNumber === 0) {
         setV1Criteria(criteriaBands);
@@ -1569,15 +1645,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
         );
         setRevisionComparison(comp);
         effectiveDelta = comp.overallDelta;
-        if (comp.improvedCount > 0 && eligibleXp) {
-          bonusXp += 30;
-          newParts.push('+30 cải thiện bản sửa');
-        }
-      }
-
-      if (bonusXp > 0) {
-        await addSessionBonusXp(bonusXp);
-        setBonusXpParts((prev) => [...prev, ...newParts]);
       }
 
       // W1-10: Tăng band động + confetti gọn 2 mép góc trên (tránh vùng chữ card delta, ≤ 1.0 s) + levelUp + pop khi overallDelta >= +0.5
@@ -1654,23 +1721,11 @@ export const W1EssayLab: React.FC<GameProps> = ({
           playSfx('correct', { examMode: false });
           haptic('correct', { examMode: false });
           emit('spark', { x: rightFxX - 24, y: topFxY, count: 14, examMode: false });
-          if (bonusXp > 0) {
-            numberPop(`+${bonusXp} XP`, {
-              x: popX,
-              y: topFxY,
-              colorVar: 'var(--color-writing)',
-              examMode: false,
-            });
-          }
         }
       }
 
       setLifecycle((prev) => advanceLifecycle(prev, 'grade_received'));
-      showToast(
-        bonusXp > 0
-          ? `Đã lưu kết quả Band ước lượng ${overallBand.toFixed(1)} (+${bonusXp} XP)!`
-          : `Đã lưu kết quả Band ước lượng ${overallBand.toFixed(1)}.`,
-      );
+      showToast(`Đã lưu kết quả Band ước lượng ${overallBand.toFixed(1)}.`);
     },
     [
       savedEssayId,
@@ -3448,15 +3503,36 @@ export const W1EssayLab: React.FC<GameProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={showModel ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            onClick={() => setShowModel((v) => !v)}
-            data-testid="w1-toggle-model-btn"
-          >
-            {showModel ? 'Ẩn bài mẫu Band 8.0' : 'Xem bài mẫu Band 8.0'}
-          </Button>
+          {(() => {
+            const canViewStaticModel =
+              stage2Unlocked ||
+              lifecycle.revisionNumber > 0 ||
+              (latestResult !== null && !isWritingResultV2(latestResult));
+            return (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!canViewStaticModel}
+                title={
+                  canViewStaticModel
+                    ? undefined
+                    : 'Nộp Draft 2 hoặc bấm mở nhanh trong khung chấm để xem bài mẫu Band 8.0'
+                }
+                leftIcon={showModel ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                onClick={() => {
+                  if (!canViewStaticModel) return;
+                  setShowModel((v) => !v);
+                }}
+                data-testid="w1-toggle-model-btn"
+              >
+                {!canViewStaticModel
+                  ? 'Mở bài mẫu sau Draft 2'
+                  : showModel
+                    ? 'Ẩn bài mẫu Band 8.0'
+                    : 'Xem bài mẫu Band 8.0'}
+              </Button>
+            );
+          })()}
           <Button
             variant="secondary"
             size="sm"
@@ -3651,9 +3727,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
           </h3>
           {manualChecklistDone && (
             <Pill tone="correct" size="sm">
-              {isExam || isRetryPromptRef.current || pastedFlag
-                ? 'Đã hoàn thành'
-                : 'Đã hoàn thành (+10 XP)'}
+              Đã hoàn thành
             </Pill>
           )}
         </div>
@@ -3758,6 +3832,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
           baselineLabelVi={effectiveBaselineLabel}
           hidePrimaryVariant={showRevisionPrimary}
           onGraded={(payload) => void handleGraded(payload)}
+          onTwoStageUnlocked={(unlockState) => void handleTwoStageUnlocked(unlockState)}
           onAddSrsItem={(item) => void handleAddSrsItem(item)}
         />
       )}

@@ -68,7 +68,7 @@ describe('src/core/storage — Dexie repos & backup/restore', () => {
       {
         attempt: {
           gameId: 'l1',
-          mode: 'exam',
+          mode: 'training',
           startedAt: now.getTime() - 600_000,
           endedAt: now.getTime(),
           score: 9,
@@ -86,6 +86,41 @@ describe('src/core/storage — Dexie repos & backup/restore', () => {
     expect(sessionRes.streakCount).toBe(1);
     expect((await attemptRepo.getRecent({ gameId: 'l1' }, testDb)).length).toBe(1);
     expect((await bandRepo.getLatest('L', testDb))?.correct).toBe(9);
+
+    // Exam mode always enforces 0 regular XP, and daily cap clamps profile.xp at 400 XP/day (INV-PED-04)
+    const examSessionRes = await attemptRepo.saveSession(
+      {
+        attempt: {
+          gameId: 'l1',
+          mode: 'exam',
+          startedAt: now.getTime() - 300_000,
+          endedAt: now.getTime() + 1000,
+          score: 10,
+          total: 10,
+          xp: 99,
+          items: [{ itemId: 'lep:p1_1:q2', correct: true }],
+        },
+      },
+      testDb,
+    );
+    expect(examSessionRes.totalXp).toBe(120);
+
+    const cappedRes = await attemptRepo.saveSession(
+      {
+        attempt: {
+          gameId: 'v1',
+          mode: 'training',
+          startedAt: now.getTime() + 2000,
+          endedAt: now.getTime() + 3000,
+          score: 20,
+          total: 20,
+          xp: 500,
+          items: [{ itemId: 'vocab:mitigate', correct: true }],
+        },
+      },
+      testDb,
+    );
+    expect(cappedRes.totalXp).toBe(400);
 
     // Essays
     const essayId = await essayRepo.save(

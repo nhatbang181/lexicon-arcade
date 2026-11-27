@@ -251,7 +251,7 @@ export const VerbatimGate: React.FC<VerbatimGateProps> = ({
           <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--color-correct)' }} />
           <span>
             Bạn vừa tự bắt được <strong>{fillerStats.fillerCount}</strong> tiếng đệm (
-            {fillerStats.fillerList.map((f) => `${f.phrase} ×${f.count}`).join(', ')}). Bản tự chép này sẽ tự động đính kèm vào Prompt chấm `s-2.0`.
+            {fillerStats.fillerList.map((f) => `${f.phrase} ×${f.count}`).join(', ')}). Bản tự chép này sẽ tự động đính kèm vào Phiếu chấm chi tiết.
           </span>
         </div>
       )}

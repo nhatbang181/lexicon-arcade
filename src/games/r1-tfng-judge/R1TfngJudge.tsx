@@ -884,17 +884,8 @@ export const R1TfngJudge: React.FC<GameProps> = ({
             })),
           },
           updatedCards: isPassageExam ? [] : summary.retryCards,
-          bandEvidence: [
-            {
-              skill: 'R',
-              mode: passageState.mode,
-              ts: nowMs,
-              correct: summary.score,
-              total: summary.total,
-              band: summary.estimatedBand,
-              sourceGameId: 'r1',
-            },
-          ],
+          // INV-PED-01: Chỉ X1 Exam Room (GOLD_CAMBRIDGE lần đầu) mới ghi bandSnapshots L/R.
+          bandEvidence: [],
         });
         if (!isPassageExam) {
           emitProfileUpdated();
@@ -1086,7 +1077,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto p-6 space-y-4">
+      <div className="max-w-5xl mx-auto p-6 space-y-4 min-h-[70vh]">
         <Skeleton className="h-10 w-1/3" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7">
@@ -2145,7 +2136,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
         </div>
       )}
 
-      <div className="flex-1 px-3 py-2 sm:p-5 max-w-[1440px] w-full mx-auto">
+      <div className="flex-1 px-3 py-1 sm:p-5 max-w-[1440px] w-full mx-auto">
         <PassageView
           passage={passage}
           highlighterMode={lastResult ? 'readonly' : 'evidence'}
@@ -2164,14 +2155,14 @@ export const R1TfngJudge: React.FC<GameProps> = ({
           questionTabLabel="Lời khai"
           questionTabBadge={`${judgeState.currentIndex + 1}/${judgeState.items.length}`}
         >
-          <div className="space-y-3 sm:space-y-4">
+          <div className="space-y-2 sm:space-y-4">
             {/* Statement ("LỜI KHAI") Card — bỏ padding kép trong LiveCard để gọn trên 375×667 */}
             <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
             <motion.div
               ref={statementCardRef}
               variants={prefersReduced ? undefined : wrongShakeVariants}
               animate={statementControls}
-              className="space-y-2.5 sm:space-y-4 rounded-[var(--radius-md)] transition-[filter,box-shadow] duration-200"
+              className="space-y-1.5 sm:space-y-4 rounded-[var(--radius-md)] transition-[filter,box-shadow] duration-200"
               style={{
                 filter: wrongDim ? 'brightness(0.85)' : undefined,
                 boxShadow: luckyFlash
@@ -2206,7 +2197,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                     loading="eager"
                     width={32}
                     height={32}
-                    className="w-8 h-8 shrink-0 object-contain"
+                    className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 object-contain"
                   />
                   <span
                     className="text-xs font-bold uppercase tracking-wider"
@@ -2224,7 +2215,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
 
               {/* D4 ≥ 17px cho chữ nội dung học; line-clamp đặt trên <span> con không padding (SR-45, không kèm display:block) */}
               <blockquote
-                className="text-[17px] sm:text-xl font-medium leading-snug p-2.5 sm:p-4 rounded-[var(--radius-md)] border"
+                className="text-[17px] sm:text-xl font-medium leading-snug p-2 sm:p-4 rounded-[var(--radius-md)] border"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-border)',
@@ -2238,7 +2229,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
               </blockquote>
 
               {/* STEP ①: PRESENT EVIDENCE */}
-              <div className={`space-y-1.5 sm:space-y-2.5 ${lastResult ? 'hidden sm:block' : ''}`}>
+              <div className={`space-y-1 sm:space-y-2.5 ${lastResult ? 'hidden sm:block' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
@@ -2343,7 +2334,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
               </div>
 
               {/* STEP ②: VERDICT (Gavel animation scale 1 -> 0.92 -> 1, 0.12s) */}
-              <div className="space-y-1.5 sm:space-y-2.5 pt-1.5 sm:pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
+              <div className="space-y-1 sm:space-y-2.5 pt-1 sm:pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-dim)' }}>
                     ② Tuyên án

@@ -1874,5 +1874,6 @@ export function buildL2SessionSavePayload(
     },
     updatedCards: Array.from(updatedCardsMap.values()),
     reviews,
+    xpOptions: { isRetry: state.isRetry },
   };
 }

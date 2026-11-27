@@ -778,7 +778,7 @@ test.describe('Juice ≥ 3 kênh · V1 Daily Run & Recap (Cổng G3)', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     // Vào Hub trước để cài spy không bị reset khi điều hướng client-side sang Hôm nay
     await page.goto('/#/hub', { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: '12 Chế độ luyện IELTS 8.0' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /18 Chế độ luyện IELTS 8\.0/ })).toBeVisible({
       timeout: 15_000,
     });
 

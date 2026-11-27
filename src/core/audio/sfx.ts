@@ -147,13 +147,39 @@ class SfxEngine {
   private foleyCtx: AudioContext | null = null;
   private foleyNoiseBuffer: AudioBuffer | null = null;
 
+  private closeStandaloneFoleyCtx(): void {
+    if (!this.foleyCtx) return;
+    const stale = this.foleyCtx;
+    this.foleyCtx = null;
+    this.foleyNoiseBuffer = null;
+    try {
+      if (stale.state !== 'closed' && typeof stale.close === 'function') {
+        void stale.close().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   private getWebAudioContext(): AudioContext | null {
     try {
+      // Ưu tiên khởi tạo & dùng chung duy nhất 1 AudioContext của Howler để không bao giờ mở 2 singleton running song song
+      if (!this.howl) {
+        this.init();
+      }
       const howlerCtx = (Howler as { ctx?: AudioContext } | undefined)?.ctx;
-      if (howlerCtx && typeof howlerCtx.createGain === 'function' && typeof howlerCtx.createOscillator === 'function') {
+      if (
+        howlerCtx &&
+        howlerCtx.state !== 'closed' &&
+        typeof howlerCtx.createGain === 'function' &&
+        typeof howlerCtx.createOscillator === 'function'
+      ) {
+        if (this.foleyCtx && this.foleyCtx !== howlerCtx) {
+          this.closeStandaloneFoleyCtx();
+        }
         return howlerCtx;
       }
-      if (this.foleyCtx) return this.foleyCtx;
+      if (this.foleyCtx && this.foleyCtx.state !== 'closed') return this.foleyCtx;
       if (typeof window === 'undefined') return null;
       const AudioCtor =
         window.AudioContext ||
@@ -245,6 +271,10 @@ class SfxEngine {
     // The first cue must be playable at once, so build with the built-in offsets,
     // then rebuild if `sfx.json` turns out to differ (X-04).
     this.howl = this.buildHowl();
+    const howlerCtx = (Howler as { ctx?: AudioContext } | undefined)?.ctx;
+    if (howlerCtx && this.foleyCtx && this.foleyCtx !== howlerCtx) {
+      this.closeStandaloneFoleyCtx();
+    }
     void this.syncManifest();
   }
 

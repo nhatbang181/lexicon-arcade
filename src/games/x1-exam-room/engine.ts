@@ -31,7 +31,11 @@ import {
   type FullBandGateEvaluation,
   type ObjectiveGateAttempt,
 } from '../../core/band/bandGate';
-import { awardMasteryXp } from '../../core/gamification/xp';
+import {
+  awardMasteryXp,
+  claimDailyMasteryXpInDb,
+  readDailyMasteryXpEarnedInDb,
+} from '../../core/gamification/xp';
 import { formatDateKey } from '../../core/gamification/streak';
 import { db as defaultDb, type AttemptItem, type LexiconV3DB } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -974,7 +978,8 @@ export async function finalizeX1ExamSession(params: X1FinalizeParams): Promise<X
 
   // Mastery XP calculation (INV-PED-04: 0 XP for session completion; only calibration & BandGate earn XP)
   const dateKey = formatDateKey(new Date(now));
-  let dailyCappedSoFar = await readDailyCappedXp(dateKey, database);
+  const sharedLedger = await readDailyMasteryXpEarnedInDb(database, now);
+  let dailyCappedSoFar = Math.max(sharedLedger.earned, await readDailyCappedXp(dateKey, database));
 
   // Regular completion always gives 0 XP
   const sessionXpRes = awardMasteryXp({
@@ -988,8 +993,14 @@ export async function finalizeX1ExamSession(params: X1FinalizeParams): Promise<X
       event: 'calibration_accurate',
       dailyXpEarnedSoFar: dailyCappedSoFar,
     });
-    calibrationXpEarned = calRes.awardedXp;
-    dailyCappedSoFar = calRes.nextDailyCappedXp;
+    if (calRes.awardedXp > 0) {
+      const claimedCal = await claimDailyMasteryXpInDb(database, calRes.awardedXp, now, {
+        examMode: true,
+        allowExamMasteryXp: true,
+      });
+      calibrationXpEarned = claimedCal.awardedXp;
+      dailyCappedSoFar = claimedCal.nextDailyCappedXp;
+    }
   }
 
   let bandGateXpEarned = 0;
@@ -1028,6 +1039,9 @@ export async function finalizeX1ExamSession(params: X1FinalizeParams): Promise<X
       },
       // Official bandSnapshots are written explicitly above ONLY for GOLD_CAMBRIDGE first attempt
       bandEvidence: [],
+      // calibrationXpEarned was already capped/recorded via claimDailyMasteryXpInDb above;
+      // bandGateXpEarned (+500/gate) explicitly bypasses the daily cap per INV-PED-04.
+      xpOptions: { allowExamMasteryXp: true, bypassDailyCap: true },
     },
     database,
   );

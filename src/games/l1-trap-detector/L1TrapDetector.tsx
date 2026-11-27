@@ -1228,7 +1228,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
 
         {/* Episode grid — nút phụ dùng variant="secondary" để cả màn chỉ có đúng 1 nút primary (D6) */}
         {loadingCatalog ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[70vh]">
             {[1, 2].map((i) => (
               <Card key={i} padding="md" className="h-40 animate-pulse">
                 <div className="h-4 w-1/3 rounded" style={{ backgroundColor: 'var(--color-surface-2)' }} />

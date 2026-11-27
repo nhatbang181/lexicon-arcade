@@ -114,9 +114,9 @@ const TRACK_CARDS: ReadonlyArray<{
   {
     id: 'shadow',
     num: 'Track 4',
-    titleVi: 'Shadow theo vạch ngắt cụm `/`',
+    titleVi: 'Shadow theo vạch ngắt cụm /',
     badgeVi: 'Sóng âm 2 lớp · 0.8× / 1.0×',
-    descVi: 'Nghe mẫu Band 8 → nhại 2 lần theo dấu ngắt `/` → đối chiếu sóng âm 2 lớp & heatmap nhịp.',
+    descVi: 'Nghe mẫu Band 8 → nhại 2 lần theo dấu ngắt / → đối chiếu sóng âm 2 lớp & heatmap nhịp.',
     needsMic: false,
   },
 ];

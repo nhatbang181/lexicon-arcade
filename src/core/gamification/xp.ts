@@ -1,4 +1,5 @@
 import type { Grade } from 'ts-fsrs';
+import type { LexiconV3DB } from '../storage/db';
 
 /** Giá trị enum `Rating` của `ts-fsrs` (Again=1, Hard=2, Good=3, Easy=4). */
 const FSRS_RATING_AGAIN = 1;
@@ -375,4 +376,156 @@ export function calculateSessionComboMultiplier(comboCount: number): 1 | 1.5 | 2
   if (comboCount >= 10) return 2;
   if (comboCount >= 5) return 1.5;
   return 1;
+}
+
+// ---------------------------------------------------------------------------
+// Shared Daily Mastery XP Ledger in Dexie (`db.kv`) — INV-PED-04 / D-MAX-06
+// Synchronizes both `daily_mastery_xp_v1` ({ date, earned }) and
+// `mastery_xp_daily_${dateKey}` (number) so all 18 modes share one 400 XP/day cap.
+// ---------------------------------------------------------------------------
+
+export const DAILY_MASTERY_XP_KV_KEY = 'daily_mastery_xp_v1';
+
+export function dailyMasteryXpDateKvKey(dateKey: string): string {
+  return `mastery_xp_daily_${dateKey}`;
+}
+
+export function formatLocalMasteryDateKey(input: Date | number = new Date()): string {
+  const d = input instanceof Date ? input : new Date(input);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export interface ClaimDailyMasteryXpOptions {
+  /** Only `boss_defeated` (+150 XP) and `band_gate_passed` (+500 XP) may bypass the 400 XP/day cap. */
+  bypassDailyCap?: boolean;
+  /** Exam mode awards 0 regular XP unless `allowExamMasteryXp` or `bypassDailyCap` is explicitly set. */
+  examMode?: boolean;
+  /** Retry / Safe Redo always awards 0 XP (INV-PED-04). */
+  isRetry?: boolean;
+  /** Allow verified Mastery XP events during an exam session (e.g. X1 calibration_accurate / band_gate_passed). */
+  allowExamMasteryXp?: boolean;
+}
+
+export interface ClaimDailyMasteryXpResult {
+  awardedXp: number;
+  dailyEarnedBefore: number;
+  nextDailyCappedXp: number;
+  remainingDailyCap: number;
+  bypassedDailyCap: boolean;
+  cappedByDailyLimit: boolean;
+  dateKey: string;
+}
+
+function extractEarnedFromKvValue(value: unknown, dateKey: string): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(0, Math.floor(value));
+  }
+  if (value && typeof value === 'object') {
+    const rec = value as { date?: unknown; dateKey?: unknown; earned?: unknown; cappedXp?: unknown };
+    const matchesDate =
+      (rec.date === undefined && rec.dateKey === undefined) ||
+      rec.date === dateKey ||
+      rec.dateKey === dateKey;
+    if (!matchesDate) return 0;
+    const rawNum = typeof rec.earned === 'number' ? rec.earned : rec.cappedXp;
+    if (typeof rawNum === 'number' && Number.isFinite(rawNum)) {
+      return Math.max(0, Math.floor(rawNum));
+    }
+  }
+  return 0;
+}
+
+export async function readDailyMasteryXpEarnedInDb(
+  database: LexiconV3DB,
+  nowDate: Date | number = new Date(),
+): Promise<{ dateKey: string; earned: number }> {
+  const dateKey = formatLocalMasteryDateKey(nowDate);
+  const datedKey = dailyMasteryXpDateKvKey(dateKey);
+  try {
+    const [v1Row, datedRow] = await Promise.all([
+      database.kv.get(DAILY_MASTERY_XP_KV_KEY),
+      database.kv.get(datedKey),
+    ]);
+    const v1Earned = extractEarnedFromKvValue(v1Row?.value, dateKey);
+    const datedEarned = extractEarnedFromKvValue(datedRow?.value, dateKey);
+    return { dateKey, earned: Math.max(v1Earned, datedEarned) };
+  } catch {
+    return { dateKey, earned: 0 };
+  }
+}
+
+/**
+ * Claim Mastery/session XP against the unified `400 XP/day` cap in `db.kv`.
+ * Synchronizes both `daily_mastery_xp_v1` and `mastery_xp_daily_${dateKey}` atomically.
+ * Safe to invoke inside an existing Dexie `rw` transaction that includes `database.kv`.
+ */
+export async function claimDailyMasteryXpInDb(
+  database: LexiconV3DB,
+  rawXp: number,
+  nowDate: Date | number = new Date(),
+  opts: ClaimDailyMasteryXpOptions = {},
+): Promise<ClaimDailyMasteryXpResult> {
+  const { dateKey, earned: dailyEarnedBefore } = await readDailyMasteryXpEarnedInDb(
+    database,
+    nowDate,
+  );
+  const remainingBefore = Math.max(0, DAILY_MASTERY_XP_CAP - dailyEarnedBefore);
+  const safeRaw = Number.isFinite(rawXp) ? Math.max(0, Math.floor(rawXp)) : 0;
+
+  if (
+    safeRaw <= 0 ||
+    opts.isRetry === true ||
+    (opts.examMode === true && opts.allowExamMasteryXp !== true && opts.bypassDailyCap !== true)
+  ) {
+    return {
+      awardedXp: 0,
+      dailyEarnedBefore,
+      nextDailyCappedXp: dailyEarnedBefore,
+      remainingDailyCap: remainingBefore,
+      bypassedDailyCap: false,
+      cappedByDailyLimit: false,
+      dateKey,
+    };
+  }
+
+  if (opts.bypassDailyCap === true) {
+    return {
+      awardedXp: safeRaw,
+      dailyEarnedBefore,
+      nextDailyCappedXp: dailyEarnedBefore,
+      remainingDailyCap: remainingBefore,
+      bypassedDailyCap: true,
+      cappedByDailyLimit: false,
+      dateKey,
+    };
+  }
+
+  const awardedXp = Math.min(safeRaw, remainingBefore);
+  const nextDailyCappedXp = dailyEarnedBefore + awardedXp;
+  if (awardedXp > 0) {
+    const datedKey = dailyMasteryXpDateKvKey(dateKey);
+    await Promise.all([
+      database.kv.put({
+        key: DAILY_MASTERY_XP_KV_KEY,
+        value: { date: dateKey, earned: nextDailyCappedXp },
+      }),
+      database.kv.put({
+        key: datedKey,
+        value: nextDailyCappedXp,
+      }),
+    ]);
+  }
+
+  return {
+    awardedXp,
+    dailyEarnedBefore,
+    nextDailyCappedXp,
+    remainingDailyCap: Math.max(0, DAILY_MASTERY_XP_CAP - nextDailyCappedXp),
+    bypassedDailyCap: false,
+    cappedByDailyLimit: awardedXp < safeRaw,
+    dateKey,
+  };
 }

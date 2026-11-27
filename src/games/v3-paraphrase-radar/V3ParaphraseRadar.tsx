@@ -906,9 +906,9 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
             alt=""
             aria-hidden="true"
             loading="eager"
-            width={32}
-            height={32}
-            className="w-8 h-8 shrink-0 object-contain"
+            width={40}
+            height={40}
+            className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 object-contain"
             style={{
               animation: !isExam && !prefersReduced ? 'v3-radar-float 2.6s ease-in-out infinite' : 'none',
             }}

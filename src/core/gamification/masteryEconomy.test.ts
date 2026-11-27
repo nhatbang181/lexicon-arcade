@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { LexiconV3DB } from '../storage/db';
 import {
   DAILY_MASTERY_XP_CAP,
+  DAILY_MASTERY_XP_KV_KEY,
   awardMasteryXp,
   calculateSessionComboMultiplier,
+  claimDailyMasteryXpInDb,
+  dailyMasteryXpDateKvKey,
   masteryXpRequiredForLevel,
 } from './xp';
 import {
@@ -155,5 +159,45 @@ describe('Mastery XP Economy (D-MAX-06), Planned Rest Streak, and Mastery Badges
     expect(awardMasteryXp({ event: 'daily_paraphrase_perfect', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(10);
     expect(awardMasteryXp({ event: 'n4_known_words_500', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(50);
     expect(awardMasteryXp({ event: 'calibration_accurate', dailyXpEarnedSoFar: 0 }).awardedXp).toBe(20);
+  });
+
+  let tempDb: LexiconV3DB | null = null;
+  afterEach(async () => {
+    if (tempDb) {
+      await tempDb.delete();
+      tempDb = null;
+    }
+  });
+
+  it('claimDailyMasteryXpInDb syncs daily_mastery_xp_v1 & mastery_xp_daily_<date>, enforces 400 XP/day cap & 0 XP in exam/retry', async () => {
+    tempDb = new LexiconV3DB(`MasteryCapTest_${Date.now()}`);
+    await tempDb.open();
+    const fixedDate = new Date(2026, 10, 27, 10, 0, 0);
+
+    // Exam & retry always earn 0 XP
+    const examRes = await claimDailyMasteryXpInDb(tempDb, 80, fixedDate, { examMode: true });
+    expect(examRes.awardedXp).toBe(0);
+    const retryRes = await claimDailyMasteryXpInDb(tempDb, 80, fixedDate, { isRetry: true });
+    expect(retryRes.awardedXp).toBe(0);
+
+    // Normal claims cap at 400 XP/day and sync both KV keys
+    const c1 = await claimDailyMasteryXpInDb(tempDb, 260, fixedDate);
+    expect(c1.awardedXp).toBe(260);
+    expect(c1.remainingDailyCap).toBe(140);
+
+    const c2 = await claimDailyMasteryXpInDb(tempDb, 200, fixedDate);
+    expect(c2.awardedXp).toBe(140);
+    expect(c2.cappedByDailyLimit).toBe(true);
+    expect(c2.nextDailyCappedXp).toBe(DAILY_MASTERY_XP_CAP);
+
+    const v1Row = await tempDb.kv.get(DAILY_MASTERY_XP_KV_KEY);
+    const datedRow = await tempDb.kv.get(dailyMasteryXpDateKvKey('2026-11-27'));
+    expect(v1Row?.value).toEqual({ date: '2026-11-27', earned: 400 });
+    expect(datedRow?.value).toBe(400);
+
+    // Bypass events (boss_defeated +150, band_gate_passed +500) still award full XP above cap
+    const bypassRes = await claimDailyMasteryXpInDb(tempDb, 500, fixedDate, { bypassDailyCap: true });
+    expect(bypassRes.awardedXp).toBe(500);
+    expect(bypassRes.bypassedDailyCap).toBe(true);
   });
 });

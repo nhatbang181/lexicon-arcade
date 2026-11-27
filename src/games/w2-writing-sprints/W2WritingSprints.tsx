@@ -841,9 +841,6 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         isRetry: isRetrySessionRef.current,
         completionBonusXp: includeCompletionBonus ? sessionCompletionBonusRef.current : 0,
       });
-      const charmEval = includeCompletionBonus
-        ? evaluateW2Charms(rounds, summary.totalXp, isRetrySessionRef.current)
-        : { bonusXp: 0, triggered: [] };
       const endedAt = Date.now();
       const turnKind: 'recognition' | 'production' =
         sprintType === 'cliche' || sprintType === 'upgrade' ? 'recognition' : 'production';
@@ -855,7 +852,9 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         endedAt,
         score: summary.totalStars,
         total: summary.maxStars,
-        xp: isRetrySessionRef.current ? 0 : summary.totalXp + charmEval.bonusXp,
+        xp: isRetrySessionRef.current
+          ? 0
+          : summary.rawBaseXp + (isClaude ? CLAUDE_SPRINT_BONUS_XP : 0),
         items: rounds.map((r) => ({
           itemId: r.ref,
           correct: r.stars >= 2,
@@ -1263,8 +1262,8 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     const lobbyHighlights = [
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/rocket.webp'),
-        title: 'Chuỗi nhân ×2 XP',
-        sub: '15 XP gốc × chuỗi đúng liền',
+        title: 'Chuỗi phản xạ ×2',
+        sub: 'Tăng nhịp phản xạ theo chuỗi đúng liền',
       },
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),

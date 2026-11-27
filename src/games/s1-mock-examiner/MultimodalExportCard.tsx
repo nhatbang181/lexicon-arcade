@@ -168,7 +168,7 @@ export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
         <div className="space-y-1 min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             <Pill tone="speaking" size="sm" className="max-w-full min-w-0 shrink !whitespace-normal" style={{ whiteSpace: 'normal' }}>
-              Bước 3/4 · Chấm đa phương thức 0đ (s-2.0)
+              Bước 3/4 · Chấm đa phương thức 0đ
             </Pill>
             {readyFile ? (
               <Pill
@@ -236,7 +236,7 @@ export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
           onClick={handleCopyPromptClick}
           data-testid="s1-copy-prompt-btn"
         >
-          {copied ? 'Đã chép Prompt s-2.0' : '1. Chép Prompt chấm'}
+          {copied ? 'Đã chép Phiếu chấm chi tiết' : '1. Chép Phiếu chấm chi tiết'}
         </Button>
 
         <Button

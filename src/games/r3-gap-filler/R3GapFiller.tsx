@@ -976,7 +976,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
                       : activeGrade.diagnostic === 'word_limit_exceeded'
                         ? 'Lố giới hạn từ'
                         : activeGrade.diagnostic === 'word_form'
-                          ? 'Sai dạng từ (word_form)'
+                          ? 'Sai dạng từ (loại từ)'
                           : activeGrade.diagnostic === 'minor_spelling'
                             ? 'Sai chính tả nhẹ'
                             : 'Chưa đúng'}

@@ -58,7 +58,7 @@ describe('R2 · Headline Editor T2-A (R2-1, R2-3, G1 producer head:*, retry 0 XP
     expect(snap!.progress.attempt.gameId).toBe('r2');
   });
 
-  it('R2-3: chế độ exam ghi bandEvidence khi hoàn thành bài', () => {
+  it('R2-3 / INV-PED-01: chế độ exam ở R2 không ghi bandEvidence L/R (chỉ X1 mới ghi)', () => {
     let state = createHeadlineSession(R1_FIXTURE_P3, {
       level: 8,
       mode: 'exam',
@@ -72,9 +72,8 @@ describe('R2 · Headline Editor T2-A (R2-1, R2-3, G1 producer head:*, retry 0 XP
     const { state: done } = submitEntirePassage(state, 120, 121000);
     const snap = buildR2ProgressSnapshot(done, [], 122000);
     expect(snap).not.toBeNull();
-    expect(snap!.bandEvidence).toHaveLength(1);
-    expect(snap!.bandEvidence![0].mode).toBe('exam');
-    expect(snap!.bandEvidence![0].skill).toBe('R');
+    expect(snap!.bandEvidence).toBeUndefined();
+    expect(snap!.progress.attempt.xp).toBe(0);
   });
 
   it('C3: createHeadlineRetrySession chỉ gồm ≤ 5 đoạn sai, 0 XP, 0 producedItems, snapshot = null', () => {
