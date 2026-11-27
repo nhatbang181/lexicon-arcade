@@ -365,4 +365,32 @@ describe('N5 · Prosody Lab — Data, 4 Tracks Engine, UI & Audio Lifecycle', ()
       mocks.restore();
     }
   });
+
+  it('7. shows NC-SR-20 privacy warning & clean Vietnamese labels (no HVPT/SpeechRecognition) on Track 2', async () => {
+    const mocks = installAudioMocks();
+    const origSR = (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = class MockSR {};
+    try {
+      render(<N5ProsodyLab mode="training" level={2} onExit={vi.fn()} />);
+      await waitFor(() => expect(screen.getByTestId('n5-menu')).toBeTruthy());
+      fireEvent.click(screen.getByTestId('n5-track-production'));
+      fireEvent.click(screen.getByTestId('n5-start-btn'));
+      await waitFor(() => expect(screen.getByTestId('n5-production-view')).toBeTruthy());
+
+      const viewText = screen.getByTestId('n5-production-view').textContent ?? '';
+      expect(viewText).not.toContain('HVPT');
+      expect(viewText).not.toContain('SpeechRecognition');
+      expect(viewText).toContain('Nghe phân biệt đa giọng');
+      expect(screen.getByTestId('n5-asr-toggle-btn').textContent).toContain(
+        'Nhận diện giọng nói của trình duyệt',
+      );
+      expect(screen.getByTestId('n5-asr-privacy-warning').textContent).toContain(
+        'Lưu ý quyền riêng tư',
+      );
+    } finally {
+      cleanup();
+      (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = origSR;
+      mocks.restore();
+    }
+  });
 });

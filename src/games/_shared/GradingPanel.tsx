@@ -23,6 +23,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import {
   buildGradingPacket,
+  computeCalibratedBandRange,
   createInitialTwoStageState,
   isSpeakingResult,
   isSprintResult,
@@ -688,6 +689,36 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
 
   const activeStep: 1 | 2 | 3 = graded || parseFailure ? 3 : pastedText.trim() ? 2 : 1;
   const computedBand = graded?.postcheck.computedOverallBand ?? null;
+  const calibratedBandRange = useMemo(() => {
+    if (!graded || computedBand === null) return null;
+    const res = graded.postcheck.cleanedResult;
+    if (isSprintResult(res)) return null;
+    let bands: number[] = [];
+    let confidence: 'low' | 'medium' | 'high' = 'medium';
+    if (isWritingResult(res)) {
+      bands = [
+        res.criteria.TR_TA.band,
+        res.criteria.CC.band,
+        res.criteria.LR.band,
+        res.criteria.GRA.band,
+      ];
+      confidence = res.confidence;
+    } else if (isSpeakingResult(res)) {
+      bands = [
+        res.criteria.FC.band,
+        res.criteria.LR.band,
+        res.criteria.GRA.band,
+        res.criteria.P.band,
+      ];
+      confidence = res.pronunciationConfidence === 'low' ? 'low' : res.confidence;
+    }
+    const spread = bands.length > 0 ? Math.max(...bands) - Math.min(...bands) : 0;
+    const rawScore = graded.postcheck.rawAverageBand ?? computedBand;
+    return computeCalibratedBandRange(rawScore, {
+      confidence,
+      criterionSpread: spread,
+    });
+  }, [graded, computedBand]);
   const bandDelta =
     computedBand !== null && typeof baselineBand === 'number' && Number.isFinite(baselineBand)
       ? Number((computedBand - baselineBand).toFixed(1))
@@ -1088,7 +1119,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
 
                 {computedBand !== null && (
                   <div
-                    className="rounded-[var(--radius-md)] border px-4 py-2.5 text-center min-w-[148px]"
+                    className="rounded-[var(--radius-md)] border px-4 py-2.5 text-center min-w-[148px] max-w-full"
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
                       borderColor:
@@ -1102,9 +1133,9 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                       style={{ color: 'var(--color-text-dim)' }}
                       data-testid="grading-band-estimate-label"
                     >
-                      Band ước lượng
+                      Khoảng Band ước lượng
                     </p>
-                    <div className="flex items-baseline justify-center gap-2 mt-0.5">
+                    <div className="flex flex-wrap items-baseline justify-center gap-2 mt-0.5">
                       {bandDelta !== null && baselineBand !== null && (
                         <>
                           <span
@@ -1136,11 +1167,11 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                         }
                         animate={{ opacity: 1, x: 0 }}
                         transition={fx.allowE1Slide && !examMode ? spring.bouncy : { duration: dur.instant }}
-                        className="font-display text-3xl font-extrabold tabular-nums inline-block"
+                        className="font-display text-xl sm:text-2xl font-extrabold tabular-nums inline-block"
                         style={{ color: getBandColorVar(computedBand) }}
                         data-testid="grading-overall-band"
                       >
-                        {computedBand.toFixed(1)}
+                        {calibratedBandRange ? calibratedBandRange.displayVi : computedBand.toFixed(1)}
                       </motion.span>
                     </div>
                     {bandDelta !== null && (

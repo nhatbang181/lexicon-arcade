@@ -85,7 +85,6 @@ import {
   PART2_PREP_SEC,
   PART_EST_MINUTES,
   PART_TRANSITION_MS,
-  XP_BY_MODE,
   adaptSpeakingSampleResponse,
   advanceFromPartTransition,
   awardS1MasteryXp,
@@ -103,6 +102,7 @@ import {
   getCurrentRotation,
   getCurrentTurn,
   getPartTransitionCopy,
+  isCalibrationPredictionAccurate,
   loadMasterStoryPersonalization,
   pruneExcessRecordingBlobs,
   replaceTurnTranscript,
@@ -149,35 +149,32 @@ const PHRASE_FUNCTION_LABELS: Record<SpeakingPhrase['function'], string> = {
   generalise: 'Khái quát',
 };
 
+const BAND_PREDICTION_OPTIONS = [5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0] as const;
+
 const MODE_OPTIONS: ReadonlyArray<{
   id: MockMode;
   title: string;
   descVi: string;
-  xp: number;
 }> = [
   {
     id: 'full',
     title: 'Full Test (P1 → P2 → P3)',
     descVi: 'Trọn buổi thi ~12–14 phút: 2 topic Part 1, Cue Card 1p+2p, và Part 3 có follow-up động.',
-    xp: XP_BY_MODE.full,
   },
   {
     id: 'part1',
     title: 'Part 1 · Khởi động',
     descVi: '2 chủ đề quen thuộc (5 câu, tối đa 45s/câu), luyện phản xạ khung Answer → Reason → Example.',
-    xp: XP_BY_MODE.part1,
   },
   {
     id: 'part2',
     title: 'Part 2 · Long Turn',
     descVi: '1 phút ghi chú Cue Card + 2 phút nói liên tục + 1 câu rounding-off.',
-    xp: XP_BY_MODE.part2,
   },
   {
     id: 'part3',
     title: 'Part 3 · Thảo luận sâu',
     descVi: '4 câu trừu tượng + tối đa 2 câu follow-up động theo câu trả lời của bạn (75s/câu).',
-    xp: XP_BY_MODE.part3,
   },
 ];
 
@@ -433,6 +430,8 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
   // Recorded Audio Blobs keyed by turnId (kept in memory for playback, Step 3 export & Dexie save)
   const [turnAudioUrls, setTurnAudioUrls] = useState<Record<string, string>>({});
+  const turnAudioUrlsRef = useRef<Record<string, string>>({});
+  turnAudioUrlsRef.current = turnAudioUrls;
   const [primaryAudioBlob, setPrimaryAudioBlob] = useState<Blob | null>(null);
   const turnBlobsRef = useRef<Record<string, Blob>>({});
 
@@ -442,6 +441,16 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   const [gradedResult, setGradedResult] = useState<SpeakingResult | null>(null);
   const [calibratedEval, setCalibratedEval] = useState<SpeakingCalibratedEvaluation | null>(null);
   const [bossFeedbackBanner, setBossFeedbackBanner] = useState<string | null>(null);
+  const [predictedBand, setPredictedBand] = useState<number | null>(null);
+  const [calibrationFeedback, setCalibrationFeedback] = useState<{
+    predicted: number;
+    actualMid: number;
+    accurate: boolean;
+    awardedXp: number;
+    cappedByDailyLimit: boolean;
+  } | null>(null);
+  const [sessionMasteryXp, setSessionMasteryXp] = useState<number>(0);
+  const calibrationAwardedAttemptRef = useRef<string | null>(null);
 
   // Recap & Persistence state
   const [savedRecordingId, setSavedRecordingId] = useState<number | null>(null);
@@ -550,10 +559,10 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   useEffect(() => {
     return () => {
       stopAllCaptureHardware(true);
-      Object.values(turnAudioUrls).forEach((u) => URL.revokeObjectURL(u));
+      Object.values(turnAudioUrlsRef.current).forEach((u) => URL.revokeObjectURL(u));
+      turnAudioUrlsRef.current = {};
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [stopAllCaptureHardware]);
 
   const showToast = useCallback(
     (title: string, description?: string, tone: 'correct' | 'partial' | 'info' = 'info') => {
@@ -601,6 +610,8 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
   const handleStartWithMicCheck = useCallback(() => {
     const initial = buildExamFromSetup();
     if (!initial) return;
+    Object.values(turnAudioUrlsRef.current).forEach((u) => URL.revokeObjectURL(u));
+    turnAudioUrlsRef.current = {};
     setManualOnlyMode(false);
     setMicPermissionError(null);
     setMicCheckState('idle');
@@ -611,6 +622,10 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     setGradedResult(null);
     setCalibratedEval(null);
     setBossFeedbackBanner(null);
+    setPredictedBand(null);
+    setCalibrationFeedback(null);
+    setSessionMasteryXp(0);
+    calibrationAwardedAttemptRef.current = null;
     setPrimaryAudioBlob(null);
     persistedAttemptRef.current = null;
     turnBlobsRef.current = {};
@@ -622,6 +637,8 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     const initial = buildExamFromSetup();
     if (!initial) return;
     stopAllCaptureHardware(true);
+    Object.values(turnAudioUrlsRef.current).forEach((u) => URL.revokeObjectURL(u));
+    turnAudioUrlsRef.current = {};
     setManualOnlyMode(true);
     setMicPermissionError(null);
     setSavedRecordingId(null);
@@ -631,6 +648,10 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
     setGradedResult(null);
     setCalibratedEval(null);
     setBossFeedbackBanner(null);
+    setPredictedBand(null);
+    setCalibrationFeedback(null);
+    setSessionMasteryXp(0);
+    calibrationAwardedAttemptRef.current = null;
     setPrimaryAudioBlob(null);
     persistedAttemptRef.current = null;
     turnBlobsRef.current = {};
@@ -1136,7 +1157,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             endedAt: examState.endedAtMs ?? Date.now(),
             score: sessionSummary.selfPracticeScore,
             total: 100,
-            xp: sessionSummary.xpEarned,
+            xp: 0,
             items: examState.completedTurns.map((t) => ({
               itemId: t.turnId,
               correct: t.metrics.wordCount >= 10,
@@ -1301,8 +1322,13 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
           if (!bossTransition.skippedDuplicateAttempt) {
             if (bossTransition.defeatedCodes.length > 0) {
+              let defeatedXp = 0;
               for (let i = 0; i < bossTransition.defeatedCodes.length; i++) {
-                await awardS1MasteryXp('boss_defeated');
+                const res = await awardS1MasteryXp('boss_defeated');
+                defeatedXp += res.awardedXp;
+              }
+              if (defeatedXp > 0) {
+                setSessionMasteryXp((prev) => prev + defeatedXp);
               }
               bossNotice = `Hạ gục Boss ${bossTransition.defeatedCodes.join(', ')} (+${bossTransition.masteryXpEarned} Mastery XP)!`;
             } else if (bossTransition.healedCodes.length > 0) {
@@ -1317,9 +1343,37 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       }
       setBossFeedbackBanner(bossNotice);
 
-      if (!hasClaudeGrade) {
+      const attemptKey = examState?.attemptId ?? 'current';
+      if (!hasClaudeGrade && calibrationAwardedAttemptRef.current !== attemptKey) {
         setHasClaudeGrade(true);
-        await awardS1MasteryXp('calibration_accurate');
+        calibrationAwardedAttemptRef.current = attemptKey;
+        if (predictedBand !== null) {
+          const accurate = isCalibrationPredictionAccurate(
+            predictedBand,
+            evaluation.range.midpoint,
+          );
+          if (accurate) {
+            const calRes = await awardS1MasteryXp('calibration_accurate');
+            if (calRes.awardedXp > 0) {
+              setSessionMasteryXp((prev) => prev + calRes.awardedXp);
+            }
+            setCalibrationFeedback({
+              predicted: predictedBand,
+              actualMid: evaluation.range.midpoint,
+              accurate: true,
+              awardedXp: calRes.awardedXp,
+              cappedByDailyLimit: calRes.cappedByDailyLimit,
+            });
+          } else {
+            setCalibrationFeedback({
+              predicted: predictedBand,
+              actualMid: evaluation.range.midpoint,
+              accurate: false,
+              awardedXp: 0,
+              cappedByDailyLimit: false,
+            });
+          }
+        }
       }
 
       // Auto-add error items to V1 SRS via userItemRepo + cardRepo
@@ -1349,7 +1403,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         'correct',
       );
     },
-    [savedRecordingId, examState?.attemptId, examState?.style, hasClaudeGrade, showToast],
+    [savedRecordingId, examState?.attemptId, examState?.style, hasClaudeGrade, predictedBand, showToast],
   );
 
   const handleAddSrsItem = useCallback(
@@ -1369,7 +1423,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         face,
         { cardSource: 'speaking_feedback', unlocked: true },
       );
-      showToast(`Đã lưu "${item.front}" vào SRS!`, undefined, 'correct');
+      showToast(`Đã lưu "${item.front}" vào Sổ ôn tập!`, undefined, 'correct');
     },
     [showToast],
   );
@@ -1395,7 +1449,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         }),
       );
       setSavedPhraseIds((prev) => ({ ...prev, [phrase.id]: true }));
-      showToast(`Đã lưu cụm "${phrase.phrase}" vào SRS!`, phrase.usageVi, 'correct');
+      showToast(`Đã lưu cụm "${phrase.phrase}" vào Sổ ôn tập!`, phrase.usageVi, 'correct');
     },
     [showToast],
   );
@@ -1616,7 +1670,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     {opt.title}
                   </span>
                   <Pill tone={active ? 'speaking' : 'neutral'} size="sm">
-                    +{opt.xp} XP
+                    0 XP phiên
                   </Pill>
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
@@ -2353,7 +2407,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                   style={{ color: 'var(--color-text-dim)' }}
                 >
                   {manualOnlyMode
-                    ? 'Nhập câu trả lời tiếng Anh của bạn (tính WPM, MATTR & xuất gói chấm s-2.0)'
+                    ? 'Nhập câu trả lời tiếng Anh của bạn (tính tốc độ nói, độ đa dạng từ vựng & xuất gói chấm)'
                     : 'Ghi chú câu trả lời (tuỳ chọn — ở Bước 2 bạn sẽ tự chép 30s đoạn vấp từ file ghi âm)'}
                 </label>
 
@@ -2442,7 +2496,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       status: benchmarks.midPausesPerMin,
     },
     {
-      label: 'Mean run length',
+      label: 'Độ dài cụm nói liền',
       value: `${combined.pauseMetrics.meanRunLength.toFixed(1)} từ`,
       target: `Band 8: ≥ ${BAND8_SPEAKING_BENCHMARKS.minMeanRunLength} từ`,
       status: benchmarks.meanRunLength,
@@ -2457,13 +2511,13 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       status: benchmarks.startLatencySec,
     },
     {
-      label: 'Fillers / phút',
+      label: 'Từ đệm / phút',
       value: combined.fillersPerMin.toFixed(1),
       target: `Band 8: ≤ ${BAND8_SPEAKING_BENCHMARKS.maxFillersPerMin}`,
       status: benchmarks.fillersPerMin,
     },
     {
-      label: 'Lexical variety (MATTR)',
+      label: 'Độ đa dạng từ vựng',
       value: combined.lexicalDiversity.mattr.toFixed(2),
       target: `Band 8: ≥ ${BAND8_SPEAKING_BENCHMARKS.minMattr}`,
       status: benchmarks.mattr,
@@ -2491,7 +2545,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
       initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
       animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
       transition={{ duration: dur.base, ease: ease.out }}
-      className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 pb-12"
+      className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 pb-12 overflow-x-hidden"
       data-testid="s1-recap"
     >
       <AnimatePresence>
@@ -2513,8 +2567,8 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
               <Pill tone="correct" icon={<Sparkles className="w-3.5 h-3.5" />}>
                 Hoàn thành S1 · Mock Examiner
               </Pill>
-              <Pill tone="speaking">
-                +{sessionSummary.xpEarned} XP
+              <Pill tone={sessionMasteryXp > 0 ? 'speaking' : 'neutral'} data-testid="s1-recap-xp-pill">
+                {sessionMasteryXp > 0 ? `+${sessionMasteryXp} Mastery XP` : '0 XP phiên'}
               </Pill>
               <Pill tone="neutral">
                 {sessionSummary.completedTurnCount} lượt · {sessionSummary.totalWords} từ ·{' '}
@@ -2761,13 +2815,13 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         />
       )}
 
-      {/* Calibrated Band Range & Evidence Quotes Banner (INV-PED-02) */}
+      {/* Calibrated Band Range & Evidence Quotes Banner */}
       {calibratedEval && (
         <Card padding="md" skillAccent="speaking" className="space-y-3" data-testid="s1-calibrated-band-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-0.5">
               <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-speaking)' }}>
-                Khoảng Band Speaking hiệu chỉnh (INV-PED-02)
+                Khoảng Band Speaking hiệu chỉnh
               </span>
               <p className="text-2xl font-extrabold font-mono" style={{ color: 'var(--color-text)' }}>
                 {calibratedEval.range.displayVi}
@@ -2823,7 +2877,75 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
 
       {/* 0-Cost Claude / Gemini Multimodal Grading Panel */}
       {gradingPacketInput && (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {/* Optional 1-tap Self-Prediction Band (calibration_accurate: +20 Mastery XP if |pred - actual| <= 0.5) */}
+          <Card padding="md" className="space-y-2.5" data-testid="s1-band-prediction-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                  Tự dự đoán Band trước khi dán kết quả (tuỳ chọn)
+                </p>
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  Chọn 1 chạm trước khi chấm — nếu lệch ≤ 0.5 so với mức ước lượng, nhận +20 Mastery XP (tối đa 1 lần/bài).
+                </p>
+              </div>
+              {predictedBand !== null && (
+                <Pill tone="speaking" size="sm" data-testid="s1-predicted-band-pill">
+                  Dự đoán: {predictedBand.toFixed(1)}
+                </Pill>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn Band tự dự đoán">
+              {BAND_PREDICTION_OPTIONS.map((bandVal) => {
+                const selected = predictedBand === bandVal;
+                return (
+                  <button
+                    key={bandVal}
+                    type="button"
+                    disabled={hasClaudeGrade}
+                    aria-pressed={selected}
+                    data-testid={`s1-predict-band-${bandVal.toFixed(1)}`}
+                    onClick={() => setPredictedBand((prev) => (prev === bandVal ? null : bandVal))}
+                    className="min-h-[44px] min-w-[48px] px-3 rounded-[var(--radius-sm)] border text-xs font-mono font-bold tabular-nums cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor: selected
+                        ? 'color-mix(in srgb, var(--color-speaking) 18%, var(--color-surface-2))'
+                        : 'var(--color-surface-2)',
+                      borderColor: selected ? 'var(--color-speaking)' : 'var(--color-border)',
+                      color: selected ? 'var(--color-speaking)' : 'var(--color-text)',
+                    }}
+                  >
+                    {bandVal.toFixed(1)}
+                  </button>
+                );
+              })}
+            </div>
+
+            {calibrationFeedback && (
+              <div
+                role="status"
+                data-testid="s1-calibration-feedback"
+                className="rounded-[var(--radius-sm)] border px-3 py-2 text-xs font-medium"
+                style={{
+                  backgroundColor: calibrationFeedback.accurate
+                    ? 'color-mix(in srgb, var(--color-correct) 12%, var(--color-surface-2))'
+                    : 'var(--color-surface-2)',
+                  borderColor: calibrationFeedback.accurate
+                    ? 'var(--color-correct)'
+                    : 'var(--color-border)',
+                  color: calibrationFeedback.accurate ? 'var(--color-correct)' : 'var(--color-text-dim)',
+                }}
+              >
+                {calibrationFeedback.accurate
+                  ? calibrationFeedback.awardedXp > 0
+                    ? `Tự dự đoán chuẩn xác (${calibrationFeedback.predicted.toFixed(1)} vs ước lượng ${calibrationFeedback.actualMid.toFixed(1)}, lệch ≤ 0.5) · +${calibrationFeedback.awardedXp} Mastery XP!`
+                    : `Tự dự đoán chuẩn xác (${calibrationFeedback.predicted.toFixed(1)} vs ${calibrationFeedback.actualMid.toFixed(1)}) — đã chạm trần 400 XP/ngày.`
+                  : `Tự dự đoán ${calibrationFeedback.predicted.toFixed(1)} lệch > 0.5 so với mức ước lượng ${calibrationFeedback.actualMid.toFixed(1)} (0 Mastery XP).`}
+              </div>
+            )}
+          </Card>
+
           <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
             Dán JSON kết quả chấm 4 tiêu chí (FC · LR · GRA · P)
           </h2>
@@ -3006,7 +3128,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                       size="sm"
                       onClick={() => handleCommitRetryTurn(turn.turnId)}
                     >
-                      Lưu bản nói lại & So sánh metrics
+                      Lưu bản nói lại & So sánh chỉ số
                     </Button>
                   </div>
                 )}
@@ -3023,7 +3145,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     <p className="font-semibold">{retryComp.summaryVi}</p>
                     <p className="font-mono" style={{ color: 'var(--color-text-dim)' }}>
                       WPM: {retryComp.before.wpm.toFixed(0)} → {retryComp.after.wpm.toFixed(0)} · Từ:{' '}
-                      {retryComp.before.wordCount} → {retryComp.after.wordCount} · Mean run:{' '}
+                      {retryComp.before.wordCount} → {retryComp.after.wordCount} · Cụm nói liền:{' '}
                       {retryComp.before.pauseMetrics.meanRunLength.toFixed(1)} →{' '}
                       {retryComp.after.pauseMetrics.meanRunLength.toFixed(1)}
                     </p>
@@ -3083,16 +3205,16 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
         </div>
       </Card>
 
-      {/* Band 8.0 Speaking Phrases Bank + Save to SRS */}
+      {/* Band 8.0 Speaking Phrases Bank + Save to Sổ ôn tập */}
       <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <h2 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--color-text)' }}>
               <BookOpen className="w-4 h-4" style={{ color: 'var(--color-speaking)' }} />
-              Kho cụm từ Band 8.0 · Lưu vào SRS
+              Kho cụm từ Band 8.0 · Lưu vào Sổ ôn tập
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Nâng cấp diễn đạt mua thời gian, lập luận Part 3 và lưu ngay các cụm tâm đắc vào lịch ôn FSRS.
+              Nâng cấp diễn đạt mua thời gian, lập luận Part 3 và lưu ngay các cụm tâm đắc vào Sổ ôn tập thông minh.
             </p>
           </div>
 
@@ -3186,7 +3308,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     onClick={() => void handleSavePhraseToSrs(phrase)}
                     data-testid={`s1-save-phrase-${phrase.id}`}
                   >
-                    {isSaved ? 'Đã lưu SRS' : 'Lưu SRS'}
+                    {isSaved ? 'Đã lưu Sổ ôn tập' : 'Lưu vào Sổ ôn tập'}
                   </Button>
                 </div>
               </div>

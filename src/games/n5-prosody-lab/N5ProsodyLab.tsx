@@ -1146,8 +1146,8 @@ export const N5ProsodyLab: React.FC<GameProps> = ({
             </Pill>
             <Pill tone={masteryUnlocked ? 'correct' : 'partial'} icon={masteryUnlocked ? undefined : <Lock className="w-3 h-3" />}>
               {masteryUnlocked
-                ? `Đủ chuẩn Mastery (HVPT ${groupAcc}%)`
-                : `Mở sớm · HVPT ${groupAcc}% (< 85% không tính mastery)`}
+                ? `Đủ chuẩn làm chủ (Nghe phân biệt đa giọng ${groupAcc}%)`
+                : `Mở sớm · Nghe phân biệt đa giọng ${groupAcc}% (< 85% chưa tính làm chủ)`}
             </Pill>
           </div>
           <Button
@@ -1204,7 +1204,8 @@ export const N5ProsodyLab: React.FC<GameProps> = ({
                 type="button"
                 onClick={() => setProdUseOptionalAsr((v) => !v)}
                 aria-pressed={prodUseOptionalAsr}
-                className="min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-medium cursor-pointer"
+                data-testid="n5-asr-toggle-btn"
+                className="min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-medium cursor-pointer max-w-full whitespace-normal text-left"
                 style={{
                   backgroundColor: prodUseOptionalAsr
                     ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))'
@@ -1213,10 +1214,29 @@ export const N5ProsodyLab: React.FC<GameProps> = ({
                   color: 'var(--color-text)',
                 }}
               >
-                {prodUseOptionalAsr ? 'Đang bật SpeechRecognition phụ trợ' : 'Bật SpeechRecognition (tùy chọn)'}
+                {prodUseOptionalAsr
+                  ? 'Đang bật Nhận diện giọng nói của trình duyệt'
+                  : 'Bật Nhận diện giọng nói của trình duyệt (tùy chọn)'}
               </button>
             )}
           </div>
+
+          {asrSupported && (
+            <div
+              role="note"
+              data-testid="n5-asr-privacy-warning"
+              className="rounded-[var(--radius-sm)] border px-3 py-2 text-xs leading-relaxed"
+              style={{
+                backgroundColor: prodUseOptionalAsr
+                  ? 'color-mix(in srgb, var(--color-partial) 12%, var(--color-surface-2))'
+                  : 'var(--color-surface-2)',
+                borderColor: prodUseOptionalAsr ? 'var(--color-partial)' : 'var(--color-border)',
+                color: 'var(--color-text-dim)',
+              }}
+            >
+              Lưu ý quyền riêng tư: Khi bật tùy chọn này, âm thanh từ lẻ bạn đọc sẽ được gửi tới dịch vụ nhận dạng trực tuyến của trình duyệt. Để tắt nếu muốn giữ âm thanh 100% trên máy.
+            </div>
+          )}
 
           <div className="flex justify-center">
             {!prodRecording ? (

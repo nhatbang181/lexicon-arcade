@@ -574,15 +574,20 @@ describe('S1 Mock Examiner pure engine', () => {
     expect(summary.combined.lexicalDiversity.mattr).toBeGreaterThan(0.5);
     expect(summary.lowConfidenceWords.some((w) => w.word === 'laboratory')).toBe(true);
     expect(summary.selfPracticeScore).toBeGreaterThan(0);
-    expect(summary.xpEarned).toBe(XP_BY_MODE.full);
+    expect(summary.xpEarned).toBe(0);
   });
 
-  it('14. computes XP correctly across all 4 modes and Claude grading bonus', () => {
-    expect(computeMockXp('part1')).toBe(25);
-    expect(computeMockXp('part2')).toBe(40);
-    expect(computeMockXp('part3')).toBe(40);
-    expect(computeMockXp('full')).toBe(80);
-    expect(computeMockXp('full', { hasClaudeGrade: true })).toBe(80 + CLAUDE_GRADE_BONUS_XP);
+  it('14. enforces INV-PED-04: regular mock session completion always grants 0 persistent XP across all 4 modes', () => {
+    expect(XP_BY_MODE.part1).toBe(0);
+    expect(XP_BY_MODE.part2).toBe(0);
+    expect(XP_BY_MODE.part3).toBe(0);
+    expect(XP_BY_MODE.full).toBe(0);
+    expect(CLAUDE_GRADE_BONUS_XP).toBe(0);
+    expect(computeMockXp('part1')).toBe(0);
+    expect(computeMockXp('part2')).toBe(0);
+    expect(computeMockXp('part3')).toBe(0);
+    expect(computeMockXp('full')).toBe(0);
+    expect(computeMockXp('full', { hasClaudeGrade: true })).toBe(0);
     expect(computeMockXp('part1', { completedTurnCount: 0 })).toBe(0);
   });
 

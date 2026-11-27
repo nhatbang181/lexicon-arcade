@@ -77,13 +77,17 @@ export const PART3_SILENCE_TIMEOUT_MS = 3000;
 export const PART_TRANSITION_MS = 1500;
 export const MAX_PART3_FOLLOWUPS_PER_SESSION = 2;
 
-export const CLAUDE_GRADE_BONUS_XP = 20;
+export const CLAUDE_GRADE_BONUS_XP = 0;
 
+/**
+ * INV-PED-04 / D-MAX-06: Completing a regular speaking mock session always yields 0 persistent XP.
+ * Mastery XP is earned strictly via `awardS1MasteryXp` (accurate band self-prediction, Boss defeat, >= 7d chunk reuse).
+ */
 export const XP_BY_MODE: Record<MockMode, number> = {
-  part1: 25,
-  part2: 40,
-  part3: 40,
-  full: 80,
+  part1: 0,
+  part2: 0,
+  part3: 0,
+  full: 0,
 };
 
 export const PART_EST_MINUTES: Record<MockMode, string> = {
@@ -1059,14 +1063,28 @@ export function retryTurnWithResult(
 // Self-Practice Score, XP, Checklist, Win Statement, Summary
 // ---------------------------------------------------------------------------
 
+/**
+ * INV-PED-04 / D-MAX-06: Regular mock session completion grants 0 persistent XP.
+ * Persistent Mastery XP is awarded strictly via `awardS1MasteryXp` under the shared 400 XP/day cap.
+ */
 export function computeMockXp(
-  mode: MockMode,
-  options?: { hasClaudeGrade?: boolean; completedTurnCount?: number },
+  _mode: MockMode,
+  _options?: { hasClaudeGrade?: boolean; completedTurnCount?: number },
 ): number {
-  const completed = options?.completedTurnCount ?? 1;
-  const base = completed > 0 ? XP_BY_MODE[mode] : 0;
-  const gradeBonus = options?.hasClaudeGrade ? CLAUDE_GRADE_BONUS_XP : 0;
-  return base + gradeBonus;
+  return 0;
+}
+
+/**
+ * Check whether learner's pre-grading band self-prediction is within ±0.5 of the actual/calibrated band
+ * (`calibration_accurate` = +20 Mastery XP, max 1x per attempt).
+ */
+export function isCalibrationPredictionAccurate(
+  predictedBand: number | null | undefined,
+  actualOrCalibratedMid: number,
+): boolean {
+  if (typeof predictedBand !== 'number' || !Number.isFinite(predictedBand)) return false;
+  if (!Number.isFinite(actualOrCalibratedMid)) return false;
+  return Math.abs(predictedBand - actualOrCalibratedMid) <= 0.5 + 1e-9;
 }
 
 /**
@@ -1163,7 +1181,7 @@ export function buildSpeakingSelfChecklist(
     id: 'lexical',
     labelVi: 'Đa dạng từ vựng, tránh lặp lại các từ phổ thông',
     autoChecked: combined.wordCount >= 20 && combined.lexicalDiversity.mattr >= 0.55,
-    hintVi: `MATTR hiện tại: ${combined.lexicalDiversity.mattr.toFixed(2)} (tham chiếu Band 8 ≥ 0.55).`,
+    hintVi: `Độ đa dạng từ vựng hiện tại: ${combined.lexicalDiversity.mattr.toFixed(2)} (tham chiếu Band 8 ≥ 0.55).`,
   });
 
   return items;
@@ -1207,7 +1225,7 @@ export function buildWinStatement(
   }
 
   if (benchmarks.mattr === 'target') {
-    return `Độ đa dạng từ vựng đạt MATTR ${combined.lexicalDiversity.mattr.toFixed(2)} — vốn từ phong phú.`;
+    return `Độ đa dạng từ vựng đạt ${combined.lexicalDiversity.mattr.toFixed(2)} — vốn từ phong phú.`;
   }
 
   if (combined.wordCount > 0) {
@@ -1448,7 +1466,11 @@ export function formatClockMMSS(totalSec: number): string {
 
 export const MASTER_STORIES_KV_KEY = 's1_master_stories_user';
 export const MAX_RETAINED_AUDIO_RECORDINGS = 300;
-export const S1_DAILY_MASTERY_XP_KV_KEY = 's1_daily_mastery_xp';
+/** Shared daily Mastery XP cap key (400 XP/day across Speaking & core mastery economy). */
+export const S1_DAILY_MASTERY_XP_KV_KEY = 'daily_mastery_xp_v1';
+const LEGACY_S1_DAILY_XP_KV_KEY = 's1_daily_mastery_xp';
+const S2_DAILY_XP_DATE_KV_KEY = 's2_daily_mastery_xp_date';
+const S2_DAILY_XP_AMOUNT_KV_KEY = 's2_daily_mastery_xp_amount';
 
 export type MasterStoryPersonalizationMap = Record<string, Record<string, string>>;
 
@@ -2001,6 +2023,10 @@ interface DailyMasteryXpRecord {
   earned: number;
 }
 
+function getLocalDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export async function awardS1MasteryXp(
   event: MasteryXpEventType,
   options: {
@@ -2012,15 +2038,31 @@ export async function awardS1MasteryXp(
 ): Promise<MasteryXpAwardResult> {
   const database = options.database ?? defaultDb;
   const now = options.now ?? new Date();
-  const todayKey = now.toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey(now);
 
   let dailyEarned = 0;
   try {
-    const row = await database.kv.get(S1_DAILY_MASTERY_XP_KV_KEY);
-    const val = row?.value as DailyMasteryXpRecord | undefined;
-    if (val && val.date === todayKey && typeof val.earned === 'number') {
-      dailyEarned = Math.max(0, val.earned);
-    }
+    const [sharedRow, legacyS1Row, s2DateRow, s2AmtRow] = await Promise.all([
+      database.kv.get(S1_DAILY_MASTERY_XP_KV_KEY),
+      database.kv.get(LEGACY_S1_DAILY_XP_KV_KEY),
+      database.kv.get(S2_DAILY_XP_DATE_KV_KEY),
+      database.kv.get(S2_DAILY_XP_AMOUNT_KV_KEY),
+    ]);
+    const sharedVal = sharedRow?.value as DailyMasteryXpRecord | undefined;
+    const legacyVal = legacyS1Row?.value as DailyMasteryXpRecord | undefined;
+    const sharedEarned =
+      sharedVal && sharedVal.date === todayKey && typeof sharedVal.earned === 'number'
+        ? Math.max(0, sharedVal.earned)
+        : 0;
+    const legacyEarned =
+      legacyVal && legacyVal.date === todayKey && typeof legacyVal.earned === 'number'
+        ? Math.max(0, legacyVal.earned)
+        : 0;
+    const s2Earned =
+      s2DateRow?.value === todayKey && typeof s2AmtRow?.value === 'number'
+        ? Math.max(0, s2AmtRow.value)
+        : 0;
+    dailyEarned = Math.max(sharedEarned, legacyEarned, s2Earned);
   } catch {
     dailyEarned = 0;
   }
@@ -2034,10 +2076,16 @@ export async function awardS1MasteryXp(
 
   if (result.awardedXp > 0) {
     try {
-      await database.kv.put({
-        key: S1_DAILY_MASTERY_XP_KV_KEY,
-        value: { date: todayKey, earned: result.nextDailyCappedXp },
-      });
+      if (!result.bypassedDailyCap) {
+        await Promise.all([
+          database.kv.put({
+            key: S1_DAILY_MASTERY_XP_KV_KEY,
+            value: { date: todayKey, earned: result.nextDailyCappedXp },
+          }),
+          database.kv.put({ key: S2_DAILY_XP_DATE_KV_KEY, value: todayKey }),
+          database.kv.put({ key: S2_DAILY_XP_AMOUNT_KV_KEY, value: result.nextDailyCappedXp }),
+        ]);
+      }
       const profile = await profileRepo.getOrCreate(database);
       await profileRepo.update({ xp: profile.xp + result.awardedXp }, database);
     } catch {

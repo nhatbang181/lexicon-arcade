@@ -47,6 +47,7 @@ import {
   extractSessionPauseMarkers,
   findRecommendedMasterStories,
   finishExaminerPrompt,
+  isCalibrationPredictionAccurate,
   loadMasterStoryPersonalization,
   pruneExcessRecordingBlobs,
   saveMasterStoryPersonalization,
@@ -750,5 +751,56 @@ describe('S1 Mock Examiner v2 (Zero-AI 4-step, Bẫy B3, Boss N1, Master Stories
         value: origAudioCtx,
       });
     }
+  });
+
+  it('8. gates calibration_accurate (+20 XP) on <= 0.5 self-prediction and enforces shared 400 XP/day cap', async () => {
+    // Self-prediction gate (INV-PED-04 / D-MAX-06)
+    expect(isCalibrationPredictionAccurate(null, 7.0)).toBe(false);
+    expect(isCalibrationPredictionAccurate(undefined, 7.0)).toBe(false);
+    expect(isCalibrationPredictionAccurate(6.0, 7.0)).toBe(false);
+    expect(isCalibrationPredictionAccurate(6.5, 7.0)).toBe(true);
+    expect(isCalibrationPredictionAccurate(7.5, 7.0)).toBe(true);
+    expect(isCalibrationPredictionAccurate(7.0, 7.0)).toBe(true);
+
+    // Shared 400 XP/day cap synchronized with S2 KV keys
+    const fixedNow = new Date(2026, 10, 27, 10, 0, 0);
+    const todayKey = '2026-11-27';
+    await testDb.kv.put({ key: 's2_daily_mastery_xp_date', value: todayKey });
+    await testDb.kv.put({ key: 's2_daily_mastery_xp_amount', value: 390 });
+
+    const calAward = await awardS1MasteryXp('calibration_accurate', {
+      database: testDb,
+      now: fixedNow,
+    });
+    expect(calAward.awardedXp).toBe(10);
+    expect(calAward.cappedByDailyLimit).toBe(true);
+    expect(calAward.nextDailyCappedXp).toBe(400);
+
+    // Subsequent capped event on same day gets 0 XP
+    const zeroAfterCap = await awardS1MasteryXp('calibration_accurate', {
+      database: testDb,
+      now: fixedNow,
+    });
+    expect(zeroAfterCap.awardedXp).toBe(0);
+    expect(zeroAfterCap.reason).toBe('daily_cap_reached');
+
+    // Verify S2 daily KV amount was synced to 400
+    const s2Synced = await testDb.kv.get('s2_daily_mastery_xp_amount');
+    expect(s2Synced?.value).toBe(400);
+
+    // Verify MultimodalExportCard wraps long MIME badges cleanly without overflow classes
+    render(
+      <MultimodalExportCard
+        fullPromptMarkdown="PROMPT s-2.0"
+        audioBlob={new Blob(['opus-audio'], { type: 'audio/webm;codecs=opus' })}
+        fileBaseName="speaking-att-s1-full-longfilename12345"
+      />,
+    );
+    const badge = screen.getByTestId('s1-export-file-badge');
+    expect(badge.className).toContain('max-w-full');
+    expect(badge.className).toContain('break-all');
+    const shareBtn = screen.getByTestId('s1-share-audio-btn');
+    expect(shareBtn.className).toContain('max-w-full');
+    expect(shareBtn.className).toContain('break-all');
   });
 });
