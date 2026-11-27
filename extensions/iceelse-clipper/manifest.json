@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "IceElse Clipper",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["contextMenus", "storage", "alarms", "activeTab", "sidePanel"],
+  "host_permissions": [
+    "https://iceelse.pages.dev/*",
+    "https://translate.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "IceElse Clipper"
+  },
+  "options_page": "options.html",
+  "commands": {
+    "quick-lookup": {
+      "suggested_key": {
+        "default": "Alt+Q"
+      },
+      "description": "Dịch nhanh theo câu"
+    },
+    "quick-save": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "Lưu nhanh vào Hộp chờ"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["popup.html", "popup.js", "popup.css"],
+      "matches": ["http://*/*", "https://*/*"],
+      "use_dynamic_url": true
+    }
+  ]
+}
