@@ -738,6 +738,17 @@ export const N4InputGarden: React.FC<GameProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-[var(--radius-sm)] border shrink-0 lexi-idle-breathe"
+                    style={{
+                      backgroundColor: 'color-mix(in srgb, var(--color-reading) 14%, var(--color-surface-2))',
+                      borderColor: 'color-mix(in srgb, var(--color-reading) 40%, var(--color-border))',
+                      color: 'var(--color-reading)',
+                    }}
+                  >
+                    <Sprout className="w-4 h-4" />
+                  </span>
                   <Pill tone="reading">N4 · Vườn Input</Pill>
                   <Pill tone="vocab" icon={<Sprout className="w-3.5 h-3.5" />}>
                     {encounterStats.seeds} hạt giống · {encounterStats.crystallized} thẻ V1

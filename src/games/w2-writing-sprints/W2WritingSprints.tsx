@@ -55,7 +55,6 @@ import {
   buildNextTimeTipVi,
   buildW2SprintPacketInput,
   buildWinSentence,
-  CLAUDE_SPRINT_BONUS_XP,
   computeRoundXp,
   computeSessionSummary,
   EMPTY_IDEA_CHECKLIST,
@@ -1118,11 +1117,11 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       }
 
       playSfx('levelUp');
-      const xpNote = isRetrySessionRef.current ? '0 XP (ôn lại)' : `+${CLAUDE_SPRINT_BONUS_XP} XP`;
+      const statusNote = isRetrySessionRef.current ? 'phiên ôn lại (0 XP)' : 'đã cập nhật sao & gợi ý';
       showToast(
         outcome.missingRefs.length > 0
-          ? `Claude đã chấm ${outcome.matchedRefs.length} lượt (thiếu ${outcome.missingRefs.length} lượt) · ${xpNote}`
-          : `Claude đã cập nhật ${outcome.matchedRefs.length} lượt · ${xpNote}`,
+          ? `Claude đã chấm ${outcome.matchedRefs.length} lượt (thiếu ${outcome.missingRefs.length} lượt) · ${statusNote}`
+          : `Claude đã cập nhật ${outcome.matchedRefs.length} lượt · ${statusNote}`,
       );
     },
     [completedRounds, buildAttemptPayload, showToast],
@@ -1703,7 +1702,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                   </div>
                   <StarReveal
                     stars={round.stars}
-                    label={isRetryMode ? 'Ôn lại (0 XP)' : `+${round.xpEarned ?? computeRoundXp(round.stars)} XP`}
+                    label={isRetryMode ? 'Ôn lại (0 điểm)' : `+${round.xpEarned ?? computeRoundXp(round.stars)} điểm`}
                   />
                 </div>
 
@@ -1759,7 +1758,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           <Card padding="md" className="space-y-3">
             <div className="space-y-1">
               <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
-                Chấm gộp cả phiên với Claude (tuỳ chọn · {isRetryMode ? '0 XP' : '+20 XP'})
+                Chấm gộp cả phiên với Claude (tuỳ chọn)
               </h2>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
                 Sao chép 1 gói chấm cho toàn bộ phiên, gửi Claude rồi dán kết quả lại để cập nhật sao và gợi ý diễn đạt Band 8.

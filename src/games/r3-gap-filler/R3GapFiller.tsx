@@ -722,6 +722,8 @@ export const R3GapFiller: React.FC<GameProps> = ({
           {/* Template / Context block when available */}
           {group.templateText && (
             <div
+              tabIndex={0}
+              aria-label="Đoạn văn câu hỏi"
               className="p-3 rounded-[var(--radius-md)] border text-xs sm:text-sm leading-relaxed max-h-40 overflow-y-auto"
               style={{
                 backgroundColor: 'var(--color-surface-2)',

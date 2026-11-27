@@ -294,6 +294,17 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
       <div className="max-w-4xl mx-auto p-4 space-y-5" data-testid="n2-lobby">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-[var(--radius-sm)] border shrink-0 lexi-idle-breathe"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
+                borderColor: 'color-mix(in srgb, var(--color-writing) 40%, var(--color-border))',
+                color: 'var(--color-writing)',
+              }}
+            >
+              <Layers className="w-4 h-4" />
+            </span>
             <Pill tone="writing" size="sm">N2 · Overview Forge</Pill>
             <Pill tone="correct" size="sm">
               Đã chuẩn 3/3: {masteredKinds.length}/{ALL_CHART_KINDS.length} dạng biểu đồ
