@@ -154,8 +154,8 @@ export const SPRINT_CATALOG: readonly SprintMeta[] = [
 export const CLAUDE_SPRINT_BONUS_XP = 20;
 export const PRODUCTION_BASE_XP = 15;
 export const MAX_COMBO_MULTIPLIER = 2.0;
-export const SESSION_COMPLETION_BONUS_XP = 20;
-export const SESSION_REPEAT_BONUS_XP = 5;
+export const SESSION_COMPLETION_BONUS_XP = 0;
+export const SESSION_REPEAT_BONUS_XP = 0;
 export const MAX_RETRY_MISTAKES = 5;
 
 export function getSprintMeta(type: SprintType): SprintMeta {

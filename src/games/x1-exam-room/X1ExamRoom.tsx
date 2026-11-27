@@ -759,7 +759,7 @@ export const X1ExamRoom: React.FC<GameProps> = ({ onExit, onExamModeChange }) =>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <ShieldCheck className="w-5 h-5 shrink-0" style={{ color: 'var(--color-exam)' }} />
-                <h1 className="text-lg sm:text-xl font-bold truncate" style={{ color: 'var(--color-text)' }}>
+                <h1 className="text-lg sm:text-xl font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
                   Phòng thi chính thức · Mô phỏng thi máy
                 </h1>
               </div>
@@ -847,7 +847,7 @@ export const X1ExamRoom: React.FC<GameProps> = ({ onExit, onExamModeChange }) =>
                 1. Chọn bộ đề thi
               </h2>
               <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                {examSets.length} bộ đề sẵn có
+                {loadingSets ? 'Đang tải bộ đề...' : `${examSets.length} bộ đề sẵn có`}
               </span>
             </div>
 

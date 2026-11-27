@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LexiconV3DB } from '../storage/db';
+import { bandRepo } from '../storage/repos/bandRepo';
 import { estimateAllBands, type BandEvidence } from './estimator';
 import {
   BAND_GATE_MASTERY_XP,
@@ -9,6 +10,7 @@ import {
   isEligibleObjectiveGateAttempt,
   parseBandGateStore,
   readBandGateStore,
+  recordProductiveGateAttemptInDb,
   syncBandGatesInDb,
   type BandGateAttempt,
 } from './bandGate';
@@ -221,5 +223,40 @@ describe('Band calibration intervals & Band Gates (6.5, 7.0, 7.5, 8.0)', () => {
     const res = evaluateBandGates(store, all70);
     // Weakest skill is W at 6.5 -> phase G-B
     expect(res.phase).toBe('G-B');
+  });
+
+  it('unlocks W & S BandGate 6.5 and credits +500 XP (bypassing cap) after 2 calibrated attempts >= 6.5 via bandRepo', async () => {
+    tempDb = new LexiconV3DB(`BandGateWS_${Date.now()}`);
+    await tempDb.open();
+
+    // 2 consecutive Writing essays with calibrated lowerBound >= 6.5
+    await bandRepo.addProductiveWithGate(
+      { skill: 'W', mode: 'training', ts: 1_700_000_001_000, band: 6.5, taskType: 'task2', sourceGameId: 'w1' },
+      { attemptId: 'w-att-1', lowerBound: 6.5, upperBound: 7.0, errorFreeSentenceRate: 0.45 },
+      tempDb,
+    );
+    const w2 = await bandRepo.addProductiveWithGate(
+      { skill: 'W', mode: 'training', ts: 1_700_000_002_000, band: 6.5, taskType: 'task2', sourceGameId: 'w1' },
+      { attemptId: 'w-att-2', lowerBound: 6.5, upperBound: 7.0, errorFreeSentenceRate: 0.5 },
+      tempDb,
+    );
+    expect(w2.gateEvaluation.newlyUnlocked).toEqual([{ skill: 'W', level: 6.5 }]);
+    expect((await readBandGateStore(tempDb)).skills.W.unlockedGates).toEqual([6.5]);
+    expect((await tempDb.profile.get('me'))?.xp).toBe(500);
+
+    // 2 consecutive Speaking mocks with calibrated lowerBound >= 6.5
+    await recordProductiveGateAttemptInDb(
+      { attemptId: 's-att-1', skill: 'S', ts: 1_700_000_003_000, lowerBound: 6.5, upperBound: 7.0, midClausePausesPerMin: 5 },
+      tempDb,
+      1_700_000_003_000,
+    );
+    const s2 = await recordProductiveGateAttemptInDb(
+      { attemptId: 's-att-2', skill: 'S', ts: 1_700_000_004_000, lowerBound: 6.5, upperBound: 7.0, midClausePausesPerMin: 4 },
+      tempDb,
+      1_700_000_004_000,
+    );
+    expect(s2.newlyUnlocked).toEqual([{ skill: 'S', level: 6.5 }]);
+    expect((await readBandGateStore(tempDb)).skills.S.unlockedGates).toEqual([6.5]);
+    expect((await tempDb.profile.get('me'))?.xp).toBe(1000);
   });
 });

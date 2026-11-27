@@ -15,7 +15,6 @@ import {
   type MasteryXpAwardResult,
 } from '../../core/gamification/xp';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
-import { accuracyToBand } from '../../core/band/tables';
 import type { AttemptItem, BandSnapshotRecord } from '../../core/storage/db';
 import type { ProgressPayload, SessionSavePayload } from '../../core/storage/repos/attemptRepo';
 import type { UserItemInput } from '../../core/storage/repos/userItemRepo';
@@ -1878,10 +1877,8 @@ export function buildL1ProgressPayload(
 export function buildL1SessionSavePayload(
   state: L1SessionState,
   endedAtMs = Date.now(),
-  options: BuildL1SaveOptions = {},
+  _options: BuildL1SaveOptions = {},
 ): SessionSavePayload {
-  const noAudioOrSim = Boolean(options.simulatedMode || options.audioMissing);
-
   const items: AttemptItem[] = state.results.map((r) => ({
     itemId: `${state.episode.id}:${r.qid}`,
     correct: r.correct,
@@ -1895,25 +1892,9 @@ export function buildL1SessionSavePayload(
   // do `userItemRepo.upsertWithCard` xử lý qua `buildL1UserItems(state)` (trả rỗng ở retry/reserved/audioMissing).
   const updatedCards: SRSCard[] = [];
 
+  // INV-PED-01: Chỉ X1 Exam Room (đề GOLD_CAMBRIDGE lần đầu chưa xem đáp án) mới ghi bandSnapshots L/R.
+  // L1 là game luyện bẫy nghe nên không ghi bản ghi phụ vào bandSnapshots.
   const bandEvidence: Array<Omit<BandSnapshotRecord, 'id'>> = [];
-  if (
-    state.config.countsForBand &&
-    !state.isRetry &&
-    !state.alreadyDoneExam &&
-    !noAudioOrSim &&
-    state.totalQuestions > 0
-  ) {
-    const acc = state.correctCount / state.totalQuestions;
-    bandEvidence.push({
-      skill: 'L',
-      mode: 'exam',
-      ts: endedAtMs,
-      correct: state.correctCount,
-      total: state.totalQuestions,
-      band: accuracyToBand('L', acc),
-      sourceGameId: 'l1',
-    });
-  }
 
   return {
     attempt: {
@@ -1929,6 +1910,7 @@ export function buildL1SessionSavePayload(
     updatedCards,
     reviews: [],
     bandEvidence: bandEvidence.length > 0 ? bandEvidence : undefined,
+    xpOptions: { isRetry: state.isRetry },
   };
 }
 

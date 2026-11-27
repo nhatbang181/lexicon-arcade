@@ -244,10 +244,10 @@ test.describe('T4-C · Juice, Luật im lặng & Mobile Fold (W1 Essay Lab & W2 
     expect(tBandUp.popTexts.some((t) => /Band/i.test(t))).toBe(true);
     expect(tBandUp.vibrates).toBeGreaterThanOrEqual(1);
 
-    // Chuyển sang màn Tổng kết Balatro (RecapScreen)
+    // Chuyển sang màn Tổng kết Balatro (RecapScreen) — INV-PED-04: Draft 1 nộp suông nhận 0 XP, chỉ Mastery XP sau Draft 2/Boss/BandGate
     await page.getByTestId('w1-open-recap-btn').click();
     await expect(page.getByTestId('w1-recap-screen')).toBeVisible({ timeout: 8_000 });
-    await expect(page.getByTestId('w1-recap-screen')).toContainText(/Hoàn thành bài viết \(\d+ XP\)/);
+    await expect(page.getByTestId('w1-recap-screen')).toContainText(/Hoàn thành bài viết \d+ từ/i);
     await expect(page.getByTestId('w1-recap-screen')).not.toContainText('Đúng 1 câu');
     await expect(page.getByTestId('w1-recap-screen')).toContainText(/XP/);
 

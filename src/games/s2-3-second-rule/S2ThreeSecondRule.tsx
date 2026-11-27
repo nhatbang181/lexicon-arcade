@@ -411,6 +411,12 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
         const rec = createAudioRecorder({ timesliceMs: 250 });
         recorderRef.current = rec;
         const stream = await rec.start();
+        if (!mountedRef.current) {
+          stopMediaStream(stream);
+          void rec.stop().catch(() => {});
+          recorderRef.current = null;
+          return;
+        }
         streamRef.current = stream;
 
         const vad = createMicVadMonitor({
@@ -551,7 +557,16 @@ export const S2ThreeSecondRule: React.FC<GameProps> = ({
       >
         <Card skillAccent="speaking" padding="lg" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={`${import.meta.env.BASE_URL}assets/icons/fluent/games/s2.webp`}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                width={40}
+                height={40}
+                className={`w-10 h-10 shrink-0 object-contain ${mode !== 'exam' ? 'lexi-idle-breathe' : ''}`}
+              />
               <Pill tone="speaking" icon={<Zap className="w-3.5 h-3.5" />}>
                 S2 · 3-Second Rule
               </Pill>

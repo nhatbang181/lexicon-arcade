@@ -1,4 +1,5 @@
 import { getCurrentFxCapabilities } from './fxTier';
+import { getMotionPrefSnapshot, getOsReducedMotion } from './motionPref';
 
 export interface NumberPopOptions {
   x: number;
@@ -7,6 +8,11 @@ export interface NumberPopOptions {
   colorVar?: string;
   durationMs?: number;
   examMode?: boolean;
+  /**
+   * Allow critical milestone callouts (e.g. L2 `'LÊN TẦNG!'`) to render even if `fxTier`
+   * auto-downgraded to `'low'` under CPU load. Still strictly disabled in `examMode` and `reduced-motion`.
+   */
+  forceMilestone?: boolean;
 }
 
 const LAYER_ID = 'lexicon-fx-pop-layer';
@@ -34,7 +40,12 @@ function ensurePopLayer(): HTMLElement | null {
  */
 export function numberPop(text: string, options: NumberPopOptions): boolean {
   const caps = getCurrentFxCapabilities(options.examMode);
-  if (!caps.allowE1Slide) return false;
+  if (options.forceMilestone) {
+    const reduced = getOsReducedMotion() || getMotionPrefSnapshot().prefReducedMotion;
+    if (options.examMode || caps.tier === 'exam' || reduced) return false;
+  } else if (!caps.allowE1Slide) {
+    return false;
+  }
   const layer = ensurePopLayer();
   if (!layer) return false;
 

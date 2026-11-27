@@ -995,40 +995,15 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           const tierCenterX = Math.round(window.innerWidth / 2);
           const tierPopX = Math.max(84, Math.min(window.innerWidth - 140, tierCenterX - 58));
           const tierPopY = Math.max(70, Math.min(92, Math.round(playCardTop - 4)));
-          // SR-47: phát numberPop ngay lập tức (không delay 275ms) để tránh race fxTier hạ bậc dưới tải CPU
-          const popOk = numberPop('LÊN TẦNG!', {
+          // SR-47 / G7: phát numberPop với forceMilestone=true để mốc 'LÊN TẦNG!' luôn đi qua #lexicon-fx-pop-layer > span kể cả khi fxTier tự hạ bậc 'low'
+          numberPop('LÊN TẦNG!', {
             x: tierPopX,
             y: tierPopY,
             colorVar: 'var(--color-listening)',
+            durationMs: 900,
             examMode: false,
+            forceMilestone: true,
           });
-          // Fallback: nếu numberPop bị chặn bởi fxTier=low, tự gắn DOM nổi nhẹ bằng Web Animations API + tự dọn khi qua câu/unmount (REVIEW-A #5)
-          if (!popOk) {
-            const el = document.createElement('div');
-            el.textContent = 'LÊN TẦNG!';
-            el.setAttribute('aria-live', 'polite');
-            el.style.cssText = `position:fixed;left:${tierPopX}px;top:${tierPopY}px;z-index:9999;font-weight:800;font-size:14px;color:var(--color-listening);pointer-events:none;`;
-            const layer = document.getElementById('lexicon-fx-pop-layer') ?? document.body;
-            layer.appendChild(el);
-            fallbackPopNodesRef.current.push(el);
-            const removeEl = () => {
-              el.remove();
-              fallbackPopNodesRef.current = fallbackPopNodesRef.current.filter((n) => n !== el);
-            };
-            if (typeof el.animate === 'function') {
-              const anim = el.animate(
-                [
-                  { opacity: 1, transform: 'translateY(0px)' },
-                  { opacity: 0, transform: 'translateY(-16px)' },
-                ],
-                { duration: 900, easing: 'ease-out', fill: 'forwards' },
-              );
-              anim.onfinish = removeEl;
-              anim.oncancel = removeEl;
-            }
-            const tid = window.setTimeout(removeEl, 950);
-            fxTimersRef.current.push(tid);
-          }
           scheduleFx(hitStopMs + 220, () => {
             setHudPunchKey((k) => k + 1);
             playSfx('levelUp', { examMode: false });

@@ -75,7 +75,7 @@ export const QuestionNav: React.FC<QuestionNavProps> = ({
                   item.flagged ? ', đã cắm cờ' : ''
                 }`}
                 data-testid={`qnav-btn-${item.number}`}
-                className="relative inline-flex items-center justify-center min-w-[40px] h-10 px-2 rounded-[var(--radius-sm)] border text-sm font-semibold tabular-nums transition-colors cursor-pointer"
+                className="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2 rounded-[var(--radius-sm)] border text-sm font-semibold tabular-nums transition-colors cursor-pointer"
                 style={{
                   fontFamily: 'var(--font-mono)',
                   backgroundColor: bg,
@@ -124,7 +124,7 @@ export const QuestionNav: React.FC<QuestionNavProps> = ({
             onClick={() => onToggleFlag(currentItem.qid)}
             aria-pressed={Boolean(currentItem.flagged)}
             data-testid="qnav-flag-toggle"
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"
             style={{
               backgroundColor: currentItem.flagged
                 ? 'color-mix(in srgb, var(--color-partial) 18%, var(--color-surface))'

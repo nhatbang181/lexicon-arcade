@@ -11,7 +11,7 @@ import {
   type BadgeDefinition,
   type BadgeStats,
 } from '../../gamification/badges';
-import { xpToLevel } from '../../gamification/xp';
+import { claimDailyMasteryXpInDb, xpToLevel } from '../../gamification/xp';
 import { getCardMastery } from '../../srs/faces';
 import type { SRSCard } from '../../srs/fsrsAdapter';
 import {
@@ -48,6 +48,15 @@ export interface SessionGamificationOutcome {
   streakEvent: StreakEvent;
 }
 
+export interface SessionXpOptions {
+  /** Only `boss_defeated` (+150 XP) and `band_gate_passed` (+500 XP) may bypass the 400 XP/day cap. */
+  bypassDailyCap?: boolean;
+  /** Retry / Safe Redo sessions always award 0 XP (INV-PED-04). */
+  isRetry?: boolean;
+  /** Allow verified Mastery XP inside `mode === 'exam'` (e.g. X1 calibration / BandGate). */
+  allowExamMasteryXp?: boolean;
+}
+
 export interface SessionSavePayload {
   attempt: Omit<AttemptRecord, 'id'> & {
     turnKind?: TurnPracticeKind;
@@ -56,6 +65,7 @@ export interface SessionSavePayload {
   updatedCards?: readonly SRSCard[];
   reviews?: ReadonlyArray<Omit<ReviewRecord, 'id'>>;
   bandEvidence?: ReadonlyArray<Omit<BandSnapshotRecord, 'id'>>;
+  xpOptions?: SessionXpOptions;
 }
 
 export interface ProgressPayload {
@@ -68,6 +78,7 @@ export interface ProgressPayload {
   updatedCards?: readonly SRSCard[];
   /** Toàn bộ review của phiên tới thời điểm này (chỉ thêm vào cuối). Repo chỉ ghi phần chưa ghi. */
   reviews?: ReadonlyArray<Omit<ReviewRecord, 'id'>>;
+  xpOptions?: SessionXpOptions;
 }
 
 export interface FinalizePayload extends ProgressPayload {
@@ -222,14 +233,24 @@ async function writeProgress(
         await database.bandSnapshots.bulkAdd([...payload.bandEvidence]);
       }
 
+      const isZeroXpExam =
+        payload.attempt.mode === 'exam' &&
+        payload.xpOptions?.allowExamMasteryXp !== true &&
+        payload.xpOptions?.bypassDailyCap !== true;
+      const effectiveAttemptXp =
+        isZeroXpExam || payload.xpOptions?.isRetry === true
+          ? 0
+          : Math.max(0, Math.floor(payload.attempt.xp));
+
       const { turnKind, turnCounts } = buildTurnCounts(payload.attempt);
       const record: Omit<AttemptWithTurnKind, 'id'> = {
         ...payload.attempt,
+        xp: effectiveAttemptXp,
         turnKind,
         turnCounts,
         status: final ? 'final' : 'in_progress',
         reviewsSaved: reviews.length,
-        xpApplied: Math.max(0, payload.attempt.xp),
+        xpApplied: Math.max(xpApplied, effectiveAttemptXp),
       };
       let attemptId: number;
       if (existing?.id !== undefined) {
@@ -241,8 +262,14 @@ async function writeProgress(
 
       const profile = (await database.profile.get('me')) ?? createDefaultProfile();
       const prevLevel = xpToLevel(profile.xp).level;
-      const xpDelta = Math.max(0, payload.attempt.xp) - xpApplied;
-      const nextXp = profile.xp + Math.max(0, xpDelta);
+      const rawXpDelta = Math.max(0, effectiveAttemptXp - xpApplied);
+      const claimed = await claimDailyMasteryXpInDb(database, rawXpDelta, payload.attempt.endedAt, {
+        examMode: payload.attempt.mode === 'exam',
+        isRetry: payload.xpOptions?.isRetry,
+        bypassDailyCap: payload.xpOptions?.bypassDailyCap,
+        allowExamMasteryXp: payload.xpOptions?.allowExamMasteryXp,
+      });
+      const nextXp = profile.xp + claimed.awardedXp;
       const nextLevel = xpToLevel(nextXp).level;
       const levelUp: LevelUpEvent | null =
         nextLevel > prevLevel ? { from: prevLevel, to: nextLevel } : null;
@@ -469,10 +496,20 @@ export const attemptRepo = {
         database.kv,
       ],
       async () => {
+        const isZeroXpExam =
+          payload.attempt.mode === 'exam' &&
+          payload.xpOptions?.allowExamMasteryXp !== true &&
+          payload.xpOptions?.bypassDailyCap !== true;
+        const effectiveAttemptXp =
+          isZeroXpExam || payload.xpOptions?.isRetry === true
+            ? 0
+            : Math.max(0, Math.floor(payload.attempt.xp));
+
         const { turnKind, turnCounts } = buildTurnCounts(payload.attempt);
         const attemptId =
           (await database.attempts.add({
             ...payload.attempt,
+            xp: effectiveAttemptXp,
             turnKind,
             turnCounts,
             status: 'final',
@@ -490,7 +527,18 @@ export const attemptRepo = {
 
         const profile = (await database.profile.get('me')) ?? createDefaultProfile();
         const prevLevel = xpToLevel(profile.xp).level;
-        const nextXp = profile.xp + Math.max(0, payload.attempt.xp);
+        const claimed = await claimDailyMasteryXpInDb(
+          database,
+          effectiveAttemptXp,
+          payload.attempt.endedAt,
+          {
+            examMode: payload.attempt.mode === 'exam',
+            isRetry: payload.xpOptions?.isRetry,
+            bypassDailyCap: payload.xpOptions?.bypassDailyCap,
+            allowExamMasteryXp: payload.xpOptions?.allowExamMasteryXp,
+          },
+        );
+        const nextXp = profile.xp + claimed.awardedXp;
         const nextLevel = xpToLevel(nextXp).level;
         const levelUp: LevelUpEvent | null =
           nextLevel > prevLevel ? { from: prevLevel, to: nextLevel } : null;

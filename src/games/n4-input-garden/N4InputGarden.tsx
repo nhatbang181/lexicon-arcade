@@ -136,11 +136,31 @@ const N4_PAPER_MODES: readonly PaperSpec[] = [
   },
 ];
 
+const SHARED_READING_PAPER_KEY = 'lexicon_reading_paper_mode_v1';
 const N4_PAPER_STORAGE_KEY = 'lexicon_n4_paper_mode_v1';
+
+function toCanonicalDataPaper(mode: N4PaperMode): 'cream' | 'white' | 'sepia' | 'night' {
+  switch (mode) {
+    case 'white':
+      return 'white';
+    case 'sepia':
+      return 'sepia';
+    case 'warm_night':
+      return 'night';
+    case 'warm_cream':
+    default:
+      return 'cream';
+  }
+}
 
 function readInitialPaperMode(): N4PaperMode {
   if (typeof window === 'undefined') return 'warm_cream';
   try {
+    const shared = window.localStorage.getItem(SHARED_READING_PAPER_KEY);
+    if (shared === 'atelier' || shared === 'cream' || shared === 'warm_cream') return 'warm_cream';
+    if (shared === 'exam_white' || shared === 'white') return 'white';
+    if (shared === 'sepia') return 'sepia';
+    if (shared === 'default' || shared === 'night' || shared === 'warm_night') return 'warm_night';
     const saved = window.localStorage.getItem(N4_PAPER_STORAGE_KEY);
     if (saved === 'warm_cream' || saved === 'white' || saved === 'sepia' || saved === 'warm_night') {
       return saved;
@@ -259,6 +279,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
     setPaperMode(next);
     try {
       window.localStorage.setItem(N4_PAPER_STORAGE_KEY, next);
+      window.localStorage.setItem(SHARED_READING_PAPER_KEY, toCanonicalDataPaper(next));
     } catch {
       // Ignore
     }
@@ -972,6 +993,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
 
           <section
             data-paper-mode={paperMode}
+            data-paper={toCanonicalDataPaper(paperMode)}
             className="rounded-[var(--radius-lg)] border p-4 sm:p-6 space-y-4 transition-colors"
             style={{
               ...activePaperSpec.surfaceStyle,
@@ -1239,6 +1261,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
 
           <section
             data-paper-mode={paperMode}
+            data-paper={toCanonicalDataPaper(paperMode)}
             className="rounded-[var(--radius-lg)] border p-4 sm:p-6 space-y-4 transition-colors"
             style={{
               ...activePaperSpec.surfaceStyle,

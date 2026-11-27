@@ -84,6 +84,20 @@ const READING_PAPER_MODES: readonly PaperThemeSpec[] = [
   },
 ];
 
+function toCanonicalDataPaper(mode: ReadingPaperMode): 'cream' | 'white' | 'sepia' | 'night' {
+  switch (mode) {
+    case 'atelier':
+      return 'cream';
+    case 'sepia':
+      return 'sepia';
+    case 'exam_white':
+      return 'white';
+    case 'default':
+    default:
+      return 'night';
+  }
+}
+
 function readInitialPaperMode(): ReadingPaperMode {
   if (typeof window === 'undefined') return 'default';
   try {
@@ -91,6 +105,9 @@ function readInitialPaperMode(): ReadingPaperMode {
     if (raw === 'default' || raw === 'atelier' || raw === 'sepia' || raw === 'exam_white') {
       return raw;
     }
+    if (raw === 'cream' || raw === 'warm_cream') return 'atelier';
+    if (raw === 'white') return 'exam_white';
+    if (raw === 'night' || raw === 'warm_night') return 'default';
   } catch {
     // Ignore storage errors in restricted environments
   }
@@ -453,6 +470,7 @@ const PassageViewBase: React.FC<PassageViewProps> = ({
         tabIndex={0}
         aria-label="Nội dung bài đọc"
         data-paper-mode={activePaperMode}
+        data-paper={toCanonicalDataPaper(activePaperMode)}
         className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto min-[900px]:max-h-[calc(100vh-190px)] focus:outline-none focus-visible:ring-2 transition-colors"
         style={{
           ...activePaperSpec.surfaceStyle,
@@ -563,7 +581,7 @@ const PassageViewBase: React.FC<PassageViewProps> = ({
   }
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div className={`space-y-1.5 sm:space-y-3 ${className}`}>
       {/* Mobile / Narrow (< 900px) tab bar: "Bài đọc | Câu hỏi" */}
       <div
         className="min-[900px]:hidden flex items-center gap-1 p-1 rounded-[var(--radius-md)] border"

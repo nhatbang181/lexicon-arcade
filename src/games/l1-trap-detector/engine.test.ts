@@ -312,7 +312,8 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     const recap = finishDebrief(labeled.state).state;
     const payload = buildL1SessionSavePayload(recap);
     expect(payload.attempt.xp).toBe(0);
-    expect(payload.bandEvidence?.length).toBe(1);
+    // INV-PED-01: Chỉ X1 Exam Room mới ghi bandSnapshots L/R
+    expect(payload.bandEvidence).toBeUndefined();
   });
 
   it('awards 1 point out of 2 when paired mcq_multi has 1 correct and 1 wrong selection', () => {
@@ -434,14 +435,12 @@ describe('L1 Trap Detector fixtures & pure engine', () => {
     expect(userItemCardIds).toContain('vocab:towels#listen_spell');
     expect(userItemCardIds).toContain('ltrap:fixture_p1_sports_centre_fp1_q02#ltrap_replay');
 
-    // Exam session emits bandEvidence
+    // INV-PED-01: L1 Exam practice session never emits bandEvidence (only X1 GOLD_CAMBRIDGE does)
     let exam = startListeningPhase(createL1Session(L1_FIXTURE_P1, { mode: 'exam' })).state;
     exam = setAnswer(exam, 'fp1_q01', 'Bramwell');
     exam = submitAndGrade(exam).state;
     const examPayload = buildL1SessionSavePayload(exam, 600_000);
-    expect(examPayload.bandEvidence).toHaveLength(1);
-    expect(examPayload.bandEvidence?.[0].skill).toBe('L');
-    expect(examPayload.bandEvidence?.[0].mode).toBe('exam');
+    expect(examPayload.bandEvidence).toBeUndefined();
   });
 
   it('G4 / SR-22: createL1RetrySession chỉ lấy tối đa 5 câu sai, 0 XP và không chạm FSRS', () => {

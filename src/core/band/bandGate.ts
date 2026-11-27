@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { claimDailyMasteryXpInDb } from '../gamification/xp';
 import { db as defaultDb, type LexiconV3DB } from '../storage/db';
+import { createDefaultProfile } from '../storage/repos/profileRepo';
 import type { IeltsSkill, SourceProvenanceTier } from './estimator';
 
 // ---------------------------------------------------------------------------
@@ -463,5 +465,82 @@ export async function syncBandGatesInDb(
   if (evaluation.newlyUnlocked.length > 0) {
     evaluation.store = await writeBandGateStore(evaluation.store, database);
   }
+  return evaluation;
+}
+
+export const PRODUCTIVE_GATE_ATTEMPTS_KV_KEY = 'productive_band_gate_attempts_v1';
+
+export async function readRecordedProductiveGateAttempts(
+  database: LexiconV3DB = defaultDb,
+): Promise<ProductiveGateAttempt[]> {
+  try {
+    const row = await database.kv.get(PRODUCTIVE_GATE_ATTEMPTS_KV_KEY);
+    return Array.isArray(row?.value) ? (row.value as ProductiveGateAttempt[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Persist a productive (`W` / `S`) BandGate attempt using calibrated `[lowerBound, upperBound]`
+ * (`INV-PED-02`), run `syncBandGatesInDb`, and credit `+500 XP` (`band_gate_passed`,
+ * `bypassDailyCap: true`) to `profile.xp` for each newly unlocked gate (`INV-PED-04`).
+ */
+export async function recordProductiveGateAttemptInDb(
+  attempt: ProductiveGateAttempt,
+  database: LexiconV3DB = defaultDb,
+  now: number = Date.now(),
+): Promise<FullBandGateEvaluation> {
+  const prev = await readRecordedProductiveGateAttempts(database);
+  const existingIdx = prev.findIndex(
+    (item) => item.attemptId === attempt.attemptId && item.skill === attempt.skill,
+  );
+  const next =
+    existingIdx >= 0
+      ? prev.map((item, idx) => (idx === existingIdx ? attempt : item))
+      : [...prev, attempt];
+  await database.kv.put({
+    key: PRODUCTIVE_GATE_ATTEMPTS_KV_KEY,
+    value: next,
+  });
+
+  // Record initial Speaking pause baseline if not yet stored
+  if (attempt.skill === 'S' && attempt.midClausePausesPerMin !== undefined) {
+    const currentStore = await readBandGateStore(database);
+    if (currentStore.speakingPauseBaselinePerMin === null) {
+      await writeBandGateStore(
+        {
+          ...currentStore,
+          speakingPauseBaselinePerMin:
+            attempt.baselineMidClausePausesPerMin ?? attempt.midClausePausesPerMin,
+          updatedAt: now,
+        },
+        database,
+      );
+    }
+  }
+
+  const evaluation = await syncBandGatesInDb(next, database, now);
+
+  if (evaluation.newlyUnlocked.length > 0 && evaluation.masteryXpEarned > 0) {
+    try {
+      const claimed = await claimDailyMasteryXpInDb(
+        database,
+        evaluation.masteryXpEarned,
+        now,
+        { bypassDailyCap: true },
+      );
+      if (claimed.awardedXp > 0) {
+        const profile = (await database.profile.get('me')) ?? createDefaultProfile();
+        await database.profile.put({
+          ...profile,
+          xp: profile.xp + claimed.awardedXp,
+        });
+      }
+    } catch {
+      // Keep grading resilient in restricted storage
+    }
+  }
+
   return evaluation;
 }

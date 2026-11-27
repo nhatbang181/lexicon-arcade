@@ -272,7 +272,7 @@ export function isMinorTypo(a: string, b: string, maxDistance = 1): boolean {
   if (!na || !nb || na === nb) return false;
   if (areSpellingVariants(na, nb)) return false;
   if (/^\d+$/.test(na) || /^\d+$/.test(nb)) return false;
-  if (Math.min(na.length, nb.length) < 4) return false;
+  if (Math.min(na.length, nb.length) < 5) return false;
   const dist = levenshteinDistance(na, nb);
   if (dist <= 0 || dist > maxDistance) return false;
   if (hasGrammaticalShieldBlock(na, nb)) return false;

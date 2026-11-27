@@ -1549,7 +1549,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                     type="button"
                     onClick={handleEmergencyUnlockStage2}
                     data-testid="grading-v2-emergency-unlock-btn"
-                    className="text-xs underline underline-offset-4 cursor-pointer min-h-[36px] px-2"
+                    className="text-xs underline underline-offset-4 cursor-pointer min-h-[44px] px-2"
                     style={{ color: 'var(--color-text-dim)' }}
                   >
                     Hôm nay đang vội · Mở xem giải chi tiết luôn (0 XP sửa bài)
@@ -1619,7 +1619,7 @@ export const GradingPanel: React.FC<GradingPanelProps> = ({
                       <h4 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
                         Bài mẫu nâng cấp giữ nguyên ý của bạn (Band {writingV2View.ideaPreservingExemplar.targetBand.toFixed(1)})
                       </h4>
-                      <Pill tone="writing" size="sm">Idea-Preserving Exemplar</Pill>
+                      <Pill tone="writing" size="sm">Bài mẫu nâng cấp giữ nguyên ý</Pill>
                     </div>
                     <p
                       className="text-sm leading-relaxed whitespace-pre-line font-reading"

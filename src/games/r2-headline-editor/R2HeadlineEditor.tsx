@@ -19,7 +19,6 @@ import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
-import { db } from '../../core/storage/db';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
 import {
   Button,
@@ -233,13 +232,10 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         }
       }
       const before =
-        snap.items.length > 0 || (final && snap.bandEvidence && snap.bandEvidence.length > 0)
+        snap.items.length > 0
           ? async () => {
               for (const item of snap.items) {
                 await userItemRepo.upsertWithCard(item, 'head_retry', { cardSource: 'user' });
-              }
-              if (final && snap.bandEvidence && snap.bandEvidence.length > 0) {
-                await db.bandSnapshots.bulkAdd(snap.bandEvidence);
               }
             }
           : undefined;
@@ -1086,9 +1082,9 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               alt=""
               aria-hidden="true"
               loading="eager"
-              width={32}
-              height={32}
-              className="w-5 h-5 sm:w-8 sm:h-8 shrink-0 object-contain"
+              width={40}
+              height={40}
+              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 object-contain"
               style={{
                 animation: !isExam && !prefersReduced ? 'r2-press-float 2.6s ease-in-out infinite' : 'none',
               }}

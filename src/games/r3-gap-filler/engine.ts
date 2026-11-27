@@ -302,7 +302,7 @@ export function scoreR3Question(
     return {
       correct: false,
       diagnostic: 'word_form',
-      feedbackVi: `Lỗi dạng từ (word_form): bạn gõ "${trimmed}", cần đúng dạng ngữ pháp "${expected}" trong bài.`,
+      feedbackVi: `Lỗi dạng từ (loại từ): bạn gõ "${trimmed}", cần đúng dạng ngữ pháp "${expected}" trong bài.`,
       expectedAnswer: expected,
     };
   }
