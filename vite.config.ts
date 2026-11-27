@@ -64,14 +64,15 @@ const cspMeta = (): Plugin => ({
   ],
 });
 
-// Chunk nạp lười: 10 game (v1..w2, s1), Placement, màn phụ, ChartRenderer/GradingPanel/Highlighter/MapView/PassageView, kho legacy, fixture test.
+// Chunk nạp lười: đủ 18 chế độ (v1..v3, r1..r3, l1..l2, w1..w2, s1..s2, x1, n1..n5), Placement, màn phụ,
+// ChartRenderer/GradingPanel/Highlighter/MapView/PassageView/schemas/BYOD/Shadow/Reverse, kho legacy, fixture test.
 const LAZY_CHUNK_GLOBS = [
-  'assets/{v1,v2,v3,r1,r2,l1,l2,w1,w2,s1}-*.js',
-  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry,log,integrity,sfx,RecapScreen}-*.{js,css}',
+  'assets/{v1,v2,v3,r1,r2,r3,l1,l2,w1,w2,s1,s2,x1,n1,n2,n3,n4,n5}-*.js',
+  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,PlaceholderScreens,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry,log,integrity,sfx,RecapScreen,schemas,recorder,taxonomy,ReverseReadingFlow,ByodManagerCard,lexpackImporter,SafeRedo,surfaceLint,ShadowPlayer,ShadowEngine,PostMortem,TrackPlayer,HarvestSheet,SyntacticCardList,MasterStories,MultimodalExportCard,Take2Hud,VerbatimGate,PlanGate,ConnectorDiet,ExplanationV2Card,V2SprintRunner,N1ErrorBoss,N2OverviewForge,N3BackTranslation,N4InputGarden,N5ProsodyLab,S2ThreeSecondRule,R3GapFiller,X1ExamRoom}-*.{js,css}',
   'assets/*_fixtures-*.js',
 ];
-export default defineConfig(({ mode }) => ({
-  base: mode === 'production' ? '/lexicon-arcade/' : '/',
+export default defineConfig(() => ({
+  base: process.env.VITE_BASE_PATH ?? '/',
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __GIT_SHA__: JSON.stringify(GIT_SHA),
@@ -120,6 +121,11 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           '**/soul_knight/**',
           'assets/ui/**',
+          'assets/icons/games/**',
+          'assets/icons/badges/**',
+          'assets/icons/vault/**',
+          'assets/icons/zones/**',
+          'assets/illustrations/**',
           'roguelike_sheet.png',
           'dungeon_tilemap.png',
           'app_icon.png',
@@ -136,16 +142,33 @@ export default defineConfig(({ mode }) => ({
         clientsClaim: true,
         runtimeCaching: [
           {
-            // Workbox chỉ chép thân hàm vào sw.js nên regex phải nằm trong hàm (biến ngoài → ReferenceError trong SW).
+            // Workbox chỉ chép thân hàm vào sw.js nên regex và plugin phải tự chứa hoàn toàn bên trong (Bẫy B2 & B5).
             urlPattern: ({ url }) =>
-              /\/assets\/((v[123]|r[12]|l[12]|w[12]|s1)-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|log-|integrity-|sfx-|RecapScreen-|[a-z0-9]+_fixtures-)/.test(
+              /\/assets\/((v[123]|r[123]|l[12]|w[12]|s[12]|x1|n[12345])-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|PlaceholderScreens-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|log-|integrity-|sfx-|RecapScreen-|schemas-|recorder-|taxonomy-|ReverseReadingFlow-|ByodManagerCard-|lexpackImporter-|SafeRedo-|surfaceLint-|ShadowPlayer-|ShadowEngine-|PostMortem-|TrackPlayer-|HarvestSheet-|SyntacticCardList-|MasterStories-|MultimodalExportCard-|Take2Hud-|VerbatimGate-|PlanGate-|ConnectorDiet-|ExplanationV2Card-|V2SprintRunner-|N1ErrorBoss-|N2OverviewForge-|N3BackTranslation-|N4InputGarden-|N5ProsodyLab-|S2ThreeSecondRule-|R3GapFiller-|X1ExamRoom-|[a-z0-9]+_fixtures-)/.test(
                 url.pathname,
               ),
             handler: 'CacheFirst',
             options: {
               cacheName: 'lexicon-chunks',
-              expiration: { maxEntries: 80, maxAgeSeconds: 90 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 150, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
             },
           },
           {
@@ -153,18 +176,81 @@ export default defineConfig(({ mode }) => ({
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'lexicon-data',
-              expiration: { maxEntries: 200, maxAgeSeconds: 90 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 250, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
             },
           },
           {
-            urlPattern: ({ url }) => url.pathname.includes('/audio/') && /\.(mp3|webm|ogg)$/.test(url.pathname),
+            urlPattern: ({ url }) =>
+              url.pathname.includes('/vault/') && /\.(json|gz|lexpack)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lexicon-vault-shards',
+              expiration: { maxEntries: 300, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              (url.pathname.includes('/audio/') || url.pathname.includes('/vault/')) &&
+              /\.(mp3|m4a|webm|ogg|opus)$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'lexicon-audio',
               expiration: { maxEntries: 1500, maxAgeSeconds: 90 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheableResponse: { statuses: [200] },
               rangeRequests: true,
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
             },
           },
         ],

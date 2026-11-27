@@ -155,10 +155,10 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
       <div className="p-6 max-w-xl mx-auto">
         <EmptyState
           title={`Không tìm thấy chế độ "${gameId}"`}
-          description="Mã chế độ không tồn tại trong bảng 12 chế độ chuẩn."
+          description="Mã chế độ không tồn tại trong bảng 18 chế độ chuẩn."
           action={
             <Button variant="primary" onClick={() => navigate('/hub')}>
-              Quay lại Hub 12 chế độ
+              Quay lại Hub 18 chế độ
             </Button>
           }
         />

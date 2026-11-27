@@ -8,7 +8,7 @@ import path from 'node:path';
 import { ROOT } from './_lib.mjs';
 
 const OUT_DIR = 'dist-e2e';
-const BASE = '/lexicon-arcade/';
+const BASE = (process.env.VITE_BASE_PATH ?? '/').replace(/\/?$/, '/');
 const viteBin = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
 function newestMtime(dir) {

@@ -19,7 +19,8 @@
     "qa:contrast": "node scripts/qa/contrast.mjs",
     "qa:taps": "node scripts/qa/tap-targets.mjs",
     "qa:fold": "node scripts/qa/fold.mjs",
-    "qa:licenses": "node scripts/qa/licenses.mjs"
+    "qa:licenses": "node scripts/qa/licenses.mjs",
+    "verify:all": "node scripts/qa/verify-all.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.0",
