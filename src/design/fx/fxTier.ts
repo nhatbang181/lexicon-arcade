@@ -3,8 +3,19 @@ import { getMotionPrefSnapshot, isReducedMotionActive, useMotionPref } from './m
 
 export type FxTier = 'full' | 'medium' | 'low' | 'reduced' | 'exam';
 
+/**
+ * 4 Mức Hiệu Năng Thích Ứng (02-CO-CHE §4.2):
+ * - 3: Ultra Atelier ('full', PC/iPad cấu hình tốt)
+ * - 2: Smooth 60fps ('medium', mặc định mobile)
+ * - 1: Deep Focus ('low' | 'reduced')
+ * - 0: Exam Room ('exam')
+ */
+export type FxTierLevel = 0 | 1 | 2 | 3;
+
 export interface FxTierCapabilities {
   tier: FxTier;
+  /** Bậc số chuẩn hoá 0..3 (Tier 0 = Exam, Tier 1 = Deep Focus, Tier 2 = Smooth, Tier 3 = Ultra Atelier). */
+  tierLevel: FxTierLevel;
   /** E0: phản hồi học (màu, icon, đáp án đúng) — không bao giờ cắt trừ Exam. */
   allowE0: boolean;
   /** Rung ngang thẻ khi sai (tắt ở reduced/exam). */
@@ -13,6 +24,14 @@ export interface FxTierCapabilities {
   allowE1Slide: boolean;
   /** E2 trang trí sống (nghiêng/specular LiveCard, Lexi chuyển động đầy đủ). */
   allowE2Living: boolean;
+  /** Hiệu ứng ánh nhũ đơn thẻ (chỉ bật ở Tier 3 'full'). */
+  allowFoilSingleCard: boolean;
+  /** Âm thanh Foley xúc giác siêu nhẹ (tắt ở Exam & Reduced). */
+  allowFoleySfx: boolean;
+  /** Cho phép backdrop-filter: blur() trên vùng cuộn (tắt từ Tier 2 trở xuống). */
+  allowScrollBackdropBlur: boolean;
+  /** Cho phép mix-blend-mode trên danh sách (tắt từ Tier 2 trở xuống). */
+  allowListBlendMode: boolean;
   /** Bật canvas hạt Kenney. */
   allowParticles: boolean;
   maxParticles: number;
@@ -30,13 +49,15 @@ interface FrameSample {
 const WINDOW_FPS_MS = 3_000;
 const WINDOW_SPIKE_MS = 5_000;
 const UPGRADE_COOLDOWN_MS = 30_000;
+const MILD_SPIKE_MS = 28;
+const SEVERE_SPIKE_MS = 50;
 
 let samples: FrameSample[] = [];
 let runtimeTier: 'full' | 'medium' | 'low' = detectInitialHardwareTier();
-let lastDowngradeTs = 0;
+let lastTransitionTs = 0;
 const tierListeners = new Set<() => void>();
 
-function detectInitialHardwareTier(): 'full' | 'medium' {
+export function detectInitialHardwareTier(): 'full' | 'medium' {
   if (typeof navigator === 'undefined') return 'full';
   const cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 8;
   const mem =
@@ -58,10 +79,10 @@ export function subscribeFxTier(listener: () => void): () => void {
 
 /**
  * Ghi nhận một mẫu thời gian khung hình (ms) từ vòng rAF khi đang có animation.
- * Theo 13-ANIMATION.md §3:
- * - FPS < 40 trong 3 s HOẶC ≥ 3 frame > 50 ms trong 5 s -> hạ ngay xuống 'low'
- * - FPS < 50 trong 3 s -> hạ xuống 'medium'
- * - Chỉ nâng bậc lại sau 30 s ổn định (tránh nhảy qua lại).
+ * Theo 02-CO-CHE §4.2 & 13-ANIMATION §3:
+ * - ≥ 3 frame > 50 ms trong 5 s HOẶC FPS < 40 trong 3 s -> hạ ngay xuống 'low' (Tier 1)
+ * - Ở 'full' (Tier 3): ≥ 3 frame > 28 ms trong 5 s HOẶC FPS < 50 trong 3 s -> hạ ngay xuống 'medium' (Tier 2)
+ * - Chỉ nâng bậc lại sau cooldown 30 s ổn định (tránh nhảy qua lại).
  */
 export function reportFrameSample(deltaMs: number, now = performance.now()): void {
   if (!Number.isFinite(deltaMs) || deltaMs <= 0) return;
@@ -72,30 +93,36 @@ export function reportFrameSample(deltaMs: number, now = performance.now()): voi
     samples.shift();
   }
 
-  const spikeCount = samples.reduce((acc, s) => (s.deltaMs > 50 ? acc + 1 : acc), 0);
+  let severeSpikeCount = 0;
+  let mildSpikeCount = 0;
+  for (const s of samples) {
+    if (s.deltaMs > SEVERE_SPIKE_MS) severeSpikeCount++;
+    if (s.deltaMs > MILD_SPIKE_MS) mildSpikeCount++;
+  }
+
   const recent3s = samples.filter((s) => s.ts >= now - WINDOW_FPS_MS);
   const avgDelta =
     recent3s.length >= 6 ? recent3s.reduce((acc, s) => acc + s.deltaMs, 0) / recent3s.length : 16.6;
   const avgFps = avgDelta > 0 ? 1000 / avgDelta : 60;
 
   let next = runtimeTier;
-  if (spikeCount >= 3 || (recent3s.length >= 6 && avgFps < 40)) {
+  if (severeSpikeCount >= 3 || (recent3s.length >= 6 && avgFps < 40)) {
     next = 'low';
-  } else if (recent3s.length >= 6 && avgFps < 50) {
-    if (runtimeTier === 'full') next = 'medium';
-  } else if (recent3s.length >= 12 && avgFps >= 55 && spikeCount === 0) {
+  } else if (
+    runtimeTier === 'full' &&
+    (mildSpikeCount >= 3 || (recent3s.length >= 6 && avgFps < 50))
+  ) {
+    next = 'medium';
+  } else if (recent3s.length >= 12 && avgFps >= 55 && severeSpikeCount === 0 && mildSpikeCount === 0) {
     const hwCap = detectInitialHardwareTier();
-    if (now - lastDowngradeTs >= UPGRADE_COOLDOWN_MS) {
+    if (now - lastTransitionTs >= UPGRADE_COOLDOWN_MS) {
       if (runtimeTier === 'low') next = 'medium';
       else if (runtimeTier === 'medium' && hwCap === 'full') next = 'full';
     }
   }
 
   if (next !== runtimeTier) {
-    const order = { low: 0, medium: 1, full: 2 } as const;
-    if (order[next] < order[runtimeTier]) {
-      lastDowngradeTs = now;
-    }
+    lastTransitionTs = now;
     runtimeTier = next;
     notifyTier();
   }
@@ -124,10 +151,15 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
     case 'exam':
       return {
         tier,
+        tierLevel: 0,
         allowE0: false,
         allowShake: false,
         allowE1Slide: false,
         allowE2Living: false,
+        allowFoilSingleCard: false,
+        allowFoleySfx: false,
+        allowScrollBackdropBlur: false,
+        allowListBlendMode: false,
         allowParticles: false,
         maxParticles: 0,
         allowE3: false,
@@ -137,10 +169,15 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
     case 'reduced':
       return {
         tier,
+        tierLevel: 1,
         allowE0: true,
         allowShake: false,
         allowE1Slide: false,
         allowE2Living: false,
+        allowFoilSingleCard: false,
+        allowFoleySfx: false,
+        allowScrollBackdropBlur: false,
+        allowListBlendMode: false,
         allowParticles: false,
         maxParticles: 0,
         allowE3: false,
@@ -150,10 +187,15 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
     case 'low':
       return {
         tier,
+        tierLevel: 1,
         allowE0: true,
         allowShake: true,
         allowE1Slide: false,
         allowE2Living: false,
+        allowFoilSingleCard: false,
+        allowFoleySfx: true,
+        allowScrollBackdropBlur: false,
+        allowListBlendMode: false,
         allowParticles: false,
         maxParticles: 0,
         allowE3: false,
@@ -163,12 +205,17 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
     case 'medium':
       return {
         tier,
+        tierLevel: 2,
         allowE0: true,
         allowShake: true,
         allowE1Slide: true,
         allowE2Living: false,
+        allowFoilSingleCard: false,
+        allowFoleySfx: true,
+        allowScrollBackdropBlur: false,
+        allowListBlendMode: false,
         allowParticles: true,
-        maxParticles: 16,
+        maxParticles: 18,
         allowE3: true,
         maxConfetti: 40,
         canvasMaxDpr: 1.5,
@@ -177,10 +224,15 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
     default:
       return {
         tier: 'full',
+        tierLevel: 3,
         allowE0: true,
         allowShake: true,
         allowE1Slide: true,
         allowE2Living: true,
+        allowFoilSingleCard: true,
+        allowFoleySfx: true,
+        allowScrollBackdropBlur: true,
+        allowListBlendMode: true,
         allowParticles: true,
         maxParticles: 40,
         allowE3: true,
@@ -194,12 +246,17 @@ export function getCurrentFxCapabilities(examMode = false): FxTierCapabilities {
   return getFxCapabilities(resolveFxTier({ examMode }));
 }
 
-/** Dành cho unit test đặt lại bộ đo FPS & bậc FX. */
-export function resetFxTierForTest(initial: 'full' | 'medium' | 'low' = 'full'): void {
+/** Dành cho unit test đặt lại bộ đo FPS & bậc FX (02-CO-CHE §4.2). */
+export function resetFxTierForTests(initial: 'full' | 'medium' | 'low' = 'full'): void {
   samples = [];
   runtimeTier = initial;
-  lastDowngradeTs = 0;
+  lastTransitionTs = 0;
   notifyTier();
+}
+
+/** Alias giữ tương thích ngược với các bài test trước Phase 7. */
+export function resetFxTierForTest(initial: 'full' | 'medium' | 'low' = 'full'): void {
+  resetFxTierForTests(initial);
 }
 
 export function useFxTier(options?: { examMode?: boolean }): FxTierCapabilities {

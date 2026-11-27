@@ -1,5 +1,6 @@
 import { Howl, Howler } from 'howler';
 import { ensurePlaybackAudioSession } from './trackPlayer';
+import { getCurrentFxCapabilities } from '../../design/fx/fxTier';
 
 export type CanonicalSfxCue =
   | 'tap'
@@ -78,14 +79,34 @@ export interface PlaySfxOptions {
   rate?: number;
   /** Chuỗi combo hiện tại: tăng +1 bán cung mỗi bậc, tối đa +12 rồi quay về 0 (13-ANIMATION §0). */
   combo?: number;
+  /** Thang cao độ combo: 'chromatic' (mặc định cũ) hoặc 'pentatonic' (ngũ cung ấm C5→C6, 02-CO-CHE §4.1). */
+  scale?: 'chromatic' | 'pentatonic';
   /** Biến thiên ngẫu nhiên ±4% để âm không lặp máy móc (mặc định bật cho tap/flip/page). */
   jitter?: boolean;
   examMode?: boolean;
   blockedBySpeechOrTrack?: boolean;
 }
 
+export type FoleyCue = 'keycap' | 'pageTurn';
+
+export interface PlayFoleyOptions {
+  examMode?: boolean;
+  blockedBySpeechOrTrack?: boolean;
+  /** Cho phép test/caller chủ động truyền cờ allowFoleySfx thay vì đọc từ FxTier. */
+  allowFoleySfx?: boolean;
+}
+
 const MAX_CONCURRENT_VOICES = 2;
 const JITTER_CUES = new Set<SfxName>(['tap', 'flip', 'page']);
+
+/**
+ * Thang ngũ cung ấm (02-CO-CHE §4.1): C5 → D5 → E5 → G5 → A5 → C6 (bán cung [0, 2, 4, 7, 9, 12]).
+ * Không tăng âm lượng gây chói tai; neo trần tại +12 bán cung (C6 = 2.0x).
+ */
+export const PENTATONIC_COMBO_SEMITONES = [0, 2, 4, 7, 9, 12] as const;
+
+/** Biên độ chuẩn hoá tương đương mức nhẹ -22 LUFS cho Foley xúc giác. */
+const FOLEY_TARGET_GAIN = 0.08;
 
 /**
  * Tính hệ số cao độ theo combo (13-ANIMATION §0):
@@ -94,6 +115,17 @@ const JITTER_CUES = new Set<SfxName>(['tap', 'flip', 'page']);
 export function computeComboRate(combo: number): number {
   if (!Number.isFinite(combo) || combo <= 0) return 1;
   const semitone = Math.floor(combo) % 13;
+  return Number(Math.pow(2, semitone / 12).toFixed(4));
+}
+
+/**
+ * Tính hệ số cao độ combo theo thang ngũ cung ấm C5 → D5 → E5 → G5 → A5 → C6 (02-CO-CHE §4.1).
+ * Giữ trần C6 (2.0x) ở các mốc combo cao hơn, tránh gắt hoặc hụt quãng đột ngột.
+ */
+export function computePentatonicComboRate(combo: number): number {
+  if (!Number.isFinite(combo) || combo <= 0) return 1;
+  const idx = Math.min(Math.floor(combo), PENTATONIC_COMBO_SEMITONES.length - 1);
+  const semitone = PENTATONIC_COMBO_SEMITONES[idx];
   return Number(Math.pow(2, semitone / 12).toFixed(4));
 }
 
@@ -112,6 +144,45 @@ class SfxEngine {
   private manifestPromise: Promise<SfxSpriteMap> | null = null;
   private lifecycleBound = false;
   private activeVoices: Array<{ id: number; endsAt: number }> = [];
+  private foleyCtx: AudioContext | null = null;
+  private foleyNoiseBuffer: AudioBuffer | null = null;
+
+  private getWebAudioContext(): AudioContext | null {
+    try {
+      const howlerCtx = (Howler as { ctx?: AudioContext } | undefined)?.ctx;
+      if (howlerCtx && typeof howlerCtx.createGain === 'function' && typeof howlerCtx.createOscillator === 'function') {
+        return howlerCtx;
+      }
+      if (this.foleyCtx) return this.foleyCtx;
+      if (typeof window === 'undefined') return null;
+      const AudioCtor =
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (typeof AudioCtor !== 'function') return null;
+      this.foleyCtx = new AudioCtor();
+      return this.foleyCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  private getPaperNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
+    if (this.foleyNoiseBuffer && this.foleyNoiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.foleyNoiseBuffer;
+    }
+    if (typeof ctx.createBuffer !== 'function') return null;
+    const length = Math.max(512, Math.floor(ctx.sampleRate * 0.07));
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const channel = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      // Softly shaped pink-ish paper rustle impulse
+      const t = i / length;
+      const env = Math.sin(Math.PI * t);
+      channel[i] = (Math.random() * 2 - 1) * env;
+    }
+    this.foleyNoiseBuffer = buf;
+    return buf;
+  }
 
   private buildHowl(): Howl | null {
     const base = getBaseUrl();
@@ -287,7 +358,9 @@ class SfxEngine {
       options?.rate && options.rate > 0
         ? options.rate
         : options?.combo && options.combo > 0
-        ? computeComboRate(options.combo)
+        ? options.scale === 'pentatonic'
+          ? computePentatonicComboRate(options.combo)
+          : computeComboRate(options.combo)
         : 1;
     const useJitter =
       options?.jitter === true ||
@@ -311,10 +384,105 @@ class SfxEngine {
       return null;
     }
   }
+
+  /**
+   * Phát âm Foley xúc giác siêu nhẹ tổng hợp tức thì bằng WebAudio (02-CO-CHE §4.1):
+   * - 'keycap': tiếng phím tactile êm (~24 ms)
+   * - 'pageTurn': tiếng lật giấy nhẹ (~65 ms)
+   * Mức chuẩn hoá tương đương -22 LUFS, chỉ phát khi allowFoleySfx bật và không ở Exam / muted.
+   * Không chặn Frame 1 (< 1 ms thực thi, khởi tạo lười trên thao tác người dùng).
+   */
+  public playFoley(cue: FoleyCue, options?: PlayFoleyOptions): boolean {
+    if (this.muted || this.volumePercent <= 0) return false;
+    if (this.blocked || options?.blockedBySpeechOrTrack) return false;
+
+    const isExam = this.examMode || options?.examMode;
+    if (isExam) return false;
+
+    const allowFoley = options?.allowFoleySfx ?? getCurrentFxCapabilities(false).allowFoleySfx;
+    if (!allowFoley) return false;
+
+    const ctx = this.getWebAudioContext();
+    if (!ctx) return false;
+
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        void ctx.resume().catch(() => {});
+      }
+
+      const now = typeof ctx.currentTime === 'number' ? ctx.currentTime : 0;
+      const peakGain = Math.min(FOLEY_TARGET_GAIN, FOLEY_TARGET_GAIN * (this.volumePercent / 100));
+      if (peakGain <= 0) return false;
+
+      if (cue === 'keycap') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const jitter = 0.96 + Math.random() * 0.08;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340 * jitter, now);
+        osc.frequency.exponentialRampToValueAtTime(125 * jitter, now + 0.024);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peakGain, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.03);
+        return true;
+      }
+
+      // 'pageTurn': tiếng lật giấy nhẹ bằng dải ồn lọc bandpass trượt tần số
+      const noiseBuf = this.getPaperNoiseBuffer(ctx);
+      if (noiseBuf && typeof ctx.createBufferSource === 'function' && typeof ctx.createBiquadFilter === 'function') {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.setValueAtTime(1.4, now);
+        filter.frequency.setValueAtTime(1200, now);
+        filter.frequency.exponentialRampToValueAtTime(2400, now + 0.065);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peakGain * 0.9, now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+        src.stop(now + 0.07);
+        return true;
+      }
+
+      // Fallback mượt khi môi trường WebAudio tối giản không có createBufferSource
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.055);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain * 0.65, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.062);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
 
 export const sfxEngine = new SfxEngine();
 
 export function playSfx(name: SfxName, options?: PlaySfxOptions): number | null {
   return sfxEngine.play(name, options);
+}
+
+export function playFoley(cue: FoleyCue, options?: PlayFoleyOptions): boolean {
+  return sfxEngine.playFoley(cue, options);
 }
