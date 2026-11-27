@@ -6,12 +6,16 @@ import {
   CheckCircle2,
   Clock,
   Flame,
+  GitFork,
   LayoutGrid,
   Play,
+  Puzzle,
   RefreshCw,
+  ShieldAlert,
   Snowflake,
   Sparkles,
   Star,
+  Target,
   Zap,
 } from 'lucide-react';
 import { BandMeter } from '../../design/components/BandMeter';
@@ -33,15 +37,23 @@ const LazyMilestoneRituals = React.lazy(() =>
 import { useTheme } from '../../app/providers';
 import {
   buildBusyDayPlan,
+  buildDailyPuzzleSuggestion,
   buildTodayPlan,
   computeFourStrands,
   createKeepStreakTask,
+  fetchTopicTrendsWeights,
+  inferStudyPhaseFromProfile,
+  parseWeeklyFocusRecommendation,
   type DailyPlan,
   type FourStrandsSummary,
   type GameId,
   type PlannedTask,
+  type PlannerBossInput,
   type StrandId,
+  type TopicTrendsWeights,
+  type WeeklyFocusRecommendation,
 } from '../../core/planner/today';
+import type { StudyPhase } from '../../core/band/bandGate';
 import {
   displayStreakCount,
   formatDateKey,
@@ -99,6 +111,10 @@ interface TodayPayload {
   showBackupReminder: boolean;
   backupDaysSince: number | null;
   streakToast: StreakEvent | null;
+  activeBosses: PlannerBossInput[];
+  studyPhase: StudyPhase;
+  weeklyFocus: WeeklyFocusRecommendation | null;
+  topicWeights: TopicTrendsWeights | null;
 }
 
 export const TodayDashboard: React.FC = () => {
@@ -147,6 +163,10 @@ export const TodayDashboard: React.FC = () => {
       backupDismissedRow,
       lastBackupRow,
       pendingStreak,
+      topBosses,
+      bandGateStore,
+      weeklyFocusRow,
+      topicWeights,
     ] = await Promise.all([
       profileRepo.getOrCreate(),
       cardRepo.getAll(),
@@ -162,8 +182,51 @@ export const TodayDashboard: React.FC = () => {
       db.kv.get(BACKUP_DISMISSED_KV),
       db.kv.get('last_backup_at'),
       attemptRepo.consumePendingStreakEvent(),
+      import('../../core/boss/bossRepo')
+        .then((m) => m.getTopActiveBossesFromDb(3))
+        .catch(() => []),
+      import('../../core/band/bandGate')
+        .then(async (m) => ({ store: await m.readBandGateStore(), gateToPhase: m.gateToPhase }))
+        .catch(() => null),
+      db.kv.get('x1_weekly_focus_recommendation').catch(() => undefined),
+      fetchTopicTrendsWeights(baseUrl).catch(() => null),
     ]);
-    const dueCards = allCards.filter((c) => c.unlocked && !c.suspended && c.due <= nowMs);
+    const dueCards = allCards.filter((c) => c.unlocked && !c.suspended && !c.muted && c.due <= nowMs);
+    const activeBosses: PlannerBossInput[] = topBosses.map((b) => ({
+      code: b.code,
+      titleVi: b.titleVi,
+      mascotNameVi: b.mascotNameVi,
+      hp: b.hp,
+      status: b.status,
+      occurrenceCount: Math.max(1, 3 - b.cleanOutputStreak),
+    }));
+    const weeklyFocus = parseWeeklyFocusRecommendation(weeklyFocusRow?.value, nowMs);
+
+    const studyPhase: StudyPhase = (() => {
+      if (bandGateStore) {
+        const { store, gateToPhase } = bandGateStore;
+        const order: Record<StudyPhase, number> = { 'G-A': 0, 'G-B': 1, 'G-C': 2, 'G-D': 3 };
+        let lowest: StudyPhase = 'G-D';
+        let anyUnlocked = false;
+        for (const sk of ['L', 'R', 'W', 'S'] as const) {
+          const gates = store.skills[sk].unlockedGates;
+          if (gates.length > 0) anyUnlocked = true;
+          const highest = gates.length > 0 ? gates[gates.length - 1] : null;
+          const p = gateToPhase(highest);
+          if (order[p] < order[lowest]) lowest = p;
+        }
+        if (anyUnlocked) return lowest;
+      }
+      return inferStudyPhaseFromProfile({
+        targetBands: profile.targetBands,
+        estimatedBands: {
+          L: profile.estimatedBands.L,
+          R: profile.estimatedBands.R,
+          W: profile.estimatedBands.W,
+          S: profile.estimatedBands.S,
+        },
+      });
+    })();
 
     const lastBackupAt =
       typeof lastBackupRow?.value === 'number' && Number.isFinite(lastBackupRow.value)
@@ -205,6 +268,8 @@ export const TodayDashboard: React.FC = () => {
       startedAt: a.startedAt,
       endedAt: a.endedAt,
       mode: a.mode,
+      score: a.score,
+      total: a.total,
     }));
     const fourStrands = computeFourStrands(plannerAttempts, now, 7);
 
@@ -213,25 +278,38 @@ export const TodayDashboard: React.FC = () => {
 
     let plan: DailyPlan | null = null;
     if (shouldShowPlan) {
+      const freshPlan = buildTodayPlan({
+        profile: {
+          targetBands: profile.targetBands,
+          estimatedBands: {
+            L: profile.estimatedBands.L,
+            R: profile.estimatedBands.R,
+            W: profile.estimatedBands.W,
+            S: profile.estimatedBands.S,
+          },
+          skillLevels: profile.skillLevels,
+          dailyGoalMin: profile.dailyGoalMin,
+        },
+        dueCardsCount: dueCards.length,
+        now,
+        recentAttempts: plannerAttempts,
+        phase: studyPhase,
+        activeBosses,
+        topicWeights,
+        weeklyFocus,
+      });
       const rawPlan =
         savedPlan && savedPlan.tasks.length > 0
-          ? savedPlan
-          : buildTodayPlan({
-              profile: {
-                targetBands: profile.targetBands,
-                estimatedBands: {
-                  L: profile.estimatedBands.L,
-                  R: profile.estimatedBands.R,
-                  W: profile.estimatedBands.W,
-                  S: profile.estimatedBands.S,
-                },
-                skillLevels: profile.skillLevels,
-                dailyGoalMin: profile.dailyGoalMin,
-              },
-              dueCardsCount: dueCards.length,
-              now,
-              recentAttempts: plannerAttempts,
-            });
+          ? {
+              ...freshPlan,
+              ...savedPlan,
+              phase: savedPlan.phase ?? freshPlan.phase,
+              deepFork: savedPlan.deepFork ?? freshPlan.deepFork,
+              dailyPuzzle: savedPlan.dailyPuzzle ?? freshPlan.dailyPuzzle,
+              activeBossBanner: freshPlan.activeBossBanner,
+              weeklyFocusApplied: freshPlan.weeklyFocusApplied,
+            }
+          : freshPlan;
       const basePlan = ensureReadyTasks(rawPlan, ALL_GAME_IDS, isGameReady);
 
       const completedTodayGames = new Set(
@@ -270,8 +348,12 @@ export const TodayDashboard: React.FC = () => {
       showBackupReminder,
       backupDaysSince: backupReminder.daysSince,
       streakToast: pendingStreak,
+      activeBosses,
+      studyPhase,
+      weeklyFocus,
+      topicWeights,
     };
-  }, [setDailyGoalMin, setTargetBands]);
+  }, [baseUrl, setDailyGoalMin, setTargetBands]);
 
   const { data, loading, error, reload } = useAsyncData(loadTodayData, [loadTodayData, todayKey]);
 
@@ -350,40 +432,30 @@ export const TodayDashboard: React.FC = () => {
       startedAt: a.startedAt,
       endedAt: a.endedAt,
       mode: a.mode,
+      score: a.score,
+      total: a.total,
     }));
-    const raw = nextBusy
-      ? buildBusyDayPlan({
-          profile: {
-            targetBands: data.profile.targetBands,
-            estimatedBands: {
-              L: data.profile.estimatedBands.L,
-              R: data.profile.estimatedBands.R,
-              W: data.profile.estimatedBands.W,
-              S: data.profile.estimatedBands.S,
-            },
-            skillLevels: data.profile.skillLevels,
-            dailyGoalMin: data.profile.dailyGoalMin,
-          },
-          dueCardsCount: data.dueCardsCount,
-          now,
-          recentAttempts: plannerAttempts,
-        })
-      : buildTodayPlan({
-          profile: {
-            targetBands: data.profile.targetBands,
-            estimatedBands: {
-              L: data.profile.estimatedBands.L,
-              R: data.profile.estimatedBands.R,
-              W: data.profile.estimatedBands.W,
-              S: data.profile.estimatedBands.S,
-            },
-            skillLevels: data.profile.skillLevels,
-            dailyGoalMin: data.profile.dailyGoalMin,
-          },
-          dueCardsCount: data.dueCardsCount,
-          now,
-          recentAttempts: plannerAttempts,
-        });
+    const commonInput = {
+      profile: {
+        targetBands: data.profile.targetBands,
+        estimatedBands: {
+          L: data.profile.estimatedBands.L,
+          R: data.profile.estimatedBands.R,
+          W: data.profile.estimatedBands.W,
+          S: data.profile.estimatedBands.S,
+        },
+        skillLevels: data.profile.skillLevels,
+        dailyGoalMin: data.profile.dailyGoalMin,
+      },
+      dueCardsCount: data.dueCardsCount,
+      now,
+      recentAttempts: plannerAttempts,
+      phase: data.studyPhase,
+      activeBosses: data.activeBosses,
+      topicWeights: data.topicWeights,
+      weeklyFocus: data.weeklyFocus,
+    };
+    const raw = nextBusy ? buildBusyDayPlan(commonInput) : buildTodayPlan(commonInput);
     const readyPlan = ensureReadyTasks(raw, ALL_GAME_IDS, isGameReady);
     await planRepo.save(readyPlan);
     setLocalPlan(readyPlan);
@@ -391,7 +463,11 @@ export const TodayDashboard: React.FC = () => {
 
   const startTask = useCallback(
     (task: PlannedTask) => {
-      navigate(playPath(task.gameId, 'today', task.id, task.mode));
+      const base = playPath(task.gameId, 'today', task.id, task.mode);
+      const url = task.queryExtra
+        ? `${base}${base.includes('?') ? '&' : '?'}${task.queryExtra}`
+        : base;
+      navigate(url);
     },
     [navigate],
   );
@@ -589,10 +665,15 @@ export const TodayDashboard: React.FC = () => {
                 decoding="async"
                 className="w-8 h-8 object-contain shrink-0"
               />
-              <Pill tone="info">Lộ trình 6.0 → 8.0 Academic</Pill>
+              <Pill tone="info">Chuyến hôm nay · {data?.studyPhase ?? 'G-A'}</Pill>
               {data?.placementVocabBand !== null && data?.placementVocabBand !== undefined && (
                 <Pill tone="vocab">
                   Từ vựng đầu vào: Band {data.placementVocabBand.toFixed(1)}
+                </Pill>
+              )}
+              {activePlan?.activeBossBanner && (
+                <Pill tone="wrong" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+                  {activePlan.activeBossBanner.reasonVi}
                 </Pill>
               )}
             </div>
@@ -1078,7 +1159,7 @@ export const TodayDashboard: React.FC = () => {
                 />
               }
               title="Chưa có lịch học cá nhân hoá cho hôm nay"
-              description="Bạn chưa làm bài định vị đầu vào hoặc chưa bắt đầu phiên học đầu tiên. Hãy định vị nhanh để hệ thống tự xếp 3–4 nhiệm vụ mỗi ngày, hoặc khám phá ngay 12 chế độ luyện tập."
+              description="Bạn chưa làm bài định vị đầu vào hoặc chưa bắt đầu phiên học đầu tiên. Hãy định vị nhanh để hệ thống tự xếp Chuyến hôm nay, hoặc khám phá ngay Sảnh 6 Khu (18 chế độ)."
               action={
                 <Button
                   variant={data && !data.onboardingDone && !data.onboardingSkipped ? 'secondary' : 'primary'}
@@ -1087,7 +1168,7 @@ export const TodayDashboard: React.FC = () => {
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => navigate('/hub')}
                 >
-                  Khám phá 12 Chế độ (Hub)
+                  Khám phá Sảnh 6 Khu
                 </Button>
               }
               secondaryAction={
@@ -1100,6 +1181,189 @@ export const TodayDashboard: React.FC = () => {
                 </Button>
               }
             />
+          )}
+
+          {/* Điểm dừng tự nhiên sau Chặng 1 (20 §4.1) */}
+          {!loading && activePlan && activePlan.tasks[0]?.completed && !allTasksDone && (
+            <Card
+              skillAccent="reading"
+              padding="sm"
+              className="flex flex-wrap items-center justify-between gap-2"
+              data-testid="today-natural-stop"
+            >
+              <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--color-text)' }}>
+                <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--color-correct)' }} />
+                <span>
+                  <strong>Bạn có thể dừng ở đây ✓</strong> — Chuỗi ngày học đã được giữ sau Chặng 1.
+                  Nếu còn sức, hãy chọn nhánh Làm sâu bên dưới.
+                </span>
+              </div>
+            </Card>
+          )}
+
+          {/* Banner Tuần chuyên đề từ Phòng thi X1 (nếu có) */}
+          {!loading && data?.weeklyFocus && (
+            <Card
+              skillAccent="exam"
+              padding="sm"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              data-testid="today-weekly-focus-banner"
+            >
+              <div className="flex items-start gap-2.5 text-xs min-w-0">
+                <Target className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-exam)' }} />
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-bold" style={{ color: 'var(--color-text)' }}>
+                    Tuần chuyên đề sau thi X1: {data.weeklyFocus.labelVi}
+                  </div>
+                  <div style={{ color: 'var(--color-text-dim)' }}>
+                    {data.weeklyFocus.reasonVi ??
+                      'Chặng 2 hôm nay đã tự động ưu tiên đúng dạng câu bạn hay mất điểm nhất.'}
+                  </div>
+                </div>
+              </div>
+              {data.weeklyFocus.gameId && (
+                <Button
+                  size="md"
+                  variant="secondary"
+                  skill="exam"
+                  onClick={() => navigate(`/play/${data.weeklyFocus!.gameId}?from=today`)}
+                >
+                  Luyện ngay
+                </Button>
+              )}
+            </Card>
+          )}
+
+          {/* Ngã ba Làm sâu Chặng 2: Đường Thường (10–15') vs Thử thách Elite (25–40') */}
+          {!loading && !busyMode && activePlan?.deepFork && (
+            <Card padding="md" className="space-y-3" data-testid="today-deep-fork">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <GitFork className="w-4 h-4 shrink-0" style={{ color: 'var(--color-info)' }} />
+                  <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                    Ngã ba Làm sâu · Chặng 2
+                  </h2>
+                </div>
+                <Pill tone="neutral">Chọn theo quỹ thời gian</Pill>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className="p-3 rounded-[var(--radius-md)] border flex flex-col justify-between gap-2.5"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                  }}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Pill tone="info">Đường Thường · {activePlan.deepFork.normal.estMinutes}p</Pill>
+                      <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
+                        {activePlan.deepFork.normal.gameId.toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                      {activePlan.deepFork.normal.title}
+                    </div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      {activePlan.deepFork.normal.reasonVi}
+                    </p>
+                  </div>
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    skill={activePlan.deepFork.normal.skillGroup}
+                    rightIcon={<Play className="w-3.5 h-3.5" />}
+                    onClick={() => startTask(activePlan.deepFork!.normal)}
+                    data-testid="today-fork-normal"
+                    className="w-full"
+                  >
+                    Chọn Đường Thường
+                  </Button>
+                </div>
+
+                <div
+                  className="p-3 rounded-[var(--radius-md)] border flex flex-col justify-between gap-2.5"
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-writing) 8%, var(--color-surface-2))',
+                    borderColor:
+                      'color-mix(in srgb, var(--color-writing) 40%, var(--color-border))',
+                  }}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Pill tone="writing">Thử thách Elite · {activePlan.deepFork.elite.estMinutes}p</Pill>
+                      <span className="text-xs font-mono" style={{ color: 'var(--color-text-dim)' }}>
+                        {activePlan.deepFork.elite.gameId.toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                      {activePlan.deepFork.elite.title}
+                    </div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                      {activePlan.deepFork.elite.reasonVi}
+                    </p>
+                  </div>
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    skill={activePlan.deepFork.elite.skillGroup}
+                    rightIcon={<Play className="w-3.5 h-3.5" />}
+                    onClick={() => startTask(activePlan.deepFork!.elite)}
+                    data-testid="today-fork-elite"
+                    className="w-full"
+                  >
+                    Vào Thử thách Elite
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Thẻ nổi Câu đố Paraphrase Hôm nay (V3 ?daily=1, 1,5 phút) */}
+          {!loading && (
+            <Card
+              skillAccent="vocab"
+              padding="md"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              data-testid="today-daily-puzzle"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className="w-10 h-10 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
+                    borderColor: 'color-mix(in srgb, var(--color-vocab) 45%, var(--color-border))',
+                    color: 'var(--color-vocab)',
+                  }}
+                >
+                  <Puzzle className="w-5 h-5" />
+                </div>
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                      Câu đố Paraphrase Hôm nay
+                    </span>
+                    <Pill tone="vocab">1,5 phút</Pill>
+                  </div>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                    {(activePlan?.dailyPuzzle ?? buildDailyPuzzleSuggestion(todayKey)).reasonVi}
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="md"
+                variant="secondary"
+                skill="vocab"
+                rightIcon={<Play className="w-3.5 h-3.5" />}
+                onClick={() => navigate('/play/v3?daily=1')}
+                data-testid="today-daily-puzzle-btn"
+                className="shrink-0"
+              >
+                Giải câu đố
+              </Button>
+            </Card>
           )}
 
           {/* F13: Nhắc lịch học + xuất .ics (tối đa 1 nhắc/ngày, PP-14) */}

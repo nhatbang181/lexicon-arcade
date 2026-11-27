@@ -66,8 +66,14 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
     const errors = trackConsoleErrors(page);
     await gotoApp(page, '#/hub');
 
-    await expect(page.getByRole('heading', { name: '12 Chế độ luyện IELTS 8.0' })).toBeVisible();
-    await expect(page.getByTestId('hub-coming-soon-section')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /18 Chế độ|Sảnh 6 Khu/ })).toBeVisible();
+    const hasComingSoon = await page.evaluate(async () => {
+      const { GAME_REGISTRY } = await import(/* @vite-ignore */ '/src/games/registry.ts');
+      return GAME_REGISTRY.some((g) => g.status !== 'ready');
+    });
+    if (hasComingSoon) {
+      await expect(page.getByTestId('hub-coming-soon-section')).toBeVisible();
+    }
     await expect(page.locator('body')).not.toContainText('FSRS');
 
     // Bấm thẻ R1 mở Sheet chọn chế độ
@@ -367,6 +373,46 @@ test.describe('T3-C · Vòng lặp ngày, Hub Sheet, Thống kê, Cài đặt & 
       xp: 315,
       cardIds: ['vocab:pre_upgrade_card#recog'],
     });
+    expect(errors).toEqual([]);
+  });
+
+  test('7. Phase 6: 0 px tràn ngang 375/390 trên 5 màn chính, Sảnh 6 Khu, Hồ sơ Boss & BYOD, Ngày nghỉ + 21 trọng số', async ({
+    page,
+  }) => {
+    const errors = trackConsoleErrors(page);
+
+    for (const width of [375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const route of ['#/', '#/hub', '#/stats', '#/library', '#/settings']) {
+        await gotoApp(page, route);
+        await page.waitForTimeout(150);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `Tràn ngang tại ${route} @ ${width}px`).toBeLessThanOrEqual(0);
+        await expect(page.locator('body')).not.toContainText('FSRS');
+      }
+    }
+
+    // Kiểm tra Hồ sơ Boss & BYOD trên /library
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoApp(page, '#/library');
+    await expect(page.getByTestId('library-boss-dossier')).toBeVisible();
+    await expect(page.getByTestId('byod-manager-card')).toBeVisible();
+
+    // Kiểm tra 2 ngày nghỉ kế hoạch + 21 trọng số lịch ôn trên /settings
+    await gotoApp(page, '#/settings');
+    await page.getByTestId('settings-rest-day-0').click();
+    await page.getByTestId('settings-rest-day-6').click();
+    await expect(page.getByTestId('settings-rest-day-0')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('settings-rest-day-6')).toHaveAttribute('aria-pressed', 'true');
+
+    const valid21 = Array.from({ length: 21 }, (_, i) => (0.2 + i * 0.05).toFixed(2)).join(', ');
+    await page.getByTestId('settings-review-weights-input').fill(valid21);
+    await page.getByTestId('settings-save-review-weights').click();
+    await expect(page.getByText('Đã lưu 21 trọng số lịch ôn cá nhân')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('FSRS');
+
     expect(errors).toEqual([]);
   });
 });

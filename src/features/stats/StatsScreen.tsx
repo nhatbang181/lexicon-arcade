@@ -18,7 +18,27 @@ import {
   Toast,
 } from '../../design/components';
 import { getCardMastery, type MasteryStage } from '../../core/srs/faces';
-import type { SRSCard } from '../../core/srs/fsrsAdapter';
+import {
+  getStabilityVaultTier,
+  STABILITY_VAULT_TIERS,
+  type SRSCard,
+  type StabilityVaultTierId,
+} from '../../core/srs/fsrsAdapter';
+import {
+  estimateAllBands,
+  type BandEstimateReport,
+  type BandEvidence,
+  type IeltsSkill,
+  type SourceProvenanceTier,
+} from '../../core/band/estimator';
+import {
+  BAND_GATE_LEVELS,
+  gateToPhase,
+  readBandGateStore,
+  type BandGateStore,
+  type StudyPhase,
+} from '../../core/band/bandGate';
+import { bandRepo } from '../../core/storage/repos/bandRepo';
 import {
   computeMasteryMetrics,
   type MasteryMetrics,
@@ -177,6 +197,21 @@ const STRAND_ICONS: Record<StrandId, string> = {
   fluency: 'assets/icons/fluent/ui/clock.webp',
 };
 
+const STABILITY_TIER_COLORS: Record<StabilityVaultTierId, string> = {
+  seed: 'var(--color-text-faint)',
+  rooting: 'var(--color-partial)',
+  steady: 'var(--color-listening)',
+  fluent: 'var(--color-reading)',
+  diamond: 'var(--color-vocab)',
+};
+
+const SKILL_META_LIST: ReadonlyArray<{ id: IeltsSkill; label: string; colorVar: string }> = [
+  { id: 'L', label: 'Listening', colorVar: 'var(--color-listening)' },
+  { id: 'R', label: 'Reading', colorVar: 'var(--color-reading)' },
+  { id: 'W', label: 'Writing', colorVar: 'var(--color-writing)' },
+  { id: 'S', label: 'Speaking', colorVar: 'var(--color-speaking)' },
+];
+
 interface StatsPayload {
   profile: UserProfile;
   cards: SRSCard[];
@@ -187,6 +222,9 @@ interface StatsPayload {
   fourStrands: FourStrandsSummary;
   activeTurnRatio: number | null;
   pendingStreak: StreakEvent | null;
+  strictBandReport: BandEstimateReport;
+  bandGates: BandGateStore;
+  studyPhase: StudyPhase;
 }
 
 export const StatsScreen: React.FC = () => {
@@ -196,17 +234,29 @@ export const StatsScreen: React.FC = () => {
 
   const loadStats = useCallback(async (): Promise<StatsPayload> => {
     const now = new Date();
-    const [profile, cards, reviews, allRecentAttempts, essays, recordings, turnSummary, pendingStreak] =
-      await Promise.all([
-        profileRepo.getOrCreate(),
-        cardRepo.getAll(),
-        db.reviews.toArray(),
-        attemptRepo.getRecent({ limit: 80 }),
-        essayRepo.list(),
-        recordingRepo.list(),
-        attemptRepo.getTurnKindSummary(now.getTime() - 7 * 86_400_000),
-        attemptRepo.consumePendingStreakEvent(),
-      ]);
+    const [
+      profile,
+      cards,
+      reviews,
+      allRecentAttempts,
+      essays,
+      recordings,
+      turnSummary,
+      pendingStreak,
+      bandSnapshots,
+      bandGates,
+    ] = await Promise.all([
+      profileRepo.getOrCreate(),
+      cardRepo.getAll(),
+      db.reviews.toArray(),
+      attemptRepo.getRecent({ limit: 80 }),
+      essayRepo.list(),
+      recordingRepo.list(),
+      attemptRepo.getTurnKindSummary(now.getTime() - 7 * 86_400_000),
+      attemptRepo.consumePendingStreakEvent(),
+      bandRepo.list({ limit: 200 }),
+      readBandGateStore(),
+    ]);
 
     const masteryMetrics = computeMasteryMetrics(cards, reviews);
     const fourStrands = computeFourStrands(
@@ -220,6 +270,41 @@ export const StatsScreen: React.FC = () => {
       7,
     );
 
+    const evidence: BandEvidence[] = bandSnapshots.map((snap) => {
+      const ext = snap as unknown as {
+        provenanceTier?: SourceProvenanceTier;
+        isFirstAttempt?: boolean;
+      };
+      return {
+        skill: snap.skill,
+        ts: snap.ts,
+        mode: snap.mode,
+        correct: snap.correct,
+        total: snap.total,
+        band: snap.band,
+        taskType: snap.taskType,
+        sourceGameId: snap.sourceGameId,
+        provenanceTier: ext.provenanceTier,
+        isFirstAttempt: ext.isFirstAttempt,
+      };
+    });
+
+    const strictBandReport = estimateAllBands(evidence, {
+      now,
+      writingBiasOffset: profile.writingBiasOffset ?? 0,
+      strictGoldFirstAttempt: true,
+      allowPlacementFallback: false,
+    });
+
+    const phaseOrder: Record<StudyPhase, number> = { 'G-A': 0, 'G-B': 1, 'G-C': 2, 'G-D': 3 };
+    let studyPhase: StudyPhase = 'G-D';
+    for (const sk of ['L', 'R', 'W', 'S'] as const) {
+      const unlocked = bandGates.skills[sk].unlockedGates;
+      const highest = unlocked.length > 0 ? unlocked[unlocked.length - 1] : null;
+      const p = gateToPhase(highest);
+      if (phaseOrder[p] < phaseOrder[studyPhase]) studyPhase = p;
+    }
+
     return {
       profile,
       cards,
@@ -230,6 +315,9 @@ export const StatsScreen: React.FC = () => {
       fourStrands,
       activeTurnRatio: turnSummary.activeRatio,
       pendingStreak,
+      strictBandReport,
+      bandGates,
+      studyPhase,
     };
   }, []);
 
@@ -255,6 +343,21 @@ export const StatsScreen: React.FC = () => {
     return counts;
   }, [data?.cards]);
 
+  const stabilityVaultCounts = useMemo(() => {
+    const counts: Record<StabilityVaultTierId, number> = {
+      seed: 0,
+      rooting: 0,
+      steady: 0,
+      fluent: 0,
+      diamond: 0,
+    };
+    for (const card of data?.cards ?? []) {
+      const tier = getStabilityVaultTier(card.stability);
+      counts[tier.id] += 1;
+    }
+    return counts;
+  }, [data?.cards]);
+
   const badgeContext = useMemo(() => {
     const unlockedIds = new Set(data?.profile.badges ?? []);
     return {
@@ -265,7 +368,7 @@ export const StatsScreen: React.FC = () => {
       matureOrMastered: masteryCounts.mature + masteryCounts.mastered,
       essaysCount: data?.essaysCount ?? 0,
       recordingsCount: data?.recordingsCount ?? 0,
-      overallBand: data?.profile.estimatedBands.overall ?? null,
+      overallBand: data?.strictBandReport.overall ?? data?.profile.estimatedBands.overall ?? null,
       unlockedIds,
     };
   }, [data, masteryCounts.mastered, masteryCounts.mature]);
@@ -510,6 +613,96 @@ export const StatsScreen: React.FC = () => {
         </Card>
       </div>
 
+      {/* Tiến độ 4 Cổng Band (6.5 → 8.0) & Band chuẩn từ X1 Chuẩn Vàng lần đầu */}
+      <Card padding="lg" className="space-y-4" data-testid="stats-band-gates">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <img
+              src={`${baseUrl}assets/icons/fluent/badges/band-80.webp`}
+              alt=""
+              width={36}
+              height={36}
+              loading="lazy"
+              decoding="async"
+              className="w-9 h-9 object-contain shrink-0"
+            />
+            <div>
+              <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+                Tiến độ 4 Cổng Band (6.5 → 8.0)
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                Band Nghe/Đọc chuẩn chỉ tính từ lần thi đầu tiên ở Phòng thi X1 (đề Chuẩn Vàng).
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone="info">Giai đoạn {data.studyPhase}</Pill>
+            <Pill tone="vocab">
+              Overall chuẩn:{' '}
+              {data.strictBandReport.overall !== null
+                ? `Band ${data.strictBandReport.overall.toFixed(1)}`
+                : 'Chưa đủ dữ liệu'}
+            </Pill>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {SKILL_META_LIST.map((sk) => {
+            const est = data.strictBandReport[sk.id];
+            const unlocked = new Set(data.bandGates.skills[sk.id].unlockedGates);
+            return (
+              <div
+                key={sk.id}
+                className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                    {sk.label} ({sk.id})
+                  </span>
+                  <span
+                    className="text-sm font-bold tabular-nums"
+                    style={{ fontFamily: 'var(--font-mono)', color: sk.colorVar }}
+                  >
+                    {est.band !== null ? est.band.toFixed(1) : '—'}
+                  </span>
+                </div>
+                <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  {est.rangeDisplayVi ??
+                    (sk.id === 'L' || sk.id === 'R'
+                      ? 'Cần thi X1 Chuẩn Vàng lần đầu'
+                      : 'Cần bài chấm gần nhất')}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {BAND_GATE_LEVELS.map((lvl) => {
+                    const passed = unlocked.has(lvl);
+                    return (
+                      <span
+                        key={lvl}
+                        className="px-2 py-0.5 rounded text-xs font-semibold tabular-nums border"
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          backgroundColor: passed
+                            ? 'color-mix(in srgb, var(--color-correct) 16%, var(--color-surface))'
+                            : 'var(--color-surface)',
+                          borderColor: passed ? 'var(--color-correct)' : 'var(--color-border)',
+                          color: passed ? 'var(--color-correct)' : 'var(--color-text-dim)',
+                        }}
+                      >
+                        {lvl.toFixed(1)}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
       {/* PP-06: Cân bằng 4 mạch học Paul Nation (7 ngày) */}
       <Card padding="lg" className="space-y-4" data-testid="stats-four-strands">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -602,8 +795,8 @@ export const StatsScreen: React.FC = () => {
         </div>
       </Card>
 
-      {/* Phân bố bậc trí nhớ thẻ ôn */}
-      <Card padding="lg" className="space-y-4">
+      {/* Sổ tay 5 Cấp Độ Bền (5-Tier Stability Vault) */}
+      <Card padding="lg" className="space-y-4" data-testid="stats-stability-vault">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <img
@@ -617,11 +810,11 @@ export const StatsScreen: React.FC = () => {
             />
             <div>
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                Phân bố độ vững của thẻ ôn
+                Sổ tay 5 Cấp Độ Bền thẻ từ vựng
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
-                Mới → Đang học → Mới quen (&lt;21 ngày) → Khá vững (21–89 ngày) → Rất vững (≥90
-                ngày)
+                Mầm mới (&lt;3 ngày) → Đang bén rễ (3–14 ngày) → Vững vàng (15–45 ngày) → Thuần thục
+                (46–120 ngày) → Kho Kim Cương (&gt;120 ngày)
               </p>
             </div>
           </div>
@@ -633,30 +826,30 @@ export const StatsScreen: React.FC = () => {
         <div
           className="h-4 w-full rounded-full overflow-hidden flex"
           style={{ backgroundColor: 'var(--color-surface-2)' }}
-          aria-label="Phân bố độ vững thẻ ôn"
+          aria-label="Phân bố 5 cấp độ bền thẻ ôn"
         >
           {totalCards > 0 &&
-            MASTERY_META.map((m) => {
-              const count = masteryCounts[m.stage];
+            STABILITY_VAULT_TIERS.map((tier) => {
+              const count = stabilityVaultCounts[tier.id];
               if (count === 0) return null;
               const pct = (count / totalCards) * 100;
               return (
                 <div
-                  key={m.stage}
+                  key={tier.id}
                   style={{
                     width: `${pct}%`,
-                    backgroundColor: m.color,
+                    backgroundColor: STABILITY_TIER_COLORS[tier.id],
                   }}
-                  title={`${m.label}: ${count} thẻ (${Math.round(pct)}%)`}
+                  title={`${tier.labelVi}: ${count} thẻ (${Math.round(pct)}%)`}
                 />
               );
             })}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {MASTERY_META.map((m) => (
+          {STABILITY_VAULT_TIERS.map((tier) => (
             <div
-              key={m.stage}
+              key={tier.id}
               className="p-3 rounded-[var(--radius-md)] border space-y-1"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
@@ -666,17 +859,42 @@ export const StatsScreen: React.FC = () => {
               <div className="flex items-center gap-2 text-xs font-semibold">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: m.color }}
+                  style={{ backgroundColor: STABILITY_TIER_COLORS[tier.id] }}
                 />
-                <span style={{ color: 'var(--color-text-dim)' }}>{m.label}</span>
+                <span style={{ color: 'var(--color-text-dim)' }}>{tier.labelVi}</span>
               </div>
               <div
                 className="text-xl font-bold tabular-nums"
                 style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
               >
-                {masteryCounts[m.stage]}
+                {stabilityVaultCounts[tier.id]}
+              </div>
+              <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                {tier.maxDays === null
+                  ? `> ${tier.minDays} ngày`
+                  : tier.minDays === 0
+                    ? `< ${tier.maxDays} ngày`
+                    : `${tier.minDays}–${tier.maxDays} ngày`}
               </div>
             </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs" style={{ color: 'var(--color-text-dim)' }}>
+          {MASTERY_META.map((m) => (
+            <span
+              key={m.stage}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: m.color }} />
+              <span>
+                {m.label}: {masteryCounts[m.stage]}
+              </span>
+            </span>
           ))}
         </div>
       </Card>

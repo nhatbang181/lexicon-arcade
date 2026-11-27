@@ -32,8 +32,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     path: '/hub',
-    label: '12 Chế độ (Hub)',
-    shortLabel: '12 Chế độ',
+    label: 'Sảnh 6 Khu',
+    shortLabel: 'Sảnh 6 Khu',
     icon: <LayoutGrid className="w-5 h-5" />,
   },
   {
@@ -44,8 +44,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     path: '/library',
-    label: 'Thư viện',
-    shortLabel: 'Thư viện',
+    label: 'Hồ sơ & Kho Đề',
+    shortLabel: 'Kho Đề',
     icon: <BookMarked className="w-5 h-5" />,
   },
   {
@@ -110,6 +110,13 @@ const ShellLayout: React.FC = () => {
   const isNavActive = (itemPath: string) => {
     if (itemPath === '/') return location === '/' || location === '';
     if (itemPath === '/hub') return location.startsWith('/hub') || location.startsWith('/practice');
+    if (itemPath === '/library') {
+      return (
+        location.startsWith('/library') ||
+        location.startsWith('/portfolio') ||
+        location.startsWith('/writing/portfolio')
+      );
+    }
     return location.startsWith(itemPath);
   };
 
@@ -382,7 +389,7 @@ const ShellLayout: React.FC = () => {
               key={item.path}
               href={item.path}
               aria-current={active ? 'page' : undefined}
-              className="flex flex-col items-center justify-center min-w-[60px] min-h-[44px] px-2 py-1 rounded-[var(--radius-sm)] text-xs font-medium cursor-pointer"
+              className="flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] px-1 py-1 rounded-[var(--radius-sm)] text-xs font-medium cursor-pointer"
               style={{
                 color: active ? 'var(--color-info)' : 'var(--color-text-dim)',
               }}
