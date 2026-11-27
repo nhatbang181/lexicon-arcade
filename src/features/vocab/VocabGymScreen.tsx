@@ -336,6 +336,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
   const [audioStage, setAudioStage] = useState<'word' | 'pause' | 'meaning'>('word');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTimerRef = useRef<number | null>(null);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
 
   // Speed 60s states
   const [includeVaultSpeed, setIncludeVaultSpeed] = useState(true);
@@ -388,6 +389,42 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
   }, [mode, selectedStoryIds.length, storyPool]);
 
   const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+
+  // Screen Wake Lock cho Audio Walk: xin giữ sáng màn hình khi đang phát, tự nhả khi dừng/unmount
+  useEffect(() => {
+    if (mode !== 'audio_walk' || !audioPlaying || done) {
+      if (wakeLockRef.current) {
+        void wakeLockRef.current.release().catch(() => undefined);
+        wakeLockRef.current = null;
+      }
+      return;
+    }
+    let cancelled = false;
+    const nav = typeof navigator !== 'undefined'
+      ? (navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        })
+      : undefined;
+    if (nav?.wakeLock?.request) {
+      void nav.wakeLock
+        .request('screen')
+        .then((sentinel) => {
+          if (cancelled) {
+            void sentinel.release().catch(() => undefined);
+          } else {
+            wakeLockRef.current = sentinel;
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+      if (wakeLockRef.current) {
+        void wakeLockRef.current.release().catch(() => undefined);
+        wakeLockRef.current = null;
+      }
+    };
+  }, [audioPlaying, done, mode]);
 
   // Cleanup audio / timers
   useEffect(() => {
@@ -1200,7 +1237,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
                                 return [...prev, record.id];
                               });
                             }}
-                            className="min-h-[40px] px-3 py-1.5 rounded-[var(--radius-pill)] border text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
+                            className="min-h-[44px] px-3 py-1.5 rounded-[var(--radius-pill)] border text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
                             style={{
                               backgroundColor: matched
                                 ? 'color-mix(in srgb, var(--color-correct) 16%, var(--color-surface-2))'
@@ -1272,7 +1309,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
                             onClick={() =>
                               setStoryText((prev) => prev.slice(0, iss.start) + iss.suggestion + prev.slice(iss.end))
                             }
-                            className="min-h-[36px] px-2.5 rounded-[var(--radius-sm)] border font-semibold shrink-0 cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] px-3 rounded-[var(--radius-sm)] border font-semibold shrink-0 cursor-pointer"
                             style={{
                               backgroundColor: 'var(--color-surface)',
                               borderColor: 'var(--color-border)',

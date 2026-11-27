@@ -618,7 +618,7 @@ export const VocabDetailPanel: React.FC<VocabDetailPanelProps> = ({
                         key={node.id}
                         type="button"
                         onClick={() => onSelectRecord(target)}
-                        className="min-h-[36px] px-2.5 py-1 rounded-[var(--radius-pill)] border text-xs font-medium cursor-pointer"
+                        className="min-h-[44px] px-3 py-1.5 rounded-[var(--radius-pill)] border text-xs font-medium cursor-pointer"
                         style={{
                           backgroundColor: 'var(--color-surface)',
                           borderColor: color,

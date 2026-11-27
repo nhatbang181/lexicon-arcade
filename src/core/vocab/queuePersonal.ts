@@ -245,6 +245,7 @@ export interface PersonalStudyItem {
   record: PersonalVocabRecord;
   bucket: 'due' | 'new';
   stage: PersonalStudyStage;
+  desiredRetention?: number;
   needsRescue: boolean;
   retrievability: number;
 }
@@ -365,23 +366,31 @@ export function buildPersonalStudyQueue(
     limit: valve.remainingToday,
   });
 
-  const dueItems: PersonalStudyItem[] = duePersonalCards.map(({ card, record, retrievability }) => ({
-    card,
-    record,
-    bucket: 'due',
-    stage: resolvePersonalStudyStage(card, record).stage,
-    needsRescue: isCardNeedsRescue(card),
-    retrievability,
-  }));
+  const dueItems: PersonalStudyItem[] = duePersonalCards.map(({ card, record, retrievability }) => {
+    const stageInfo = resolvePersonalStudyStage(card, record);
+    const needsRescue = isCardNeedsRescue(card);
+    return {
+      card,
+      record,
+      bucket: 'due',
+      stage: stageInfo.stage,
+      desiredRetention: needsRescue ? RESCUE_DESIRED_RETENTION : stageInfo.desiredRetention,
+      needsRescue,
+      retrievability,
+    };
+  });
 
   const newItems: PersonalStudyItem[] = tinkham.selected.map((card) => {
     const record = activeVocabById.get(card.itemId)!;
+    const stageInfo = resolvePersonalStudyStage(card, record);
+    const needsRescue = isCardNeedsRescue(card);
     return {
       card,
       record,
       bucket: 'new',
-      stage: resolvePersonalStudyStage(card, record).stage,
-      needsRescue: isCardNeedsRescue(card),
+      stage: stageInfo.stage,
+      desiredRetention: needsRescue ? RESCUE_DESIRED_RETENTION : stageInfo.desiredRetention,
+      needsRescue,
       retrievability: 0,
     };
   });

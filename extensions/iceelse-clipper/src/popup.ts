@@ -87,44 +87,15 @@ export function mountPopupUi(
     usingMachineVoice: false,
   };
 
-  container.innerHTML = `
-    <section class="ic-card" role="dialog" aria-label="Tra từ nhanh" tabindex="-1">
-      <div class="ic-row-head">
-        <div class="ic-head-left">
-          <span class="ic-term" data-role="term"></span>
-          <span class="ic-pos" data-role="pos"></span>
-        </div>
-        <button type="button" class="ic-close" data-role="close" aria-label="Đóng">✕</button>
-      </div>
-      <div class="ic-row-ipa">
-        <span class="ic-ipa" data-role="ipa"></span>
-        <button type="button" class="ic-btn-audio" data-role="play-us" aria-label="Nghe giọng Mỹ">▶ Mỹ</button>
-        <button type="button" class="ic-btn-uk" data-role="play-uk" aria-label="Nghe giọng Anh">Anh</button>
-        <span class="ic-tts-tag" data-role="tts-tag" hidden>Giọng máy đọc tạm</span>
-      </div>
-      <div class="ic-meaning-box" data-role="meaning-box">
-        <div class="ic-meaning-top">
-          <span class="ic-meaning-text" data-role="meaning-text"></span>
-          <span class="ic-badge-ctx" data-role="ctx-badge" hidden>✓ Hợp câu</span>
-          <span class="ic-probing" data-role="probing" hidden>
-            <span class="ic-dot"></span>Đang dò theo câu
-          </span>
-        </div>
-        <div class="ic-status-line" data-role="status-line" hidden></div>
-      </div>
-      <div class="ic-sentence-box" data-role="sentence-vi"></div>
-      <button type="button" class="ic-more-btn" data-role="more-btn" aria-expanded="false">
-        <span data-role="more-label">▸ 0 nghĩa khác</span>
-        <span>↑↓</span>
-      </button>
-      <div class="ic-sense-list" data-role="sense-list"></div>
-      <div class="ic-actions">
-        <button type="button" class="ic-btn-primary" data-role="save-btn">Lưu lại</button>
-        <button type="button" class="ic-btn-secondary" data-role="learn-btn">Học luôn</button>
-        <span class="ic-esc-hint">Esc để đóng</span>
-      </div>
-    </section>
-  `;
+  container.innerHTML =
+    '<section class="ic-card" role="dialog" aria-label="Tra từ nhanh" tabindex="-1">' +
+    '<div class="ic-row-head"><div class="ic-head-left"><span class="ic-term" data-role="term"></span><span class="ic-pos" data-role="pos"></span></div><button type="button" class="ic-close" data-role="close" aria-label="Đóng">✕</button></div>' +
+    '<div class="ic-row-ipa"><span class="ic-ipa" data-role="ipa"></span><button type="button" class="ic-btn-audio" data-role="play-us" aria-label="Nghe giọng Mỹ">▶ Mỹ</button><button type="button" class="ic-btn-uk" data-role="play-uk" aria-label="Nghe giọng Anh">Anh</button><span class="ic-tts-tag" data-role="tts-tag" hidden>Giọng máy đọc tạm</span></div>' +
+    '<div class="ic-meaning-box" data-role="meaning-box"><div class="ic-meaning-top"><span class="ic-meaning-text" data-role="meaning-text"></span><span class="ic-badge-ctx" data-role="ctx-badge" hidden>✓ Hợp câu</span><span class="ic-probing" data-role="probing" hidden><span class="ic-dot"></span>Đang dò theo câu</span></div><div class="ic-status-line" data-role="status-line" hidden></div></div>' +
+    '<div class="ic-sentence-box" data-role="sentence-vi"></div>' +
+    '<button type="button" class="ic-more-btn" data-role="more-btn" aria-expanded="false"><span data-role="more-label">▸ 0 nghĩa khác</span><span>↑↓</span></button>' +
+    '<div class="ic-sense-list" data-role="sense-list"></div>' +
+    '<div class="ic-actions"><button type="button" class="ic-btn-primary" data-role="save-btn">Lưu lại</button><button type="button" class="ic-btn-secondary" data-role="learn-btn">Học luôn</button><span class="ic-esc-hint">Esc để đóng</span></div></section>';
 
   const card = container.querySelector<HTMLElement>('.ic-card')!;
   const termEl = container.querySelector<HTMLElement>('[data-role="term"]')!;

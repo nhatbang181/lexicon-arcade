@@ -42,7 +42,9 @@ export function normalizeSentence(sentence: string): string {
   return sentence
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    .replace(/^[^\w\u00c0-\u024f\u1e00-\u1eff]+|[^\w\u00c0-\u024f\u1e00-\u1eff]+$/g, '')
+    .trim();
 }
 
 export function computeSenseHash6(senseKey: string): string {

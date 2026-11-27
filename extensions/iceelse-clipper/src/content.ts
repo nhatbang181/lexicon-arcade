@@ -15,7 +15,12 @@ import {
   type ClipperLookupResult,
   type ClipperSenseOption,
 } from './instantTranslate';
-import { createClientUuid } from './offlineQueue';
+function createClientUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `ic-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 import { mountPopupUi, type PopupController, type PopupViewState } from './popup';
 
 export const IFRAME_READY_TIMEOUT_MS = 150;

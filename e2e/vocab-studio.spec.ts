@@ -481,6 +481,8 @@ test.describe('Mốc V-III · Vocab Studio E2E toàn diện', () => {
     const errors = trackPageErrors(page);
     await gotoVocab(page, '#/vocab');
     await seedVocabForStudyAndGym(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByTestId('vocab-active-section').waitFor({ state: 'visible', timeout: 15_000 });
 
     const viewports = [
       { width: 360, height: 800, label: '360x800' },
@@ -527,6 +529,25 @@ test.describe('Mốc V-III · Vocab Studio E2E toàn diện', () => {
             fullPage: false,
           });
         }
+      }
+    }
+
+    // Chụp thêm ảnh mặt sau thẻ học (IPA US + 4 nút chấm 1-4) trên mobile 375 & desktop 1280
+    await gotoVocab(page, '#/vocab/study');
+    await page.getByTestId('flashcard-reveal-btn').click();
+    await expect(page.getByTestId('flashcard-back')).toBeVisible();
+    await expect(page.getByTestId('flashcard-rating-bar')).toBeVisible();
+    for (const vp of [
+      { width: 375, height: 667, label: '375x667' },
+      { width: 1280, height: 800, label: '1280x800' },
+    ] as const) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      for (const theme of themes) {
+        await setTheme(page, theme);
+        await page.screenshot({
+          path: path.join(SHOTS_DIR, `study-back-${vp.label}-${theme}.png`),
+          fullPage: false,
+        });
       }
     }
 

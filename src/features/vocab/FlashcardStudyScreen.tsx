@@ -25,8 +25,10 @@ import {
   isCardNeedsRescue,
   PERSONAL_NEW_LIMIT_DEFAULT,
   RESCUE_DESIRED_RETENTION,
+  resolvePersonalStudyStage,
   VOCAB_NEW_LIMIT_KV_KEY,
   type PersonalStudyItem,
+  type PersonalStudyStage,
 } from '../../core/vocab/queuePersonal';
 import { RescueSheet, type RescueSheetSavePayload } from './RescueSheet';
 
@@ -58,6 +60,39 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
 }
 
+function buildClozeSentence(sentence: string, term: string, lemma: string): string {
+  const escaped = [term, lemma]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (escaped.length === 0) return sentence;
+  const re = new RegExp(`\\b(${escaped.join('|')})[a-z]*\\b`, 'gi');
+  const masked = sentence.replace(re, '_____');
+  return masked !== sentence ? masked : sentence;
+}
+
+function resolveEffectiveDesiredRetention(item: PersonalStudyItem): number {
+  if (
+    item.desiredRetention !== undefined &&
+    Number.isFinite(item.desiredRetention) &&
+    item.desiredRetention > 0.5 &&
+    item.desiredRetention < 1
+  ) {
+    return item.desiredRetention;
+  }
+  if (item.needsRescue || isCardNeedsRescue(item.card)) {
+    return RESCUE_DESIRED_RETENTION;
+  }
+  return resolvePersonalStudyStage(item.card, item.record).desiredRetention;
+}
+
+function resolveRenderStage(item: PersonalStudyItem): PersonalStudyStage | 'recall_meaning' {
+  if (item.stage === 'listen_spell' && !hasRealAudioUrl(item.record.audioUsUrl)) {
+    return 'recall_meaning';
+  }
+  return item.stage;
+}
+
 export interface FlashcardStudyScreenProps {
   /** Tùy chọn inject hàng đợi sẵn trong unit test để không phụ thuộc IO. */
   initialQueue?: PersonalStudyItem[];
@@ -69,6 +104,7 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
   const [loaded, setLoaded] = useState(Boolean(initialQueue));
   const [currentIdx, setCurrentIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [stageInput, setStageInput] = useState('');
   const [showSourceSentence, setShowSourceSentence] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [ratedCount, setRatedCount] = useState(0);
@@ -137,7 +173,8 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
     if (!currentItem) return null;
     const now = new Date();
     previewNowRef.current = now.getTime();
-    return previewCardRatings(currentItem.card, now);
+    const dr = resolveEffectiveDesiredRetention(currentItem);
+    return previewCardRatings({ ...currentItem.card, desiredRetention: dr }, now);
   }, [currentItem]);
 
   const handlePlayUsAudio = useCallback(() => {
@@ -186,6 +223,7 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
     transitionTimerRef.current = window.setTimeout(() => {
       setCurrentIdx((idx) => idx + 1);
       setRevealed(false);
+      setStageInput('');
       setShowSourceSentence(false);
       setTtsFallbackUsed(false);
       setTransitioning(false);
@@ -201,7 +239,9 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
 
       const now = new Date();
       const durationMs = Math.max(0, now.getTime() - cardShownAtRef.current);
-      const scheduled = scheduleCard(currentItem.card, rating, now);
+      const targetDr = resolveEffectiveDesiredRetention(currentItem);
+      const cardWithDr = { ...currentItem.card, desiredRetention: targetDr };
+      const scheduled = scheduleCard(cardWithDr, rating, now);
 
       try {
         await cardRepo.recordReview(scheduled.card, {
@@ -395,8 +435,16 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
 
   const record = currentItem!.record;
   const card = currentItem!.card;
+  const renderStage = resolveRenderStage(currentItem!);
   const isNewCard = card.state === State.New && card.reps === 0;
   const progressText = `${Math.min(currentIdx + 1, queue.length)} / ${queue.length}`;
+  const stageBadgeLabel: Record<PersonalStudyStage | 'recall_meaning', string | null> = {
+    recog: null,
+    recall_cloze: 'Điền khuyết theo câu',
+    listen_spell: 'Nghe và gõ chính tả',
+    recall_meaning: 'Nhớ lại từ',
+    use: 'Đặt câu với từ',
+  };
 
   const ratingButtons: Array<{
     grade: Grade;
@@ -496,17 +544,95 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
             opacity: transitioning ? 0 : 1,
           }}
         >
-          {/* Mặt trước: Từ/cụm + loại từ + loa Mỹ */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1.5">
-              <h1
-                data-testid="flashcard-term"
-                className="text-[36px] sm:text-[40px] font-bold leading-tight break-words select-text"
-                style={{ fontFamily: 'var(--font-display)', color: 'var(--color-text)' }}
+          {/* Mặt trước theo bậc thẻ: recog / recall_cloze / listen_spell / recall_meaning / use */}
+          {stageBadgeLabel[renderStage] && (
+            <div className="flex items-center gap-2">
+              <span
+                data-testid="flashcard-stage-badge"
+                data-stage={renderStage}
+                className="text-xs font-semibold px-2.5 py-0.5 rounded-[var(--radius-pill)] border"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
+                  borderColor: 'var(--color-vocab)',
+                  color: 'var(--color-text)',
+                }}
               >
-                {record.term}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2">
+                {stageBadgeLabel[renderStage]}
+              </span>
+            </div>
+          )}
+
+          {renderStage === 'recog' || renderStage === 'use' ? (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1.5">
+                <h1
+                  data-testid="flashcard-term"
+                  className="text-[36px] sm:text-[40px] font-bold leading-tight break-words select-text"
+                  style={{ fontFamily: 'var(--font-display)', color: 'var(--color-text)' }}
+                >
+                  {record.term}
+                </h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  {record.pos.length > 0 && (
+                    <span
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-[var(--radius-pill)] border"
+                      style={{
+                        backgroundColor: 'var(--color-surface-2)',
+                        borderColor: 'var(--color-border)',
+                        color: 'var(--color-text-dim)',
+                      }}
+                    >
+                      {record.pos.join(' · ')}
+                    </span>
+                  )}
+                  {record.cefr && (
+                    <span
+                      className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] border"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
+                        borderColor: 'var(--color-vocab)',
+                        color: 'var(--color-text)',
+                      }}
+                    >
+                      {record.cefr}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handlePlayUsAudio}
+                data-testid="flashcard-audio-us"
+                aria-label="Nghe phát âm giọng Mỹ (phím A)"
+                className="w-11 h-11 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-vocab)',
+                }}
+              >
+                <Volume2 className="w-5 h-5" />
+              </button>
+            </div>
+          ) : renderStage === 'listen_spell' ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handlePlayUsAudio}
+                  data-testid="flashcard-audio-us"
+                  aria-label="Nghe phát âm giọng Mỹ (phím A)"
+                  className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2 rounded-[var(--radius-md)] border text-sm font-bold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-vocab)',
+                    color: 'var(--color-text)',
+                  }}
+                >
+                  <Volume2 className="w-5 h-5" style={{ color: 'var(--color-vocab)' }} />
+                  <span>Nghe phát âm giọng Mỹ</span>
+                </button>
                 {record.pos.length > 0 && (
                   <span
                     className="text-xs font-semibold px-2.5 py-0.5 rounded-[var(--radius-pill)] border"
@@ -519,36 +645,77 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
                     {record.pos.join(' · ')}
                   </span>
                 )}
-                {record.cefr && (
-                  <span
-                    className="text-xs font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] border"
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
-                      borderColor: 'var(--color-vocab)',
-                      color: 'var(--color-text)',
-                    }}
-                  >
-                    {record.cefr}
-                  </span>
-                )}
               </div>
+              <input
+                type="text"
+                value={stageInput}
+                onChange={(e) => setStageInput(e.target.value)}
+                data-testid="flashcard-stage-input"
+                aria-label="Gõ lại từ vừa nghe"
+                placeholder="Nghe rồi gõ lại chính tả tiếng Anh..."
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-base outline-none"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              />
             </div>
+          ) : (
+            <div className="space-y-3">
+              <p
+                data-testid="flashcard-cloze-prompt"
+                className="text-lg font-bold leading-relaxed select-text"
+                style={{ color: 'var(--color-text)' }}
+              >
+                {renderStage === 'recall_cloze' && record.sourceSentence
+                  ? buildClozeSentence(record.sourceSentence, record.term, record.lemma)
+                  : record.meaningVi}
+              </p>
+              {renderStage === 'recall_cloze' && (
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  Gợi ý nghĩa: {record.meaningVi}
+                </p>
+              )}
+              <input
+                type="text"
+                value={stageInput}
+                onChange={(e) => setStageInput(e.target.value)}
+                data-testid="flashcard-stage-input"
+                aria-label="Gõ từ tiếng Anh tương ứng"
+                placeholder={
+                  renderStage === 'recall_cloze'
+                    ? 'Gõ từ còn thiếu vào chỗ trống...'
+                    : 'Gõ từ tiếng Anh đúng nghĩa...'
+                }
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-base outline-none"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              />
+            </div>
+          )}
 
-            <button
-              type="button"
-              onClick={handlePlayUsAudio}
-              data-testid="flashcard-audio-us"
-              aria-label="Nghe phát âm giọng Mỹ (phím A)"
-              className="w-11 h-11 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-vocab)',
-              }}
-            >
-              <Volume2 className="w-5 h-5" />
-            </button>
-          </div>
+          {renderStage === 'use' && (
+            <div className="space-y-1.5">
+              <textarea
+                rows={2}
+                value={stageInput}
+                onChange={(e) => setStageInput(e.target.value)}
+                data-testid="flashcard-stage-input"
+                aria-label="Đặt một câu ngắn với từ này"
+                placeholder={`Thử đặt 1 câu ngắn dùng "${record.term}" trước khi xem đáp án...`}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-base resize-y outline-none"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              />
+            </div>
+          )}
 
           {ttsFallbackUsed && (
             <p className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
@@ -601,6 +768,17 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
               className="pt-3 border-t space-y-2.5 select-text"
               style={{ borderColor: 'var(--color-border)' }}
             >
+              {(renderStage === 'recall_cloze' ||
+                renderStage === 'listen_spell' ||
+                renderStage === 'recall_meaning') && (
+                <div
+                  data-testid="flashcard-back-term"
+                  className="text-2xl font-bold"
+                  style={{ fontFamily: 'var(--font-display)', color: 'var(--color-vocab)' }}
+                >
+                  {record.term}
+                </div>
+              )}
               {record.ipaUs && (
                 <div
                   className="text-[15px]"

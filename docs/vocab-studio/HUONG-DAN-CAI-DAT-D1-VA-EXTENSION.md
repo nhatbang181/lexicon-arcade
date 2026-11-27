@@ -70,8 +70,8 @@ npm run build:ext
 
 1. Bấm chuột phải biểu tượng **IceElse Clipper** → **Options (Tùy chọn)**.
 2. Điền:
-   - **Domain ứng dụng:** `https://<ten-du-an>.pages.dev`
-   - **Khóa Extension (`X-IceElse-Key`):** đúng giá trị `EXT_API_KEY` ở Bước 2
-   - **CF-Access-Client-Id** và **CF-Access-Client-Secret** ở Bước 3
-3. Bấm **Lưu & Kiểm tra kết nối**. Thấy báo kết nối thành công là xong!
+   - **Địa chỉ IceElse:** `https://<ten-du-an>.pages.dev`
+   - **Mã bí mật cá nhân:** đúng giá trị `EXT_API_KEY` ở Bước 2
+   - **Mã kết nối 1** và **Mã kết nối 2:** tương ứng `CF-Access-Client-Id` và `CF-Access-Client-Secret` ở Bước 3
+3. Bấm **Lưu cài đặt**. Thấy báo đã lưu thành công là xong!
 4. Thử bôi đen 1 từ tiếng Anh trên trang báo bất kỳ → bấm lưu → mở `/vocab` trên web để thấy từ hiện ngay trong **Hộp chờ**.
