@@ -1104,7 +1104,7 @@ export const SettingsScreen: React.FC = () => {
                   key={w.day}
                   type="button"
                   aria-pressed={active}
-                  aria-label={w.fullVi}
+                  aria-label={`${w.shortVi} · ${w.fullVi}`}
                   data-testid={`settings-rest-day-${w.day}`}
                   onClick={() => void handleTogglePlannedRestDay(w.day)}
                   className="inline-flex items-center justify-center min-w-[48px] min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer transition-colors"

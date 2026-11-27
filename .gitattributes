@@ -1,0 +1,2 @@
+# Preserve exact byte sequences for hashed SVG assets across Windows/Linux checkouts
+public/assets/**/*.svg -text

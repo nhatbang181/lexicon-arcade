@@ -302,7 +302,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
               setKindFilter('all');
               setSelectedItemId(items[0]?.id ?? null);
             }}
-            className="min-h-[36px] px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer"
             style={{
               backgroundColor:
                 kindFilter === 'all'
@@ -327,7 +327,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                   if (first) setSelectedItemId(first.id);
                 }}
                 data-testid={`n2-filter-${k}`}
-                className="min-h-[36px] px-3 py-1 rounded-full border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-full border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                 style={{
                   backgroundColor: active
                     ? 'color-mix(in srgb, var(--color-writing) 18%, var(--color-surface))'
