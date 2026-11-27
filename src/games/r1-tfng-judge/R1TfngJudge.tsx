@@ -466,6 +466,14 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
 // Main R1 · TFNG Judge Component
 // ---------------------------------------------------------------------------
 
+function readR1ReverseFromHash(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash;
+  const qIdx = hash.indexOf('?');
+  if (qIdx < 0) return false;
+  return new URLSearchParams(hash.slice(qIdx + 1)).get('reverse') === '1';
+}
+
 export const R1TfngJudge: React.FC<GameProps> = ({
   mode,
   level,
@@ -498,8 +506,19 @@ export const R1TfngJudge: React.FC<GameProps> = ({
   const [mobileTab, setMobileTab] = useState<PassageMobileTab>('passage');
   const [clickSelectsSentence, setClickSelectsSentence] = useState(false);
   const [passageSheetOpen, setPassageSheetOpen] = useState(false);
-  const [reverseMode, setReverseMode] = useState(false);
+  const [reverseMode, setReverseMode] = useState<boolean>(readR1ReverseFromHash);
   const [safeRedoOpen, setSafeRedoOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      if (window.location.hash.includes('/play/r1')) {
+        setReverseMode(readR1ReverseFromHash());
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [jumpTarget, setJumpTarget] = useState<{ label: string; nonce: number } | null>(null);
 
   // Judge mode state

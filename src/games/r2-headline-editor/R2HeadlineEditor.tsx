@@ -109,6 +109,14 @@ function getHotkeyLabel(index: number): string {
   return '';
 }
 
+function readR2ReverseFromHash(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash;
+  const qIdx = hash.indexOf('?');
+  if (qIdx < 0) return false;
+  return new URLSearchParams(hash.slice(qIdx + 1)).get('reverse') === '1';
+}
+
 export const R2HeadlineEditor: React.FC<GameProps> = ({
   mode: initialModeProp,
   level: initialLevelProp,
@@ -152,8 +160,19 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   const [clickSelectsSentence, setClickSelectsSentence] = useState(true);
   const [mobileBankOpen, setMobileBankOpen] = useState(false);
   const [passageSheetOpen, setPassageSheetOpen] = useState(false);
-  const [reverseMode, setReverseMode] = useState(false);
+  const [reverseMode, setReverseMode] = useState<boolean>(readR2ReverseFromHash);
   const [safeRedoOpen, setSafeRedoOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      if (window.location.hash.includes('/play/r2')) {
+        setReverseMode(readR2ReverseFromHash());
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   // Elapsed seconds on current paragraph
   const [paraElapsedSec, setParaElapsedSec] = useState(0);

@@ -145,7 +145,7 @@ export interface PassageViewProps {
 const MIN_FONT_SIZE = 16;
 const MAX_FONT_SIZE = 22;
 
-export const PassageView: React.FC<PassageViewProps> = ({
+const PassageViewBase: React.FC<PassageViewProps> = ({
   passage,
   highlighterMode = 'evidence',
   userEvidence = [],
@@ -240,9 +240,13 @@ export const PassageView: React.FC<PassageViewProps> = ({
   }, [answerEvidence]);
 
   const hasGlossary = allowGlossary && Boolean(passage.glossary && passage.glossary.length > 0);
-  const activeGlossaryTerms = hasGlossary && showGlossary ? passage.glossary ?? [] : [];
+  const activeGlossaryTerms = useMemo(
+    () => (hasGlossary && showGlossary ? passage.glossary ?? [] : []),
+    [hasGlossary, showGlossary, passage.glossary],
+  );
 
-  const passagePane = (
+  const passagePane = useMemo(
+    () => (
     <section
       aria-label="Bài đọc"
       className="rounded-[var(--radius-lg)] border flex flex-col min-h-0 overflow-hidden"
@@ -528,6 +532,30 @@ export const PassageView: React.FC<PassageViewProps> = ({
         </div>
       </div>
     </section>
+    ),
+    // Memoize passage pane so right-column interactions (e.g. R3 POS chips) don't re-render every Highlighter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      passage,
+      passageHeading,
+      highlighterMode,
+      isSentenceClick,
+      hasGlossary,
+      showGlossary,
+      isExamPaperLocked,
+      activePaperMode,
+      activePaperSpec,
+      fontSizePx,
+      hintedParagraph,
+      userSpansByPara,
+      answerSpansByPara,
+      examHighlightsByPara,
+      activeGlossaryTerms,
+      onSelectEvidence,
+      onAddExamHighlight,
+      onUpdateExamNote,
+      onRemoveExamHighlight,
+    ],
   );
 
   if (!children) {
@@ -599,3 +627,6 @@ export const PassageView: React.FC<PassageViewProps> = ({
     </div>
   );
 };
+
+export const PassageView = React.memo(PassageViewBase);
+PassageView.displayName = 'PassageView';

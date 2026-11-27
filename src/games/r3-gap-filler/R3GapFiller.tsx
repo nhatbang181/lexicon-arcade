@@ -19,6 +19,7 @@ import {
   writeSubskillEloStore,
 } from '../../core/adaptive/subskillElo';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
+import { db } from '../../core/storage/db';
 import {
   Button,
   Card,
@@ -46,12 +47,15 @@ import {
   R3_EXAM_DURATION_SEC,
   R3_POS_CHIPS,
   R3_QTYPE_LABELS_VI,
+  R3_TIER3_CLEAN_KV_KEY,
   buildR3AttemptPayload,
   buildR3SubskillEloUpdates,
+  computeR3MasteryXpAward,
   countLiveWords,
   createR3Session,
   formatWordLimitBanner,
   getCurrentR3Entry,
+  getR3DailyMasteryXpKey,
   getR3SessionStats,
   nextR3Question,
   scoreR3Question,
@@ -67,6 +71,28 @@ import type { R3PassageV2, R3QuestionType } from './types';
 
 type R3ActiveMode = 'training' | 'exam' | 'reverse';
 
+const EMPTY_SPANS: readonly Span[] = [];
+
+function readR3ReverseFromHash(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash;
+  const qIdx = hash.indexOf('?');
+  if (qIdx < 0) return false;
+  return new URLSearchParams(hash.slice(qIdx + 1)).get('reverse') === '1';
+}
+
+function scheduleTapSfx(examMode: boolean): void {
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    playSfx('tap', { examMode });
+    return;
+  }
+  window.requestAnimationFrame(() => {
+    window.setTimeout(() => {
+      playSfx('tap', { examMode });
+    }, 0);
+  });
+}
+
 export const R3GapFiller: React.FC<GameProps> = ({
   mode: initialMode,
   level,
@@ -75,10 +101,22 @@ export const R3GapFiller: React.FC<GameProps> = ({
   onNextTask,
   onExamModeChange,
 }) => {
-  const [activeMode, setActiveMode] = useState<R3ActiveMode>(
-    initialMode === 'exam' ? 'exam' : 'training',
+  const [activeMode, setActiveMode] = useState<R3ActiveMode>(() =>
+    readR3ReverseFromHash() ? 'reverse' : initialMode === 'exam' ? 'exam' : 'training',
   );
   const isExam = activeMode === 'exam';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      if (!window.location.hash.includes('/play/r3')) return;
+      if (readR3ReverseFromHash()) {
+        setActiveMode('reverse');
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     sfxEngine.setExamMode(isExam);
@@ -100,6 +138,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
   const [jumpTarget, setJumpTarget] = useState<{ label: string; nonce: number } | null>(null);
   const [safeRedoOpen, setSafeRedoOpen] = useState(false);
   const [flaggedQids, setFlaggedQids] = useState<string[]>([]);
+  const [awardedMasteryXp, setAwardedMasteryXp] = useState(0);
   const savedRef = useRef(false);
 
   useEffect(() => {
@@ -131,6 +170,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
   const initSession = useCallback(
     (targetPassage: R3PassageV2, nextMode: 'training' | 'exam') => {
       savedRef.current = false;
+      setAwardedMasteryXp(0);
       setSafeRedoOpen(false);
       setFlaggedQids([]);
       setJumpTarget(null);
@@ -145,14 +185,49 @@ export const R3GapFiller: React.FC<GameProps> = ({
     initSession(currentPassage, activeMode);
   }, [currentPassage, activeMode, initSession]);
 
-  // Persist finished R3 session to attemptRepo + subskillElo (never in reverse mode!)
+  // Persist finished R3 session to attemptRepo + subskillElo + Mastery XP (INV-PED-04, never in reverse mode!)
   useEffect(() => {
     if (!session || !session.completed || savedRef.current || activeMode === 'reverse') return;
     savedRef.current = true;
     const now = session.endedAt ?? Date.now();
     void (async () => {
+      let grantedXp = 0;
       try {
-        await attemptRepo.saveSession(buildR3AttemptPayload(session, now));
+        const dailyXpKey = getR3DailyMasteryXpKey(now);
+        const [dailyXpRow, clearedRow] = await Promise.all([
+          db.kv.get(dailyXpKey).catch(() => undefined),
+          db.kv.get(R3_TIER3_CLEAN_KV_KEY).catch(() => undefined),
+        ]);
+        const dailyXpEarnedSoFar = typeof dailyXpRow?.value === 'number' ? dailyXpRow.value : 0;
+        const clearedIds = Array.isArray(clearedRow?.value)
+          ? (clearedRow.value as string[])
+          : [];
+        const isFirstTier3Clean =
+          session.mode === 'training' &&
+          session.level >= 7 &&
+          !clearedIds.includes(session.passage.id);
+
+        const award = computeR3MasteryXpAward(session, {
+          dailyXpEarnedSoFar,
+          isFirstTier3Clean,
+        });
+        grantedXp = award.awardedXp;
+        setAwardedMasteryXp(grantedXp);
+
+        if (award.awardedXp > 0) {
+          const kvWrites: Array<{ key: string; value: unknown }> = [
+            { key: dailyXpKey, value: award.nextDailyCappedXp },
+          ];
+          if (isFirstTier3Clean) {
+            kvWrites.push({
+              key: R3_TIER3_CLEAN_KV_KEY,
+              value: Array.from(new Set([...clearedIds, session.passage.id])),
+            });
+          }
+          await db.kv.bulkPut(kvWrites).catch(() => undefined);
+        }
+
+        await attemptRepo.saveSession(buildR3AttemptPayload(session, now, grantedXp));
         const eloUpdates = buildR3SubskillEloUpdates(session, now);
         if (eloUpdates.length > 0) {
           let store = await readSubskillEloStore();
@@ -532,7 +607,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
         <div className="max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
           <RecapScreen
             scoreLabel={`${stats.correctCount}/${stats.total}`}
-            xpEarned={stats.masteryXp}
+            xpEarned={awardedMasteryXp}
             accuracyPercent={stats.accuracyPercent}
             durationSec={durationSec}
             correctCount={stats.correctCount}
@@ -552,7 +627,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
                 mode: session.mode,
                 score: stats.correctCount,
                 total: stats.total,
-                xp: stats.masteryXp,
+                xp: awardedMasteryXp,
               })
             }
           />
@@ -698,7 +773,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
                         setSession((prev) =>
                           prev ? selectPreScanPos(prev, question.qid, chip.id) : prev,
                         );
-                        playSfx('tap', { examMode: false });
+                        scheduleTapSfx(false);
                       }}
                       className="min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer disabled:opacity-60 transition-colors"
                       style={{
@@ -1012,7 +1087,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
   }
 
   // TRAINING MODE
-  const answerEvidence: Span[] =
+  const answerEvidence: readonly Span[] =
     activeGrade && currentEntry
       ? [
           {
@@ -1022,7 +1097,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
             quote: currentEntry.question.evidenceSpan.quote,
           },
         ]
-      : [];
+      : EMPTY_SPANS;
 
   return (
     <div className="min-h-[calc(100vh-56px)] flex flex-col" data-testid="r3-gap-filler">

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DAILY_MASTERY_XP_CAP } from '../../core/gamification/xp';
 import {
   R3_ERROR_BUDGET_MAX,
   R3_POS_BONUS_POINTS,
   buildR3AttemptPayload,
   buildR3SubskillEloUpdates,
+  computeR3MasteryXpAward,
   countLiveWords,
   createR3Session,
   detectWordFormMismatch,
@@ -297,9 +299,9 @@ describe('R3 Gap Filler engine', () => {
     expect(stats.masteryXp).toBe(0);
   });
 
-  it('awards 40 Mastery XP in training when accuracy >= 80% and within error budget', () => {
+  it('awards 0 Mastery XP for regular training session completion and gates milestones by daily 400 XP cap (INV-PED-04)', () => {
     const p = makeSamplePassage();
-    let s = createR3Session(p, { mode: 'training', level: 5 });
+    let s = createR3Session(p, { mode: 'training', level: 7 });
     s = setR3DraftAnswer(s, 'r3_q1', 'fertiliser');
     s = submitR3CurrentQuestion(s);
     s = nextR3Question(s);
@@ -309,9 +311,33 @@ describe('R3 Gap Filler engine', () => {
     s = setR3DraftAnswer(s, 'r3_q3', 'B');
     s = submitR3CurrentQuestion(s);
     s = nextR3Question(s);
+
+    // Regular session completion = 0 Mastery XP
     const stats = getR3SessionStats(s);
     expect(stats.accuracyPercent).toBe(100);
-    expect(stats.masteryXp).toBe(40);
+    expect(stats.masteryXp).toBe(0);
+
+    // First-time Tier-3 clean awards lr_section_tier3_budget (+50 XP)
+    const tier3Award = computeR3MasteryXpAward(s, {
+      dailyXpEarnedSoFar: 0,
+      isFirstTier3Clean: true,
+    });
+    expect(tier3Award.awardedXp).toBe(50);
+
+    // Unlocking a new time tier awards lr_time_tier_unlock (+40 XP)
+    const unlockAward = computeR3MasteryXpAward(s, {
+      dailyXpEarnedSoFar: 100,
+      unlockedNewTimeTier: true,
+    });
+    expect(unlockAward.awardedXp).toBe(40);
+
+    // Daily cap 400 XP strictly enforced
+    const cappedAward = computeR3MasteryXpAward(s, {
+      dailyXpEarnedSoFar: DAILY_MASTERY_XP_CAP,
+      isFirstTier3Clean: true,
+    });
+    expect(cappedAward.awardedXp).toBe(0);
+    expect(cappedAward.cappedByDailyLimit).toBe(true);
   });
 
   it('counts numbers separately under AND/OR A NUMBER limit', () => {
