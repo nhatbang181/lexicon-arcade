@@ -101,8 +101,8 @@ export default defineConfig(() => ({
       // Icon manifest do trình duyệt tự tải khi cài; không cần nằm trong precache (≤ 1,5 MB).
       includeManifestIcons: false,
       manifest: {
-        name: 'Lexicon Arcade V3 · Lộ trình 8.0',
-        short_name: 'Lexicon 8.0',
+        name: 'IceElse · Lộ trình IELTS 8.0',
+        short_name: 'IceElse',
         description: 'Ứng dụng luyện IELTS Academic 6.0 → 8.0 dạng Focus Arcade',
         lang: 'vi',
         theme_color: '#0B0F1A',

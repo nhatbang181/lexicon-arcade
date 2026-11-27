@@ -175,10 +175,10 @@ const ShellLayout: React.FC = () => {
             </div>
             <div className="min-w-0">
               <div className="text-sm font-extrabold tracking-tight truncate" style={{ color: 'var(--color-text)' }}>
-                Lexicon Arcade
+                IceElse
               </div>
               <div className="text-xs font-medium" style={{ color: 'var(--color-text-dim)' }}>
-                V3 · Lộ trình 8.0
+                IELTS Academic 8.0
               </div>
             </div>
             <span className="sr-only"> — Về Hôm nay</span>
@@ -273,10 +273,10 @@ const ShellLayout: React.FC = () => {
           </div>
           <div>
             <span className="text-sm font-bold block leading-none" style={{ color: 'var(--color-text)' }}>
-              Lexicon Arcade
+              IceElse
             </span>
             <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Lộ trình 8.0
+              IELTS 8.0
             </span>
           </div>
           <span className="sr-only"> — Về Hôm nay</span>
@@ -372,7 +372,7 @@ const ShellLayout: React.FC = () => {
               }}
             >
               <span className="text-sm font-semibold">
-                Có bản mới của Lexicon Arcade. Tải lại để áp dụng?
+                Có bản mới của IceElse. Tải lại để áp dụng?
               </span>
               <div className="flex items-center gap-2">
                 <button
