@@ -13,11 +13,11 @@
 | 2 | **Chặng `V1` + Cổng `GV1`** (Dexie v4 + Core + `/vocab` + `/vocab/study`) | `VS-A`: `neon-high` · `rv`: `hydrogen-high` | ✅ ĐẠT & MERGED | `98bbefa` → `0650f7b` (`master`) | `0 CHẶN · 0 NẶNG · 2 NHẸ` (ghi cho `V3`: truyền `retention7d`/`absenceDays` vào `buildPersonalStudyQueue` & nạp `personalVocab` ở `N4InputGarden.tsx:299`). `tsc=0`, `481/481` test mục tiêu, Precache `1346.69 KiB`, JS `#/` `161.23 KB gz`, CSS `88.36 KB`, `jargon=0`, `colors=0`. |
 | 3 | **Chặng `V2` + Cổng `GV2`** (D1 6 bảng + Functions + Ext MVP `Alt+Q/S`) | `VS-B`: `neon-high` · `rv`: Coordinator | ✅ ĐẠT & MERGED | `56d4f96` → `6341c2a` (`master`) | `0 CHẶN · 0 NẶNG`. `tsc functions=0`, `vitest functions/ 11/11 PASS`, `ext typecheck=0`, `ext test 8/8 PASS`, `ext build = 56.05 KB < 75 KB`, `ext jargon = 0/7`, `vocab-golden.json` `60/60` hợp lệ. Full `master` verify: **`100/100` files (`926/926` tests PASS)**! |
 | 4 | **Cổng `GV-ACC`** (60 câu `vocab-golden.json` `≥ 90%`) | Nhạc trưởng + Bang duyệt đáp án | ⏸ Chờ Bang Mốc 1–2 + 5 | — | Chờ Bang chạy Mốc 1–2 (D1 + AI + Service Auth) & duyệt 60 câu `data-src/vocab-golden.json` để đo benchmark sống `npm run qa:vocab-acc`. |
-| 5 | **Chặng `A1` + Cổng `GA1`** *(chạy song song ngoài Git)* | `AT-B`: `neon-medium` · `rv`: `flash-medium` | ⬜ Chờ | `D:\English-assets\` | Bang duyệt `contact-sheet-4x3.webp` + chạy `rclone sync` R2. |
-| 6 | **Chặng `V3` + Cổng `GV3`** (Phòng tập 6 chế độ + `Ctrl+K` + Bulk + W1) | `VS-A`: `neon-high` · `rv`: `hydrogen-high` | ⬜ Chờ | `feat/vocab-studio-a` | Đo `Precache ≤ 1500 KiB`, `JS #/ ≤ 250 KB gz`. |
-| 7 | **Chặng `V4` + Cổng `GV4`** (Side Panel + YouTube `?t=` + Highlighter) | `VS-B`: `neon-high` · `rv`: `flash-medium` | ⬜ Chờ | `feat/vocab-studio-b` | Bundle Ext `< 75 KB`, `0` jargon. |
-| 8 | **Chặng `V5` + Cổng `GV5`** (Ảnh tùy chọn + E2E + Chấm mù 2 Reviewer) | `VS-A`: `neon-medium` · `rv`: `carbon-high` + `hydrogen-xhigh` | ⬜ Chờ | `feat/vocab-studio-a` | `REVIEW-GV5-A`: `—/10` · `REVIEW-GV5-B`: `—/10`. |
-| 9 | **Cổng `GA0`** *(CHỈ MỞ SAU KHI `GV5` MERGE `master`)* | Nhạc trưởng (`carbon-high`) | ⬜ Chờ | `master` | `contrast.mjs` 7/7 bảng màu = `0` lỗi, đồng bộ `docs/10`. |
+| 5 | **Chặng `A1` + Cổng `GA1`** *(chạy song song ngoài Git)* | `AT-B`: `neon-medium` · `rv`: Coordinator | ✅ ĐẠT (`0` lỗi) | `D:\English-assets\` | `verify_atmosphere_pack.py` PASS (`17.95 MB`, Disk `D:` trống `86.81 GB`): 24 WebP (`247.6 KB`), `contact-sheet-4x3.webp` (`47 KB`), 6 Phonk + 7 Lofi Freesound CC0 (`-24 LUFS`), 4 Ambience (`-28 LUFS`), `CREDITS.md` 100% CC0. Chờ Bang duyệt `contact-sheet-4x3.webp` + `rclone sync` R2. |
+| 6 | **Chặng `V3` + Cổng `GV3`** (Phòng tập 6 chế độ + `Ctrl+K` + Bulk + W1) | `VS-A`: `neon-high` · `rv`: `hydrogen-high` | ✅ ĐẠT & MERGED | `4a70b7f` → `2dae503` (`master`) | `0 CHẶN · 0 NẶNG · 0 NHẸ`. `102/102` files (`940/940` → `942/942` trên master), Precache **`1354.46 KiB`**, JS `#/` **`162 KB gz`**, CSS **`88.98 KB`**, `colors=0`, `jargon=0`, `contrast=0`. |
+| 7 | **Chặng `V4` + Cổng `GV4`** (Side Panel + YouTube `?t=` + Highlighter) | `VS-B`: `neon-high` · `rv`: Coordinator | ✅ ĐẠT & MERGED | `d0a7437` → `3b2b665` (`master`) | `0 CHẶN · 0 NẶNG`. `functions/` 13/13, Ext `20/20`, dist **`74.21 KiB < 75 KiB`**, `ext jargon = 0/10`. |
+| 8 | **Chặng `V5` + Cổng `GV5`** (Ảnh tùy chọn + E2E + Review độc lập) | `VS-A`: `neon-medium` · `rv`: `hydrogen-high` | ✅ ĐẠT & MERGED | `00e5a38` → `c037288` → `a0b7730` (`master`) | `REVIEW-GV5-B`: **`9.48/10` ĐẠT GV5 (`0 CHẶN · 0 NẶNG · 0 NHẸ`)** sau vá `c037288` (3 NẶNG + 6 NHẸ). `master` verify: **`102/102` files (`947/947` tests)**, Ext **`20/20`** (`typecheck=0`, `dist=74.90 KB < 75 KB`), Precache **`1354.61 KiB`**, `e2e/vocab-studio.spec.ts` `5/5 PASS`. Đã gỡ worktree `VS-A` & `VS-B`. |
+| 9 | **Cổng `GA0`** *(SẴN SÀNG MỞ NGAY SAU RESET QUOTA `05:02 VN`)* | Nhạc trưởng (`carbon-high`) | ⏸ Tạm dừng Quota `7%` | `master` (`a0b7730`) | `GV5` đã merge sạch `master` → Đợt 2 (`GA0 → A2 → A3 → A4`) mở khóa 100%, chờ quota Gemini reset `05:02 VN`. |
 | 10 | **Chặng `A2` + Cổng `GA2`** (Audio 2 đường iOS/PC + Synth 0KB + Ducking) | `AT-A`: `neon-high` · `rv`: `hydrogen-high` | ⬜ Chờ | `feat/atmosphere-a` | `sfx.test.ts:83` cập nhật `'ambient'`, `vault.test.ts` xanh. |
 | 11 | **Chặng `A3` + Cổng `GA3`** (UI 5 Không gian + `theme-boot.js` + `.cv-auto`) | `AT-A`: `neon-high` · `rv`: `hydrogen-high` | ⬜ Chờ | `feat/atmosphere-a` | `Precache ≤ 1500 KiB`, `0` CSP error, thẻ đọc `alpha=1`. |
 | 12 | **Chặng `A4` + Cổng `GA4`** (E2E + 17 E2E cũ + 4 ca iPhone + Chấm mù) | `AT-A`: `neon-medium` · `rv`: `carbon-high` + `hydrogen-xhigh` | ⬜ Chờ | `feat/atmosphere-a` | 4 ca iPhone thật (Bang) + `REVIEW-GA4-A/B`: `—/10`. |
@@ -28,12 +28,12 @@
 
 | Chỉ số | Mốc G7 (Nền `21e0e5a`) | Ngưỡng Trần | Sau `GV3` | Sau `GV5` | Sau `GA3` | Sau `GA4` |
 |---|---|---|---|---|---|---|
-| **Precache PWA** | `1312.82 KiB` | **`≤ 1500 KiB`** | *(GV1)* `1346.69 KiB` | — | — | — |
-| **JS `#/` (gzip)** | `160.88 KB` | **`≤ 250 KB`** | *(GV1)* `161.23 KB` | — | — | — |
-| **CSS chính** | `87.80 KB` | **`≤ 130 KB`** | *(GV1)* `88.36 KB` | — | — | — |
-| **Max lazy chunk (gzip)** | `48.76 KB` | **`≤ 120 KB`** | *(GV1)* `48.76 KB` | — | — | — |
-| **Extension bundle** | — | **`< 75 KB`** | *(GV2)* `56.05 KB` | *(GV4)* — | — | — |
-| **Vitest pass** | `93 file / 893 tests` | **`100%`** | *(Mốc V-I)* `100 / 926` | — | — | — |
+| **Precache PWA** | `1312.82 KiB` | **`≤ 1500 KiB`** | *(GV3)* `1354.46 KiB` | *(GV5)* `1354.61 KiB` | — | — |
+| **JS `#/` (gzip)** | `160.88 KB` | **`≤ 250 KB`** | *(GV3)* `161.98 KB` | *(GV5)* `162.01 KB` | — | — |
+| **CSS chính** | `87.80 KB` | **`≤ 130 KB`** | *(GV3)* `88.98 KB` | *(GV5)* `89.02 KB` | — | — |
+| **Max lazy chunk (gzip)** | `48.76 KB` | **`≤ 120 KB`** | *(GV3)* `48.76 KB` | *(GV5)* `48.76 KB` | — | — |
+| **Extension bundle** | — | **`< 75 KB`** | *(GV2)* `56.05 KB` | *(GV5)* `74.90 KB` (all 13 files raw) | — | — |
+| **Vitest pass** | `93 file / 893 tests` | **`100%`** | *(GV3)* `102 / 942` | *(GV5)* `102 / 947` (+20 Ext) | — | — |
 | **`qa:contrast` (7 bảng)** | `144/144` (3 bảng) | **`0` lỗi (7 bảng)** | — | — | — | — |
 | **`qa:colors` / `qa:jargon`** | `0 / 0` | **`0 / 0`** | — | — | — | — |
 | **`INP` (`CPU ×4`) / `CLS`** | `24–136 ms / 0.0099` | **`≤ 200 ms / ≤ 0.02`** | — | — | — | — |
@@ -53,6 +53,9 @@
 
 ## 4. Nhật Ký Phiên & Kiểm Soát Quota
 - **2026-11-27 · Khởi tạo bộ tài liệu điều phối hợp nhất (`docs/dieu-phoi-iceelse-v4/`):** Hợp nhất trọn bộ `BAN-GIAO-ANTIGRAVITY.md` + `vocab-studio` (`peer-R2`, `9.5/10`) + `atmosphere-studio` (`peer-R2`, `9.6/10`) + đối chiếu trực tiếp dòng code thực trên `D:\English` (`21e0e5a`). Sẵn sàng chờ Bang bấm nút bắt đầu từ `Bước 0` → `GV0`.
+- **2026-11-28 01:17 · ĐÓNG HOÀN TOÀN ĐỢT 1 VOCAB STUDIO (`GV0 → GV5` ĐẠT `9.48/10`, merge `master` @ `a0b7730`) + Cổng `GA1` Asset Pack (`0` lỗi) & Tạm dừng an toàn theo Luật Quota `< 10%`:**
+  - Toàn bộ Đợt 1 (Vocab Studio 6 chế độ Gym + Chrome Extension MV3 đầy đủ + Backend D1/R2/AI + E2E Playwright) đã hoàn tất, kiểm độc lập `0 CHẶN · 0 NẶNG · 0 NHẸ` và gỡ sạch worktree `VS-A`, `VS-B`.
+  - Bể Gemini 4 chạm **`7%`** (reset **`05:02` sáng 28/11** giờ VN). Phiên kế tiếp đọc file này + `05-PLAYBOOK-TASK-ATMOSPHERE-A0-DEN-A4.md` chạy thẳng **Đợt 2 (`GA0 → A2 → GA2 → A3 → GA3 → A4 → GA4`)**!
 - **2026-11-27 23:43 · Đóng sạch Mốc V-I (`GV1 + GV2` ĐẠT, merge `master` @ `6341c2a`, `100/100` files / `926/926` tests PASS) & Tạm dừng an toàn theo Luật Quota `< 10%`:**
   - Bể **Gemini 4** xuống còn **`7%`** (reset **`02:13 VN`** `28/11/2026`); bể **Claude Antigravity** báo `429` (reset **`~02:35 VN`**); Claude Code CLI weekly còn `~4%` (reset `07:59 VN`).
   - Đã giữ sẵn 2 worktree `D:\English-wt\VS-A` & `D:\English-wt\VS-B` đồng bộ với `master` để phiên kế tiếp sau `02:13 VN` mở ngay **Mốc V-II (`r-v3-gym-eco` ∥ `r-v4-ext-full` + `r-a1-asset-hunt`)**, kèm xử lý luôn 2 ghi chú `NHẸ` của `rv-gv1` trong `r-v3`.
