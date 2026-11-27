@@ -275,10 +275,19 @@ export const StatsScreen: React.FC = () => {
         provenanceTier?: SourceProvenanceTier;
         isFirstAttempt?: boolean;
       };
+      const isProductiveGraded =
+        (snap.skill === 'W' || snap.skill === 'S') &&
+        typeof snap.band === 'number' &&
+        (snap.sourceGameId === 'w1' || snap.sourceGameId === 's1' || snap.mode === 'claude' || snap.mode === 'official');
+      const normalizedMode = isProductiveGraded
+        ? snap.mode === 'official'
+          ? 'official'
+          : 'claude'
+        : snap.mode;
       return {
         skill: snap.skill,
         ts: snap.ts,
-        mode: snap.mode,
+        mode: normalizedMode,
         correct: snap.correct,
         total: snap.total,
         band: snap.band,
@@ -653,6 +662,7 @@ export const StatsScreen: React.FC = () => {
             return (
               <div
                 key={sk.id}
+                data-testid={`stats-band-gate-${sk.id}`}
                 className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',

@@ -491,13 +491,16 @@ test.describe('Cổng G6 · Phòng thi X1, Hôm nay v2, Sảnh 6 Khu, Thống k�
     await expect(page.getByTestId('x1-band-gate-celebration')).toContainText('Cổng 6.5');
     await expect(page.getByTestId('x1-band-gate-celebration')).toContainText('+500 Mastery XP');
 
-    // Kiểm tra màn Thống kê (#/stats strictGoldFirstAttempt: true) phải hiện đúng Band Reading 6.5
+    // Kiểm tra màn Thống kê (#/stats strictGoldFirstAttempt: true) phải hiện đúng Band Reading 6.5, còn Listening chưa thi vẫn giữ nhắc riêng
     await gotoApp(page, '#/stats');
     const bandGatesCard = page.getByTestId('stats-band-gates');
     await expect(bandGatesCard).toBeVisible();
-    await expect(bandGatesCard).not.toContainText('Reading (R)\n—');
-    await expect(bandGatesCard).toContainText('6.5');
-    await expect(bandGatesCard).not.toContainText('Cần thi X1 Chuẩn Vàng lần đầu');
+    const readingTile = page.getByTestId('stats-band-gate-R');
+    await expect(readingTile).toBeVisible();
+    await expect(readingTile).toContainText('6.5');
+    await expect(readingTile).toContainText('6.0 – 7.0');
+    await expect(readingTile).not.toContainText('Cần thi X1 Chuẩn Vàng lần đầu');
+    await expect(page.getByTestId('stats-band-gate-L')).toContainText('Cần thi X1 Chuẩn Vàng lần đầu');
 
     expect(errors).toEqual([]);
   });

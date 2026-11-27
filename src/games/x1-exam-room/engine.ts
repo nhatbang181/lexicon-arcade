@@ -928,6 +928,33 @@ export async function finalizeX1ExamSession(params: X1FinalizeParams): Promise<X
       strictGoldFirstAttempt: true,
       allowPlacementFallback: false,
     });
+
+    const existingProf = await database.profile.get('me');
+    if (existingProf) {
+      const nextL = officialBandEstimate.L.band ?? existingProf.estimatedBands.L;
+      const nextR = officialBandEstimate.R.band ?? existingProf.estimatedBands.R;
+      const nextW = existingProf.estimatedBands.W;
+      const nextS = existingProf.estimatedBands.S;
+      const known = [nextL, nextR, nextW, nextS].filter((v): v is number => typeof v === 'number');
+      const nextOverall =
+        known.length === 4
+          ? Math.round((known.reduce((a, b) => a + b, 0) / 4) * 2) / 2
+          : existingProf.estimatedBands.overall;
+      await database.profile.put({
+        ...existingProf,
+        estimatedBands: {
+          ...existingProf.estimatedBands,
+          L: nextL,
+          R: nextR,
+          overall: nextOverall,
+          confidence: {
+            ...existingProf.estimatedBands.confidence,
+            L: officialBandEstimate.L.confidenceLevel ?? existingProf.estimatedBands.confidence.L,
+            R: officialBandEstimate.R.confidenceLevel ?? existingProf.estimatedBands.confidence.R,
+          },
+        },
+      });
+    }
   }
 
   // Calibration accuracy check
