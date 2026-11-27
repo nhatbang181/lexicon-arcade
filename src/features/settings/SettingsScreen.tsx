@@ -1360,7 +1360,7 @@ export const SettingsScreen: React.FC = () => {
                 Tải để học offline
               </h2>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Tải sẵn 9 trò chơi, toàn bộ dữ liệu bài tập đang học và âm thanh của các thẻ đến hạn
+                Tải sẵn 18 chế độ, toàn bộ dữ liệu bài tập đang học và âm thanh của các thẻ đến hạn
                 7 ngày tới vào bộ nhớ đệm trình duyệt.
               </p>
             </div>

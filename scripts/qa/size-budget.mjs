@@ -22,7 +22,16 @@ const KB = 1024;
 const gz = (file) => zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length;
 const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map((m) => m[1]);
-const toFile = (u) => path.join(DIST, u.replace(/^\/lexicon-arcade\//, '').replace(/^\.?\//, ''));
+const basePrefix = (process.env.VITE_BASE_PATH ?? '/').replace(/\/?$/, '/');
+const escapedBase = basePrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const toFile = (u) =>
+  path.join(
+    DIST,
+    u
+      .replace(/^\/lexicon-arcade\//, '')
+      .replace(new RegExp(`^${escapedBase}`), '')
+      .replace(/^\.?\//, ''),
+  );
 const entryJs = refs.filter((u) => u.endsWith('.js')).map(toFile);
 const entryCss = refs.filter((u) => u.endsWith('.css')).map(toFile);
 

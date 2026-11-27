@@ -1,0 +1,7 @@
+name = "lexicon-arcade"
+compatibility_date = "2025-03-01"
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "VAULT_BUCKET"
+bucket_name = "lexicon-vault-private"

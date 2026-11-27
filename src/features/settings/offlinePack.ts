@@ -9,21 +9,39 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 const CORE_DATA_FILES = [
   'data/manifest.json',
+  'data/roadmap.json',
+  'data/tips.json',
+  'data/exam/tests.json',
+  'data/planner/topic_trends_weights.json',
   'data/vocab/words.core.json',
   'data/vocab/collocations.json',
   'data/vocab/paraphrases.json',
   'data/vocab/placement_vocab.json',
   'data/vocab/error_patterns.json',
+  'data/vocab/v2_precision_duels.json',
+  'data/vocab/v2_register_triples.json',
+  'data/vocab/v3_daily_puzzles.json',
   'data/reading/index.json',
+  'data/reading/r3_passages_v2.json',
+  'data/reading/n4_input_garden.json',
   'data/listening/index.json',
   'data/listening/dictation.json',
+  'data/listening/l1_v2_ext.json',
   'data/writing/cliches.json',
   'data/writing/task1/index.json',
   'data/writing/task2_prompts.json',
+  'data/writing/w2_sprints_v2.json',
+  'data/writing/idea_bank_120.json',
+  'data/writing/n1_boss_baits.json',
+  'data/writing/n2_overview_forge.json',
+  'data/writing/n3_reconstruction.json',
   'data/speaking/part1.json',
   'data/speaking/part2.json',
   'data/speaking/part3.json',
   'data/speaking/phrases.json',
+  'data/speaking/s2_monologue_120.json',
+  'data/speaking/story_chaining_map_15.json',
+  'data/speaking/n5_prosody_bank.json',
 ] as const;
 
 const INDEX_FILES_WITH_CHILDREN = [
@@ -133,7 +151,7 @@ function buildOfflineChunkLoaders(): Array<{ label: string; load: () => Promise<
 
 /**
  * PB-07: Tải trước:
- * 1) Toàn bộ chunk JS/CSS của `PlayScreen`, 10 game sẵn sàng (`v1..w2, s1`) và các chunk con phụ trợ
+ * 1) Toàn bộ chunk JS/CSS của `PlayScreen`, 18 chế độ sẵn sàng và các chunk con phụ trợ
  *    để Service Worker (`lexicon-chunks` / precache) lưu trọn trước khi offline.
  * 2) Dữ liệu JSON lõi + toàn bộ tệp con từ `reading/index.json`, `listening/index.json`, `writing/task1/index.json` (`lexicon-data`).
  * 3) Audio của các thẻ từ vựng đến hạn trong 7 ngày tới (`lexicon-audio`).
@@ -246,7 +264,7 @@ export async function downloadOfflinePack(
   };
   onProgress?.({ ...progress });
 
-  // 4. Nạp trước toàn bộ chunk JS/CSS (PlayScreen + 9 game + chunk phụ trợ) qua Service Worker
+  // 4. Nạp trước toàn bộ chunk JS/CSS (PlayScreen + 18 chế độ + chunk phụ trợ) qua Service Worker
   for (const loader of chunkLoaders) {
     try {
       await loader.load();

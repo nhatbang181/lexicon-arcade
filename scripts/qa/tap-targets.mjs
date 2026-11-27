@@ -22,7 +22,12 @@ const routes = (args.routes ?? 'today,hub,stats,settings,play/v1,play/v2,play/v3
   .filter(Boolean)
   .map(toRoute);
 
-const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+let browser;
+try {
+  browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+} catch {
+  browser = await chromium.launch({ channel: 'chrome' });
+}
 const context = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true });
 const results = [];
 for (const route of routes) {
