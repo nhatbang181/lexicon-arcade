@@ -118,6 +118,13 @@ import {
   V1FeedbackSection,
 } from './V1JuiceBits';
 
+export function resolveV1AudioUrl(audioPath: string): string {
+  if (audioPath.startsWith('/api/') || /^https?:\/\//i.test(audioPath)) {
+    return audioPath;
+  }
+  return resolveAssetUrl(audioPath);
+}
+
 function getCheckpointMascotLine(maxCombo: number): string {
   return maxCombo >= 2
     ? `Nửa đường rồi — combo dài nhất ${maxCombo}!`
@@ -853,7 +860,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
       try {
         if (audioElRef.current) audioElRef.current.pause();
-        const url = resolveAssetUrl(audioRelativePath);
+        const url = resolveV1AudioUrl(audioRelativePath);
         const audio = new Audio(url);
         audioElRef.current = audio;
         setAudioPlaying(true);

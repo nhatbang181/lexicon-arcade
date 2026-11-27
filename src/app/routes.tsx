@@ -47,6 +47,12 @@ const CreditsScreen = lazyWithMotion(() =>
 const PortfolioScreen = lazyWithMotion(() =>
   import('../features/portfolio/PortfolioScreen').then((m) => ({ default: m.PortfolioScreen })),
 );
+const VocabStudioScreen = lazyWithMotion(() =>
+  import('../features/vocab/VocabStudioScreen').then((m) => ({ default: m.VocabStudioScreen })),
+);
+const FlashcardStudyScreen = lazyWithMotion(() =>
+  import('../features/vocab/FlashcardStudyScreen').then((m) => ({ default: m.FlashcardStudyScreen })),
+);
 const LegacyScreen = lazy(() =>
   import('./screens/LegacyScreen').then((m) => ({ default: m.LegacyScreen })),
 );
@@ -154,6 +160,8 @@ export const AppRoutes: React.FC = () => {
           </Route>
           <Route path="/exam">{() => <PlayScreen gameId="x1" />}</Route>
           <Route path="/stats" component={StatsScreen} />
+          <Route path="/vocab/study">{() => <FlashcardStudyScreen />}</Route>
+          <Route path="/vocab" component={VocabStudioScreen} />
           <Route path="/portfolio" component={PortfolioScreen} />
           <Route path="/writing/portfolio" component={PortfolioScreen} />
           <Route path="/library" component={LibraryPlaceholderScreen} />

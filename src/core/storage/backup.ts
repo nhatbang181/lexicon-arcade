@@ -10,6 +10,7 @@ import {
   type LexiconV3DB,
   type N3QueueRecord,
   type N4EncounterRecord,
+  type PersonalVocabRecord,
   type PreUpgradeSnapshot,
   type RecordingRecord,
   type ReviewRecord,
@@ -19,7 +20,7 @@ import {
 import type { SRSCard } from '../srs/fsrsAdapter';
 import type { DailyPlan } from '../planner/today';
 
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 export const LAST_BACKUP_KV_KEY = 'last_backup_at';
 export const BACKUP_REMINDER_DAYS = 7;
 
@@ -43,6 +44,8 @@ export interface BackupDataPayload {
   n3Queue?: N3QueueRecord[];
   /** Có từ Chặng 3A (Dexie v3). Backup v1/v2 không có trường này vẫn đọc được. (Không sao lưu `shardCache` tạm). */
   n4Encounters?: N4EncounterRecord[];
+  /** Có từ Vocab Studio V1 (Dexie v4). Backup v1/v2/v3 không có trường này vẫn đọc được. */
+  personalVocab?: PersonalVocabRecord[];
 }
 
 export interface BackupEnvelope {
@@ -184,6 +187,29 @@ const N4EncounterRowSchema = z
   })
   .passthrough();
 
+const PersonalVocabRowSchema = z
+  .object({
+    id: z.string().min(1),
+    term: z.string(),
+    lemma: z.string(),
+    senseKey: z.string(),
+    senseSource: z.enum(['vault', 'dict', 'ctx_fallback']),
+    pos: z.array(z.string()),
+    meaningVi: z.string(),
+    tags: z.array(z.string()),
+    status: z.enum(['inbox', 'active', 'snoozed', 'archived']),
+    enrichStatus: z.enum(['pending', 'ready', 'partial', 'failed']),
+    rescueCount: z.number(),
+    exposures: z.number(),
+    usedInOutputCount: z.number(),
+    encounterCount: z.number(),
+    captureOrigin: z.string(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    deletedAt: z.number().nullable().optional(),
+  })
+  .passthrough();
+
 const BackupEnvelopeSchema = z.object({
   schemaVersion: z.number().int().min(1),
   appVersion: z.string().min(1),
@@ -203,6 +229,7 @@ const BackupEnvelopeSchema = z.object({
     userItems: z.array(UserItemRowSchema).optional(),
     n3Queue: z.array(N3QueueRowSchema).optional(),
     n4Encounters: z.array(N4EncounterRowSchema).optional(),
+    personalVocab: z.array(PersonalVocabRowSchema).optional(),
   }),
 });
 
@@ -342,6 +369,7 @@ export async function exportBackup(
     userItems,
     n3Queue,
     n4Encounters,
+    personalVocab,
   ] = await Promise.all([
     database.profile.toArray(),
     database.cards.toArray(),
@@ -356,6 +384,7 @@ export async function exportBackup(
     database.userItems.toArray(),
     database.n3Queue.toArray(),
     database.n4Encounters.toArray(),
+    database.personalVocab.toArray(),
   ]);
 
   const recordings = rawRecordings.map(({ audioBlob: _omit, ...rest }) => rest);
@@ -375,6 +404,7 @@ export async function exportBackup(
     userItems,
     n3Queue,
     n4Encounters,
+    personalVocab,
   };
 
   const checksum = computeChecksum(JSON.stringify(data));
@@ -525,6 +555,7 @@ export async function importBackup(
       userItems: 0,
       n3Queue: 0,
       n4Encounters: 0,
+      personalVocab: 0,
     };
 
     await database.transaction(
@@ -543,6 +574,7 @@ export async function importBackup(
         database.userItems,
         database.n3Queue,
         database.n4Encounters,
+        database.personalVocab,
       ],
       async () => {
         if (mode === 'replace') {
@@ -560,6 +592,7 @@ export async function importBackup(
             database.userItems.clear(),
             database.n3Queue.clear(),
             database.n4Encounters.clear(),
+            database.personalVocab.clear(),
           ]);
 
           if (data.profile.length > 0) await database.profile.bulkPut(data.profile);
@@ -585,6 +618,9 @@ export async function importBackup(
           if (data.n4Encounters && data.n4Encounters.length > 0) {
             await database.n4Encounters.bulkPut(data.n4Encounters);
           }
+          if (data.personalVocab && data.personalVocab.length > 0) {
+            await database.personalVocab.bulkPut(data.personalVocab);
+          }
 
           counts.profile = data.profile.length;
           counts.cards = data.cards.length;
@@ -599,6 +635,7 @@ export async function importBackup(
           counts.userItems = data.userItems?.length ?? 0;
           counts.n3Queue = data.n3Queue?.length ?? 0;
           counts.n4Encounters = data.n4Encounters?.length ?? 0;
+          counts.personalVocab = data.personalVocab?.length ?? 0;
           return;
         }
 
@@ -617,6 +654,7 @@ export async function importBackup(
           exUserItems,
           exN3Queue,
           exN4Encounters,
+          exPersonalVocab,
         ] = await Promise.all([
           database.profile.get('me'),
           database.cards.toArray(),
@@ -631,6 +669,7 @@ export async function importBackup(
           database.userItems.toArray(),
           database.n3Queue.toArray(),
           database.n4Encounters.toArray(),
+          database.personalVocab.toArray(),
         ]);
 
         // 1. Profile
@@ -818,6 +857,33 @@ export async function importBackup(
         }
         if (n4ToPut.length > 0) await database.n4Encounters.bulkPut(n4ToPut);
         counts.n4Encounters = n4ToPut.length;
+
+        // 14. PersonalVocab (LWW theo updatedAt, tôn trọng deletedAt — BV-08)
+        const pvMap = new Map(exPersonalVocab.map((p) => [p.id, p]));
+        const pvToPut: PersonalVocabRecord[] = [];
+        for (const incoming of data.personalVocab ?? []) {
+          const cur = pvMap.get(incoming.id);
+          if (!cur) {
+            pvToPut.push(incoming);
+            continue;
+          }
+          const curDeleted = typeof cur.deletedAt === 'number' ? cur.deletedAt : null;
+          const inDeleted = typeof incoming.deletedAt === 'number' ? incoming.deletedAt : null;
+          if (curDeleted !== null && inDeleted === null) {
+            // Không hồi sinh bản đã xóa mềm nếu bản nhập không mới hơn mốc xóa
+            if (incoming.updatedAt > curDeleted && incoming.updatedAt > cur.updatedAt) {
+              pvToPut.push(incoming);
+            }
+          } else if (inDeleted !== null && curDeleted === null) {
+            if (inDeleted >= cur.updatedAt || incoming.updatedAt >= cur.updatedAt) {
+              pvToPut.push(incoming);
+            }
+          } else if (incoming.updatedAt > cur.updatedAt) {
+            pvToPut.push(incoming);
+          }
+        }
+        if (pvToPut.length > 0) await database.personalVocab.bulkPut(pvToPut);
+        counts.personalVocab = pvToPut.length;
       },
     );
 
@@ -857,6 +923,7 @@ export async function clearAllUserData(
     database.userItems,
     database.n3Queue,
     database.n4Encounters,
+    database.personalVocab,
     ...(keepRecordings ? [] : [database.recordings]),
   ];
 

@@ -68,7 +68,7 @@ const cspMeta = (): Plugin => ({
 // ChartRenderer/GradingPanel/Highlighter/MapView/PassageView/schemas/BYOD/Shadow/Reverse, kho legacy, fixture test.
 const LAZY_CHUNK_GLOBS = [
   'assets/{v1,v2,v3,r1,r2,r3,l1,l2,w1,w2,s1,s2,x1,n1,n2,n3,n4,n5}-*.js',
-  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,PlaceholderScreens,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry,log,integrity,sfx,RecapScreen,schemas,recorder,taxonomy,ReverseReadingFlow,ByodManagerCard,lexpackImporter,SafeRedo,surfaceLint,ShadowPlayer,ShadowEngine,PostMortem,TrackPlayer,HarvestSheet,SyntacticCardList,MasterStories,MultimodalExportCard,Take2Hud,VerbatimGate,PlanGate,ConnectorDiet,ExplanationV2Card,V2SprintRunner,N1ErrorBoss,N2OverviewForge,N3BackTranslation,N4InputGarden,N5ProsodyLab,S2ThreeSecondRule,R3GapFiller,X1ExamRoom}-*.{js,css}',
+  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,PlaceholderScreens,VocabStudioScreen,FlashcardStudyScreen,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry,log,integrity,sfx,RecapScreen,schemas,recorder,taxonomy,ReverseReadingFlow,ByodManagerCard,lexpackImporter,SafeRedo,surfaceLint,ShadowPlayer,ShadowEngine,PostMortem,TrackPlayer,HarvestSheet,SyntacticCardList,MasterStories,MultimodalExportCard,Take2Hud,VerbatimGate,PlanGate,ConnectorDiet,ExplanationV2Card,V2SprintRunner,N1ErrorBoss,N2OverviewForge,N3BackTranslation,N4InputGarden,N5ProsodyLab,S2ThreeSecondRule,R3GapFiller,X1ExamRoom}-*.{js,css}',
   'assets/*_fixtures-*.js',
 ];
 export default defineConfig(() => ({
@@ -144,7 +144,7 @@ export default defineConfig(() => ({
           {
             // Workbox chỉ chép thân hàm vào sw.js nên regex và plugin phải tự chứa hoàn toàn bên trong (Bẫy B2 & B5).
             urlPattern: ({ url }) =>
-              /\/assets\/((v[123]|r[123]|l[12]|w[12]|s[12]|x1|n[12345])-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|PlaceholderScreens-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|log-|integrity-|sfx-|RecapScreen-|schemas-|recorder-|taxonomy-|ReverseReadingFlow-|ByodManagerCard-|lexpackImporter-|SafeRedo-|surfaceLint-|ShadowPlayer-|ShadowEngine-|PostMortem-|TrackPlayer-|HarvestSheet-|SyntacticCardList-|MasterStories-|MultimodalExportCard-|Take2Hud-|VerbatimGate-|PlanGate-|ConnectorDiet-|ExplanationV2Card-|V2SprintRunner-|N1ErrorBoss-|N2OverviewForge-|N3BackTranslation-|N4InputGarden-|N5ProsodyLab-|S2ThreeSecondRule-|R3GapFiller-|X1ExamRoom-|[a-z0-9]+_fixtures-)/.test(
+              /\/assets\/((v[123]|r[123]|l[12]|w[12]|s[12]|x1|n[12345])-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|PlaceholderScreens-|VocabStudioScreen-|FlashcardStudyScreen-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|log-|integrity-|sfx-|RecapScreen-|schemas-|recorder-|taxonomy-|ReverseReadingFlow-|ByodManagerCard-|lexpackImporter-|SafeRedo-|surfaceLint-|ShadowPlayer-|ShadowEngine-|PostMortem-|TrackPlayer-|HarvestSheet-|SyntacticCardList-|MasterStories-|MultimodalExportCard-|Take2Hud-|VerbatimGate-|PlanGate-|ConnectorDiet-|ExplanationV2Card-|V2SprintRunner-|N1ErrorBoss-|N2OverviewForge-|N3BackTranslation-|N4InputGarden-|N5ProsodyLab-|S2ThreeSecondRule-|R3GapFiller-|X1ExamRoom-|[a-z0-9]+_fixtures-)/.test(
                 url.pathname,
               ),
             handler: 'CacheFirst',
@@ -205,6 +205,33 @@ export default defineConfig(() => ({
               cacheName: 'lexicon-vault-shards',
               expiration: { maxEntries: 300, maxAgeSeconds: 90 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
+            },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/api/vocab/media/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lexicon-vocab-media',
+              expiration: { maxEntries: 500, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+              rangeRequests: true,
               plugins: [
                 {
                   cacheWillUpdate: async ({ response }) => {

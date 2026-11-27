@@ -46,6 +46,7 @@ import {
   computeBiasCalibration,
   formatPromptCodeVi,
 } from '../../games/w1-essay-lab/engine';
+import { PROFILE_SUBTABS } from '../../app/profileSubtabs';
 
 function makeSimpleHash(input: string): string {
   let hash = 0;
@@ -57,12 +58,6 @@ function makeSimpleHash(input: string): string {
 
 const BAND_OPTIONS = [
   3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0,
-] as const;
-
-const PROFILE_SUBTABS = [
-  { path: '/stats', label: 'Thống kê & Cổng Band' },
-  { path: '/library', label: 'Hồ sơ Boss & Sổ Độ Bền' },
-  { path: '/portfolio', label: 'Hồ sơ Viết & Nói' },
 ] as const;
 
 type PortfolioFilter = 'all' | 'task1' | 'task2' | 'awaiting' | 'graded';

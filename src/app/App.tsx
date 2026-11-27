@@ -114,9 +114,13 @@ const ShellLayout: React.FC = () => {
     }
   };
 
-  // Ẩn shell khi đang ở trong phiên game hoặc màn legacy
+  // Ẩn shell khi đang ở trong phiên game, phòng ôn thẻ từ vựng hoặc màn legacy
   const isFullscreenRoute =
-    location.startsWith('/play/') || location === '/legacy' || location.startsWith('/exam');
+    location.startsWith('/play/') ||
+    location === '/legacy' ||
+    location.startsWith('/exam') ||
+    location.startsWith('/vocab/study') ||
+    location.startsWith('/vocab/gym/');
 
   if (isFullscreenRoute) {
     return (
@@ -132,6 +136,7 @@ const ShellLayout: React.FC = () => {
     if (itemPath === '/stats') {
       return (
         location.startsWith('/stats') ||
+        location.startsWith('/vocab') ||
         location.startsWith('/library') ||
         location.startsWith('/portfolio') ||
         location.startsWith('/writing/portfolio')

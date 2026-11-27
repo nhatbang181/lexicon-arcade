@@ -23,6 +23,7 @@ import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { essayRepo } from '../../core/storage/repos/essayRepo';
 import { ByodManagerCard } from '../../features/byod/ByodManagerCard';
 import { useAsyncData } from '../../features/shared/useAsyncData';
+import { PROFILE_SUBTABS } from '../profileSubtabs';
 
 const STABILITY_COLORS: Record<StabilityVaultTierId, string> = {
   seed: 'var(--color-text-faint)',
@@ -39,12 +40,6 @@ const STABILITY_TIER_ICONS: Record<StabilityVaultTierId, string> = {
   fluent: 'assets/icons/vault/tier_4_cherry_blossom.webp',
   diamond: 'assets/icons/vault/tier_5_gem_stone.webp',
 };
-
-const PROFILE_SUBTABS = [
-  { path: '/stats', label: 'Thống kê & Cổng Band' },
-  { path: '/library', label: 'Hồ sơ Boss & Sổ Độ Bền' },
-  { path: '/portfolio', label: 'Hồ sơ Viết & Nói' },
-] as const;
 
 const BossCardEmblemSvg: React.FC = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className="w-5 h-5 shrink-0">

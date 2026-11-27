@@ -46,6 +46,8 @@ import type {
   UserItemAudioClip,
   UserItemKind,
 } from '../../core/storage/db';
+import { hasRealAudioUrl } from '../../core/vocab/queuePersonal';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 import type { V1ContentBundle, V1ListeningRef, V1ReadingRef } from './content';
 import { localDayKey, placeCorrectSeeded, seededRng, shuffleSeeded } from './seed';
 
@@ -990,6 +992,19 @@ export function resolveV1Face(
     }
     return resolved;
   }
+  if (id.startsWith('pvocab:')) {
+    const pv = extras?.personalVocab?.[id];
+    if (!pv || pv.deletedAt != null || pv.status !== 'active') return null;
+    const resolved = vocabFaceFor(card.face);
+    // BV-06 & BV-10: ưu tiên audioUsUrl, hạ listen_spell sang recall_meaning nếu thiếu MP3 thật
+    if (
+      resolved === 'listen_spell' &&
+      (!hasRealAudioUrl(pv.audioUsUrl) || extras?.missingAudio?.includes(id))
+    ) {
+      return 'recall_meaning';
+    }
+    return resolved;
+  }
   if (id.startsWith('col:')) {
     if (idx.col.has(id)) return 'col_gap';
     return userItemOf(content, id) ? 'err_user' : null;
@@ -1045,7 +1060,7 @@ function missingEntry(card: SRSCard, content: V1ContentBundle): V1RunState['miss
  * - Recognition or specialized item faces keep their face for retry.
  */
 export function downgradeFace(face: V1Face, itemId: string): V1Face {
-  if (itemId.startsWith('vocab:')) {
+  if (itemId.startsWith('vocab:') || itemId.startsWith('pvocab:')) {
     if (face === 'recall_meaning' || face === 'recall_cloze' || face === 'listen_spell') {
       return 'recog';
     }
@@ -1417,7 +1432,146 @@ export function buildPromptForCard(
     };
   }
 
-  // Vocab item -> intro, recog, recall_meaning, recall_cloze, listen_spell
+function buildPersonalVocabPrompt(
+  pv: PersonalVocabRecord,
+  face: V1Face,
+  content: V1ContentBundle,
+  skillLevel: number,
+  rng: () => number,
+): V1PromptPayload | null {
+  const pos = pv.pos.length > 0 ? pv.pos : ['n'];
+  const collocations = (pv.collocations ?? []).slice(0, 2);
+  const example0 = pv.sourceSentence
+    ? { en: pv.sourceSentence, vi: pv.sourceSentenceVi }
+    : pv.extraExamples?.[0] ?? {
+        en: `${pv.term} (${pos.join(', ')}) — ${pv.meaningVi}`,
+      };
+  // BV-10: ưu tiên audioUsUrl & ipaUs, không ép vocab.audio.uk
+  const preferredAudio = pv.audioUsUrl ?? pv.audioUkUrl;
+  const preferredIpa = pv.ipaUs ?? pv.ipaUk ?? '';
+
+  if (face === 'intro') {
+    return {
+      face: 'intro',
+      headword: pv.term,
+      ipaUk: preferredIpa,
+      ipaUs: pv.ipaUs,
+      pos,
+      cefr: pv.cefr,
+      meaningVi: pv.meaningVi,
+      definitionEn: pv.definitionEn ?? '',
+      exampleEn: example0.en,
+      exampleVi: example0.vi,
+      collocations,
+      audioUrl: preferredAudio,
+    };
+  }
+
+  if (face === 'recog') {
+    const pseudoVocab = {
+      id: pv.id,
+      headword: pv.term,
+      pos,
+      meaningVi: pv.meaningVi,
+      topics: [],
+    } as unknown as VocabItem;
+    const distractors = pickRecogDistractors(pseudoVocab, content, rng);
+    if (distractors.length < 3 && content.extras?.personalVocab) {
+      const used = new Set<string>([pv.meaningVi, ...distractors]);
+      for (const other of Object.values(content.extras.personalVocab)) {
+        if (distractors.length >= 3) break;
+        if (other.id === pv.id || used.has(other.meaningVi)) continue;
+        used.add(other.meaningVi);
+        distractors.push(other.meaningVi);
+      }
+    }
+    if (distractors.length < 1) return null;
+    const placed = placeCorrectSeeded(pv.meaningVi, distractors, rng);
+
+    return {
+      face: 'recog',
+      headword: pv.term,
+      ipaUk: preferredIpa,
+      pos,
+      cefr: pv.cefr,
+      audioUrl: preferredAudio,
+      choices: placed.choices,
+      correctIndex: placed.correctIndex,
+      correctAnswer: pv.meaningVi,
+      exampleEn: example0.en,
+      collocationHighlight: collocations[0],
+    };
+  }
+
+  if (face === 'recall_cloze') {
+    const familyForms = (pv.wordFamily ?? []).map((f) => f.form);
+    const allCandidates = Array.from(new Set([pv.term, pv.lemma, ...familyForms].filter(Boolean)));
+    const { clozeSentenceEn, matchedForm } = buildClozeSentence(example0.en, allCandidates);
+    const primaryAnswer = matchedForm || pv.term;
+
+    return {
+      face: 'recall_cloze',
+      headword: pv.term,
+      clozeSentenceEn,
+      fullSentenceEn: example0.en,
+      exampleVi: example0.vi,
+      meaningVi: pv.meaningVi,
+      pos,
+      cefr: pv.cefr,
+      audioUrl: preferredAudio,
+      primaryAnswer,
+      acceptedAnswers: allCandidates,
+      placeholderMask: buildPlaceholderMask(primaryAnswer, 0),
+      letterCount: countTargetLetters(primaryAnswer),
+      collocationHighlight: collocations[0],
+    };
+  }
+
+  if (face === 'listen_spell') {
+    const variant = getSpellingVariant(pv.term);
+    const accepted = Array.from(new Set([pv.term, ...(variant ? [variant] : [])]));
+    const maxPlays = skillLevel >= 7 ? 1 : 2;
+
+    return {
+      face: 'listen_spell',
+      targetWord: pv.term,
+      acceptedAnswers: accepted,
+      audioUrl: pv.audioUsUrl,
+      meaningVi: pv.meaningVi,
+      pos,
+      contextSentenceEn: example0.en,
+      maxPlays,
+      placeholderMask: buildPlaceholderMask(pv.term, 0),
+      letterCount: countTargetLetters(pv.term),
+      collocationHighlight: collocations[0],
+    };
+  }
+
+  if (face !== 'recall_meaning') return null;
+
+  const initialRevealedCount = skillLevel <= 3 ? 1 : 0;
+  return {
+    face: 'recall_meaning',
+    headword: pv.term,
+    meaningVi: pv.meaningVi,
+    definitionEn: pv.definitionEn ?? '',
+    pos,
+    cefr: pv.cefr,
+    audioUrl: preferredAudio,
+    placeholderMask: buildPlaceholderMask(pv.term, initialRevealedCount),
+    letterCount: countTargetLetters(pv.term),
+    initialRevealedCount,
+    exampleEn: example0.en,
+    collocationHighlight: collocations[0],
+  };
+}
+
+// Vocab item -> intro, recog, recall_meaning, recall_cloze, listen_spell
+  if (itemId.startsWith('pvocab:')) {
+    const pv = content.extras?.personalVocab?.[itemId];
+    if (!pv || pv.deletedAt != null || pv.status !== 'active') return null;
+    return buildPersonalVocabPrompt(pv, face, content, skillLevel, rng);
+  }
   const vocab = idx.vocab.get(itemId);
   if (!vocab) return null;
   const collocations = resolveCollocationPhrases(vocab, content);
@@ -2407,9 +2561,9 @@ export function createV1Run(options: CreateV1RunOptions): V1RunState {
     const resolved = resolveV1Face(card, content, { allowIntro: false });
     if (resolved !== null) {
       renderable.push(card);
-      // FX-0: thẻ vocab `listen_spell` thiếu MP3 thật đã được hạ mặt → vẫn ghi `missing_item` (`missing_audio`)
+      // FX-0 / BV-06: thẻ vocab/pvocab `listen_spell` thiếu MP3 thật đã được hạ mặt → vẫn ghi `missing_item` (`missing_audio`)
       if (
-        card.itemId.startsWith('vocab:') &&
+        (card.itemId.startsWith('vocab:') || card.itemId.startsWith('pvocab:')) &&
         card.face === 'listen_spell' &&
         resolved !== 'listen_spell' &&
         card.unlocked &&
@@ -2427,12 +2581,37 @@ export function createV1Run(options: CreateV1RunOptions): V1RunState {
     }
   }
 
+  // BV-10: giới hạn thẻ `pvocab:*` tối đa 25% số thẻ của 1 ván V1 khi có thẻ nguồn chính
+  const isPersonalCard = (c: SRSCard) => c.itemId.startsWith('pvocab:');
+  const eligibleRegularCount = renderable.filter(
+    (c) =>
+      !isPersonalCard(c) &&
+      c.unlocked &&
+      c.muted !== true &&
+      c.suspended !== true &&
+      c.face !== 'intro' &&
+      (c.state === State.New || c.due <= nowMs),
+  ).length;
+  let cappedRenderable = renderable;
+  if (eligibleRegularCount > 0) {
+    const maxPersonalInRun = Math.min(
+      Math.floor(sessionLimit * 0.25),
+      Math.floor(eligibleRegularCount / 3),
+    );
+    const regularCards = renderable.filter((c) => !isPersonalCard(c));
+    const personalCards = renderable
+      .filter((c) => isPersonalCard(c))
+      .sort((a, b) => a.due - b.due)
+      .slice(0, Math.max(0, maxPersonalInRun));
+    cappedRenderable = [...regularCards, ...personalCards];
+  }
+
   const vocabTopicById = new Map<string, string>();
   for (const v of content.vocab) {
     if (v.topics[0]) vocabTopicById.set(v.id, v.topics[0]);
   }
 
-  const queueResult = buildReviewQueue(renderable, {
+  const queueResult = buildReviewQueue(cappedRenderable, {
     now,
     newCardsLimit,
     newCardsDoneToday,

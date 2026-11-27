@@ -12,6 +12,7 @@ import {
 } from '../../core/storage/db';
 import type { LexIndexView } from '../../core/storage/shardLoader';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
+import type { PersonalVocabRecord } from '../../core/vocab/types';
 import type { N4Article, N4ComprehensionQuestion } from './n4Loader';
 
 export const MAX_DIG_LOOKUPS = 5;
@@ -123,15 +124,52 @@ function pickBandCoverage(article: N4Article, userBandEstimate?: number | null):
   return cb.b80;
 }
 
+function lookupPersonalVocabRecord(
+  personalVocab:
+    | ReadonlyMap<string, PersonalVocabRecord>
+    | Readonly<Record<string, PersonalVocabRecord>>
+    | null
+    | undefined,
+  itemId: string,
+): PersonalVocabRecord | undefined {
+  if (!personalVocab) return undefined;
+  if (personalVocab instanceof Map) {
+    return personalVocab.get(itemId);
+  }
+  return (personalVocab as Readonly<Record<string, PersonalVocabRecord>>)[itemId];
+}
+
 function extractCardKnownLemmas(
   cards: readonly SRSCard[],
   lexIndex?: LexIndexView | null,
+  personalVocab?:
+    | ReadonlyMap<string, PersonalVocabRecord>
+    | Readonly<Record<string, PersonalVocabRecord>>
+    | null,
 ): Set<string> {
   const known = new Set<string>();
   for (const card of cards) {
     // Thẻ đã học (reps > 0) hoặc đã đánh dấu thuộc ngày 0 (muted) đều tính là từ đã quen
     const isKnown = card.muted === true || card.reps > 0 || card.stability >= 3;
     if (!isKnown) continue;
+
+    // BV-10: thẻ sổ từ cá nhân `pvocab:<lemmaSlug>_<senseHash6>` tra trực tiếp `lemma` từ map `personalVocab`
+    if (card.itemId.startsWith('pvocab:')) {
+      const pv = lookupPersonalVocabRecord(personalVocab, card.itemId);
+      if (pv?.lemma) {
+        const norm = normalizeEncounterLemma(pv.lemma);
+        if (norm) known.add(norm);
+        continue;
+      }
+      // Fallback an toàn bỏ hậu tố `_<senseHash6>` nếu caller chưa truyền map `personalVocab`
+      const stripped = card.itemId
+        .slice('pvocab:'.length)
+        .replace(/_[0-9a-f]{6}$/i, '')
+        .replace(/-/g, ' ');
+      const cleanedPv = normalizeEncounterLemma(stripped);
+      if (cleanedPv) known.add(cleanedPv);
+      continue;
+    }
 
     if (lexIndex) {
       const entry = lexIndex.getById(card.itemId);
@@ -161,15 +199,25 @@ export function computeKnownWordCoverage(params: {
   article: N4Article;
   cards?: readonly SRSCard[];
   lexIndex?: LexIndexView | null;
+  personalVocab?:
+    | ReadonlyMap<string, PersonalVocabRecord>
+    | Readonly<Record<string, PersonalVocabRecord>>
+    | null;
   userBandEstimate?: number | null;
 }): KnownWordMeterResult {
-  const { article, cards = [], lexIndex = null, userBandEstimate = null } = params;
+  const {
+    article,
+    cards = [],
+    lexIndex = null,
+    personalVocab = null,
+    userBandEstimate = null,
+  } = params;
   const allTokens = extractArticleTokens(article);
   const uniqueTokens = Array.from(new Set(allTokens));
   const totalUniqueTokens = uniqueTokens.length;
   const baseBandCoverage = Math.max(0.5, Math.min(0.999, pickBandCoverage(article, userBandEstimate)));
 
-  const knownLemmas = extractCardKnownLemmas(cards, lexIndex);
+  const knownLemmas = extractCardKnownLemmas(cards, lexIndex, personalVocab);
 
   let coverageRatio = baseBandCoverage;
   let source: KnownWordMeterResult['source'] = 'band_fallback';
