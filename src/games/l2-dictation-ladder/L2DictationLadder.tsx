@@ -1559,7 +1559,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                         onClick={() =>
                           setSession((prev) => (prev ? setL2MaskPercent(prev, pct) : prev))
                         }
-                        className="min-h-[36px] px-2.5 rounded-full border text-xs font-bold tabular-nums cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-full border text-xs font-bold tabular-nums cursor-pointer"
                         style={{
                           fontFamily: 'var(--font-mono)',
                           backgroundColor: active
@@ -2491,7 +2491,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                         setSession((prev) => (prev ? declineSpeedTierUp(prev) : prev))
                       }
                       data-testid="l2-decline-tier-up-btn"
-                      className="min-h-[36px] px-2.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] px-2.5 rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
                       style={{
                         backgroundColor: 'var(--color-surface)',
                         borderColor: 'var(--color-border)',
@@ -2638,7 +2638,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                           )
                         }
                         data-testid="l2-choose-shadow-btn"
-                        className="min-h-[36px] px-2.5 rounded-full border text-xs font-semibold cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-full border text-xs font-semibold cursor-pointer"
                         style={{
                           backgroundColor:
                             session.wrongRemedyChoice === 'shadow'
@@ -2667,7 +2667,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
                           )
                         }
                         data-testid="l2-choose-retype-btn"
-                        className="min-h-[36px] px-2.5 rounded-full border text-xs font-semibold cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-full border text-xs font-semibold cursor-pointer"
                         style={{
                           backgroundColor:
                             session.wrongRemedyChoice === 'retype'

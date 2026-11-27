@@ -322,17 +322,8 @@ export const HubScreen: React.FC = () => {
     return (
       <div
         key={game.id}
-        role="button"
-        tabIndex={0}
         onClick={() => openGameSheet(game)}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            openGameSheet(game);
-          }
-        }}
-        className="h-full rounded-[var(--radius-lg)] border p-4 sm:p-5 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-info)]"
+        className="h-full rounded-[var(--radius-lg)] border p-4 sm:p-5 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: comingSoon
@@ -421,12 +412,12 @@ export const HubScreen: React.FC = () => {
                     launchGame(game, 'training', { reverse: true });
                   }}
                   data-testid={`hub-reverse-${game.id}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[36px] rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border text-xs font-semibold cursor-pointer"
                   style={{
                     backgroundColor:
                       'color-mix(in srgb, var(--color-info) 12%, var(--color-surface-2))',
                     borderColor: 'color-mix(in srgb, var(--color-info) 40%, var(--color-border))',
-                    color: 'var(--color-info)',
+                    color: 'var(--color-text)',
                   }}
                 >
                   <Repeat className="w-3.5 h-3.5" />
@@ -452,13 +443,28 @@ export const HubScreen: React.FC = () => {
               )}
             </div>
 
-            <span
-              className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
-              style={{ color: comingSoon ? 'var(--color-text-dim)' : `var(--color-${game.skill})` }}
-            >
-              {comingSoon ? 'Xem trước' : game.modes.length > 1 ? 'Chọn chế độ' : 'Vào luyện'}
-              <Play className="w-3.5 h-3.5" />
-            </span>
+            {(() => {
+              const actionLabel = comingSoon
+                ? 'Xem trước'
+                : game.modes.length > 1
+                  ? 'Chọn chế độ'
+                  : 'Vào luyện';
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openGameSheet(game);
+                  }}
+                  aria-label={`${actionLabel} — ${game.code} ${game.title}`}
+                  className="inline-flex items-center gap-1 min-h-[44px] px-2 rounded-[var(--radius-sm)] text-xs font-semibold shrink-0 cursor-pointer"
+                  style={{ color: comingSoon ? 'var(--color-text-dim)' : `var(--color-${game.skill})` }}
+                >
+                  {actionLabel}
+                  <Play className="w-3.5 h-3.5" />
+                </button>
+              );
+            })()}
           </div>
         </div>
       </div>

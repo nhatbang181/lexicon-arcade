@@ -28,6 +28,7 @@ export const S2_KV_KEYS = {
   lastFluencyXpTs: 's2_fluency_last_xp_ts',
   dailyMasteryXpDate: 's2_daily_mastery_xp_date',
   dailyMasteryXpAmount: 's2_daily_mastery_xp_amount',
+  sharedDailyMasteryXpV1: 'daily_mastery_xp_v1',
 } as const;
 
 export interface S2SteeringAxis {
@@ -425,20 +426,39 @@ export async function recordS2FluencyAndAwardXp(
   database: LexiconV3DB = defaultDb,
 ): Promise<S2FluencyRecordXpOutcome> {
   const safeRun = round1(Math.max(0, longestRunSec));
-  const [bestRow, lastXpRow, dailyDateRow, dailyAmtRow] = await Promise.all([
-    database.kv.get(S2_KV_KEYS.bestFluencySec),
-    database.kv.get(S2_KV_KEYS.lastFluencyXpTs),
-    database.kv.get(S2_KV_KEYS.dailyMasteryXpDate),
-    database.kv.get(S2_KV_KEYS.dailyMasteryXpAmount),
-  ]);
+  const todayKey = getLocalDateKey(nowMs);
+  const sharedDatedKey = `mastery_xp_daily_${todayKey}`;
+  const [bestRow, lastXpRow, dailyDateRow, dailyAmtRow, sharedV1Row, sharedDatedRow] =
+    await Promise.all([
+      database.kv.get(S2_KV_KEYS.bestFluencySec),
+      database.kv.get(S2_KV_KEYS.lastFluencyXpTs),
+      database.kv.get(S2_KV_KEYS.dailyMasteryXpDate),
+      database.kv.get(S2_KV_KEYS.dailyMasteryXpAmount),
+      database.kv.get(S2_KV_KEYS.sharedDailyMasteryXpV1),
+      database.kv.get(sharedDatedKey),
+    ]);
 
   const previousBestSec = typeof bestRow?.value === 'number' ? bestRow.value : 0;
   const lastXpTs = typeof lastXpRow?.value === 'number' ? lastXpRow.value : 0;
-  const todayKey = getLocalDateKey(nowMs);
-  const dailyXpSoFar =
+  const s2DailyXpSoFar =
     dailyDateRow?.value === todayKey && typeof dailyAmtRow?.value === 'number'
-      ? dailyAmtRow.value
+      ? Math.max(0, dailyAmtRow.value)
       : 0;
+  const sharedV1Val = sharedV1Row?.value as { date?: unknown; earned?: unknown } | undefined;
+  const sharedV1XpSoFar =
+    sharedV1Val && sharedV1Val.date === todayKey && typeof sharedV1Val.earned === 'number'
+      ? Math.max(0, sharedV1Val.earned)
+      : 0;
+  const sharedDatedRaw = sharedDatedRow?.value;
+  const sharedDatedXpSoFar =
+    typeof sharedDatedRaw === 'number'
+      ? Math.max(0, sharedDatedRaw)
+      : sharedDatedRaw &&
+          typeof sharedDatedRaw === 'object' &&
+          typeof (sharedDatedRaw as { earned?: unknown }).earned === 'number'
+        ? Math.max(0, (sharedDatedRaw as { earned: number }).earned)
+        : 0;
+  const dailyXpSoFar = Math.max(s2DailyXpSoFar, sharedV1XpSoFar, sharedDatedXpSoFar);
 
   const isNewRecord = safeRun >= 30 && safeRun > previousBestSec;
   const newBestSec = isNewRecord ? safeRun : previousBestSec;
@@ -492,6 +512,11 @@ export async function recordS2FluencyAndAwardXp(
       database.kv.put({ key: S2_KV_KEYS.lastFluencyXpTs, value: nowMs }),
       database.kv.put({ key: S2_KV_KEYS.dailyMasteryXpDate, value: todayKey }),
       database.kv.put({ key: S2_KV_KEYS.dailyMasteryXpAmount, value: xpResult.nextDailyCappedXp }),
+      database.kv.put({
+        key: S2_KV_KEYS.sharedDailyMasteryXpV1,
+        value: { date: todayKey, earned: xpResult.nextDailyCappedXp },
+      }),
+      database.kv.put({ key: sharedDatedKey, value: xpResult.nextDailyCappedXp }),
     ]);
   }
 

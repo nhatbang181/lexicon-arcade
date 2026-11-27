@@ -17,7 +17,7 @@ const [W, H] = (args.vp ?? '360x800').split('x').map(Number);
 const MIN = Number(args.min ?? 44);
 // "today" = route gốc. Git Bash đổi "/" đơn lẻ thành đường dẫn ổ đĩa (vd "D:/Git/") nên cũng coi là route gốc.
 const toRoute = (r) => (r === 'today' || /^[A-Za-z]:[\/]/.test(r) ? '' : r.replace(/^\/+/, ''));
-const routes = (args.routes ?? 'today,hub,stats,settings,play/v1,play/v2,play/v3,play/r1,play/r2,play/l1,play/l2,play/w1,play/w2')
+const routes = (args.routes ?? 'today,hub,stats,library,settings,play/v1,play/v2,play/v3,play/r1,play/r2,play/r3,play/l1,play/l2,play/w1,play/w2,play/s1,play/s2,play/x1,play/n1,play/n2,play/n3,play/n4,play/n5')
   .split(',')
   .filter(Boolean)
   .map(toRoute);

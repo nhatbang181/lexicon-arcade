@@ -8,7 +8,7 @@ export interface SkeletonProps {
 export const Skeleton: React.FC<SkeletonProps> = ({ className = 'h-6 w-full', lines = 1 }) => {
   if (lines > 1) {
     return (
-      <div className="space-y-2.5" aria-busy="true" aria-label="Đang tải nội dung">
+      <div className="space-y-2.5" role="status" aria-busy="true" aria-label="Đang tải nội dung">
         {Array.from({ length: lines }).map((_, idx) => (
           <div
             key={idx}
@@ -26,6 +26,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({ className = 'h-6 w-full', li
     <div
       className={`animate-pulse rounded-[var(--radius-sm)] ${className}`}
       style={{ backgroundColor: 'var(--color-surface-2)' }}
+      role="status"
       aria-busy="true"
       aria-label="Đang tải"
     />
