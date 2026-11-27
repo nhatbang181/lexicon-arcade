@@ -1,6 +1,12 @@
 # PROGRESS.md – Lexicon Arcade V3 "Lộ trình 8.0" (Level Max)
 
-## Trạng thái hiện tại: **18/18 Mode & Chặng 0 → Chặng 7 đã code, kiểm thử 100% xanh & merge trên `master` (`7c781f7`)** · Đang dừng sạch tại ngưỡng quota `< 10%` (`Gemini = 6%`, `Claude = 0%`) ngay trước bước **Hậu kiểm hẹp cuối cùng Cổng `G7` (`rv-g7-final-a` ∥ `rv-g7-final-b`)**
+## Trạng thái hiện tại: **TẠM DỪNG AN TOÀN THEO LỆNH BANG (`17:20 VN`)** · `master` sạch tại `a1aac8c` (`REVIEW-G7-FINAL-A/B` đã xác nhận **Sổ cái Mastery XP 18/18 mode ĐẠT 100%**); bản vá A11y/Contrast cuối (`fix/g7-r3-clean` trên `D:\English-wt\L1`) đã sửa xong 13 file và sẵn sàng chạy nốt test & ký khóa Cổng `G7`
+- 2026-11-27 17:20 · **TẠM DỪNG NGAY LẬP TỨC (`0` worker đang chạy):**
+  - **Đã gộp lên `master` (`a1aac8c`):**
+    - [`REVIEW-G7-FINAL-A.md`](docs/plan-tong-max/REVIEW-G7-FINAL-A.md) (`Carbon High`, tổng `9.19/10`, `0 NẶNG`, xác nhận sổ cái Mastery XP `INV-PED-04` trên 18/18 mode **ĐẠT 100%** `R8 = 9.5/10`; phát hiện 1 lỗi hồi quy tương phản `R2HeadlineEditor` ở Theme Sáng `1.16:1`).
+    - [`REVIEW-G7-FINAL-B.md`](docs/plan-tong-max/REVIEW-G7-FINAL-B.md) (`Hydrogen XHigh`, xác nhận sổ cái Mastery XP 18/18 mode **ĐẠT 100%**; chỉ ra cùng lỗi tương phản `R2` Theme Sáng + nút `s1-style-*` `4.30:1`, chip từ `N1` `min-w-[44px]`, `R3` `tabIndex={0}`, và `J9` sảnh `N1/N2/N4`).
+  - **Trạng thái nhánh đang dở trên `D:\English-wt\L1` (`fix/g7-r3-clean`):** `r-fix-g7-r3` đã sửa xong đủ 13 file (`R2HeadlineEditor.tsx`, `S1MockExaminer.tsx`, `N1ErrorBoss.tsx`, `R3GapFiller.tsx`, `N2OverviewForge.tsx`, `N4InputGarden.tsx`, `L1`, `L2`, `W2`, `PassageView.tsx`, `tokens.css`, `e2e/a11y.spec.ts`), đã dừng sạch worker theo lệnh Bang trước bước chạy cổng E2E & commit.
+  - **Việc duy nhất khi chạy lại (`/dieu-phoi`):** Chạy nốt cổng kiểm thử + commit nhánh `fix/g7-r3-clean` trên `L1` → merge `master` → hậu kiểm hẹp xác nhận `0 CHẶN · 0 NẶNG` (`>= 9.3/10`) khóa chính thức Cổng `G7`.
 - 2026-11-27 16:35 · **HOÀN TẤT VÁ DỨT ĐIỂM TOÀN BỘ LỖI `NẶNG` + `NHẸ` CỦA CỔNG `G7` VÒNG R2 & MERGE `master` (`7c781f7`) — Dừng an toàn theo Luật Quota `< 10%`:**
   - **Kết quả Chấm Mù Độc Lập Vòng R2 Cổng `G7` (`6aa0605`):**
     - [`REVIEW-G7-R2-A.md`](docs/plan-tong-max/REVIEW-G7-R2-A.md) (`rv-g7-r2-a` · `Gemini 4 Carbon High`): Điểm tổng có trọng số **`9.23 / 10`** (thấp nhất `R8 = 8.5 >= 8.5`), chênh lệch mù 160 ảnh **`Δ = +5.37 >= +3.00`** (`9.25` mới vs `3.89` gốc, `20/20` route đạt), `111/111` E2E PASS, **`0 CHẶN · 2 NẶNG · 5 NHẸ`**.
