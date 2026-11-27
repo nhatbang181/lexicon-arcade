@@ -6,6 +6,15 @@ import { build, defineConfig, type Plugin } from 'vite';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, 'dist');
 
+function minifyCss(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}:;,>~])\s*/g, '$1')
+    .replace(/;}/g, '}')
+    .trim();
+}
+
 function extensionBundlePlugin(): Plugin {
   return {
     name: 'iceelse-extension-bundle',
@@ -14,6 +23,7 @@ function extensionBundlePlugin(): Plugin {
       await build({
         configFile: false,
         logLevel: 'silent',
+        esbuild: { legalComments: 'none' },
         build: {
           outDir: DIST_DIR,
           emptyOutDir: false,
@@ -33,16 +43,25 @@ function extensionBundlePlugin(): Plugin {
         ['manifest.json', 'manifest.json'],
         ['src/popup.html', 'popup.html'],
         ['src/popup.css', 'popup.css'],
+        ['src/sidepanel.html', 'sidepanel.html'],
+        ['src/sidepanel.css', 'sidepanel.css'],
         ['src/options.html', 'options.html'],
       ];
       for (const [srcRel, destRel] of staticCopies) {
-        fs.copyFileSync(path.resolve(__dirname, srcRel), path.resolve(DIST_DIR, destRel));
+        const srcPath = path.resolve(__dirname, srcRel);
+        const destPath = path.resolve(DIST_DIR, destRel);
+        if (destRel.endsWith('.css')) {
+          fs.writeFileSync(destPath, minifyCss(fs.readFileSync(srcPath, 'utf8')), 'utf8');
+        } else {
+          fs.copyFileSync(srcPath, destPath);
+        }
       }
     },
   };
 }
 
 export default defineConfig({
+  esbuild: { legalComments: 'none' },
   build: {
     outDir: DIST_DIR,
     emptyOutDir: true,
@@ -53,6 +72,7 @@ export default defineConfig({
       input: {
         background: path.resolve(__dirname, 'src/background.ts'),
         popup: path.resolve(__dirname, 'src/popup.ts'),
+        sidepanel: path.resolve(__dirname, 'src/sidepanel.ts'),
         options: path.resolve(__dirname, 'src/options.ts'),
       },
       output: {
