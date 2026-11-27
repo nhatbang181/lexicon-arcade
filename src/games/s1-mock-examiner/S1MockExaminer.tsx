@@ -2405,7 +2405,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     </span>
                     {!manualOnlyMode && (
                       <Pill tone="info" size="sm">
-                        Zero-AI · Ghi âm &amp; VAD cục bộ
+                        Ghi âm &amp; đo nhịp ngắt cục bộ
                       </Pill>
                     )}
                     {isNoisyRoom && (

@@ -96,7 +96,7 @@ export function triggerSyncShareOrDownloadAudio(
  */
 export const MultimodalExportCard: React.FC<MultimodalExportCardProps> = ({
   fullPromptMarkdown,
-  shortShareText = 'Chấm IELTS Speaking đa phương thức theo prompt s-2.0 mình vừa chép.',
+  shortShareText = 'Chấm IELTS Speaking đa phương thức theo phiếu chấm chi tiết mình vừa chép.',
   audioBlob,
   fileBaseName = 'speaking-s1',
   activeBosses = [],

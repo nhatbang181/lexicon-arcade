@@ -1405,7 +1405,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
         />
         {savingSession && (
           <p className="text-center text-xs" style={{ color: 'var(--color-text-dim)' }}>
-            Đang lưu kết quả và thẻ SRS...
+            Đang lưu kết quả và thẻ ôn tập...
           </p>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
