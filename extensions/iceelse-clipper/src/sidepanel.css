@@ -1,23 +1,23 @@
-html,body.sp-body{width:100%;min-width:320px;max-width:480px;min-height:100vh;background:var(--bg);color:var(--text);overflow-x:hidden;overflow-y:auto}
-.sp-shell{max-width:480px;margin:0 auto;padding:12px 14px 20px;display:flex;flex-direction:column;gap:10px}
-.sp-row,.sp-sec{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html,body.sp-body{width:100%;min-width:320px;max-width:480px;min-height:100vh;background:var(--g);color:var(--t);overflow:auto}
+.sp-shell,.sp-box,.sp-item,.sp-list{display:flex;flex-direction:column}
+.sp-shell{max-width:480px;margin:0 auto;padding:12px 14px 20px;gap:10px}
+.sp-row,.sp-sec,.sp-res{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sp-title{font-size:16px;font-weight:700}
-.sp-btn{height:30px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0}
-.sp-btn:hover,.sp-btn:focus-visible{border-color:var(--color-vocab);outline:none}
-.sp-btn[aria-pressed="true"]{background:var(--color-vocab);border-color:var(--color-vocab);color:var(--color-on-vocab)}
-.sp-box,.sp-item{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px}
-.sp-item.q,.sp-res{border-left:3px solid var(--color-vocab)}
-.sp-sub,.sp-link{font-size:11px;color:var(--text-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
-.sp-link:hover{color:var(--color-vocab);text-decoration:underline}
-.sp-input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:13px}
-.sp-res{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:var(--bg);font-size:13px}
-.sp-sec{font-size:12px;font-weight:700;color:var(--text-dim);text-transform:uppercase}
-.sp-msg{font-size:12px;padding:8px 10px;border-radius:8px;background:var(--surface-2);color:var(--text-dim)}
-.sp-msg.err{color:var(--color-wrong)}
-.sp-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
-.sp-word{font-size:15px;font-weight:700}
-.sp-ipa{font-size:12px;color:var(--text-faint);margin-left:6px}
-.sp-pill{font-size:11px;font-weight:600;color:var(--text-dim);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
-.sp-val{font-size:13px;line-height:1.35}
-.sp-edit-btn{border:none;background:transparent;color:var(--color-vocab);font-size:12px;font-weight:700;cursor:pointer;padding:2px 4px}
-.sp-empty{padding:16px 10px;text-align:center;font-size:13px;color:var(--text-faint);border:1px dashed var(--border);border-radius:10px}
+.sp-btn,.sp-input,.sp-pill,.sp-box,.sp-item,.sp-empty{border:1px solid var(--b);border-radius:8px}
+.sp-btn,.sp-box,.sp-item,.sp-msg{background:var(--s)}
+.sp-btn,.sp-input{color:var(--t)}
+.sp-btn,.sp-sec,.sp-msg,.sp-ipa,.sp-edit-btn{font-size:12px}
+.sp-btn{height:30px;padding:0 10px;font-weight:600;cursor:pointer;flex-shrink:0}
+.sp-btn:hover{border-color:var(--v)}.sp-btn[aria-pressed="true"]{background:var(--v);border-color:var(--v);color:var(--o)}
+.sp-box,.sp-item{padding:10px 12px;gap:6px}
+.sp-item.q,.sp-res{border-left:3px solid var(--v)}
+.sp-sub,.sp-link,.sp-pill{font-size:11px}.sp-sub,.sp-link,.sp-ipa,.sp-empty{color:var(--f)}
+.sp-sub,.sp-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.sp-link:hover,.sp-edit-btn{color:var(--v)}.sp-input,.sp-res,.sp-pill{background:var(--g)}
+.sp-input{flex:1;min-width:0;height:32px;padding:0 10px}
+.sp-res,.sp-msg{padding:8px 10px;border-radius:8px}
+.sp-sec,.sp-msg,.sp-pill{color:var(--d)}.sp-sec{font-weight:700;text-transform:uppercase}.sp-msg.err{color:var(--w)}
+.sp-list{gap:8px;margin-top:6px}.sp-word{font-size:15px;font-weight:700}.sp-ipa{margin-left:6px}
+.sp-pill{font-weight:600;border-radius:6px;padding:1px 6px}.sp-val{line-height:1.35}
+.sp-edit-btn{border:0;background:0 0;font-weight:700;cursor:pointer;padding:2px 4px}
+.sp-empty{padding:16px 10px;text-align:center;border-style:dashed}

@@ -192,6 +192,12 @@ export const VocabStudioScreen: React.FC = () => {
   const isAllEmpty =
     data !== null && inbox.length === 0 && active.length === 0 && snoozed.length === 0;
 
+  useEffect(() => {
+    if (isAllEmpty && section === 'inbox') {
+      searchInputRef.current?.focus();
+    }
+  }, [isAllEmpty, section]);
+
   const handleQuickLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = query.trim();
@@ -426,7 +432,7 @@ export const VocabStudioScreen: React.FC = () => {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tra thử một từ tiếng Anh (hoặc bấm Ctrl+K ở mọi nơi)..."
+                  placeholder="Tra thử từ tiếng Anh (Ctrl+K)..."
                   aria-label="Tra nhanh từ tiếng Anh"
                   data-testid="vocab-quick-lookup-input"
                   className="w-full min-h-[44px] pl-10 pr-3 py-2 rounded-[var(--radius-md)] border text-base outline-none"
@@ -544,7 +550,7 @@ export const VocabStudioScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowOtherSenses((v) => !v)}
-                      className="inline-flex items-center gap-1 min-h-[36px] text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] px-1 text-xs font-semibold cursor-pointer"
                       style={{ color: 'var(--color-text-dim)' }}
                     >
                       {showOtherSenses ? (
@@ -643,6 +649,15 @@ export const VocabStudioScreen: React.FC = () => {
                 <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                   Gõ từ ở ô phía trên để lưu vào Hộp chờ rồi chọn học mỗi ngày nhẹ nhàng.
                 </p>
+                <ol
+                  data-testid="vocab-empty-ext-steps"
+                  className="text-left text-xs max-w-md mx-auto pt-2 space-y-1.5 list-decimal list-inside"
+                  style={{ color: 'var(--color-text-dim)' }}
+                >
+                  <li>Mở tiện ích trình duyệt và nạp gói IceElse Clipper.</li>
+                  <li>Dán địa chỉ IceElse cùng mã bí mật cá nhân rồi bấm Lưu cài đặt.</li>
+                  <li>Bôi đen từ tiếng Anh trên web để gửi thẳng về Hộp chờ này.</li>
+                </ol>
               </div>
             ) : inbox.length === 0 ? (
               <div

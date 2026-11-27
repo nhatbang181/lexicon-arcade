@@ -27,7 +27,15 @@ import {
   parseGtxResponse,
   resolveMwSubdir,
 } from './_lib/dictSources';
-import { detectAllowedImageMagicBytes } from './_lib/imageProviders';
+import {
+  AI_IMAGE_DAILY_CAP,
+  AI_IMAGE_QUOTA_EXCEEDED_MSG,
+  FLUX_MODEL,
+  WIKIMEDIA_USER_AGENT,
+  detectAllowedImageMagicBytes,
+  handleImageRequest,
+  type ImageProviderEnv,
+} from './_lib/imageProviders';
 import { mergeSrsCard, mergeVocabRecord } from './_lib/syncSeq';
 import { onRequest as onCaptureRequest } from './ext/capture';
 import { MAX_LEMMAS_BYTES, MAX_LEMMAS_COUNT, onRequest as onLemmasRequest } from './ext/lemmas';
@@ -82,6 +90,11 @@ function createMockD1() {
         const [dayKey] = bound as [string];
         const row = dailyQuotas.get(dayKey);
         return row ? ({ ai_enrich_count: row.ai_enrich_count } as T) : null;
+      }
+      if (s.startsWith('SELECT ai_image_count FROM daily_quotas')) {
+        const [dayKey] = bound as [string];
+        const row = dailyQuotas.get(dayKey);
+        return row ? ({ ai_image_count: row.ai_image_count } as T) : null;
       }
       if (s.startsWith('SELECT payload_json FROM personal_vocab WHERE id = ?')) {
         const [id] = bound as [string];
@@ -160,7 +173,11 @@ function createMockD1() {
       } else if (s.startsWith('INSERT INTO daily_quotas')) {
         const [dayKey] = bound as [string];
         const cur = dailyQuotas.get(dayKey) ?? { day_key: dayKey, ai_enrich_count: 0, ai_image_count: 0 };
-        cur.ai_enrich_count += 1;
+        if (s.includes('ai_image_count = ai_image_count + 1')) {
+          cur.ai_image_count += 1;
+        } else {
+          cur.ai_enrich_count += 1;
+        }
         dailyQuotas.set(dayKey, cur);
       } else if (s.startsWith('INSERT OR REPLACE INTO personal_vocab')) {
         const [id, lemma, payload_json, status, updated_at, server_seq, deleted_at] = bound as [
@@ -920,6 +937,297 @@ describe('6. image.ts — 150 KB cap (413), magic bytes check (415), WebP/JPEG u
     });
     expect(delRes.status).toBe(200);
     expect(mockR2.store.has('user-media/img/pvocab_mitigate_123456.webp')).toBe(false);
+  });
+
+  it('searches Pexels (3 src.medium) when PEXELS_API_KEY is set, and Wikimedia Commons (User-Agent IceElse-Private/1.0, width=640) when no key', async () => {
+    const mockD1 = createMockD1();
+    const seenHeaders: Array<{ url: string; auth: string | null; ua: string | null }> = [];
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      seenHeaders.push({
+        url,
+        auth: headers.get('Authorization'),
+        ua: headers.get('User-Agent'),
+      });
+      if (url.includes('api.pexels.com')) {
+        return new Response(
+          JSON.stringify({
+            photos: [
+              {
+                url: 'https://www.pexels.com/photo/1',
+                photographer: 'Minh Photo',
+                alt: 'solar panel',
+                src: { medium: 'https://images.pexels.com/photos/1/med.jpeg' },
+              },
+              {
+                url: 'https://www.pexels.com/photo/2',
+                photographer: 'Lan Photo',
+                alt: 'wind turbine',
+                src: { medium: 'https://images.pexels.com/photos/2/med.jpeg' },
+              },
+              {
+                url: 'https://www.pexels.com/photo/3',
+                photographer: 'An Photo',
+                alt: 'green forest',
+                src: { medium: 'https://images.pexels.com/photos/3/med.jpeg' },
+              },
+              {
+                url: 'https://www.pexels.com/photo/4',
+                photographer: 'Extra',
+                alt: 'extra',
+                src: { medium: 'https://images.pexels.com/photos/4/med.jpeg' },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('commons.wikimedia.org')) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: {
+                '1': {
+                  title: 'File:Mitigate_flood.jpg',
+                  imageinfo: [
+                    {
+                      thumburl: 'https://upload.wikimedia.org/thumb/1/640px-Mitigate_flood.jpg',
+                      mime: 'image/jpeg',
+                      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Mitigate_flood.jpg',
+                      extmetadata: {
+                        Artist: { value: '<a href="#">Wiki Author 1</a>' },
+                        LicenseShortName: { value: 'CC BY-SA 4.0' },
+                      },
+                    },
+                  ],
+                },
+                '2': {
+                  title: 'File:Mitigate_tree.webp',
+                  imageinfo: [
+                    {
+                      thumburl: 'https://upload.wikimedia.org/thumb/2/640px-Mitigate_tree.webp',
+                      mime: 'image/webp',
+                      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Mitigate_tree.webp',
+                      extmetadata: {
+                        Artist: { value: 'Wiki Author 2' },
+                      },
+                    },
+                  ],
+                },
+                '3': {
+                  title: 'File:Mitigate_dam.jpg',
+                  imageinfo: [
+                    {
+                      thumburl: 'https://upload.wikimedia.org/thumb/3/640px-Mitigate_dam.jpg',
+                      mime: 'image/jpeg',
+                    },
+                  ],
+                },
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    // 1. Pexels path
+    const pexelsRes = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'search', query: 'renewable energy' }),
+      }),
+      { VOCAB_DB: mockD1.db, PEXELS_API_KEY: 'px_secret_123' },
+      { fetchImpl: mockFetch as unknown as typeof fetch },
+    );
+    expect(pexelsRes.status).toBe(200);
+    const pexelsBody = (await pexelsRes.json()) as {
+      provider: string;
+      items: Array<{ url: string; attribution: string }>;
+      quota: { remaining: number; limit: number };
+    };
+    expect(pexelsBody.provider).toBe('pexels');
+    expect(pexelsBody.items).toHaveLength(3);
+    expect(pexelsBody.items[0]!.url).toBe('https://images.pexels.com/photos/1/med.jpeg');
+    expect(pexelsBody.items[0]!.attribution).toContain('Minh Photo');
+    expect(pexelsBody.quota.limit).toBe(AI_IMAGE_DAILY_CAP);
+    expect(seenHeaders[0]!.auth).toBe('px_secret_123');
+
+    // 2. Wikimedia path (no PEXELS_API_KEY)
+    const wikiRes = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'search', query: 'mitigate' }),
+      }),
+      { VOCAB_DB: mockD1.db },
+      { fetchImpl: mockFetch as unknown as typeof fetch },
+    );
+    expect(wikiRes.status).toBe(200);
+    const wikiBody = (await wikiRes.json()) as {
+      provider: string;
+      items: Array<{ url: string; attribution: string }>;
+    };
+    expect(wikiBody.provider).toBe('wikimedia');
+    expect(wikiBody.items).toHaveLength(3);
+    expect(wikiBody.items[0]!.url).toContain('640px');
+    expect(wikiBody.items[0]!.attribution).toContain('Wiki Author 1');
+    expect(seenHeaders[1]!.url).toContain('iiurlwidth=640');
+    expect(seenHeaders[1]!.ua).toBe(WIKIMEDIA_USER_AGENT);
+  });
+
+  it('selects remote image into R2 user-media/img/<id>.<ext> and rejects > 150 KB with 413', async () => {
+    const mockR2 = createMockR2();
+    const validJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    const oversizedBytes = new Uint8Array(150 * 1024 + 50);
+    oversizedBytes.set(validJpeg, 0);
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('too-big-header')) {
+        return new Response(validJpeg, {
+          status: 200,
+          headers: { 'Content-Length': String(200 * 1024) },
+        });
+      }
+      if (url.includes('too-big-body')) {
+        return new Response(oversizedBytes, { status: 200 });
+      }
+      return new Response(validJpeg, {
+        status: 200,
+        headers: { 'Content-Length': String(validJpeg.byteLength) },
+      });
+    });
+
+    const env: ImageProviderEnv = { VAULT_BUCKET: mockR2.bucket };
+
+    const okSelect = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'select',
+          id: 'pvocab_sel_1',
+          imageUrl: 'https://images.pexels.com/photos/1/ok.jpeg',
+          attribution: 'Ảnh: Minh · Pexels',
+        }),
+      }),
+      env,
+      { fetchImpl: mockFetch as unknown as typeof fetch },
+    );
+    expect(okSelect.status).toBe(200);
+    const selBody = (await okSelect.json()) as { imageUrl: string; key: string };
+    expect(selBody.imageUrl).toBe('/api/vocab/media/img/pvocab_sel_1.jpg');
+    expect(mockR2.store.has('user-media/img/pvocab_sel_1.jpg')).toBe(true);
+
+    // Content-Length > 150 KB -> 413
+    const headerBig = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'select',
+          id: 'pvocab_big_hdr',
+          imageUrl: 'https://images.pexels.com/too-big-header.jpeg',
+        }),
+      }),
+      env,
+      { fetchImpl: mockFetch as unknown as typeof fetch },
+    );
+    expect(headerBig.status).toBe(413);
+
+    // Body > 150 KB without Content-Length -> 413
+    const bodyBig = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'select',
+          id: 'pvocab_big_body',
+          imageUrl: 'https://images.pexels.com/too-big-body.jpeg',
+        }),
+      }),
+      env,
+      { fetchImpl: mockFetch as unknown as typeof fetch },
+    );
+    expect(bodyBig.status).toBe(413);
+  });
+
+  it('generates image via flux-1-schnell (512x512, 4 steps) and enforces hard 15/day cap returning 429', async () => {
+    const mockD1 = createMockD1();
+    const mockR2 = createMockR2();
+    const validJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    const validJpegB64 = btoa(String.fromCharCode(...validJpeg));
+    const aiCalls: Array<{ model: string; inputs: Record<string, unknown> }> = [];
+    const fixedNow = Date.UTC(2026, 10, 28, 10, 0, 0);
+
+    const env: ImageProviderEnv = {
+      VOCAB_DB: mockD1.db,
+      VAULT_BUCKET: mockR2.bucket,
+      AI: {
+        async run(model, inputs) {
+          aiCalls.push({ model, inputs });
+          return { image: validJpegB64 };
+        },
+      },
+    };
+
+    // Call 1 succeeds and increments ai_image_count to 1
+    const gen1 = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'generate',
+          id: 'pvocab_gen_1',
+          term: 'mitigate',
+          meaningVi: 'giảm nhẹ',
+        }),
+      }),
+      env,
+      { now: fixedNow },
+    );
+    expect(gen1.status).toBe(200);
+    const gen1Body = (await gen1.json()) as {
+      imageUrl: string;
+      quota: { used: number; limit: number; remaining: number };
+    };
+    expect(gen1Body.imageUrl).toBe('/api/vocab/media/img/pvocab_gen_1.jpg');
+    expect(gen1Body.quota).toEqual({ used: 1, limit: 15, remaining: 14 });
+    expect(aiCalls[0]?.model).toBe(FLUX_MODEL);
+    expect(aiCalls[0]?.inputs.width).toBe(512);
+    expect(aiCalls[0]?.inputs.height).toBe(512);
+    expect(aiCalls[0]?.inputs.num_steps).toBe(4);
+    expect(mockR2.store.has('user-media/img/pvocab_gen_1.jpg')).toBe(true);
+
+    // Simulate 15/15 used today -> 16th call MUST return 429 with exact Vietnamese message and NOT call AI
+    mockD1.dailyQuotas.set('2026-11-28', {
+      day_key: '2026-11-28',
+      ai_enrich_count: 0,
+      ai_image_count: AI_IMAGE_DAILY_CAP,
+    });
+    const prevAiCalls = aiCalls.length;
+    const gen16 = await handleImageRequest(
+      new Request('https://iceelse.pages.dev/api/vocab/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'generate',
+          id: 'pvocab_gen_16',
+          term: 'sanction',
+        }),
+      }),
+      env,
+      { now: fixedNow },
+    );
+    expect(gen16.status).toBe(429);
+    const gen16Body = (await gen16.json()) as { error: string; code: string };
+    expect(gen16Body.error).toBe(AI_IMAGE_QUOTA_EXCEEDED_MSG);
+    expect(aiCalls.length).toBe(prevAiCalls);
   });
 });
 

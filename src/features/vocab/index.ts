@@ -6,3 +6,4 @@ export { VocabGymScreen, VocabGymHub } from './VocabGymScreen';
 export { RescueSheet } from './RescueSheet';
 export { BulkImportModal } from './BulkImportModal';
 export { VocabStatsPanel } from './VocabStatsPanel';
+export { ImagePickerSheet } from './ImagePickerSheet';

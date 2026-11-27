@@ -61,6 +61,13 @@ npx wrangler r2 object put lexicon-vault-private/shard-manifest.json --file "D:\
    - **Rule:** `Include` → `Emails` → nhập **đúng 1 Gmail duy nhất của bạn**.
 4. Lưu Policy. Mọi truy cập trái phép (kể cả bot crawl) đều bị chặn ngay tại edge Cloudflare.
    - Service Worker đã được gia cố (`vite.config.ts`) chỉ cache phản hồi `HTTP 200`, chặn `302` / `opaqueredirect` / `text/html` nên **không bao giờ cache nhầm trang đăng nhập Cloudflare Access**.
+5. **Bổ sung Policy `Service Auth` riêng cho `/api/ext/*` (dành cho Chrome Extension IceElse Clipper):**
+   - Vào **Zero Trust → Access → Service Auth → Service Tokens → Create Service Token** (tên `IceElse-Clipper`), lưu `CF-Access-Client-Id` và `CF-Access-Client-Secret`.
+   - Tạo thêm 1 Application Self-hosted với **Domain + Path:** `<domain-pages>/api/ext/*`.
+   - Tạo Policy có **Action = `Service Auth`** (KHÔNG dùng `Allow` email vì Extension không có cookie trình duyệt):
+     - **Rule:** `Include` → `Service Token` → chọn `IceElse-Clipper`.
+   - Copy **Application Audience (AUD) Tag** của Application `/api/ext/*` dán vào secret `CF_ACCESS_AUD` trên Cloudflare Pages (cùng `CF_ACCESS_TEAM_DOMAIN` và `EXT_API_KEY`).
+   - Khi Extension gọi `/api/ext/lookup`, `/api/ext/capture`, `/api/ext/recent`, `/api/ext/lemmas`, Cloudflare Access xác thực Service Token và gắn header `Cf-Access-Jwt-Assertion`; Pages Function tiếp tục kiểm tra lớp 2 (`X-IceElse-Key` constant-time + chữ ký RS256 JWKS).
 
 ---
 

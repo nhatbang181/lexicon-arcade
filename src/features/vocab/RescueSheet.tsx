@@ -1,7 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { Image as ImageIcon, LifeBuoy, Trash2, X } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { Image as ImageIcon, LifeBuoy, Sparkles, Trash2, X } from 'lucide-react';
 import { blobToDataUrl, compressImageBlob } from '../../core/vocab/imageCompress';
 import type { PersonalVocabRecord } from '../../core/vocab/types';
+
+const LazyImagePickerSheet = lazy(() =>
+  import('./ImagePickerSheet').then((m) => ({ default: m.ImagePickerSheet })),
+);
 
 export interface RescueSheetSavePayload {
   meaningVi: string;
@@ -33,6 +37,7 @@ export const RescueSheet: React.FC<RescueSheetProps> = ({
   const [mnemonic, setMnemonic] = useState('');
   const [confusables, setConfusables] = useState('');
   const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [imageNotice, setImageNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -176,7 +181,7 @@ export const RescueSheet: React.FC<RescueSheetProps> = ({
             borderColor: 'var(--color-border)',
           }}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className="inline-flex items-center gap-1.5 text-xs font-semibold"
               style={{ color: 'var(--color-text-dim)' }}
@@ -184,21 +189,37 @@ export const RescueSheet: React.FC<RescueSheetProps> = ({
               <ImageIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--color-vocab)' }} />
               <span>3. Dán ảnh gợi nhớ (Ctrl+V ngay tại đây · khung 16:10)</span>
             </span>
-            {imageUrl && (
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  setImageUrl(undefined);
-                  setImageNotice(null);
+                onClick={() => setPickerOpen(true)}
+                data-testid="rescue-open-image-picker"
+                className="min-h-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-surface)',
+                  borderColor: 'var(--color-vocab)',
+                  color: 'var(--color-text)',
                 }}
-                aria-label="Xóa ảnh gợi nhớ"
-                className="min-h-[36px] px-2 rounded-[var(--radius-sm)] inline-flex items-center gap-1 text-xs cursor-pointer"
-                style={{ color: 'var(--color-wrong)' }}
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Gỡ ảnh</span>
+                <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--color-vocab)' }} />
+                <span>Tìm / vẽ ảnh</span>
               </button>
-            )}
+              {imageUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageUrl(undefined);
+                    setImageNotice(null);
+                  }}
+                  aria-label="Xóa ảnh gợi nhớ"
+                  className="min-h-[44px] px-2.5 rounded-[var(--radius-sm)] inline-flex items-center gap-1 text-xs cursor-pointer"
+                  style={{ color: 'var(--color-wrong)' }}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Gỡ ảnh</span>
+                </button>
+              )}
+            </div>
           </div>
           {imageUrl && (
             <div className="w-full aspect-[16/10] max-h-36 overflow-hidden rounded-[var(--radius-sm)] border" style={{ borderColor: 'var(--color-border)' }}>
@@ -261,6 +282,21 @@ export const RescueSheet: React.FC<RescueSheetProps> = ({
           </button>
         </div>
       </div>
+      {pickerOpen && (
+        <Suspense fallback={null}>
+          <LazyImagePickerSheet
+            open={pickerOpen}
+            recordId={record.id}
+            term={record.term}
+            meaningVi={meaning || record.meaningVi}
+            onPicked={(url, msg) => {
+              setImageUrl(url);
+              setImageNotice(msg ?? 'Đã gắn ảnh gợi nhớ rồi nha');
+            }}
+            onClose={() => setPickerOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

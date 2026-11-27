@@ -8,10 +8,24 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { db } from '../../core/storage/db';
+import { cardRepo } from '../../core/storage/repos/cardRepo';
 import { personalVocabRepo } from '../../core/storage/repos/personalVocabRepo';
-import { hasRealAudioUrl } from '../../core/vocab/queuePersonal';
+import { loadRealValveSignals } from '../../core/vocab/gymEngines';
+import {
+  buildPersonalStudyQueue,
+  hasRealAudioUrl,
+  PERSONAL_NEW_LIMIT_DEFAULT,
+  VOCAB_NEW_LIMIT_KV_KEY,
+} from '../../core/vocab/queuePersonal';
 import { lookupContextualTerm, lookupVaultTier0 } from '../../core/vocab/syncClient';
 import type { ContextualLookupResponse, VocabSenseOption } from '../../core/vocab/types';
+
+function startOfLocalDay(now: Date): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
 
 export const VOCAB_UPDATED_EVENT = 'lexicon:vocab-updated';
 
@@ -166,6 +180,33 @@ export const QuickLookupModal: React.FC<QuickLookupModalProps> = ({
     if (!result || !activeSense || saving) return;
     setSaving(true);
     try {
+      let canActivateImmediately = false;
+      if (learnImmediately) {
+        const now = new Date();
+        const dayStart = startOfLocalDay(now);
+        const [activeVocab, allCards, limitRow, newDoneToday, valveSignals] = await Promise.all([
+          personalVocabRepo.listByStatus('active'),
+          cardRepo.getAll(),
+          db.kv.get(VOCAB_NEW_LIMIT_KV_KEY),
+          cardRepo.countNewCardsStartedSince(dayStart).catch(() => 0),
+          loadRealValveSignals(now),
+        ]);
+        const baseLimit =
+          typeof limitRow?.value === 'number' && Number.isFinite(limitRow.value)
+            ? limitRow.value
+            : PERSONAL_NEW_LIMIT_DEFAULT;
+        const { valve } = buildPersonalStudyQueue({
+          now,
+          allCards,
+          personalVocab: activeVocab,
+          baseLimit,
+          newDoneToday,
+          retention7d: valveSignals.retention7d,
+          absenceDays: valveSignals.absenceDays,
+        });
+        canActivateImmediately = valve.remainingToday > 0;
+      }
+
       const senseToSave: VocabSenseOption = {
         ...activeSense,
         meaningVi: displayedMeaning || activeSense.meaningVi,
@@ -183,9 +224,9 @@ export const QuickLookupModal: React.FC<QuickLookupModalProps> = ({
           audioUsUrl: result.audioUsUrl,
           audioUkUrl: result.audioUkUrl,
           captureOrigin: 'web_ctrl_k',
-          learnImmediately,
+          learnImmediately: canActivateImmediately,
         },
-        { canActivateImmediately: learnImmediately },
+        { canActivateImmediately },
       );
 
       if (typeof window !== 'undefined') {
@@ -195,10 +236,12 @@ export const QuickLookupModal: React.FC<QuickLookupModalProps> = ({
       if (saved.bumpedIds.length > 0) {
         const rec = saved.records[0];
         setStatusNotice(`Có trong sổ rồi · Gặp lại lần ${rec?.encounterCount ?? 2}`);
+      } else if (learnImmediately && !canActivateImmediately) {
+        setStatusNotice('Hôm nay đủ lượt nhận từ mới rồi, mình cất vào Hộp chờ nha');
       } else {
         setStatusNotice(`Lưu rồi nha · ${result.term}`);
       }
-      onSaved?.(result.term, learnImmediately);
+      onSaved?.(result.term, canActivateImmediately);
     } finally {
       setSaving(false);
     }
@@ -391,7 +434,7 @@ export const QuickLookupModal: React.FC<QuickLookupModalProps> = ({
                       type="button"
                       onClick={() => setEditingMeaning(false)}
                       aria-label="Xong sửa nghĩa"
-                      className="w-10 h-10 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer"
+                      className="w-11 h-11 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer"
                       style={{ color: 'var(--color-vocab)' }}
                     >
                       <Check className="w-4 h-4" />
@@ -437,7 +480,7 @@ export const QuickLookupModal: React.FC<QuickLookupModalProps> = ({
                         }}
                         aria-label="Sửa nghĩa một chạm"
                         data-testid="quick-lookup-edit-btn"
-                        className="w-10 h-10 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer"
+                        className="w-11 h-11 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer"
                         style={{ color: 'var(--color-text-dim)' }}
                       >
                         <Edit3 className="w-4 h-4" />
@@ -467,7 +510,7 @@ export const QuickLookupModal: React.FC<QuickLookupModalProps> = ({
                     type="button"
                     onClick={() => setShowOtherSenses((v) => !v)}
                     data-testid="quick-lookup-other-senses-btn"
-                    className="inline-flex items-center gap-1 min-h-[36px] text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[44px] px-1 text-xs font-semibold cursor-pointer"
                     style={{ color: 'var(--color-text-dim)' }}
                   >
                     {showOtherSenses ? (

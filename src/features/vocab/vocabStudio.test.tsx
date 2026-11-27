@@ -20,6 +20,9 @@ import { VocabGymHub } from './VocabGymScreen';
 import { VocabDetailPanel } from './VocabDetailPanel';
 import { BulkImportModal } from './BulkImportModal';
 import { VocabStatsPanel } from './VocabStatsPanel';
+import { QuickLookupModal } from './QuickLookupModal';
+import { DR_PRODUCTION, DR_RECOGNITION } from '../../core/srs/fsrsAdapter';
+import { RESCUE_DESIRED_RETENTION, VOCAB_NEW_LIMIT_KV_KEY } from '../../core/vocab/queuePersonal';
 
 function makeStudyItem(overrides: {
   id?: string;
@@ -278,5 +281,127 @@ describe('TDD-9 · VocabStudioScreen & FlashcardStudyScreen MVP', () => {
     item.record.usedInOutputCount = 1;
     render(<VocabStatsPanel records={[item.record]} cards={[item.card]} reviews={[]} />);
     expect(screen.getByTestId('vocab-stat-transfer').textContent).toBe('100%');
+  });
+
+  it('FlashcardStudyScreen: renders stage-specific fronts (recall_cloze, listen_spell -> recall_meaning without MP3, use) and persists stage DR (0.88/0.91/0.92)', async () => {
+    const clozeItem = makeStudyItem({ id: 'pvocab:mitigate_cloze1', term: 'mitigate', reps: 2 });
+    clozeItem.stage = 'recall_cloze';
+    clozeItem.desiredRetention = DR_PRODUCTION;
+    await db.cards.put(clozeItem.card);
+
+    render(
+      <Router>
+        <FlashcardStudyScreen initialQueue={[clozeItem]} />
+      </Router>,
+    );
+
+    expect(screen.getByTestId('flashcard-stage-badge').getAttribute('data-stage')).toBe('recall_cloze');
+    expect(screen.getByTestId('flashcard-cloze-prompt').textContent).toContain('_____');
+    expect(screen.getByTestId('flashcard-stage-input')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('flashcard-reveal-btn'));
+    expect(screen.getByTestId('flashcard-back-term').textContent).toBe('mitigate');
+    fireEvent.click(screen.getByTestId('vocab-rate-good'));
+
+    await waitFor(async () => {
+      const saved = await db.cards.get(clozeItem.card.id);
+      expect(saved?.desiredRetention).toBe(DR_PRODUCTION);
+    });
+
+    cleanup();
+
+    // listen_spell without real MP3 downgrades to recall_meaning; rescue card keeps DR 0.92
+    const noMp3Listen = makeStudyItem({ id: 'pvocab:sanction_nomp3', term: 'sanction', reps: 3, lapses: 3 });
+    noMp3Listen.record.audioUsUrl = undefined;
+    noMp3Listen.stage = 'listen_spell';
+    noMp3Listen.needsRescue = true;
+    noMp3Listen.desiredRetention = RESCUE_DESIRED_RETENTION;
+    await db.cards.put(noMp3Listen.card);
+
+    render(
+      <Router>
+        <FlashcardStudyScreen initialQueue={[noMp3Listen]} />
+      </Router>,
+    );
+
+    expect(screen.getByTestId('flashcard-stage-badge').getAttribute('data-stage')).toBe('recall_meaning');
+    fireEvent.click(screen.getByTestId('flashcard-reveal-btn'));
+    fireEvent.click(screen.getByTestId('vocab-rate-good'));
+
+    await waitFor(async () => {
+      const saved = await db.cards.get(noMp3Listen.card.id);
+      expect(saved?.desiredRetention).toBe(RESCUE_DESIRED_RETENTION);
+    });
+
+    cleanup();
+
+    // recog card uses DR_RECOGNITION (0.88)
+    const recogItem = makeStudyItem({ id: 'pvocab:bolster_recog', term: 'bolster' });
+    recogItem.stage = 'recog';
+    recogItem.desiredRetention = DR_RECOGNITION;
+    await db.cards.put(recogItem.card);
+
+    render(
+      <Router>
+        <FlashcardStudyScreen initialQueue={[recogItem]} />
+      </Router>,
+    );
+    fireEvent.click(screen.getByTestId('flashcard-reveal-btn'));
+    fireEvent.click(screen.getByTestId('vocab-rate-good'));
+
+    await waitFor(async () => {
+      const saved = await db.cards.get(recogItem.card.id);
+      expect(saved?.desiredRetention).toBe(DR_RECOGNITION);
+    });
+  });
+
+  it('QuickLookupModal: respects new-word valve when clicking Học luôn at 0 remaining slots and saves to inbox', async () => {
+    // Force daily new-word limit to 0 so valve.remainingToday === 0
+    await db.kv.put({ key: VOCAB_NEW_LIMIT_KV_KEY, value: 0 });
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          term: 'ubiquitous',
+          lemma: 'ubiquitous',
+          ipaUs: '/juːˈbɪk.wɪ.təs/',
+          senses: [
+            {
+              senseKey: 'dict:ubiquitous:adj:everywhere',
+              senseHash6: 'abcdef',
+              senseSource: 'dict',
+              pos: 'adj',
+              meaningVi: 'có mặt khắp nơi',
+              contextTagVi: 'Đời sống',
+              definitionEn: 'present everywhere',
+              concreteness: 'abstract',
+            },
+          ],
+          disambiguation: { mode: 'dictionary_only', matchedSenseIndex: 0, confidence: 'low' },
+          providerUsed: 'dict_only',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    ) as unknown as typeof fetch;
+
+    try {
+      render(<QuickLookupModal open={true} onClose={vi.fn()} />);
+      fireEvent.change(screen.getByTestId('quick-lookup-term-input'), { target: { value: 'ubiquitous' } });
+      fireEvent.click(screen.getByTestId('quick-lookup-search-btn'));
+
+      await waitFor(() => expect(screen.getByTestId('quick-lookup-learn-btn')).toBeTruthy());
+      fireEvent.click(screen.getByTestId('quick-lookup-learn-btn'));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('quick-lookup-status').textContent).toBe(
+          'Hôm nay đủ lượt nhận từ mới rồi, mình cất vào Hộp chờ nha',
+        ),
+      );
+      const savedAll = await db.personalVocab.toArray();
+      expect(savedAll).toHaveLength(1);
+      expect(savedAll[0].status).toBe('inbox');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

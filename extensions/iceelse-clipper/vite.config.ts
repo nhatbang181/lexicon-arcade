@@ -19,22 +19,30 @@ function extensionBundlePlugin(): Plugin {
   return {
     name: 'iceelse-extension-bundle',
     async closeBundle() {
-      // Build content script as standalone IIFE so MV3 host pages need zero module chunk imports
+      // Build content script as standalone IIFE (non-lib so unused test-only exports tree-shake cleanly)
       await build({
         configFile: false,
         logLevel: 'silent',
-        esbuild: { legalComments: 'none' },
+        esbuild: {
+          legalComments: 'none',
+          minifyIdentifiers: true,
+          minifySyntax: true,
+          minifyWhitespace: true,
+          drop: ['debugger'],
+        },
         build: {
           outDir: DIST_DIR,
           emptyOutDir: false,
           target: 'chrome116',
           minify: 'esbuild',
           sourcemap: false,
-          lib: {
-            entry: path.resolve(__dirname, 'src/content.ts'),
-            name: 'IceElseClipperContent',
-            formats: ['iife'],
-            fileName: () => 'content.js',
+          rollupOptions: {
+            input: path.resolve(__dirname, 'src/content.ts'),
+            output: {
+              format: 'iife',
+              entryFileNames: 'content.js',
+              inlineDynamicImports: true,
+            },
           },
         },
       });
@@ -52,6 +60,15 @@ function extensionBundlePlugin(): Plugin {
         const destPath = path.resolve(DIST_DIR, destRel);
         if (destRel.endsWith('.css')) {
           fs.writeFileSync(destPath, minifyCss(fs.readFileSync(srcPath, 'utf8')), 'utf8');
+        } else if (destRel.endsWith('.json')) {
+          fs.writeFileSync(destPath, JSON.stringify(JSON.parse(fs.readFileSync(srcPath, 'utf8'))), 'utf8');
+        } else if (destRel.endsWith('.html')) {
+          const html = fs
+            .readFileSync(srcPath, 'utf8')
+            .replace(/>\s+</g, '><')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+          fs.writeFileSync(destPath, html, 'utf8');
         } else {
           fs.copyFileSync(srcPath, destPath);
         }
@@ -61,7 +78,13 @@ function extensionBundlePlugin(): Plugin {
 }
 
 export default defineConfig({
-  esbuild: { legalComments: 'none' },
+  esbuild: {
+    legalComments: 'none',
+    minifyIdentifiers: true,
+    minifySyntax: true,
+    minifyWhitespace: true,
+    drop: ['debugger'],
+  },
   build: {
     outDir: DIST_DIR,
     emptyOutDir: true,
