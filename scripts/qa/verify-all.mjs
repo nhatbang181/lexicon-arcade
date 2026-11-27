@@ -64,7 +64,13 @@ async function waitForUrl(url, timeoutMs = 30_000) {
 
 async function runTapTargetsGate() {
   if (process.env.BASE_URL) {
-    runNodeStep('qa:taps (server có sẵn)', ['scripts/qa/tap-targets.mjs']);
+    runNodeStep('qa:taps (360×800 mobile, server có sẵn)', ['scripts/qa/tap-targets.mjs']);
+    runNodeStep('qa:taps (1280×800 desktop, server có sẵn)', [
+      'scripts/qa/tap-targets.mjs',
+      '--vp',
+      '1280x800',
+    ]);
+    runNodeStep('qa:fold (390×844 & 375×667, server có sẵn)', ['scripts/qa/fold.mjs']);
     return;
   }
 
@@ -79,9 +85,14 @@ async function runTapTargetsGate() {
 
   try {
     await waitForUrl(url, 30_000);
-    runNodeStep('qa:taps (360×800 mobile)', ['scripts/qa/tap-targets.mjs'], {
-      BASE_URL: url.replace(/\/$/, ''),
-    });
+    const baseUrlEnv = { BASE_URL: url.replace(/\/$/, '') };
+    runNodeStep('qa:taps (360×800 mobile)', ['scripts/qa/tap-targets.mjs'], baseUrlEnv);
+    runNodeStep(
+      'qa:taps (1280×800 desktop)',
+      ['scripts/qa/tap-targets.mjs', '--vp', '1280x800'],
+      baseUrlEnv,
+    );
+    runNodeStep('qa:fold (390×844 & 375×667)', ['scripts/qa/fold.mjs'], baseUrlEnv);
   } finally {
     child.kill();
   }
@@ -116,8 +127,13 @@ if (!args['skip-e2e']) {
     'e2e/daily-loop.spec.ts',
     'e2e/shell-flow.spec.ts',
     'e2e/exam-and-planner.spec.ts',
+    'e2e/modes-batch4.spec.ts',
+    'e2e/speaking-suite.spec.ts',
+    'e2e/juice.spec.ts',
+    'e2e/juice-listening.spec.ts',
+    'e2e/juice-writing.spec.ts',
   ];
-  runNodeStep('Playwright E2E cốt lõi (7 spec, PERF_STRICT=1)', [pwBin, 'test', ...coreSpecs], {
+  runNodeStep('Playwright E2E đầy đủ (12 spec, PERF_STRICT=1)', [pwBin, 'test', ...coreSpecs], {
     PW_PORT: e2ePort,
     PERF_STRICT: '1',
   });

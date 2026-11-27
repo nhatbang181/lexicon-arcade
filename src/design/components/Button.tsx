@@ -52,6 +52,22 @@ export const Button: React.FC<ButtonProps> = ({
   const getVariantStyle = (): React.CSSProperties => {
     const accent = skillVarMap[skill];
     const vars = { '--btn-accent': accent } as React.CSSProperties;
+    if (isDisabled) {
+      if (variant === 'ghost') {
+        return {
+          ...vars,
+          backgroundColor: 'transparent',
+          color: 'var(--color-text-faint)',
+          borderColor: 'transparent',
+        };
+      }
+      return {
+        ...vars,
+        backgroundColor: variant === 'secondary' ? 'var(--color-surface)' : 'var(--color-surface-2)',
+        color: 'var(--color-text-dim)',
+        borderColor: 'var(--color-border)',
+      };
+    }
     if (variant === 'primary') {
       return {
         ...vars,
@@ -65,7 +81,7 @@ export const Button: React.FC<ButtonProps> = ({
         ...vars,
         backgroundColor: 'var(--color-surface-2)',
         color: 'var(--color-text)',
-        borderColor: isDisabled ? 'var(--color-border-subtle)' : 'var(--color-border)',
+        borderColor: 'var(--color-border)',
       };
     }
     if (variant === 'danger') {
@@ -90,7 +106,7 @@ export const Button: React.FC<ButtonProps> = ({
       disabled={isDisabled}
       data-variant={variant}
       data-loading={loading ? 'true' : undefined}
-      className={`design-btn inline-flex items-center justify-center border font-medium select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses} ${
+      className={`design-btn inline-flex items-center justify-center border font-medium select-none cursor-pointer disabled:cursor-not-allowed ${sizeClasses} ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
       style={{ ...getVariantStyle(), ...style }}

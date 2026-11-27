@@ -8,7 +8,8 @@ import path from 'node:path';
 import { ROOT, parseArgs, walk, stripComments, isTestFile } from './_lib.mjs';
 
 const args = parseArgs();
-const JARGON = /(Mốc M\d|Level \d+ ·|Node \d+\/\d+|\bFSRS\b|Δ ?band|\bINV-[A-Z]|gói copy\/dán)/;
+const JARGON =
+  /(Mốc M\d|Level \d+ ·|Node \d+\/\d+|kho FSRS|\bFSRS\b|thẻ SRS|\bZero-AI\b|\bs-2\.0\b|\bw-2\.0\b|\bword_form\b|Idea-Preserving Exemplar|Δ ?band|\bINV-[A-Z]|gói copy\/dán)/;
 const files = walk(
   'src',
   (rel) => /\.tsx?$/.test(rel) && !isTestFile(rel),
@@ -19,23 +20,36 @@ const files = walk(
 const SKIP = (rel) => /Dev[A-Za-z]*Screen\.tsx$/.test(rel) || /fixtures?\//.test(rel) || /_fixtures\.ts$/.test(rel) || /\/schemas?\.ts$/.test(rel);
 
 const STRING = /(['"`])((?:\\.|(?!\1).)*)\1/g;
-const JSX_TEXT = />([^<>{}\n]*[A-Za-zÀ-ỹ][^<>{}\n]*)</g;
+const JSX_TEXT = /(?:>|})([^<>{}\n"'`]*[A-Za-zÀ-ỹ][^<>{}\n"'`]*)(?=<|\{|$)/g;
+const JSX_COMMENT = /\{\/\*[\s\S]*?\*\/\}/g;
+const JS_CODE_LINE = /^\s*(?:const|let|var|return|if|else|for|while|switch|case|default|type|interface|function|class|export|import|try|catch|finally|throw|await|async)\b|[=]{2,3}|=>|&&|\|\|/;
 const hits = [];
 for (const rel of files) {
   if (SKIP(rel)) continue;
-  const text = stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+  const raw = stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+  const text = rel.endsWith('.tsx')
+    ? raw.replace(JSX_COMMENT, (m) => m.replace(/[^\n]/g, ' '))
+    : raw;
+  const isTsx = rel.endsWith('.tsx');
   text.split('\n').forEach((line, i) => {
-    if (/^\s*(import|export \* from|export \{[^}]*\} from)\b/.test(line)) return;
+    if (/^\s*(import|export \* from|export \{[^}]*\} from|\/\/|\/\*|\*)/.test(line)) return;
     const seen = new Set();
     for (const m of line.matchAll(STRING)) {
-      const s = m[2];
+      const s = m[1] === '`' ? m[2].replace(/\$\{[^}]*\}/g, ' ') : m[2];
       if (/^[\w./@#:-]+$/.test(s)) continue; // đường dẫn, id, khoá
       const j = JARGON.exec(s);
       if (j) seen.add(j[0]);
     }
-    for (const m of line.matchAll(JSX_TEXT)) {
-      const j = JARGON.exec(m[1]);
-      if (j) seen.add(j[0]);
+    if (isTsx) {
+      for (const m of line.matchAll(JSX_TEXT)) {
+        const j = JARGON.exec(m[1]);
+        if (j) seen.add(j[0]);
+      }
+      if (!JS_CODE_LINE.test(line) && !/['"`]/.test(line)) {
+        const plain = line.replace(/<[^>]+>/g, ' ').replace(/\{[^}]*\}/g, ' ');
+        const j = JARGON.exec(plain);
+        if (j) seen.add(j[0]);
+      }
     }
     for (const term of seen) hits.push({ file: rel, line: i + 1, term, text: line.trim().slice(0, 140) });
   });

@@ -4,7 +4,6 @@ import {
   CalendarCheck2,
   LayoutGrid,
   BarChart3,
-  BookMarked,
   Settings,
   Flame,
   Star,
@@ -38,19 +37,13 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     path: '/stats',
-    label: 'Thống kê',
-    shortLabel: 'Thống kê',
+    label: 'Hồ sơ & Boss',
+    shortLabel: 'Hồ sơ',
     icon: <BarChart3 className="w-5 h-5" />,
   },
   {
-    path: '/library',
-    label: 'Hồ sơ & Kho Đề',
-    shortLabel: 'Kho Đề',
-    icon: <BookMarked className="w-5 h-5" />,
-  },
-  {
     path: '/settings',
-    label: 'Cài đặt',
+    label: 'Kho & Cài đặt',
     shortLabel: 'Cài đặt',
     icon: <Settings className="w-5 h-5" />,
   },
@@ -62,6 +55,7 @@ const ShellLayout: React.FC = () => {
   const xpText = `${stats.xp >= 1000 ? stats.xp.toLocaleString('vi-VN') : stats.xp} XP`;
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [quotaWarning, setQuotaWarning] = useState(false);
+  const [quotaUsagePct, setQuotaUsagePct] = useState<number | null>(null);
 
   // X9: lắng nghe sự kiện có bản Service Worker mới; PB-17: lắng nghe QuotaExceededError toàn cục.
   useEffect(() => {
@@ -72,6 +66,31 @@ const ShellLayout: React.FC = () => {
     return () => {
       window.removeEventListener('lexicon:sw-update', onSwUpdate);
       window.removeEventListener('lexicon:quota-exceeded', onQuota);
+    };
+  }, []);
+
+  // A:NẶNG-08: chủ động cảnh báo khi bộ nhớ trình duyệt đạt ngưỡng >= 80% quota.
+  useEffect(() => {
+    let active = true;
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      void navigator.storage
+        .estimate()
+        .then(({ usage, quota }) => {
+          if (!active) return;
+          if (
+            typeof usage === 'number' &&
+            typeof quota === 'number' &&
+            quota > 0 &&
+            usage / quota >= 0.8
+          ) {
+            setQuotaUsagePct(Math.min(100, Math.round((usage / quota) * 100)));
+            setQuotaWarning(true);
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -110,12 +129,16 @@ const ShellLayout: React.FC = () => {
   const isNavActive = (itemPath: string) => {
     if (itemPath === '/') return location === '/' || location === '';
     if (itemPath === '/hub') return location.startsWith('/hub') || location.startsWith('/practice');
-    if (itemPath === '/library') {
+    if (itemPath === '/stats') {
       return (
+        location.startsWith('/stats') ||
         location.startsWith('/library') ||
         location.startsWith('/portfolio') ||
         location.startsWith('/writing/portfolio')
       );
+    }
+    if (itemPath === '/settings') {
+      return location.startsWith('/settings') || location.startsWith('/credits');
     }
     return location.startsWith(itemPath);
   };
@@ -161,7 +184,7 @@ const ShellLayout: React.FC = () => {
             <span className="sr-only"> — Về Hôm nay</span>
           </Link>
 
-          {/* Menu 5 mục */}
+          {/* Menu 4 mục */}
           <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const active = isNavActive(item.path);
@@ -289,16 +312,24 @@ const ShellLayout: React.FC = () => {
               }}
             >
               <span className="text-sm font-semibold">
-                Bộ nhớ trình duyệt đã đầy — hãy xoá bộ nhớ đệm âm thanh cũ để tiếp tục lưu tiến độ học.
+                {quotaUsagePct !== null
+                  ? `Bộ nhớ trình duyệt đã dùng ${quotaUsagePct}% dung lượng (≥ 80%) — hãy xoá bộ nhớ đệm âm thanh cũ để tiếp tục lưu tiến độ học.`
+                  : 'Bộ nhớ trình duyệt đã đầy — hãy xoá bộ nhớ đệm âm thanh cũ để tiếp tục lưu tiến độ học.'}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     if (typeof caches !== 'undefined') {
-                      void caches.delete('lexicon-audio').finally(() => setQuotaWarning(false));
+                      void caches
+                        .delete('lexicon-audio')
+                        .finally(() => {
+                          setQuotaWarning(false);
+                          setQuotaUsagePct(null);
+                        });
                     } else {
                       setQuotaWarning(false);
+                      setQuotaUsagePct(null);
                     }
                   }}
                   className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-sm font-semibold cursor-pointer"
@@ -312,7 +343,10 @@ const ShellLayout: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setQuotaWarning(false)}
+                  onClick={() => {
+                    setQuotaWarning(false);
+                    setQuotaUsagePct(null);
+                  }}
                   className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] border text-sm font-medium cursor-pointer"
                   style={{
                     backgroundColor: 'var(--color-surface)',
