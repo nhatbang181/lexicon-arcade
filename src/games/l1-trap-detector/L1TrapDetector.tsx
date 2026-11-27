@@ -642,8 +642,16 @@ export const L1TrapDetector: React.FC<GameProps> = ({
           audioMissing: trackStateRef.current.status === 'audio_missing',
         };
         const payload = buildL1SessionSavePayload(recapState, endedAt, saveOpts);
+        const clearedRow = await db.kv.get('l1_tier3_cleared_ids').catch(() => undefined);
+        const clearedIds = Array.isArray(clearedRow?.value)
+          ? (clearedRow.value as string[])
+          : [];
+        const episodeId = recapState.episode.id;
+        const alreadyClearedEpisode = clearedIds.includes(episodeId);
         const { earned: dailyBefore } = await readDailyMasteryXpEarnedInDb(db, endedAt);
-        const masteryAward = computeL1MasteryXpAward(recapState, dailyBefore);
+        const masteryAward = computeL1MasteryXpAward(recapState, dailyBefore, {
+          alreadyClearedEpisode,
+        });
         const baseMasteryXp =
           recapState.mode === 'exam' || recapState.isRetry ? 0 : masteryAward.awardedXp;
         const charmEval = evaluateL1Charms(recapState, baseMasteryXp);
@@ -657,6 +665,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
             : 0;
         const finalMasteryXp = baseMasteryXp + cappedCharmBonus;
         payload.attempt.xp = finalMasteryXp;
+        if (
+          baseMasteryXp > 0 &&
+          !alreadyClearedEpisode &&
+          recapState.mode !== 'exam' &&
+          !recapState.isRetry
+        ) {
+          await db.kv
+            .put({
+              key: 'l1_tier3_cleared_ids',
+              value: Array.from(new Set([...clearedIds, episodeId])),
+            })
+            .catch(() => undefined);
+        }
         setPersistedMasteryXp(finalMasteryXp);
         setPersistedCharmTriggers(baseMasteryXp > 0 ? charmEval.triggered : []);
         if (attemptIdRef.current !== null) {

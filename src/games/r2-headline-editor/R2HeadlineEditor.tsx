@@ -1498,7 +1498,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 max-w-full">
               {isExam && (
                 <button
                   type="button"
@@ -1542,7 +1542,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               {/* 4 Chế độ Giấy Đọc (L-05: đồng bộ R1/R3/N4, ẩn khi Exam khóa giấy trắng) */}
               {!isExam && (
                 <div
-                  className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] border"
+                  className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] border max-w-full"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     borderColor: 'var(--color-border)',
@@ -1616,8 +1616,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           {/* Paragraph List */}
           <div
             data-paper-mode={activePaperMode}
-            data-paper={toCanonicalDataPaper(activePaperMode)}
-            className="reading-prose p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto transition-colors"
+            data-paper={activePaperMode === 'default' ? undefined : toCanonicalDataPaper(activePaperMode)}
+            className="p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto transition-colors"
             style={{
               ...activePaperSpec.surfaceStyle,
               backgroundColor: 'var(--color-surface)',
@@ -1635,7 +1635,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               const userSpan = session.userMainIdeaSpans[para.label];
               const showGoldAnswer = Boolean(res && task?.mainIdeaSpan);
 
-              // Visual dimming per R2 §10: active = crisp surface-2 + reading left border, others dimmed 40%
+              // Phân biệt đoạn đang chọn bằng nền surface-2 + viền trái reading (không hạ opacity để giữ chuẩn AA ≥ 4.5:1)
               const isInteractiveSwitch =
                 Boolean(task) &&
                 !task?.isExample &&
@@ -1654,8 +1654,8 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     }
                   }}
                   data-testid={`r2-paragraph-${para.label}`}
-                  className={`${isCollapsedIntro ? 'hidden sm:block p-2.5 sm:p-3' : 'p-3 sm:p-4'} rounded-[var(--radius-md)] border transition-all ${
-                    isInteractiveSwitch && !isActive ? 'cursor-pointer hover:opacity-85' : ''
+                  className={`${isCollapsedIntro ? 'hidden sm:block p-2.5 sm:p-3' : 'p-3 sm:p-4'} rounded-[var(--radius-md)] border transition-colors ${
+                    isInteractiveSwitch && !isActive ? 'cursor-pointer' : ''
                   }`}
                   style={{
                     backgroundColor: isActive
@@ -1664,7 +1664,6 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                     borderColor: isActive ? 'var(--color-reading)' : 'var(--color-border)',
                     borderLeftWidth: isActive ? '4px' : '1px',
                     borderLeftColor: isActive ? 'var(--color-reading)' : 'var(--color-border)',
-                    opacity: isActive ? 1 : 0.72,
                   }}
                 >
                   {/* Paragraph header row + Printed Serif Headline */}
@@ -1678,7 +1677,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                             ? 'var(--color-reading)'
                             : 'var(--color-surface-2)',
                           borderColor: isActive ? 'var(--color-reading)' : 'var(--color-border)',
-                          color: isActive ? 'var(--color-bg)' : 'var(--color-text-dim)',
+                          color: isActive ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
                         }}
                       >
                         {para.label}
@@ -1724,7 +1723,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                         {res.headingCorrect
                           ? isExam
                             ? '✓ Đúng'
-                            : `✓ +${res.totalXp} XP`
+                            : `✓ +${res.totalXp} điểm`
                           : `Đúng: ${res.correctHeadingKey}`}
                       </Pill>
                     )}
@@ -1814,7 +1813,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                         </span>
                         {!isExam && (
                           <Pill tone={res.headingCorrect ? 'correct' : 'wrong'}>
-                            +{res.totalXp} XP
+                            +{res.totalXp} điểm
                           </Pill>
                         )}
                       </div>

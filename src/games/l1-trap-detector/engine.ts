@@ -2017,12 +2017,19 @@ export function buildL1HarvestCandidates(state: L1SessionState): HarvestCandidat
 export function computeL1MasteryXpAward(
   state: L1SessionState,
   dailyXpEarnedSoFar: number,
+  options?: { alreadyClearedEpisode?: boolean },
 ): MasteryXpAwardResult {
   if (state.isRetry) {
     return awardMasteryXp({ event: 'safe_redo', dailyXpEarnedSoFar, isRetry: true });
   }
   const wrongCount = state.results.filter((r) => !r.correct).length;
-  if (state.mode === 'training' && state.level >= 7 && state.totalQuestions >= 10 && wrongCount <= 5) {
+  if (
+    !options?.alreadyClearedEpisode &&
+    state.mode === 'training' &&
+    state.level >= 7 &&
+    state.totalQuestions >= 10 &&
+    wrongCount <= 5
+  ) {
     return awardMasteryXp({
       event: 'lr_section_tier3_budget',
       dailyXpEarnedSoFar,

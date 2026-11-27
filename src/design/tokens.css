@@ -229,28 +229,40 @@
   background-color: #FAF7F2;
   color: #1E242B;
   --color-surface: #FAF7F2;
+  --color-surface-2: #F0ECE3;
   --color-text: #1E242B;
+  --color-text-dim: #46505D;
+  --color-text-faint: #525C6A;
 }
 
 .reading-prose[data-paper="white"] {
   background-color: #FFFFFF;
   color: #111111;
   --color-surface: #FFFFFF;
+  --color-surface-2: #F1F3F8;
   --color-text: #111111;
+  --color-text-dim: #374151;
+  --color-text-faint: #525B6B;
 }
 
 .reading-prose[data-paper="sepia"] {
   background-color: #F4ECD8;
   color: #2B2318;
   --color-surface: #F4ECD8;
+  --color-surface-2: #EAE0C7;
   --color-text: #2B2318;
+  --color-text-dim: #534636;
+  --color-text-faint: #5C4E3C;
 }
 
 .reading-prose[data-paper="night"] {
   background-color: #17191E;
   color: #E6E2DA;
   --color-surface: #17191E;
+  --color-surface-2: #232730;
   --color-text: #E6E2DA;
+  --color-text-dim: #A6B0C3;
+  --color-text-faint: #96A0B5;
 }
 
 @media (max-width: 767px) {

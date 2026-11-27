@@ -1290,7 +1290,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
       {
         icon: resolveAssetUrl('assets/icons/fluent/ui/xp.webp'),
         label: 'Thưởng',
-        value: 'Điểm phiên ×2',
+        value: 'Điểm ×2',
         sub: '+40 Mastery XP mở tầng mới',
         color: 'var(--color-correct)',
       },

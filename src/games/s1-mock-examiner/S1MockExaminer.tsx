@@ -1353,6 +1353,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
               }
               if (defeatedXp > 0) {
                 setSessionMasteryXp((prev) => prev + defeatedXp);
+                emitProfileUpdated();
               }
               bossNotice = `Hạ gục Boss ${bossTransition.defeatedCodes.join(', ')} (+${bossTransition.masteryXpEarned} Mastery XP)!`;
             } else if (bossTransition.healedCodes.length > 0) {
@@ -1380,6 +1381,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
             const calRes = await awardS1MasteryXp('calibration_accurate');
             if (calRes.awardedXp > 0) {
               setSessionMasteryXp((prev) => prev + calRes.awardedXp);
+              emitProfileUpdated();
             }
             setCalibrationFeedback({
               predicted: predictedBand,
@@ -1755,7 +1757,9 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
                     style={{
                       backgroundColor: active ? 'var(--color-surface-2)' : 'transparent',
                       borderColor: active ? 'var(--color-speaking)' : 'var(--color-border)',
-                      color: active ? 'var(--color-speaking)' : 'var(--color-text-dim)',
+                      color: active
+                        ? 'color-mix(in srgb, var(--color-speaking) 55%, var(--color-text))'
+                        : 'var(--color-text-dim)',
                     }}
                   >
                     {st === 'training' ? 'Training (có gợi ý & lặp câu 1 lần)' : 'Exam (thi thật)'}

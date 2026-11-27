@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * KIEM-THU §2.2 mục 8 (D2): axe-core ở 2 theme cho Hôm nay, Hub, Cài đặt, V1, R1, W1.
+ * KIEM-THU §2.2 mục 8 (D2): axe-core ở 2 theme cho Hôm nay, Hub, Cài đặt, V1, R1, R2, R3, W1, S1, N1.
  * Ngưỡng ĐẠT (STRICT mặc định từ Đợt PB / Cổng G4): 0 vi phạm mức serious/critical trên cả desktop & mobile.
  */
 
@@ -12,7 +12,11 @@ const ROUTES = [
   { name: 'settings', hash: '#/settings' },
   { name: 'play-v1', hash: '#/play/v1' },
   { name: 'play-r1', hash: '#/play/r1' },
+  { name: 'play-r2', hash: '#/play/r2' },
+  { name: 'play-r3', hash: '#/play/r3' },
   { name: 'play-w1', hash: '#/play/w1' },
+  { name: 'play-s1', hash: '#/play/s1' },
+  { name: 'play-n1', hash: '#/play/n1' },
 ] as const;
 const THEMES = ['dark', 'light'] as const;
 

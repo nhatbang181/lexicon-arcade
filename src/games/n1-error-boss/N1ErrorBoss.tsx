@@ -446,7 +446,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
                   disabled={Boolean(diagResult)}
                   onClick={() => handleDiagTapToken(tok.index)}
                   data-testid={`n1-diag-word-${tok.index}`}
-                  className="min-h-[44px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-base font-medium transition-colors cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-base font-medium transition-colors cursor-pointer"
                   style={{
                     backgroundColor: bg,
                     borderColor: border,
@@ -661,7 +661,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
                     disabled={Boolean(r1Feedback)}
                     onClick={() => handleRound1Tap(tok.index)}
                     data-testid={`n1-r1-word-${tok.index}`}
-                    className="min-h-[40px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-base font-medium cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-base font-medium cursor-pointer"
                     style={{ backgroundColor: bg, borderColor: border, color: 'var(--color-text)' }}
                   >
                     {tok.text}
@@ -1010,7 +1010,18 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     <div className="max-w-4xl mx-auto p-4 space-y-5" data-testid="n1-boss-lobby">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-[var(--radius-sm)] border shrink-0 lexi-idle-breathe"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--color-writing) 14%, var(--color-surface-2))',
+                borderColor: 'color-mix(in srgb, var(--color-writing) 40%, var(--color-border))',
+                color: 'var(--color-writing)',
+              }}
+            >
+              <Swords className="w-4 h-4" />
+            </span>
             <Pill tone="writing" size="sm">N1 · Error Boss</Pill>
             <Pill tone="neutral" size="sm">
               {store.liveBosses.length}/{MAX_LIVE_BOSSES} Boss sống
