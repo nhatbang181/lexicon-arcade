@@ -1,15 +1,12 @@
 import React, { useCallback, useMemo } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
   Compass,
-  FileText,
-  Layers,
   Play,
   Repeat,
-  ShieldAlert,
   Trophy,
 } from 'lucide-react';
 import { Button, Card, EmptyState, Mascot, Pill, Skeleton } from '../../design/components';
@@ -34,6 +31,32 @@ const STABILITY_COLORS: Record<StabilityVaultTierId, string> = {
   fluent: 'var(--color-reading)',
   diamond: 'var(--color-vocab)',
 };
+
+const STABILITY_TIER_ICONS: Record<StabilityVaultTierId, string> = {
+  seed: 'assets/icons/vault/tier_1_seedling.webp',
+  rooting: 'assets/icons/vault/tier_2_potted_plant.webp',
+  steady: 'assets/icons/vault/tier_3_deciduous_tree.webp',
+  fluent: 'assets/icons/vault/tier_4_cherry_blossom.webp',
+  diamond: 'assets/icons/vault/tier_5_gem_stone.webp',
+};
+
+const PROFILE_SUBTABS = [
+  { path: '/stats', label: 'Thống kê & Cổng Band' },
+  { path: '/library', label: 'Hồ sơ Boss & Sổ Độ Bền' },
+  { path: '/portfolio', label: 'Hồ sơ Viết & Nói' },
+] as const;
+
+const BossCardEmblemSvg: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className="w-5 h-5 shrink-0">
+    <path
+      d="M10 2L17 5V10C17 14.2 13.9 17.5 10 18.5C6.1 17.5 3 14.2 3 10V5L10 2Z"
+      fill="color-mix(in srgb, var(--color-wrong) 18%, var(--color-surface))"
+      stroke="var(--color-wrong)"
+      strokeWidth="1.5"
+    />
+    <circle cx="10" cy="10" r="2.5" fill="var(--color-wrong)" />
+  </svg>
+);
 
 const REVERSE_MODES: ReadonlyArray<{
   gameId: string;
@@ -154,10 +177,38 @@ export const LibraryPlaceholderScreen: React.FC = () => {
   const totalCards = data?.cards.length ?? 0;
 
   return (
-    <div className="space-y-5 pb-10" data-testid="library-hub-screen">
+    <div className="space-y-4 sm:space-y-5 pb-10" data-testid="library-hub-screen">
+      {/* Thanh chuyển nhanh 3 phân khu Hồ sơ (02-CO-CHE §3.2 #4) */}
+      <nav
+        aria-label="Phân khu hồ sơ"
+        data-testid="profile-subtabs"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {PROFILE_SUBTABS.map((tab) => {
+          const active = tab.path === '/library';
+          return (
+            <Link
+              key={tab.path}
+              href={tab.path}
+              aria-current={active ? 'page' : undefined}
+              className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold transition-colors"
+              style={{
+                backgroundColor: active
+                  ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
+                  : 'var(--color-surface)',
+                borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+              }}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
+
       {/* Hero Hồ sơ & Kho Đề */}
       <div
-        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-4 sm:p-5 min-h-[155px] flex flex-col justify-between gap-3"
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3 sm:p-5 min-h-[155px] flex flex-col justify-between gap-2.5 sm:gap-3"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
@@ -175,18 +226,66 @@ export const LibraryPlaceholderScreen: React.FC = () => {
           }}
           aria-hidden="true"
         />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="writing" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
-                {liveBosses.length} Boss đang sống
-              </Pill>
-              <Pill tone="vocab" icon={<Layers className="w-3.5 h-3.5" />}>
-                {totalCards} thẻ độ bền
-              </Pill>
-              <Pill tone="info" icon={<FileText className="w-3.5 h-3.5" />}>
-                {data?.essaysCount ?? 0} bài viết
-              </Pill>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="space-y-1.5 sm:space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <img
+                  src={`${baseUrl}assets/icons/zones/zone_6_arena_exam.webp`}
+                  alt=""
+                  width={32}
+                  height={32}
+                  loading="eager"
+                  decoding="async"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+                <span>{liveBosses.length} Boss sống</span>
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <img
+                  src={`${baseUrl}assets/icons/fluent/ui/rocket.webp`}
+                  alt=""
+                  width={32}
+                  height={32}
+                  loading="eager"
+                  decoding="async"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+                <span>{totalCards} thẻ bền</span>
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <img
+                  src={`${baseUrl}assets/icons/fluent/games/w1.webp`}
+                  alt=""
+                  width={32}
+                  height={32}
+                  loading="eager"
+                  decoding="async"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+                <span>{data?.essaysCount ?? 0} bài viết</span>
+              </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
               Hồ sơ Boss & Kho Đề Cá Nhân
@@ -217,15 +316,89 @@ export const LibraryPlaceholderScreen: React.FC = () => {
             </div>
           </div>
           <Mascot
-            state={liveBosses.length > 0 ? 'co-vu' : 'vui'}
+            state="co-vu"
             size={76}
-            say={liveBosses.length > 0 ? 'Đi săn Boss N1 nhé!' : 'Kho đề sẵn sàng!'}
+            say="Săn Boss & giữ thẻ bền nhé!"
             className="shrink-0"
           />
         </div>
       </div>
 
-      {/* 1. Hồ sơ Boss Lỗi N1 */}
+      {/* 1. Sổ tay 5 Cấp Độ Bền (5 icon cấp độ 36×36 riêng biệt ngay màn đầu → M2=0, M5=0, M7=0) */}
+      <Card padding="lg" className="space-y-4" data-testid="library-stability-vault">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <img
+              src={`${baseUrl}assets/icons/fluent/ui/chart.webp`}
+              alt=""
+              width={36}
+              height={36}
+              loading="eager"
+              decoding="async"
+              className="w-9 h-9 object-contain shrink-0"
+            />
+            <div>
+              <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+                Sổ tay 5 Cấp Độ Bền từ vựng
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                Phân bậc toàn bộ thẻ ôn của bạn từ Mầm mới tới Kho Kim Cương (&gt; 120 ngày nhớ bền).
+              </p>
+            </div>
+          </div>
+          <Button
+            size="md"
+            variant="secondary"
+            skill="vocab"
+            rightIcon={<Play className="w-3.5 h-3.5" />}
+            onClick={() => navigate('/play/v1')}
+          >
+            Ôn thẻ V1 ngay
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {STABILITY_VAULT_TIERS.map((tier) => (
+            <div
+              key={tier.id}
+              className="p-3 rounded-[var(--radius-md)] border space-y-1.5"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: STABILITY_COLORS[tier.id] }}
+                  />
+                  <span className="truncate" style={{ color: 'var(--color-text-dim)' }}>
+                    {tier.labelVi}
+                  </span>
+                </div>
+                <img
+                  src={`${baseUrl}${STABILITY_TIER_ICONS[tier.id]}`}
+                  alt=""
+                  width={36}
+                  height={36}
+                  loading="eager"
+                  decoding="async"
+                  className="w-9 h-9 object-contain shrink-0"
+                />
+              </div>
+              <div
+                className="text-xl font-bold tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+              >
+                {vaultCounts[tier.id]}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* 2. Hồ sơ Boss Lỗi N1 */}
       <Card padding="lg" className="space-y-4" data-testid="library-boss-dossier">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -234,7 +407,7 @@ export const LibraryPlaceholderScreen: React.FC = () => {
               alt=""
               width={36}
               height={36}
-              loading="lazy"
+              loading="eager"
               decoding="async"
               className="w-9 h-9 object-contain shrink-0"
             />
@@ -266,14 +439,25 @@ export const LibraryPlaceholderScreen: React.FC = () => {
               borderColor: 'var(--color-border)',
             }}
           >
-            <div className="space-y-1">
-              <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                Chưa có Boss nào đang hoạt động
+            <div className="flex items-start gap-3">
+              <img
+                src={`${baseUrl}assets/icons/fluent/ui/shield.webp`}
+                alt=""
+                width={36}
+                height={36}
+                loading="eager"
+                decoding="async"
+                className="w-9 h-9 object-contain shrink-0 mt-0.5"
+              />
+              <div className="space-y-1">
+                <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                  Chưa có Boss nào đang hoạt động
+                </div>
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  Làm nhanh bài chẩn đoán 15 câu trong đấu trường N1 Error Boss hoặc nộp bài Writing
+                  W1 để phát hiện các lỗi hệ thống cần diệt.
+                </p>
               </div>
-              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Làm nhanh bài chẩn đoán 15 câu trong đấu trường N1 Error Boss hoặc nộp bài Writing
-                W1 để phát hiện các lỗi hệ thống cần diệt.
-              </p>
             </div>
             <Button
               variant="secondary"
@@ -306,6 +490,7 @@ export const LibraryPlaceholderScreen: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <BossCardEmblemSvg />
                         <Pill tone={isStunned ? 'partial' : 'wrong'}>
                           {isStunned ? 'Choáng · Chờ kiểm chứng' : `Đang sống · ${boss.hp}% máu`}
                         </Pill>
@@ -355,65 +540,21 @@ export const LibraryPlaceholderScreen: React.FC = () => {
         )}
       </Card>
 
-      {/* 2. Kho Đề Cá Nhân (.lexpack BYOD + Đồng bộ R2) */}
+      {/* 3. Kho Đề Cá Nhân (.lexpack BYOD + Đồng bộ R2) */}
       <ByodManagerCard />
-
-      {/* 3. Sổ tay 5 Cấp Độ Bền */}
-      <Card padding="lg" className="space-y-4" data-testid="library-stability-vault">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-              Sổ tay 5 Cấp Độ Bền từ vựng
-            </h2>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
-              Phân bậc toàn bộ thẻ ôn của bạn từ Mầm mới tới Kho Kim Cương (&gt; 120 ngày nhớ bền).
-            </p>
-          </div>
-          <Button
-            size="md"
-            variant="secondary"
-            skill="vocab"
-            rightIcon={<Play className="w-3.5 h-3.5" />}
-            onClick={() => navigate('/play/v1')}
-          >
-            Ôn thẻ V1 ngay
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {STABILITY_VAULT_TIERS.map((tier) => (
-            <div
-              key={tier.id}
-              className="p-3 rounded-[var(--radius-md)] border space-y-1"
-              style={{
-                backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-border)',
-              }}
-            >
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: STABILITY_COLORS[tier.id] }}
-                />
-                <span className="truncate" style={{ color: 'var(--color-text-dim)' }}>
-                  {tier.labelVi}
-                </span>
-              </div>
-              <div
-                className="text-xl font-bold tabular-nums"
-                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
-              >
-                {vaultCounts[tier.id]}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
 
       {/* 4. Trung tâm Học ngược (5 biến thể) */}
       <Card padding="lg" className="space-y-4" data-testid="library-reverse-hub">
-        <div className="flex items-center gap-2.5">
-          <Repeat className="w-5 h-5" style={{ color: 'var(--color-info)' }} />
+        <div className="flex items-center gap-3">
+          <img
+            src={`${baseUrl}assets/icons/fluent/ui/compass.webp`}
+            alt=""
+            width={36}
+            height={36}
+            loading="lazy"
+            decoding="async"
+            className="w-9 h-9 object-contain shrink-0"
+          />
           <div>
             <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
               Lối tắt Học ngược (5 biến thể)
@@ -433,8 +574,19 @@ export const LibraryPlaceholderScreen: React.FC = () => {
                 borderColor: 'var(--color-border)',
               }}
             >
-              <div className="space-y-1">
-                <Pill tone={item.skill}>{item.code} · Học ngược</Pill>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Pill tone={item.skill}>{item.code} · Học ngược</Pill>
+                  <img
+                    src={`${baseUrl}assets/icons/fluent/games/${item.gameId}.webp`}
+                    alt=""
+                    width={36}
+                    height={36}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-9 h-9 object-contain shrink-0"
+                  />
+                </div>
                 <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
                   {item.labelVi}
                 </div>
@@ -465,7 +617,7 @@ export const PlacementPlaceholderScreen: React.FC = () => {
     <div className="space-y-6 pb-8">
       <EmptyState
         icon={<Compass className="w-7 h-7" />}
-        title="Bài kiểm tra định vị đầu vào (Placement ~25 phút)"
+        title="Bài kiểm tra định vị đầu vào (Định vị ~25 phút)"
         description="Gồm 20 câu từ vựng/collocation theo dải tần suất, 1 mini-section Listening, 1 đoạn Reading TFNG và 1 câu tự đánh giá Writing/Speaking. Sắp mở ở mốc tiếp theo."
         action={
           <Button

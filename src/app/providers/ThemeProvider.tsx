@@ -55,8 +55,14 @@ function ensureDisplayFont(): void {
   }
 }
 
+function readDomTheme(): AppTheme {
+  if (typeof document === 'undefined') return 'dark';
+  const attr = document.documentElement.getAttribute('data-theme');
+  return attr === 'light' || attr === 'exam' || attr === 'dark' ? attr : 'dark';
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<AppTheme>('dark');
+  const [theme, setTheme] = useState<AppTheme>(readDomTheme);
   const [targetBands, setTargetBands] = useState<TargetBands>(DEFAULT_TARGETS);
   const [dailyGoalMin, setDailyGoalMin] = useState<number>(45);
   const { reducedMotion } = useMotionPref();
@@ -66,9 +72,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.clearTimeout(timer);
   }, []);
 
+  // A:NHẸ-05: đồng bộ ngược khi công cụ kiểm thử hoặc trình duyệt đổi trực tiếp data-theme trên <html>.
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const syncFromDom = () => {
+      const attr = root.getAttribute('data-theme');
+      if (attr === 'dark' || attr === 'light' || attr === 'exam') {
+        setTheme((prev) => (prev === attr ? prev : attr));
+      }
+    };
+    const observer = new MutationObserver(syncFromDom);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-theme', theme);
+    if (root.getAttribute('data-theme') !== theme) {
+      root.setAttribute('data-theme', theme);
+    }
     if (theme === 'exam') {
       root.setAttribute('data-mode', 'exam');
     } else {

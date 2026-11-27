@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
 import { TodayScreen } from './screens/TodayScreen';
 import { HubScreen } from './screens/HubScreen';
@@ -63,65 +63,80 @@ const SpeechDevScreen = import.meta.env.DEV
     )
   : null;
 
-const RouteFallback: React.FC = () => (
-  <div className="max-w-xl mx-auto p-6 space-y-4" role="status" aria-label="Đang tải màn hình">
-    <Skeleton className="h-10 w-1/2" />
-    <Skeleton lines={4} />
-  </div>
-);
+/** B7: giữ khung trong suốt trong 150ms đầu để chuyển route nhanh không loé Skeleton. */
+export const DelayedFallback: React.FC<{ delayMs?: number; className?: string }> = ({
+  delayMs = 150,
+  className = 'max-w-xl mx-auto p-6 space-y-4',
+}) => {
+  const [showSkeleton, setShowSkeleton] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSkeleton(true), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [delayMs]);
+
+  if (!showSkeleton) {
+    return <div className="min-h-[65vh]" aria-hidden="true" />;
+  }
+
+  return (
+    <div className={className} role="status" aria-label="Đang tải màn hình">
+      <Skeleton className="h-10 w-1/2" />
+      <Skeleton lines={4} />
+    </div>
+  );
+};
 
 export const AppRoutes: React.FC = () => {
   const [location] = useLocation();
 
-  // B7: tải trước nhẹ các màn phụ lúc trình duyệt rảnh trên trang Hôm nay sau khi LCP đã chốt (không tranh băng thông LCP/Hub/V1).
+  // B7: tải trước nhẹ các màn khung lúc trình duyệt rảnh trên trang Hôm nay (sau 1800ms để không chạm LCP).
   useEffect(() => {
     if (typeof window === 'undefined' || location !== '/') return;
-    let idleId1: number | null = null;
-    let idleId2: number | null = null;
-    let timer2: number | null = null;
+    let cancelled = false;
+    let idleId: number | null = null;
+    let stepTimer: number | null = null;
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
-    const scheduleIdle = (cb: () => void, assignId: (id: number | null) => void, fallbackAssign: (id: number | null) => void) => {
+
+    const preloadQueue: Array<() => Promise<unknown>> = [
+      () => import('../features/stats/StatsScreen'),
+      () => import('./screens/PlaceholderScreens'),
+      () => import('../features/portfolio/PortfolioScreen'),
+      () => import('../features/settings/SettingsScreen'),
+      () => import('../features/placement/PlacementScreen'),
+      () => import('../features/onboarding/OnboardingScreen'),
+      () => import('./screens/PlayScreen'),
+    ];
+
+    const runNext = (idx: number) => {
+      if (cancelled || idx >= preloadQueue.length) return;
+      const fire = () => {
+        if (cancelled) return;
+        void preloadQueue[idx]()
+          .catch(() => undefined)
+          .finally(() => {
+            if (!cancelled && idx + 1 < preloadQueue.length) {
+              stepTimer = window.setTimeout(() => runNext(idx + 1), 120);
+            }
+          });
+      };
       if (typeof w.requestIdleCallback === 'function') {
-        assignId(w.requestIdleCallback(cb, { timeout: 3000 }));
+        idleId = w.requestIdleCallback(fire, { timeout: 3500 });
       } else {
-        fallbackAssign(window.setTimeout(cb, 200));
+        stepTimer = window.setTimeout(fire, 180);
       }
     };
-    const timer1 = window.setTimeout(() => {
-      scheduleIdle(
-        () => {
-          void import('../features/settings/SettingsScreen').catch(() => undefined);
-          scheduleIdle(
-            () => {
-              void import('../features/settings/CreditsScreen').catch(() => undefined);
-            },
-            (id) => {
-              idleId2 = id;
-            },
-            (id) => {
-              timer2 = id;
-            },
-          );
-        },
-        (id) => {
-          idleId1 = id;
-        },
-        (id) => {
-          timer2 = id;
-        },
-      );
-    }, 3000);
+
+    const startTimer = window.setTimeout(() => runNext(0), 1800);
     return () => {
-      window.clearTimeout(timer1);
-      if (timer2 !== null) window.clearTimeout(timer2);
-      if (idleId1 !== null && typeof w.cancelIdleCallback === 'function') {
-        w.cancelIdleCallback(idleId1);
-      }
-      if (idleId2 !== null && typeof w.cancelIdleCallback === 'function') {
-        w.cancelIdleCallback(idleId2);
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      if (stepTimer !== null) window.clearTimeout(stepTimer);
+      if (idleId !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId);
       }
     };
   }, [location]);
@@ -129,7 +144,7 @@ export const AppRoutes: React.FC = () => {
   return (
     // X10: đổi route thì ErrorBoundary được dựng lại, lỗi ở màn này không kẹt sang màn khác.
     <ErrorBoundary key={location}>
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<DelayedFallback delayMs={150} />}>
         <Switch>
           <Route path="/" component={TodayScreen} />
           <Route path="/hub" component={HubScreen} />

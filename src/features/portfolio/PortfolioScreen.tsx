@@ -59,6 +59,12 @@ const BAND_OPTIONS = [
   3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0,
 ] as const;
 
+const PROFILE_SUBTABS = [
+  { path: '/stats', label: 'Thống kê & Cổng Band' },
+  { path: '/library', label: 'Hồ sơ Boss & Sổ Độ Bền' },
+  { path: '/portfolio', label: 'Hồ sơ Viết & Nói' },
+] as const;
+
 type PortfolioFilter = 'all' | 'task1' | 'task2' | 'awaiting' | 'graded';
 
 function formatShortDate(ts: number): string {
@@ -375,6 +381,34 @@ export const PortfolioScreen: React.FC = () => {
         }
       `}</style>
 
+      {/* Thanh chuyển nhanh 3 phân khu Hồ sơ (02-CO-CHE §3.2 #4) */}
+      <nav
+        aria-label="Phân khu hồ sơ"
+        data-testid="profile-subtabs"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {PROFILE_SUBTABS.map((tab) => {
+          const active = tab.path === '/portfolio';
+          return (
+            <Link
+              key={tab.path}
+              href={tab.path}
+              aria-current={active ? 'page' : undefined}
+              className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold transition-colors"
+              style={{
+                backgroundColor: active
+                  ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
+                  : 'var(--color-surface)',
+                borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+              }}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
+
       {/* Hero Kho bài viết — luôn render ngay (M1 ≥ 15% diện tích khung nhìn, M3 Lexi 72px, M4 sống, D6 1 primary) */}
       <div
         className="relative overflow-hidden rounded-[var(--radius-lg)] border p-2.5 sm:p-5 min-h-[144px] sm:min-h-[195px] md:min-h-[215px] flex flex-col justify-between gap-1.5 sm:gap-3"
@@ -405,7 +439,7 @@ export const PortfolioScreen: React.FC = () => {
                 style={{ color: 'var(--color-text-dim)' }}
               >
                 <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>12 chế độ</span>
+                <span>18 chế độ</span>
               </Link>
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <div

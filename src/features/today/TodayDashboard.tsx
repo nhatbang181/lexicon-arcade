@@ -25,7 +25,6 @@ import { EmptyState } from '../../design/components/EmptyState';
 import { Mascot } from '../../design/components/Mascot';
 import { Pill } from '../../design/components/Pill';
 import { ProgressRing } from '../../design/components/ProgressRing';
-import { Skeleton } from '../../design/components/Skeleton';
 import { Toast } from '../../design/components/Toast';
 import { useFxTier } from '../../design/fx/fxTier';
 
@@ -80,6 +79,25 @@ const REMINDER_TIME_KV = 'study_reminder_time';
 const REMINDER_DISMISSED_KV = 'reminder_dismissed_date';
 const BACKUP_DISMISSED_KV = 'backup_reminder_dismissed_date';
 const GOAL_CELEBRATED_KV = 'daily_goal_celebrated_date';
+const OB_DONE_HINT_KEY = 'lexicon_ob_done_v1';
+
+function readObDoneHint(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(OB_DONE_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeObDoneHint(done: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (done) localStorage.setItem(OB_DONE_HINT_KEY, '1');
+    else localStorage.removeItem(OB_DONE_HINT_KEY);
+  } catch {
+    // Bỏ qua khi trình duyệt khoá localStorage
+  }
+}
 
 const STRAND_COLORS: Record<StrandId, string> = {
   input: 'var(--color-listening)',
@@ -122,6 +140,7 @@ export const TodayDashboard: React.FC = () => {
   const fx = useFxTier();
   const { targetBands, dailyGoalMin, setTargetBands, setDailyGoalMin } = useTheme();
   const [todayKey, setTodayKey] = useState(() => formatDateKey(new Date()));
+  const [obHintDone] = useState<boolean>(readObDoneHint);
   const [localPlan, setLocalPlan] = useState<DailyPlan | null>(null);
   const [busyMode, setBusyMode] = useState(false);
   const [streakToast, setStreakToast] = useState<StreakEvent | null>(null);
@@ -203,21 +222,8 @@ export const TodayDashboard: React.FC = () => {
     const weeklyFocus = parseWeeklyFocusRecommendation(weeklyFocusRow?.value, nowMs);
 
     const studyPhase: StudyPhase = (() => {
-      if (bandGateStore) {
-        const { store, gateToPhase } = bandGateStore;
-        const order: Record<StudyPhase, number> = { 'G-A': 0, 'G-B': 1, 'G-C': 2, 'G-D': 3 };
-        let lowest: StudyPhase = 'G-D';
-        let anyUnlocked = false;
-        for (const sk of ['L', 'R', 'W', 'S'] as const) {
-          const gates = store.skills[sk].unlockedGates;
-          if (gates.length > 0) anyUnlocked = true;
-          const highest = gates.length > 0 ? gates[gates.length - 1] : null;
-          const p = gateToPhase(highest);
-          if (order[p] < order[lowest]) lowest = p;
-        }
-        if (anyUnlocked) return lowest;
-      }
-      return inferStudyPhaseFromProfile({
+      const order: Record<StudyPhase, number> = { 'G-A': 0, 'G-B': 1, 'G-C': 2, 'G-D': 3 };
+      const profilePhase = inferStudyPhaseFromProfile({
         targetBands: profile.targetBands,
         estimatedBands: {
           L: profile.estimatedBands.L,
@@ -226,6 +232,30 @@ export const TodayDashboard: React.FC = () => {
           S: profile.estimatedBands.S,
         },
       });
+      if (bandGateStore) {
+        const { store, gateToPhase } = bandGateStore;
+        const unlockedPhases: StudyPhase[] = [];
+        for (const sk of ['L', 'R', 'W', 'S'] as const) {
+          const gates = store.skills[sk].unlockedGates;
+          if (gates.length > 0) {
+            unlockedPhases.push(gateToPhase(gates[gates.length - 1]));
+          }
+        }
+        if (unlockedPhases.length === 4) {
+          return unlockedPhases.reduce(
+            (acc, p) => (order[p] < order[acc] ? p : acc),
+            'G-D' as StudyPhase,
+          );
+        }
+        if (unlockedPhases.length > 0) {
+          const gateLowest = unlockedPhases.reduce(
+            (acc, p) => (order[p] < order[acc] ? p : acc),
+            'G-D' as StudyPhase,
+          );
+          return order[gateLowest] >= order[profilePhase] ? gateLowest : profilePhase;
+        }
+      }
+      return profilePhase;
     })();
 
     const lastBackupAt =
@@ -246,6 +276,7 @@ export const TodayDashboard: React.FC = () => {
 
     const onboardingDone = obDoneRow?.value === true || profile.placementDoneAt !== null;
     const onboardingSkipped = obSkipRow?.value === true;
+    writeObDoneHint(onboardingDone || onboardingSkipped);
     const displayName =
       typeof nameRow?.value === 'string' && nameRow.value.trim()
         ? nameRow.value.trim()
@@ -607,9 +638,12 @@ export const TodayDashboard: React.FC = () => {
   const mascotState = dailyGoalReached
     ? 'an-mung'
     : 'co-vu';
+  const showOnboardingBanner = loading
+    ? !obHintDone
+    : Boolean(data && !data.onboardingDone && !data.onboardingSkipped);
 
   return (
-    <div className="space-y-3.5 sm:space-y-5 pb-8">
+    <div className="space-y-2.5 sm:space-y-5 pb-8">
       {/* F8: Toast khi Streak Freeze tự động cứu chuỗi hoặc nhận thêm lượt bảo vệ */}
       {streakToast && (
         <Toast
@@ -637,7 +671,7 @@ export const TodayDashboard: React.FC = () => {
 
       {/* Hero Hôm nay (M1 ≥ 15% diện tích + M3 Lexi + icon màu Fluent 3D) */}
       <div
-        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3 sm:p-5 min-h-[144px] sm:min-h-[155px] md:min-h-[205px] flex flex-col justify-between gap-2.5 sm:gap-3"
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-2.5 sm:p-5 min-h-[144px] sm:min-h-[155px] md:min-h-[205px] flex flex-col justify-between gap-2 sm:gap-3"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
@@ -656,15 +690,15 @@ export const TodayDashboard: React.FC = () => {
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
+          <div className="space-y-1.5 sm:space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <img
                 src={`${baseUrl}assets/icons/fluent/badges/band-80.webp`}
                 alt=""
                 width={32}
                 height={32}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-8 h-8 object-contain shrink-0"
               />
@@ -680,7 +714,7 @@ export const TodayDashboard: React.FC = () => {
                 </Pill>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
+            <h1 className="text-lg sm:text-2xl font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
               Chào {data?.displayName ?? DEFAULT_DISPLAY_NAME} · Hôm nay học gì?
             </h1>
             <Mascot
@@ -694,9 +728,9 @@ export const TodayDashboard: React.FC = () => {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
             <div
-              className="inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-[var(--radius-md)] border text-sm font-semibold tabular-nums"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 min-h-[44px] rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold tabular-nums"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -709,14 +743,14 @@ export const TodayDashboard: React.FC = () => {
                 alt=""
                 width={32}
                 height={32}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-8 h-8 object-contain shrink-0"
               />
               <span>{effectiveDailyGoal}p/ngày</span>
             </div>
             <div
-              className="inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-[var(--radius-md)] border text-sm font-semibold tabular-nums"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 min-h-[44px] rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold tabular-nums"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -729,7 +763,7 @@ export const TodayDashboard: React.FC = () => {
                 alt=""
                 width={32}
                 height={32}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-8 h-8 object-contain shrink-0"
               />
@@ -749,7 +783,7 @@ export const TodayDashboard: React.FC = () => {
             </div>
 
             <div
-              className="inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-[var(--radius-md)] border text-sm font-semibold tabular-nums"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-2 min-h-[44px] rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold tabular-nums"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
@@ -762,7 +796,7 @@ export const TodayDashboard: React.FC = () => {
                 alt=""
                 width={32}
                 height={32}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="w-8 h-8 object-contain shrink-0"
               />
@@ -785,50 +819,55 @@ export const TodayDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Banner mời Onboarding nếu chưa thiết lập lần đầu */}
-      {!loading && data && !data.onboardingDone && !data.onboardingSkipped && (
+      {/* Banner mời Onboarding — dựng ngay khung đầu khi chưa có cờ lexicon_ob_done_v1 để CLS = 0.00 */}
+      {showOnboardingBanner && (
         <Card
           skillAccent="info"
-          padding="md"
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          padding="sm"
+          className="sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4"
           data-testid="today-onboarding-banner"
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2.5 sm:gap-3">
             <img
               src={`${baseUrl}assets/icons/fluent/ui/rocket.webp`}
               alt=""
               width={40}
               height={40}
-              loading="lazy"
+              loading="eager"
               decoding="async"
-              className="w-10 h-10 object-contain shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0"
             />
-            <div className="space-y-1">
+            <div className="space-y-0.5 sm:space-y-1 min-w-0">
               <div className="flex items-center gap-2">
                 <Pill tone="info" icon={<Sparkles className="w-3.5 h-3.5" />}>
                   Thiết lập lần đầu (~90 giây)
                 </Pill>
               </div>
-              <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>
+              <h2 className="text-sm sm:text-base font-bold leading-snug" style={{ color: 'var(--color-text)' }}>
                 Cá nhân hoá lộ trình 6.0 → 8.0 & nạp sẵn thẻ ôn từ vựng
               </h2>
-              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+              <p className="text-xs leading-snug" style={{ color: 'var(--color-text-dim)' }}>
                 Chọn mục tiêu từng kỹ năng, làm nhanh 15 câu định vị từ vựng để mở kế hoạch học tự
                 động mỗi ngày — hoặc bạn có thể vào thẳng Hub chơi thử.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
             <Button
               variant={firstUnfinishedTask ? 'secondary' : 'primary'}
               skill="info"
-              rightIcon={<ArrowRight className="w-4 h-4" />}
+              rightIcon={<ArrowRight className="w-4 h-4 hidden sm:inline" />}
               onClick={() => navigate('/onboarding')}
               data-testid="today-go-onboarding"
+              className="px-2.5 sm:px-4 text-xs sm:text-sm"
             >
               Bắt đầu thiết lập
             </Button>
-            <Button variant="secondary" onClick={() => navigate('/hub')}>
+            <Button
+              variant="secondary"
+              onClick={() => navigate('/hub')}
+              className="px-2.5 sm:px-4 text-xs sm:text-sm"
+            >
               Vào Hub chơi thử
             </Button>
           </div>
@@ -1044,11 +1083,9 @@ export const TodayDashboard: React.FC = () => {
             </div>
           </Card>
 
+          <div className="min-h-[360px]">
           {loading ? (
-            <Card padding="md" className="space-y-3">
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton lines={4} />
-            </Card>
+            <div className="min-h-[360px]" aria-hidden="true" />
           ) : activePlan && activePlan.tasks.length > 0 ? (
             <div className="space-y-3" data-testid="today-plan-list">
               {activePlan.tasks.map((task, idx) => {
@@ -1185,6 +1222,7 @@ export const TodayDashboard: React.FC = () => {
               }
             />
           )}
+          </div>
 
           {/* Điểm dừng tự nhiên sau Chặng 1 (20 §4.1) */}
           {!loading && activePlan && activePlan.tasks[0]?.completed && !allTasksDone && (
@@ -1323,51 +1361,49 @@ export const TodayDashboard: React.FC = () => {
             </Card>
           )}
 
-          {/* Thẻ nổi Câu đố Paraphrase Hôm nay (V3 ?daily=1, 1,5 phút) */}
-          {!loading && (
-            <Card
-              skillAccent="vocab"
-              padding="md"
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              data-testid="today-daily-puzzle"
-            >
-              <div className="flex items-start gap-3 min-w-0">
-                <div
-                  className="w-10 h-10 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor:
-                      'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
-                    borderColor: 'color-mix(in srgb, var(--color-vocab) 45%, var(--color-border))',
-                    color: 'var(--color-vocab)',
-                  }}
-                >
-                  <Puzzle className="w-5 h-5" />
-                </div>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                      Câu đố Paraphrase Hôm nay
-                    </span>
-                    <Pill tone="vocab">1,5 phút</Pill>
-                  </div>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                    {(activePlan?.dailyPuzzle ?? buildDailyPuzzleSuggestion(todayKey)).reasonVi}
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="md"
-                variant="secondary"
-                skill="vocab"
-                rightIcon={<Play className="w-3.5 h-3.5" />}
-                onClick={() => navigate('/play/v3?daily=1')}
-                data-testid="today-daily-puzzle-btn"
-                className="shrink-0"
+          {/* Thẻ nổi Câu đố Paraphrase Hôm nay (V3 ?daily=1, 1,5 phút) — dựng ngay không chờ DB để tránh CLS */}
+          <Card
+            skillAccent="vocab"
+            padding="md"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            data-testid="today-daily-puzzle"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-[var(--radius-md)] border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--color-vocab) 16%, var(--color-surface-2))',
+                  borderColor: 'color-mix(in srgb, var(--color-vocab) 45%, var(--color-border))',
+                  color: 'var(--color-vocab)',
+                }}
               >
-                Giải câu đố
-              </Button>
-            </Card>
-          )}
+                <Puzzle className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                    Câu đố Paraphrase Hôm nay
+                  </span>
+                  <Pill tone="vocab">1,5 phút</Pill>
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                  {(activePlan?.dailyPuzzle ?? buildDailyPuzzleSuggestion(todayKey)).reasonVi}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="md"
+              variant="secondary"
+              skill="vocab"
+              rightIcon={<Play className="w-3.5 h-3.5" />}
+              onClick={() => navigate('/play/v3?daily=1')}
+              data-testid="today-daily-puzzle-btn"
+              className="shrink-0"
+            >
+              Giải câu đố
+            </Button>
+          </Card>
 
           {/* F13: Nhắc lịch học + xuất .ics (tối đa 1 nhắc/ngày, PP-14) */}
           {!loading && data?.showReminderBanner && !reminderHidden && (

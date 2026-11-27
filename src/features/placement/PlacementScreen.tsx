@@ -14,6 +14,7 @@ import {
   Button,
   Card,
   ChoiceButton,
+  Mascot,
   Pill,
   Skeleton,
   type ChoiceState,
@@ -46,9 +47,19 @@ import { scoreListeningAnswer } from '../../core/scoring/listeningAnswer';
 
 const INDEX_LABELS = ['A', 'B', 'C', 'D'] as const;
 
+const PLACEMENT_HIGHLIGHTS = [
+  { iconPath: 'assets/icons/zones/zone_1_vocab.webp', label: 'Từ vựng' },
+  { iconPath: 'assets/icons/zones/zone_2_reading.webp', label: 'Đọc hiểu' },
+  { iconPath: 'assets/icons/fluent/ui/clock.webp', label: '~3 phút' },
+  { iconPath: 'assets/icons/fluent/ui/goal.webp', label: 'Mục tiêu Band' },
+  { iconPath: 'assets/icons/fluent/ui/rocket.webp', label: 'Thẻ khởi tạo' },
+  { iconPath: 'assets/icons/fluent/ui/shield.webp', label: 'Bảo mật cục bộ' },
+] as const;
+
 export const PlacementScreen: React.FC = () => {
   const [, navigate] = useLocation();
   const prefersReduced = useReducedMotion();
+  const baseUrl = import.meta.env.BASE_URL;
 
   const [questions, setQuestions] = useState<PlacementVocabQuestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -127,6 +138,13 @@ export const PlacementScreen: React.FC = () => {
           { key: 'placement_vocab_band', value: evalResult.estimatedBand },
           { key: 'placement_vocab_size', value: evalResult.estimatedVocabSize },
         ]);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('lexicon_ob_done_v1', '1');
+          }
+        } catch {
+          // Bỏ qua khi localStorage bị khoá
+        }
 
         setSeededCount(starterCards.length);
         setResult(evalResult);
@@ -507,7 +525,7 @@ export const PlacementScreen: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-                Bước 3 · Placement Listening
+                Bước 3 · Định vị Nghe hiểu
               </Pill>
               <Pill tone="neutral">Part {currentListeningQ.part}</Pill>
               <Pill tone="neutral">Band {currentListeningQ.bandTier.toFixed(1)}</Pill>
@@ -802,7 +820,7 @@ export const PlacementScreen: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Pill tone="reading" icon={<BookOpenText className="w-3.5 h-3.5" />}>
-                Bước 2 · Placement Reading
+                Bước 2 · Định vị Đọc hiểu
               </Pill>
               <Pill tone="neutral">Band {currentReadingQ.bandTier.toFixed(1)}</Pill>
             </div>
@@ -998,8 +1016,8 @@ export const PlacementScreen: React.FC = () => {
           >
             <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: 'var(--color-correct)' }} />
             <span>
-              Đã nạp <strong>{seededCount} thẻ khởi đầu</strong> vào kho FSRS để{' '}
-              <strong>V1 Daily Run</strong> sẵn sàng luyện ngay hôm nay (Level đề xuất:{' '}
+              Đã nạp <strong>{seededCount} thẻ khởi đầu</strong> vào lịch ôn tập cá nhân để{' '}
+              <strong>V1 Daily Run</strong> sẵn sàng luyện ngay hôm nay (Mức khởi đầu đề xuất:{' '}
               {result.recommendedLevel}).
             </span>
           </div>
@@ -1086,39 +1104,100 @@ export const PlacementScreen: React.FC = () => {
   const progressPct = Math.round(((currentIndex + 1) / questions.length) * 100);
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pb-10">
-      {/* Header + Progress */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Pill tone="vocab" icon={<BookA className="w-3.5 h-3.5" />}>
-              Placement Từ vựng
-            </Pill>
-            <Pill tone="neutral">Band {currentQuestion.bandTier.toFixed(1)}</Pill>
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-10">
+      {/* Hero Định vị năng lực Focus Arcade (M1 ≥ 15% + M3 Lexi suy-nghi + M4 sống + 6 icon màu 36×36) */}
+      <div
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-3.5 sm:p-5 min-h-[155px] flex flex-col justify-between gap-3"
+        style={{
+          backgroundColor: 'var(--color-surface)',
+          borderColor: 'var(--color-border)',
+          backgroundImage: `linear-gradient(135deg, color-mix(in srgb, var(--color-vocab) 14%, transparent), color-mix(in srgb, var(--color-info) 10%, transparent)), url(${baseUrl}assets/illustrations/placement.svg)`,
+          backgroundRepeat: 'no-repeat',
+          backgroundPosition: 'right -12px bottom -12px',
+          backgroundSize: 'cover',
+        }}
+      >
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--color-surface) 0%, color-mix(in srgb, var(--color-surface) 92%, transparent) 70%, color-mix(in srgb, var(--color-surface) 78%, transparent) 100%)',
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone="vocab" icon={<BookA className="w-3.5 h-3.5" />}>
+                Bài định vị Từ vựng
+              </Pill>
+              <Pill tone="neutral">Band {currentQuestion.bandTier.toFixed(1)}</Pill>
+              <span
+                className="text-xs sm:text-sm font-bold tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+              >
+                Câu {currentIndex + 1} / {questions.length}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
+              Định vị năng lực IELTS đầu vào
+            </h1>
+            <p className="text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
+              Chọn nghĩa khớp nhất trong ngữ cảnh để đo nhanh dải Band 5.5 → 8.5 và mở sẵn 15 thẻ
+              khởi đầu cho hành trình hằng ngày.
+            </p>
           </div>
-          <span
-            className="text-sm font-bold tabular-nums"
-            style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
-          >
-            Câu {currentIndex + 1} / {questions.length}
-          </span>
+          <Mascot
+            state="suy-nghi"
+            size={76}
+            say="Định vị nhanh trong 3 phút!"
+            className="shrink-0"
+          />
         </div>
 
-        <div
-          className="h-2 w-full rounded-full overflow-hidden"
-          style={{ backgroundColor: 'var(--color-surface-2)' }}
-          role="progressbar"
-          aria-valuenow={currentIndex + 1}
-          aria-valuemin={1}
-          aria-valuemax={questions.length}
-        >
+        <div className="relative z-10 space-y-2">
           <div
-            className="h-full rounded-full transition-all duration-200"
-            style={{
-              width: `${progressPct}%`,
-              backgroundColor: 'var(--color-vocab)',
-            }}
-          />
+            className="h-2 w-full rounded-full overflow-hidden"
+            style={{ backgroundColor: 'var(--color-surface-2)' }}
+            role="progressbar"
+            aria-valuenow={currentIndex + 1}
+            aria-valuemin={1}
+            aria-valuemax={questions.length}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-200"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor: 'var(--color-vocab)',
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2" aria-hidden="true">
+            {PLACEMENT_HIGHLIGHTS.map((item) => (
+              <div
+                key={item.iconPath}
+                className="p-2 rounded-[var(--radius-sm)] border flex flex-col items-center justify-center gap-1 text-center"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-border)',
+                }}
+              >
+                <img
+                  src={`${baseUrl}${item.iconPath}`}
+                  alt=""
+                  width={36}
+                  height={36}
+                  loading="eager"
+                  decoding="async"
+                  className="w-9 h-9 object-contain"
+                />
+                <span className="text-xs font-medium leading-tight" style={{ color: 'var(--color-text-dim)' }}>
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1130,15 +1209,26 @@ export const PlacementScreen: React.FC = () => {
           animate="visible"
           exit="exit"
         >
-          <Card padding="lg" className="space-y-5">
+          <Card skillAccent="vocab" padding="lg" className="space-y-5">
             <div className="space-y-2">
-              <p className="text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
-                {currentQuestion.promptVi}
-              </p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium" style={{ color: 'var(--color-text-dim)' }}>
+                  {currentQuestion.promptVi}
+                </p>
+                <img
+                  src={`${baseUrl}assets/icons/fluent/games/v1.webp`}
+                  alt=""
+                  width={36}
+                  height={36}
+                  loading="eager"
+                  decoding="async"
+                  className="w-9 h-9 object-contain shrink-0"
+                />
+              </div>
               <div className="flex flex-wrap items-baseline gap-3">
-                <h1 className="text-3xl font-bold" style={{ color: 'var(--color-text)' }}>
+                <h2 className="text-3xl font-bold" style={{ color: 'var(--color-text)' }}>
                   {currentQuestion.word}
-                </h1>
+                </h2>
                 {currentQuestion.ipa && (
                   <span
                     className="text-sm"

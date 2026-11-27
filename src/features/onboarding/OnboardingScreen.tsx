@@ -162,6 +162,13 @@ export const OnboardingScreen: React.FC = () => {
         { key: 'onboarding_done', value: true },
         { key: 'onboarding_skipped', value: skippedPlacement },
       ]);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('lexicon_ob_done_v1', '1');
+        }
+      } catch {
+        // Bỏ qua khi localStorage bị khoá
+      }
       if (cleanName) {
         await db.kv.put({ key: 'display_name', value: cleanName });
       } else {
@@ -483,7 +490,7 @@ export const OnboardingScreen: React.FC = () => {
                         migrationResult.xpMigrated >
                       0 ? (
                       <span>
-                        Đã chuyển {migrationResult.srsCardsMigrated} thẻ SRS,{' '}
+                        Đã chuyển {migrationResult.srsCardsMigrated} thẻ ôn tập,{' '}
                         {migrationResult.mistakeCardsMigrated} lỗi sai và{' '}
                         {migrationResult.xpMigrated} XP từ bản cũ.
                       </span>

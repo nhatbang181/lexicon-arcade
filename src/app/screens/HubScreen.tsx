@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Award, Clock, Compass, FileText, Mic, Play, Repeat, ShieldAlert } from 'lucide-react';
+import { Clock, Compass, FileText, Mic, Play, Repeat, ShieldAlert } from 'lucide-react';
 import { Button } from '../../design/components/Button';
 import { Mascot } from '../../design/components/Mascot';
 import { Pill } from '../../design/components/Pill';
@@ -19,6 +19,12 @@ import { levelToBand, modeLabelVi } from '../../core/adaptive/sessionLevel';
 import type { BandGateLevel, BandGateStore } from '../../core/band/bandGate';
 
 const HUB_BAND_GATE_LEVELS: readonly BandGateLevel[] = [6.5, 7.0, 7.5, 8.0];
+const HUB_GATE_ICON_PATHS: Record<BandGateLevel, string> = {
+  6.5: 'assets/icons/vault/tier_2_potted_plant.webp',
+  7.0: 'assets/icons/vault/tier_3_deciduous_tree.webp',
+  7.5: 'assets/icons/vault/tier_4_cherry_blossom.webp',
+  8.0: 'assets/icons/vault/tier_5_gem_stone.webp',
+};
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
 import { useAsyncData } from '../../features/shared/useAsyncData';
@@ -59,7 +65,7 @@ interface ArcadeZoneDef {
   subtitleVi: string;
   accentSkill: GameSkill;
   gameIds: readonly GameId[];
-  iconFile: string;
+  iconPath: string;
 }
 
 const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
@@ -71,7 +77,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     subtitleVi: 'Ôn thẻ thông minh, rèn collocation học thuật và quét paraphrase',
     accentSkill: 'vocab',
     gameIds: ['v1', 'v2', 'v3'],
-    iconFile: 'rocket.webp',
+    iconPath: 'assets/icons/zones/zone_1_vocab.webp',
   },
   {
     id: 'reading',
@@ -81,7 +87,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     subtitleVi: 'Phán quyết TFNG/MCQ, ghép tiêu đề–đoạn và điền từ chuẩn giới hạn',
     accentSkill: 'reading',
     gameIds: ['r1', 'r2', 'r3'],
-    iconFile: 'compass.webp',
+    iconPath: 'assets/icons/zones/zone_2_reading.webp',
   },
   {
     id: 'listening',
@@ -91,7 +97,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     subtitleVi: 'Bắt bẫy Part 1–4 đa giọng và bậc thang chép chính tả–nhại',
     accentSkill: 'listening',
     gameIds: ['l1', 'l2'],
-    iconFile: 'cloud.webp',
+    iconPath: 'assets/icons/zones/zone_3_listening.webp',
   },
   {
     id: 'writing',
@@ -101,7 +107,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     subtitleVi: 'Chuỗi Task 1 (N2 → W2 → W1), Essay Lab chấm 2 bước và Xưởng Tái tạo',
     accentSkill: 'writing',
     gameIds: ['n2', 'w2', 'w1', 'n3'],
-    iconFile: 'lightbulb.webp',
+    iconPath: 'assets/icons/zones/zone_4_writing.webp',
   },
   {
     id: 'speaking',
@@ -111,7 +117,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     subtitleVi: 'Phản xạ 3 giây, thi thử Mock Examiner Part 1–3 và Prosody Lab',
     accentSkill: 'speaking',
     gameIds: ['s2', 's1', 'n5'],
-    iconFile: 'brain.webp',
+    iconPath: 'assets/icons/zones/zone_5_speaking.webp',
   },
   {
     id: 'arena',
@@ -121,7 +127,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     subtitleVi: 'Diệt Boss lỗi N1, Vườn Input mở rộng từ và Phòng thi X1 chuẩn máy tính',
     accentSkill: 'exam',
     gameIds: ['n1', 'n4', 'x1'],
-    iconFile: 'shield.webp',
+    iconPath: 'assets/icons/zones/zone_6_arena_exam.webp',
   },
 ];
 
@@ -525,7 +531,7 @@ export const HubScreen: React.FC = () => {
                 return (
                   <span
                     key={lvl}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold tabular-nums"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[var(--radius-sm)] border text-xs font-semibold tabular-nums"
                     style={{
                       fontFamily: 'var(--font-mono)',
                       backgroundColor: unlocked
@@ -535,7 +541,15 @@ export const HubScreen: React.FC = () => {
                       color: unlocked ? 'var(--color-correct)' : 'var(--color-text-dim)',
                     }}
                   >
-                    <Award className="w-3.5 h-3.5" />
+                    <img
+                      src={`${baseUrl}${HUB_GATE_ICON_PATHS[lvl]}`}
+                      alt=""
+                      width={32}
+                      height={32}
+                      loading="eager"
+                      decoding="async"
+                      className="w-8 h-8 object-contain shrink-0"
+                    />
                     <span>Gate {lvl.toFixed(1)}</span>
                     <span>({count}/4)</span>
                   </span>
@@ -653,13 +667,13 @@ export const HubScreen: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
-                    src={`${baseUrl}assets/icons/fluent/ui/${zone.iconFile}`}
+                    src={`${baseUrl}${zone.iconPath}`}
                     alt=""
-                    width={28}
-                    height={28}
-                    loading="lazy"
+                    width={36}
+                    height={36}
+                    loading="eager"
                     decoding="async"
-                    className="w-7 h-7 object-contain shrink-0"
+                    className="w-9 h-9 object-contain shrink-0"
                   />
                   <div className="min-w-0">
                     <h2 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>

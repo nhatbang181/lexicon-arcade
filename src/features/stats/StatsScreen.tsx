@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import {
   Award,
   CheckCircle2,
@@ -51,6 +51,7 @@ import {
 import { xpToLevel } from '../../core/gamification/xp';
 import {
   computeFourStrands,
+  inferStudyPhaseFromProfile,
   type FourStrandsSummary,
   type StrandId,
 } from '../../core/planner/today';
@@ -205,12 +206,31 @@ const STABILITY_TIER_COLORS: Record<StabilityVaultTierId, string> = {
   diamond: 'var(--color-vocab)',
 };
 
-const SKILL_META_LIST: ReadonlyArray<{ id: IeltsSkill; label: string; colorVar: string }> = [
-  { id: 'L', label: 'Listening', colorVar: 'var(--color-listening)' },
-  { id: 'R', label: 'Reading', colorVar: 'var(--color-reading)' },
-  { id: 'W', label: 'Writing', colorVar: 'var(--color-writing)' },
-  { id: 'S', label: 'Speaking', colorVar: 'var(--color-speaking)' },
+const STABILITY_TIER_ICONS: Record<StabilityVaultTierId, string> = {
+  seed: 'assets/icons/vault/tier_1_seedling.webp',
+  rooting: 'assets/icons/vault/tier_2_potted_plant.webp',
+  steady: 'assets/icons/vault/tier_3_deciduous_tree.webp',
+  fluent: 'assets/icons/vault/tier_4_cherry_blossom.webp',
+  diamond: 'assets/icons/vault/tier_5_gem_stone.webp',
+};
+
+const SKILL_META_LIST: ReadonlyArray<{
+  id: IeltsSkill;
+  label: string;
+  colorVar: string;
+  iconPath: string;
+}> = [
+  { id: 'L', label: 'Listening', colorVar: 'var(--color-listening)', iconPath: 'assets/icons/zones/zone_3_listening.webp' },
+  { id: 'R', label: 'Reading', colorVar: 'var(--color-reading)', iconPath: 'assets/icons/zones/zone_2_reading.webp' },
+  { id: 'W', label: 'Writing', colorVar: 'var(--color-writing)', iconPath: 'assets/icons/zones/zone_4_writing.webp' },
+  { id: 'S', label: 'Speaking', colorVar: 'var(--color-speaking)', iconPath: 'assets/icons/zones/zone_5_speaking.webp' },
 ];
+
+const PROFILE_SUBTABS = [
+  { path: '/stats', label: 'Thống kê & Cổng Band' },
+  { path: '/library', label: 'Hồ sơ Boss & Sổ Độ Bền' },
+  { path: '/portfolio', label: 'Hồ sơ Viết & Nói' },
+] as const;
 
 interface StatsPayload {
   profile: UserProfile;
@@ -306,12 +326,34 @@ export const StatsScreen: React.FC = () => {
     });
 
     const phaseOrder: Record<StudyPhase, number> = { 'G-A': 0, 'G-B': 1, 'G-C': 2, 'G-D': 3 };
-    let studyPhase: StudyPhase = 'G-D';
+    const profilePhase = inferStudyPhaseFromProfile({
+      targetBands: profile.targetBands,
+      estimatedBands: {
+        L: profile.estimatedBands.L,
+        R: profile.estimatedBands.R,
+        W: profile.estimatedBands.W,
+        S: profile.estimatedBands.S,
+      },
+    });
+    const unlockedPhases: StudyPhase[] = [];
     for (const sk of ['L', 'R', 'W', 'S'] as const) {
       const unlocked = bandGates.skills[sk].unlockedGates;
-      const highest = unlocked.length > 0 ? unlocked[unlocked.length - 1] : null;
-      const p = gateToPhase(highest);
-      if (phaseOrder[p] < phaseOrder[studyPhase]) studyPhase = p;
+      if (unlocked.length > 0) {
+        unlockedPhases.push(gateToPhase(unlocked[unlocked.length - 1]));
+      }
+    }
+    let studyPhase: StudyPhase = profilePhase;
+    if (unlockedPhases.length === 4) {
+      studyPhase = unlockedPhases.reduce(
+        (acc, p) => (phaseOrder[p] < phaseOrder[acc] ? p : acc),
+        'G-D' as StudyPhase,
+      );
+    } else if (unlockedPhases.length > 0) {
+      const gateLowest = unlockedPhases.reduce(
+        (acc, p) => (phaseOrder[p] < phaseOrder[acc] ? p : acc),
+        'G-D' as StudyPhase,
+      );
+      studyPhase = phaseOrder[gateLowest] >= phaseOrder[profilePhase] ? gateLowest : profilePhase;
     }
 
     return {
@@ -432,6 +474,34 @@ export const StatsScreen: React.FC = () => {
 
       {/* Nghi thức lên cấp & mở khoá huy hiệu mới (≥ 3 kênh) */}
       <MilestoneRituals baselineWhenMissing="profile" triggerKey={profile?.xp ?? 0} />
+
+      {/* Thanh chuyển nhanh 3 phân khu Hồ sơ (02-CO-CHE §3.2 #4) */}
+      <nav
+        aria-label="Phân khu hồ sơ"
+        data-testid="profile-subtabs"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {PROFILE_SUBTABS.map((tab) => {
+          const active = tab.path === '/stats';
+          return (
+            <Link
+              key={tab.path}
+              href={tab.path}
+              aria-current={active ? 'page' : undefined}
+              className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-semibold transition-colors"
+              style={{
+                backgroundColor: active
+                  ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface))'
+                  : 'var(--color-surface)',
+                borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+              }}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
 
       {/* Hero Thống kê (render ngay cả khi đang tải KPI để Lexi không bị mount trễ/cắt chữ) */}
       <div
@@ -627,11 +697,11 @@ export const StatsScreen: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <img
-              src={`${baseUrl}assets/icons/fluent/badges/band-80.webp`}
+              src={`${baseUrl}assets/icons/zones/zone_6_arena_exam.webp`}
               alt=""
               width={36}
               height={36}
-              loading="lazy"
+              loading="eager"
               decoding="async"
               className="w-9 h-9 object-contain shrink-0"
             />
@@ -670,11 +740,22 @@ export const StatsScreen: React.FC = () => {
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                    {sk.label} ({sk.id})
-                  </span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img
+                      src={`${baseUrl}${sk.iconPath}`}
+                      alt=""
+                      width={36}
+                      height={36}
+                      loading="eager"
+                      decoding="async"
+                      className="w-9 h-9 object-contain shrink-0"
+                    />
+                    <span className="text-sm font-bold truncate" style={{ color: 'var(--color-text)' }}>
+                      {sk.label} ({sk.id})
+                    </span>
+                  </div>
                   <span
-                    className="text-sm font-bold tabular-nums"
+                    className="text-sm font-bold tabular-nums shrink-0"
                     style={{ fontFamily: 'var(--font-mono)', color: sk.colorVar }}
                   >
                     {est.band !== null ? est.band.toFixed(1) : '—'}
@@ -860,18 +941,31 @@ export const StatsScreen: React.FC = () => {
           {STABILITY_VAULT_TIERS.map((tier) => (
             <div
               key={tier.id}
-              className="p-3 rounded-[var(--radius-md)] border space-y-1"
+              className="p-3 rounded-[var(--radius-md)] border space-y-1.5"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 borderColor: 'var(--color-border)',
               }}
             >
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: STABILITY_TIER_COLORS[tier.id] }}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: STABILITY_TIER_COLORS[tier.id] }}
+                  />
+                  <span className="truncate" style={{ color: 'var(--color-text-dim)' }}>
+                    {tier.labelVi}
+                  </span>
+                </div>
+                <img
+                  src={`${baseUrl}${STABILITY_TIER_ICONS[tier.id]}`}
+                  alt=""
+                  width={36}
+                  height={36}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-9 h-9 object-contain shrink-0"
                 />
-                <span style={{ color: 'var(--color-text-dim)' }}>{tier.labelVi}</span>
               </div>
               <div
                 className="text-xl font-bold tabular-nums"

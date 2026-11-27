@@ -177,7 +177,7 @@ export const CreditsScreen: React.FC = () => {
             <ul className="space-y-1.5 text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
               <li>
                 <strong style={{ color: 'var(--color-text)' }}>Microsoft Fluent Emoji 3D (MIT):</strong>{' '}
-                Nhân vật Lexi (8 trạng thái WebP) và bộ biểu tượng màu cho 12 chế độ, huy hiệu, UI.
+                Nhân vật Lexi (8 trạng thái WebP) và bộ biểu tượng màu cho 18 chế độ, huy hiệu, UI.
               </li>
               <li>
                 <strong style={{ color: 'var(--color-text)' }}>unDraw (unDraw License):</strong> 6 hình

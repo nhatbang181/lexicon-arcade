@@ -166,14 +166,14 @@ test.describe('T1-B · shell = Today, độ khó thích ứng, vòng Hôm nay', 
     await expect(page.getByTestId('today-xp-badge')).toContainText('1.234 XP');
 
     const sideLinks = page.locator('aside nav').getByRole('link');
-    await expect(sideLinks).toHaveCount(5);
+    await expect(sideLinks).toHaveCount(4);
     await expect(sideLinks.first()).toHaveAttribute('href', '#/');
     await expect(sideLinks.nth(1)).toHaveAttribute('href', '#/hub');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId('shell-streak-mobile')).toContainText('5');
     await expect(page.getByTestId('shell-xp-mobile')).toContainText('1.234 XP');
-    await expect(page.getByRole('navigation', { name: 'Điều hướng di động' }).getByRole('link')).toHaveCount(5);
+    await expect(page.getByRole('navigation', { name: 'Điều hướng di động' }).getByRole('link')).toHaveCount(4);
 
     // cập nhật sống khi DB đổi, không cần reload
     await seedProfile(page, { xp: 2000 });

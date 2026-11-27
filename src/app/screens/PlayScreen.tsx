@@ -23,6 +23,27 @@ export interface PlayScreenProps {
 const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const lastKnownLevelCache = new Map<string, number>();
 
+/** B7: trễ 150ms trước khi hiện Skeleton trong màn chơi để không loé khi chunk tải nhanh. */
+const DelayedPlayFallback: React.FC<{ delayMs?: number }> = ({ delayMs = 150 }) => {
+  const [showSkeleton, setShowSkeleton] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSkeleton(true), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [delayMs]);
+
+  if (!showSkeleton) {
+    return <div className="min-h-[65vh]" aria-hidden="true" />;
+  }
+
+  return (
+    <div className="max-w-xl mx-auto p-8 space-y-4" role="status" aria-label="Đang tải chế độ luyện">
+      <Skeleton className="h-10 w-1/2" />
+      <Skeleton lines={4} />
+    </div>
+  );
+};
+
 /** Chỉ Esc "rảnh" mới mở hộp thoát: bỏ qua ô nhập, IME, và hộp thoại đang mở (F1). */
 function isEscapeForExit(e: KeyboardEvent): boolean {
   if (e.key !== 'Escape' || e.isComposing || e.repeat) return false;
@@ -255,14 +276,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
       </header>
 
       <main className="flex-1">
-        <Suspense
-          fallback={
-            <div className="max-w-xl mx-auto p-8 space-y-4">
-              <Skeleton className="h-10 w-1/2" />
-              <Skeleton lines={4} />
-            </div>
-          }
-        >
+        <Suspense fallback={<DelayedPlayFallback delayMs={150} />}>
           <GameComponent
             mode={mode}
             level={level}
