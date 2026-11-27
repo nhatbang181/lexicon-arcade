@@ -201,7 +201,7 @@ test.describe('T1-B · shell = Today, độ khó thích ứng, vòng Hôm nay', 
 
     // Exam: không có nhãn luyện/band
     await gotoApp(page, '#/exam');
-    await expect(page.getByText(/Chế độ: Thi/)).toBeVisible();
+    await expect(page.getByTestId('play-level-chip')).toHaveText('Thi');
     await expect(page.getByText(/Band ≈/)).toHaveCount(0);
     await expect(page.getByText(/Luyện/)).toHaveCount(0);
   });
@@ -243,7 +243,10 @@ test.describe('T1-B · shell = Today, độ khó thích ứng, vòng Hôm nay', 
     await gotoApp(page, '#/');
     await seedProfile(page, { onboardingDone: true });
     await page.reload({ waitUntil: 'networkidle' });
-    const notReady = ['s1', 's2', 'x1'];
+    const notReady = await page.evaluate(async () => {
+      const { GAME_REGISTRY } = await import(/* @vite-ignore */ '/src/games/registry.ts');
+      return GAME_REGISTRY.filter((g) => g.status !== 'ready').map((g) => g.id);
+    });
     for (let i = 0; i < 12; i++) {
       const swaps = page.locator('[data-testid^="today-swap-"]');
       await swaps.nth(i % (await swaps.count())).click();

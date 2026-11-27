@@ -1,7 +1,89 @@
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useLocation } from 'wouter';
-import { BarChart3, Library, Compass, ArrowLeft } from 'lucide-react';
-import { EmptyState, Button } from '../../design/components';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BarChart3,
+  Compass,
+  FileText,
+  Layers,
+  Play,
+  Repeat,
+  ShieldAlert,
+  Trophy,
+} from 'lucide-react';
+import { Button, Card, EmptyState, Mascot, Pill, Skeleton } from '../../design/components';
+import { readBossStore } from '../../core/boss/bossRepo';
+import { BOSS_FAMILIES, getTaxonomyItem } from '../../core/boss/taxonomy';
+import { type ErrorBossStore } from '../../core/boss/engine';
+import {
+  getStabilityVaultTier,
+  STABILITY_VAULT_TIERS,
+  type SRSCard,
+  type StabilityVaultTierId,
+} from '../../core/srs/fsrsAdapter';
+import { cardRepo } from '../../core/storage/repos/cardRepo';
+import { essayRepo } from '../../core/storage/repos/essayRepo';
+import { ByodManagerCard } from '../../features/byod/ByodManagerCard';
+import { useAsyncData } from '../../features/shared/useAsyncData';
+
+const STABILITY_COLORS: Record<StabilityVaultTierId, string> = {
+  seed: 'var(--color-text-faint)',
+  rooting: 'var(--color-partial)',
+  steady: 'var(--color-listening)',
+  fluent: 'var(--color-reading)',
+  diamond: 'var(--color-vocab)',
+};
+
+const REVERSE_MODES: ReadonlyArray<{
+  gameId: string;
+  code: string;
+  labelVi: string;
+  descVi: string;
+  skill: 'listening' | 'reading' | 'speaking';
+}> = [
+  {
+    gameId: 'l1',
+    code: 'L1',
+    labelVi: 'Nghe ngược · Phân tích bẫy',
+    descVi: 'Nghe kèm đánh dấu bẫy đổi ý và nối paraphrase câu hỏi ↔ transcript.',
+    skill: 'listening',
+  },
+  {
+    gameId: 'r1',
+    code: 'R1',
+    labelVi: 'Đọc ngược · TFNG/MCQ',
+    descVi: 'Lật cấu trúc câu chứng cứ và tự nối cặp paraphrase statement ↔ đoạn văn.',
+    skill: 'reading',
+  },
+  {
+    gameId: 'r2',
+    code: 'R2',
+    labelVi: 'Đọc ngược · Chức năng đoạn',
+    descVi: 'Bóc tách vai trò từng đoạn (IMRaD) để diệt bẫy trùng từ khoá.',
+    skill: 'reading',
+  },
+  {
+    gameId: 'r3',
+    code: 'R3',
+    labelVi: 'Đọc ngược · Điền từ & POS',
+    descVi: 'Suy ngược loại từ cần điền và thu hoạch cụm C1 trong ngữ cảnh.',
+    skill: 'reading',
+  },
+  {
+    gameId: 's1',
+    code: 'S1',
+    labelVi: 'Nói ngược · Học từ mẫu',
+    descVi: 'Nghe bài mẫu Band 8, nhặt cụm hay và luyện nói lại bằng ý của chính mình.',
+    skill: 'speaking',
+  },
+];
+
+interface LibraryPayload {
+  bossStore: ErrorBossStore;
+  cards: SRSCard[];
+  essaysCount: number;
+}
 
 export const StatsPlaceholderScreen: React.FC = () => {
   const [, navigate] = useLocation();
@@ -29,28 +111,350 @@ export const StatsPlaceholderScreen: React.FC = () => {
   );
 };
 
+/**
+ * Màn `/library`: Trung tâm Hồ sơ Boss `N1` + Kho Đề Cá Nhân (`.lexpack` BYOD)
+ * + Lối tắt Hồ sơ Bài viết (`/portfolio`), Sổ tay 5 Cấp Độ Bền và Lớp Học ngược.
+ */
 export const LibraryPlaceholderScreen: React.FC = () => {
   const [, navigate] = useLocation();
+  const baseUrl = import.meta.env.BASE_URL;
+
+  const loadLibrary = useCallback(async (): Promise<LibraryPayload> => {
+    const [bossStore, cards, essays] = await Promise.all([
+      readBossStore(),
+      cardRepo.getAll(),
+      essayRepo.list(),
+    ]);
+    return {
+      bossStore,
+      cards,
+      essaysCount: essays.length,
+    };
+  }, []);
+
+  const { data, loading } = useAsyncData(loadLibrary, [loadLibrary]);
+
+  const vaultCounts = useMemo(() => {
+    const counts: Record<StabilityVaultTierId, number> = {
+      seed: 0,
+      rooting: 0,
+      steady: 0,
+      fluent: 0,
+      diamond: 0,
+    };
+    for (const c of data?.cards ?? []) {
+      counts[getStabilityVaultTier(c.stability).id] += 1;
+    }
+    return counts;
+  }, [data?.cards]);
+
+  const liveBosses = data?.bossStore.liveBosses ?? [];
+  const defeatedBosses = data?.bossStore.defeatedBosses ?? [];
+  const waitQueueCount = data?.bossStore.waitQueue.length ?? 0;
+  const totalCards = data?.cards.length ?? 0;
+
   return (
-    <div className="space-y-6 pb-8">
-      <div>
-        <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-          Thư viện Từ vựng & Portfolio
-        </h1>
-        <p className="text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
-          Tra cứu 2.000+ từ vựng học thuật, collocation, paraphrase và hồ sơ bài viết Writing / ghi âm Speaking.
-        </p>
+    <div className="space-y-5 pb-10" data-testid="library-hub-screen">
+      {/* Hero Hồ sơ & Kho Đề */}
+      <div
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border p-4 sm:p-5 min-h-[155px] flex flex-col justify-between gap-3"
+        style={{
+          backgroundColor: 'var(--color-surface)',
+          borderColor: 'var(--color-border)',
+          backgroundImage: `linear-gradient(135deg, color-mix(in srgb, var(--color-writing) 12%, transparent), color-mix(in srgb, var(--color-vocab) 10%, transparent)), url(${baseUrl}assets/illustrations/goals.svg)`,
+          backgroundRepeat: 'no-repeat',
+          backgroundPosition: 'right -12px bottom -12px',
+          backgroundSize: 'cover',
+        }}
+      >
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--color-surface) 0%, color-mix(in srgb, var(--color-surface) 92%, transparent) 72%, color-mix(in srgb, var(--color-surface) 78%, transparent) 100%)',
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone="writing" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+                {liveBosses.length} Boss đang sống
+              </Pill>
+              <Pill tone="vocab" icon={<Layers className="w-3.5 h-3.5" />}>
+                {totalCards} thẻ độ bền
+              </Pill>
+              <Pill tone="info" icon={<FileText className="w-3.5 h-3.5" />}>
+                {data?.essaysCount ?? 0} bài viết
+              </Pill>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
+              Hồ sơ Boss & Kho Đề Cá Nhân
+            </h1>
+            <p className="text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
+              Theo dõi Boss lỗi ngữ pháp N1, nạp gói đề Chuẩn Vàng (.lexpack), xem Sổ tay 5 cấp độ
+              bền và truy cập nhanh Hồ sơ Bài viết.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                variant="primary"
+                skill="writing"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => navigate('/portfolio')}
+                data-testid="library-open-portfolio"
+              >
+                Mở Hồ sơ Bài viết ({data?.essaysCount ?? 0})
+              </Button>
+              <Button
+                variant="secondary"
+                skill="exam"
+                rightIcon={<Play className="w-4 h-4" />}
+                onClick={() => navigate('/exam')}
+                data-testid="library-open-exam"
+              >
+                Vào Phòng thi X1
+              </Button>
+            </div>
+          </div>
+          <Mascot
+            state={liveBosses.length > 0 ? 'co-vu' : 'vui'}
+            size={76}
+            say={liveBosses.length > 0 ? 'Đi săn Boss N1 nhé!' : 'Kho đề sẵn sàng!'}
+            className="shrink-0"
+          />
+        </div>
       </div>
-      <EmptyState
-        icon={<Library className="w-7 h-7" />}
-        title="Thư viện đang sẵn sàng đồng bộ"
-        description="Các thẻ từ vựng bạn đã học trong V1–V3 cùng bài viết W1 và bản thu S1 sẽ được lưu trữ và tra cứu nhanh tại đây."
-        action={
-          <Button variant="primary" onClick={() => navigate('/hub')}>
-            Mở Hub 12 chế độ
+
+      {/* 1. Hồ sơ Boss Lỗi N1 */}
+      <Card padding="lg" className="space-y-4" data-testid="library-boss-dossier">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <img
+              src={`${baseUrl}assets/icons/fluent/games/n1.webp`}
+              alt=""
+              width={36}
+              height={36}
+              loading="lazy"
+              decoding="async"
+              className="w-9 h-9 object-contain shrink-0"
+            />
+            <div>
+              <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+                Hồ sơ Boss Lỗi N1
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                Lỗi lặp lại trong Writing/Speaking sinh thành Boss sống — sạch lỗi 3 bài thật liên
+                tiếp để tiêu diệt hoàn toàn (+150 XP).
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone="correct" icon={<Trophy className="w-3.5 h-3.5" />}>
+              Đã diệt: {defeatedBosses.length}
+            </Pill>
+            {waitQueueCount > 0 && <Pill tone="neutral">Hàng chờ: {waitQueueCount}</Pill>}
+          </div>
+        </div>
+
+        {loading ? (
+          <Skeleton lines={3} />
+        ) : liveBosses.length === 0 ? (
+          <div
+            className="p-4 rounded-[var(--radius-md)] border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+            }}
+          >
+            <div className="space-y-1">
+              <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                Chưa có Boss nào đang hoạt động
+              </div>
+              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                Làm nhanh bài chẩn đoán 15 câu trong đấu trường N1 Error Boss hoặc nộp bài Writing
+                W1 để phát hiện các lỗi hệ thống cần diệt.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              skill="writing"
+              rightIcon={<Play className="w-4 h-4" />}
+              onClick={() => navigate('/play/n1')}
+              data-testid="library-start-n1"
+              className="shrink-0"
+            >
+              Mở Đấu trường N1
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {liveBosses.map((boss) => {
+              const tax = getTaxonomyItem(boss.code);
+              const fam = BOSS_FAMILIES[boss.family];
+              const isStunned = boss.status === 'stunned';
+              return (
+                <div
+                  key={boss.code}
+                  className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: isStunned
+                      ? 'var(--color-partial)'
+                      : 'color-mix(in srgb, var(--color-wrong) 45%, var(--color-border))',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Pill tone={isStunned ? 'partial' : 'wrong'}>
+                          {isStunned ? 'Choáng · Chờ kiểm chứng' : `Đang sống · ${boss.hp}% máu`}
+                        </Pill>
+                        <span
+                          className="text-xs font-mono"
+                          style={{ color: 'var(--color-text-dim)' }}
+                        >
+                          {fam.mascotNameVi}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold mt-1" style={{ color: 'var(--color-text)' }}>
+                        {tax?.titleVi ?? boss.code}
+                      </div>
+                    </div>
+                    <Button
+                      size="md"
+                      variant="secondary"
+                      skill="writing"
+                      onClick={() => navigate('/play/n1')}
+                    >
+                      Đánh Boss
+                    </Button>
+                  </div>
+                  <div
+                    className="h-2 w-full rounded-full overflow-hidden"
+                    style={{ backgroundColor: 'var(--color-surface)' }}
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, boss.hp))}%`,
+                        backgroundColor: isStunned ? 'var(--color-partial)' : 'var(--color-wrong)',
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="flex items-center justify-between text-xs"
+                    style={{ color: 'var(--color-text-dim)' }}
+                  >
+                    <span>Xuất hiện {boss.occurrenceCount} lần</span>
+                    <span>Chuỗi bài sạch: {boss.cleanOutputStreak}/3</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* 2. Kho Đề Cá Nhân (.lexpack BYOD + Đồng bộ R2) */}
+      <ByodManagerCard />
+
+      {/* 3. Sổ tay 5 Cấp Độ Bền */}
+      <Card padding="lg" className="space-y-4" data-testid="library-stability-vault">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+              Sổ tay 5 Cấp Độ Bền từ vựng
+            </h2>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+              Phân bậc toàn bộ thẻ ôn của bạn từ Mầm mới tới Kho Kim Cương (&gt; 120 ngày nhớ bền).
+            </p>
+          </div>
+          <Button
+            size="md"
+            variant="secondary"
+            skill="vocab"
+            rightIcon={<Play className="w-3.5 h-3.5" />}
+            onClick={() => navigate('/play/v1')}
+          >
+            Ôn thẻ V1 ngay
           </Button>
-        }
-      />
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {STABILITY_VAULT_TIERS.map((tier) => (
+            <div
+              key={tier.id}
+              className="p-3 rounded-[var(--radius-md)] border space-y-1"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: STABILITY_COLORS[tier.id] }}
+                />
+                <span className="truncate" style={{ color: 'var(--color-text-dim)' }}>
+                  {tier.labelVi}
+                </span>
+              </div>
+              <div
+                className="text-xl font-bold tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+              >
+                {vaultCounts[tier.id]}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* 4. Trung tâm Học ngược (5 biến thể) */}
+      <Card padding="lg" className="space-y-4" data-testid="library-reverse-hub">
+        <div className="flex items-center gap-2.5">
+          <Repeat className="w-5 h-5" style={{ color: 'var(--color-info)' }} />
+          <div>
+            <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
+              Lối tắt Học ngược (5 biến thể)
+            </h2>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+              Mở thẳng lớp Học ngược để bóc tách bẫy, nối cặp paraphrase và học từ bài mẫu Band 8.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {REVERSE_MODES.map((item) => (
+            <div
+              key={item.gameId}
+              className="p-3.5 rounded-[var(--radius-md)] border flex flex-col justify-between gap-2.5"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+              }}
+            >
+              <div className="space-y-1">
+                <Pill tone={item.skill}>{item.code} · Học ngược</Pill>
+                <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                  {item.labelVi}
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                  {item.descVi}
+                </p>
+              </div>
+              <Button
+                size="md"
+                variant="secondary"
+                skill={item.skill}
+                rightIcon={<Repeat className="w-3.5 h-3.5" />}
+                onClick={() => navigate(`/play/${item.gameId}?reverse=1`)}
+              >
+                Mở {item.code} Ngược
+              </Button>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 };

@@ -57,10 +57,26 @@ import {
 } from '../../core/storage/backup';
 import { db, type PreUpgradeSnapshot } from '../../core/storage/db';
 import { profileRepo } from '../../core/storage/repos/profileRepo';
+import {
+  MAX_PLANNED_REST_DAYS_PER_WEEK,
+  normalizePlannedRestDays,
+} from '../../core/gamification/streak';
+import { FSRS6_WEIGHT_COUNT, isValidFsrsWeights } from '../../core/srs/fsrsAdapter';
 import { readCharmsEnabled, writeCharmsEnabled } from '../../games/_shared/charms';
+import { ByodManagerCard } from '../byod/ByodManagerCard';
 import { downloadDailyReminderIcs } from '../today/icsReminder';
 
 const BAND_OPTIONS = [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0];
+
+const WEEKDAY_OPTIONS: ReadonlyArray<{ day: number; shortVi: string; fullVi: string }> = [
+  { day: 1, shortVi: 'T2', fullVi: 'Thứ Hai' },
+  { day: 2, shortVi: 'T3', fullVi: 'Thứ Ba' },
+  { day: 3, shortVi: 'T4', fullVi: 'Thứ Tư' },
+  { day: 4, shortVi: 'T5', fullVi: 'Thứ Năm' },
+  { day: 5, shortVi: 'T6', fullVi: 'Thứ Sáu' },
+  { day: 6, shortVi: 'T7', fullVi: 'Thứ Bảy' },
+  { day: 0, shortVi: 'CN', fullVi: 'Chủ Nhật' },
+];
 
 /** Khoá `kv` đồng bộ cả quy ước T3-C (`pref.*`) lẫn `FX_KV_KEYS` của T3-A (`pref:*`). */
 const PREF_KEYS = {
@@ -99,6 +115,9 @@ export const SettingsScreen: React.FC = () => {
   const [displayName, setDisplayName] = useState('');
   const [reminderTime, setReminderTime] = useState('20:00');
   const [charmsEnabled, setCharmsEnabled] = useState(true);
+  const [plannedRestDays, setPlannedRestDays] = useState<number[]>([]);
+  const [reviewWeightsText, setReviewWeightsText] = useState('');
+  const [hasCustomWeights, setHasCustomWeights] = useState(false);
   const prefs: MotionPrefs = {
     reducedMotion: motionPref.prefReducedMotion,
     particlesOff: motionPref.disableParticles,
@@ -163,6 +182,7 @@ export const SettingsScreen: React.FC = () => {
       perfList,
       flaggedList,
       upgradeSnaps,
+      profile,
     ] = await Promise.all([
       db.kv.get('display_name'),
       db.kv.get('study_reminder_time'),
@@ -175,11 +195,20 @@ export const SettingsScreen: React.FC = () => {
       getPerfSamples(),
       getFlaggedItems(),
       getPreUpgradeSnapshots(),
+      profileRepo.getOrCreate(),
     ]);
 
     if (typeof nameRow?.value === 'string') setDisplayName(nameRow.value);
     if (typeof reminderRow?.value === 'string' && /^\d{1,2}:\d{2}$/.test(reminderRow.value)) {
       setReminderTime(reminderRow.value);
+    }
+    setPlannedRestDays(normalizePlannedRestDays(profile.streak.plannedRestDays));
+    if (isValidFsrsWeights(profile.fsrsParams)) {
+      setReviewWeightsText(profile.fsrsParams.join(', '));
+      setHasCustomWeights(true);
+    } else {
+      setReviewWeightsText('');
+      setHasCustomWeights(false);
     }
     setLastBackupAt(typeof lastBackupRow?.value === 'number' ? lastBackupRow.value : null);
     setBackupReminderDue(reminderStatus.due);
@@ -232,6 +261,76 @@ export const SettingsScreen: React.FC = () => {
   const handleSaveReminderTime = async (value: string) => {
     setReminderTime(value);
     await db.kv.put({ key: 'study_reminder_time', value });
+  };
+
+  const handleTogglePlannedRestDay = async (weekday: number) => {
+    const exists = plannedRestDays.includes(weekday);
+    let next: number[];
+    if (exists) {
+      next = plannedRestDays.filter((d) => d !== weekday);
+    } else {
+      if (plannedRestDays.length >= MAX_PLANNED_REST_DAYS_PER_WEEK) {
+        setNotice({
+          tone: 'info',
+          title: `Tối đa ${MAX_PLANNED_REST_DAYS_PER_WEEK} ngày nghỉ có kế hoạch mỗi tuần`,
+          desc: 'Hãy bỏ chọn 1 ngày đang bật trước khi chọn ngày mới.',
+        });
+        return;
+      }
+      next = normalizePlannedRestDays([...plannedRestDays, weekday]);
+    }
+    setPlannedRestDays(next);
+    const prof = await profileRepo.getOrCreate();
+    await profileRepo.update({
+      streak: {
+        ...prof.streak,
+        plannedRestDays: next,
+      },
+    });
+  };
+
+  const handleSaveReviewWeights = async () => {
+    const cleaned = reviewWeightsText.trim().replace(/^\[|\]$/g, '');
+    if (!cleaned) {
+      await profileRepo.update({ fsrsParams: undefined });
+      setHasCustomWeights(false);
+      setNotice({
+        tone: 'info',
+        title: 'Đã đặt lịch ôn về bộ trọng số mặc định',
+      });
+      return;
+    }
+    const tokens = cleaned
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const nums = tokens.map((t) => Number(t));
+    if (!isValidFsrsWeights(nums)) {
+      setNotice({
+        tone: 'wrong',
+        title: `Cần nhập đúng ${FSRS6_WEIGHT_COUNT} số hợp lệ`,
+        desc: `Bạn đang nhập ${tokens.length} giá trị. Hãy dán đúng ${FSRS6_WEIGHT_COUNT} trọng số cách nhau bằng dấu phẩy hoặc mảng JSON.`,
+      });
+      return;
+    }
+    await profileRepo.update({ fsrsParams: nums });
+    setReviewWeightsText(nums.join(', '));
+    setHasCustomWeights(true);
+    setNotice({
+      tone: 'correct',
+      title: 'Đã lưu 21 trọng số lịch ôn cá nhân',
+      desc: 'Các phiên ôn thẻ tiếp theo sẽ tự áp dụng bộ tham số mới của bạn.',
+    });
+  };
+
+  const handleResetReviewWeights = async () => {
+    await profileRepo.update({ fsrsParams: undefined });
+    setReviewWeightsText('');
+    setHasCustomWeights(false);
+    setNotice({
+      tone: 'info',
+      title: 'Đã khôi phục bộ trọng số lịch ôn mặc định',
+    });
   };
 
   const handleRequestPersist = async () => {
@@ -977,7 +1076,117 @@ export const SettingsScreen: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        {/* 2b. 2 ngày nghỉ có kế hoạch / tuần (bảo vệ chuỗi không tốn đóng băng) */}
+        <div
+          className="pt-3 space-y-2.5 border-t"
+          style={{ borderColor: 'var(--color-border)' }}
+          data-testid="settings-planned-rest-days"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                Ngày nghỉ có kế hoạch trong tuần (tối đa {MAX_PLANNED_REST_DAYS_PER_WEEK} ngày)
+              </div>
+              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                Nghỉ vào các ngày đã đặt trước sẽ tự bảo vệ chuỗi học mà không tốn lượt đóng băng.
+              </p>
+            </div>
+            <Pill tone={plannedRestDays.length > 0 ? 'info' : 'neutral'}>
+              {plannedRestDays.length}/{MAX_PLANNED_REST_DAYS_PER_WEEK} ngày đã chọn
+            </Pill>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn tối đa 2 ngày nghỉ kế hoạch trong tuần">
+            {WEEKDAY_OPTIONS.map((w) => {
+              const active = plannedRestDays.includes(w.day);
+              return (
+                <button
+                  key={w.day}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={w.fullVi}
+                  data-testid={`settings-rest-day-${w.day}`}
+                  onClick={() => void handleTogglePlannedRestDay(w.day)}
+                  className="inline-flex items-center justify-center min-w-[48px] min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: active
+                      ? 'color-mix(in srgb, var(--color-info) 18%, var(--color-surface-2))'
+                      : 'var(--color-surface-2)',
+                    borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                    color: active ? 'var(--color-text)' : 'var(--color-text-dim)',
+                  }}
+                >
+                  {w.shortVi}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2c. Tham số lịch ôn cá nhân (21 trọng số) — không dùng thuật ngữ nội bộ */}
+        <div
+          className="pt-3 space-y-2.5 border-t"
+          style={{ borderColor: 'var(--color-border)' }}
+          data-testid="settings-review-weights"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label
+                htmlFor="settings-review-weights-input"
+                className="text-sm font-semibold block"
+                style={{ color: 'var(--color-text)' }}
+              >
+                Tham số lịch ôn cá nhân (21 trọng số)
+              </label>
+              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                Dán 21 trọng số tối ưu hoá từ lịch sử ôn thẻ của bạn (cách nhau bằng dấu phẩy) để
+                lịch nhắc bám sát trí nhớ thật.
+              </p>
+            </div>
+            <Pill tone={hasCustomWeights ? 'correct' : 'neutral'}>
+              {hasCustomWeights ? 'Đang dùng tham số cá nhân' : 'Đang dùng mặc định'}
+            </Pill>
+          </div>
+          <textarea
+            id="settings-review-weights-input"
+            rows={2}
+            value={reviewWeightsText}
+            onChange={(e) => setReviewWeightsText(e.target.value)}
+            placeholder="Ví dụ: 0.212, 1.293, 2.306, ... (đủ 21 số)"
+            data-testid="settings-review-weights-input"
+            className="w-full p-3 rounded-[var(--radius-md)] border text-xs font-mono"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text)',
+            }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="md"
+              variant="secondary"
+              skill="info"
+              onClick={() => void handleSaveReviewWeights()}
+              data-testid="settings-save-review-weights"
+            >
+              Lưu 21 trọng số
+            </Button>
+            {hasCustomWeights && (
+              <Button
+                size="md"
+                variant="ghost"
+                onClick={() => void handleResetReviewWeights()}
+                data-testid="settings-reset-review-weights"
+              >
+                Đặt về mặc định
+              </Button>
+            )}
+          </div>
+        </div>
       </Card>
+
+      {/* 2d. Kho Đề Cá Nhân (.lexpack BYOD + Đồng bộ R2) */}
+      <ByodManagerCard />
 
       {/* 3. Âm thanh SFX */}
       <Card padding="lg" className="space-y-4">
