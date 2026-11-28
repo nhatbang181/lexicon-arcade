@@ -163,7 +163,7 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
     });
 
     await engine.configure({
-      atmosphere: 'ocean',
+      atmosphere: 'lofi',
       bgmEnabled: true,
       ambienceEnabled: true,
     });
@@ -277,12 +277,13 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
     engine.destroy();
   });
 
-  it('playlist đủ số lượng (phonk 8, lofi 7, ocean 4 + 2 ambience), xáo trộn không lặp liền trước, prefetch <= 20s & warmTrackToCache không gửi header Range', async () => {
+  it('playlist đủ số lượng (phonk 8, lofi 7 + 2 ambience, pixel/standard 0), xáo trộn không lặp liền trước, prefetch <= 20s & warmTrackToCache không gửi header Range', async () => {
     expect(BGM_PLAYLISTS.phonk).toHaveLength(8);
     expect(BGM_PLAYLISTS.lofi).toHaveLength(7);
-    expect(BGM_PLAYLISTS.ocean).toHaveLength(4);
-    expect(AMBIENCE_TRACKS.ocean).toEqual(['ocean-waves.m4a', 'ocean-wind.m4a']);
+    expect(BGM_PLAYLISTS.pixel).toHaveLength(0);
+    expect(BGM_PLAYLISTS.standard).toHaveLength(0);
     expect(AMBIENCE_TRACKS.lofi).toEqual(['rain_library.m4a', 'warm_cafe.m4a']);
+    expect(AMBIENCE_TRACKS.pixel).toEqual([]);
 
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -297,7 +298,7 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
     expect(headers?.Range).toBeUndefined();
     expect(headers?.range).toBeUndefined();
 
-    // Kiểm không lặp bài liền trước qua nhiều vòng ocean (4 bài)
+    // Kiểm không lặp bài liền trước qua nhiều vòng lofi (7 bài)
     const createdEls: FakeBgmAudio[] = [];
     const engine = new BgmEngine({
       canSoftwareVolume: false,
@@ -310,7 +311,7 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
       random: () => 0.1,
     });
 
-    await engine.configure({ atmosphere: 'ocean', bgmEnabled: true, ambienceEnabled: false });
+    await engine.configure({ atmosphere: 'lofi', bgmEnabled: true, ambienceEnabled: false });
     let prevId = engine.getState().currentTrack?.id;
     expect(prevId).toBeTruthy();
 
@@ -333,7 +334,7 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
     engine.destroy();
   });
 
-  it('brainwave (BGM_PLAYLISTS rỗng) + ambienceEnabled=false KHÔNG đặt isPlaying=true hay playback session', async () => {
+  it('pixel (BGM_PLAYLISTS rỗng) + ambienceEnabled=false KHÔNG đặt isPlaying=true hay playback session', async () => {
     const audioSession = { type: 'ambient' };
     vi.stubGlobal('navigator', { audioSession });
 
@@ -343,7 +344,7 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
     });
 
     await engine.configure({
-      atmosphere: 'brainwave',
+      atmosphere: 'pixel',
       bgmEnabled: true,
       ambienceEnabled: false,
     });

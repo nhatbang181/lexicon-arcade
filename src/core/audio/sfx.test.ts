@@ -269,7 +269,7 @@ describe('Atmosphere A2 · Mô hình 2 lớp Howl, 7 cue hệ thống & getShare
     vi.unstubAllGlobals();
   });
 
-  it('đổi cả 5 không gian: themeHowl (html5:false) map combo/page cho 5 cue tương tác, 7 cue hệ thống luôn phát ở baseHowl (không rơi về tap)', async () => {
+  it('đổi cả 4 không gian: themeHowl (html5:false) map combo/page cho 5 cue tương tác, 7 cue hệ thống luôn phát ở baseHowl (không rơi về tap)', async () => {
     autoTriggerOnload = true;
     const themeSprite = {
       tap: [80, 120],
@@ -286,10 +286,9 @@ describe('Atmosphere A2 · Mô hình 2 lớp Howl, 7 cue hệ thống & getShare
             ok: true,
             json: async () => ({
               themes: {
-                ocean: { sprite: themeSprite },
                 lofi: { sprite: themeSprite },
-                brainwave: { sprite: themeSprite },
                 phonk: { sprite: themeSprite },
+                pixel: { sprite: themeSprite },
               },
             }),
           };
@@ -302,7 +301,7 @@ describe('Atmosphere A2 · Mô hình 2 lớp Howl, 7 cue hệ thống & getShare
     sfxEngine.init();
     const baseRecord = created[0];
 
-    for (const space of ['ocean', 'lofi', 'brainwave', 'phonk'] as const) {
+    for (const space of ['lofi', 'phonk', 'pixel'] as const) {
       await sfxEngine.setAtmosphereProfile(space);
       const themeRecord = created[created.length - 1];
       expect(themeRecord.options.html5).toBe(false);

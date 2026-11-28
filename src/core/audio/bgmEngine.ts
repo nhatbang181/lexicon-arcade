@@ -77,7 +77,7 @@ export const PREFETCH_REMAINING_SEC = 20;
 
 export const BGM_PLAYLISTS: Readonly<Record<AtmosphereId, readonly BgmTrackMeta[]>> = {
   standard: [],
-  brainwave: [],
+  pixel: [],
   phonk: [
     { id: 'phonk-1', file: 'phonk-1.m4a', title: 'Đêm Tokyo 1', space: 'phonk' },
     { id: 'phonk-2', file: 'phonk-2.m4a', title: 'Đêm Tokyo 2', space: 'phonk' },
@@ -97,20 +97,13 @@ export const BGM_PLAYLISTS: Readonly<Record<AtmosphereId, readonly BgmTrackMeta[
     { id: 'lofi-6', file: 'lofi-6.m4a', title: 'Đèn Bàn 6', space: 'lofi' },
     { id: 'lofi-7', file: 'lofi-7.m4a', title: 'Sổ Tay 7', space: 'lofi' },
   ],
-  ocean: [
-    { id: 'ocean-music-1', file: 'ocean-music-1.m4a', title: 'Biển Nắng 1', space: 'ocean' },
-    { id: 'ocean-music-2', file: 'ocean-music-2.m4a', title: 'Biển Nắng 2', space: 'ocean' },
-    { id: 'ocean-music-3', file: 'ocean-music-3.m4a', title: 'Gió Biển 3', space: 'ocean' },
-    { id: 'ocean-music-4', file: 'ocean-music-4.m4a', title: 'Sóng Sáng 4', space: 'ocean' },
-  ],
 };
 
 export const AMBIENCE_TRACKS: Readonly<Record<AtmosphereId, readonly string[]>> = {
   standard: [],
   phonk: [],
   lofi: ['rain_library.m4a', 'warm_cafe.m4a'],
-  ocean: ['ocean-waves.m4a', 'ocean-wind.m4a'],
-  brainwave: ['rain_library.m4a'],
+  pixel: [],
 };
 
 function getBaseUrl(): string {
