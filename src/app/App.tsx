@@ -20,7 +20,9 @@ import {
   ThemeAccentIcon,
   clearAtmosphereCache,
 } from '../design/atmosphere';
-import { useMotionPref } from '../design/fx/motionPref';
+import { RouteTransition } from '../design/shell/RouteTransition';
+import { SlotHost } from '../design/shell/SlotHost';
+import { juice } from '../design/juice';
 
 const LazyQuickLookupModal = lazy(() =>
   import('../features/vocab/QuickLookupModal').then((m) => ({ default: m.QuickLookupModal })),
@@ -68,7 +70,6 @@ const ShellLayout: React.FC = () => {
   const [location] = useLocation();
   const stats = useShellStats();
   const { effectiveAtmosphere, examLock } = useAtmosphere();
-  const { reducedMotion } = useMotionPref();
   const xpText = `${stats.xp >= 1000 ? stats.xp.toLocaleString('vi-VN') : stats.xp} XP`;
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [quotaWarning, setQuotaWarning] = useState(false);
@@ -166,7 +167,7 @@ const ShellLayout: React.FC = () => {
           color: 'var(--color-text)',
         }}
       >
-        {showAtmosphereStage && <AtmosphereBackdrop />}
+        <SlotHost name="Backdrop" fallback={showAtmosphereStage ? <AtmosphereBackdrop /> : null} />
         {showAtmosphereStage && (
           <Suspense fallback={null}>
             <LazyAmbientCanvas />
@@ -208,7 +209,7 @@ const ShellLayout: React.FC = () => {
         color: 'var(--color-text)',
       }}
     >
-      {showAtmosphereStage && <AtmosphereBackdrop />}
+      <SlotHost name="Backdrop" fallback={showAtmosphereStage ? <AtmosphereBackdrop /> : null} />
       {showAtmosphereStage && (
         <Suspense fallback={null}>
           <LazyAmbientCanvas />
@@ -251,13 +252,14 @@ const ShellLayout: React.FC = () => {
           </Link>
 
           {/* Menu 4 mục */}
-          <nav className="space-y-1">
+          <nav className="space-y-1" data-ui="nav">
             {NAV_ITEMS.map((item) => {
               const active = isNavActive(item.path);
               return (
                 <Link
                   key={item.path}
                   href={item.path}
+                  onClick={() => juice('ui.nav')}
                   aria-current={active ? 'page' : undefined}
                   className="w-full min-h-[44px] px-3 py-2.5 rounded-[var(--radius-md)] flex items-center gap-3 text-sm font-medium transition-colors cursor-pointer"
                   style={{
@@ -328,6 +330,7 @@ const ShellLayout: React.FC = () => {
 
       {/* Header nhỏ cho Mobile/Tablet (<1024px) */}
       <header
+        data-ui="hud"
         className="flex lg:hidden items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b sticky top-0 z-30"
         style={{
           backgroundColor: 'var(--color-surface)',
@@ -384,11 +387,8 @@ const ShellLayout: React.FC = () => {
       </header>
 
       {/* Vùng nội dung chính (tối đa 1200px chuẩn 08 §4) */}
-      <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
-        <div
-          key={location}
-          className={`max-w-[1200px] mx-auto ${reducedMotion ? '' : 'shell-route-in'}`.trim()}
-        >
+      <main data-ui="stage" className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
+        <RouteTransition routeKey={location} className="max-w-[1200px] mx-auto">
           {quotaWarning && !isFullscreenRoute && (
             <div
               role="alert"
@@ -486,11 +486,12 @@ const ShellLayout: React.FC = () => {
             </div>
           )}
           <AppRoutes />
-        </div>
+        </RouteTransition>
       </main>
 
       {/* Bottom Tab Bar cho Mobile & Tablet (<1024px) */}
       <nav
+        data-ui="nav"
         className="flex lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t justify-around items-center px-1 py-1.5"
         style={{
           backgroundColor: 'var(--color-surface)',
@@ -504,6 +505,7 @@ const ShellLayout: React.FC = () => {
             <Link
               key={item.path}
               href={item.path}
+              onClick={() => juice('ui.nav')}
               aria-current={active ? 'page' : undefined}
               className="flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] px-1 py-1 rounded-[var(--radius-sm)] text-xs font-medium cursor-pointer"
               style={{

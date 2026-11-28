@@ -38,6 +38,7 @@ export const Toast: React.FC<ToastProps> = ({
 
   return (
     <div
+      data-ui="toast"
       className={`flex items-start gap-3 rounded-[var(--radius-md)] border p-4 ${reducedMotion ? '' : 'lexi-toast-in'} ${className}`}
       style={{
         backgroundColor: 'var(--color-surface)',

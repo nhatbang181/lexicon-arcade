@@ -52,6 +52,7 @@ export const Modal: React.FC<ModalProps> = ({
           <motion.div
             ref={panelRef}
             tabIndex={-1}
+            data-ui="modal"
             variants={prefersReduced ? reducedRouteVariants : modalVariants}
             initial="hidden"
             animate="visible"

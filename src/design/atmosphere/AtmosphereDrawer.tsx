@@ -8,6 +8,7 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  Sparkles,
   Timer,
   X,
   Zap,
@@ -122,6 +123,7 @@ export const AtmosphereDrawer: React.FC = () => {
     effectiveAtmosphere,
     drawerOpen,
     closeDrawer,
+    openSkinPicker,
     setAtmosphere,
     updatePrefs,
     canSoftwareVolume,
@@ -228,8 +230,26 @@ export const AtmosphereDrawer: React.FC = () => {
 
         {/* Nội dung cuộn gồm đúng 5 khối */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-          {/* Khối 1: Chọn 4 không gian học */}
-          <section className="space-y-2" data-testid="atmosphere-block-spaces">
+          {/* Khối 1: Chọn 4 sân chơi (liên kết sang SkinPicker xem trước 3 giây + chọn nhanh) */}
+          <section className="space-y-2.5" data-testid="atmosphere-block-spaces">
+            <button
+              type="button"
+              onClick={openSkinPicker}
+              data-ui="btn-primary"
+              data-testid="atmosphere-open-skin-picker"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[var(--radius-md)] border flex items-center justify-between gap-2 text-sm font-bold cursor-pointer transition-colors"
+              style={{
+                backgroundColor: 'var(--color-brand)',
+                borderColor: 'var(--color-brand)',
+                color: 'var(--color-on-accent)',
+              }}
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Chọn sân chơi (xem trước 3 giây)</span>
+              </span>
+              <span className="text-xs opacity-90 shrink-0">{activePreset.name}</span>
+            </button>
             <div
               role="radiogroup"
               aria-label="Chọn không gian học"

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import { juice } from '../juice';
 import { KeyHint } from './KeyHint';
 
 export type SkillColor = 'vocab' | 'listening' | 'reading' | 'writing' | 'speaking' | 'exam' | 'info';
@@ -13,6 +14,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
+  suppressJuice?: boolean;
 }
 
 const skillVarMap: Record<SkillColor, string> = {
@@ -34,13 +36,29 @@ export const Button: React.FC<ButtonProps> = ({
   leftIcon,
   rightIcon,
   fullWidth = false,
+  suppressJuice = false,
   disabled,
   className = '',
   children,
   style,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
+  onClick,
   ...rest
 }) => {
   const isDisabled = disabled || loading;
+  const uiHook =
+    variant === 'primary' || variant === 'danger'
+      ? 'btn-primary'
+      : variant === 'secondary'
+        ? 'btn-secondary'
+        : 'btn-ghost';
+
+  const clearPressed = (el: HTMLButtonElement) => {
+    if (el.hasAttribute('data-pressed')) el.removeAttribute('data-pressed');
+  };
 
   /* SR-41 / D3: mọi nút tương tác đều đạt vùng chạm tối thiểu 44 px */
   const sizeClasses = {
@@ -104,8 +122,31 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       type="button"
       disabled={isDisabled}
+      data-ui={uiHook}
       data-variant={variant}
       data-loading={loading ? 'true' : undefined}
+      onPointerDown={(e) => {
+        if (!isDisabled) e.currentTarget.setAttribute('data-pressed', 'true');
+        onPointerDown?.(e);
+      }}
+      onPointerUp={(e) => {
+        clearPressed(e.currentTarget);
+        onPointerUp?.(e);
+      }}
+      onPointerCancel={(e) => {
+        clearPressed(e.currentTarget);
+        onPointerCancel?.(e);
+      }}
+      onPointerLeave={(e) => {
+        clearPressed(e.currentTarget);
+        onPointerLeave?.(e);
+      }}
+      onClick={(e) => {
+        if (!isDisabled && !suppressJuice) {
+          juice('ui.tap', { anchor: e.currentTarget });
+        }
+        onClick?.(e);
+      }}
       className={`design-btn inline-flex items-center justify-center border font-medium select-none cursor-pointer disabled:cursor-not-allowed ${sizeClasses} ${
         fullWidth ? 'w-full' : ''
       } ${className}`}

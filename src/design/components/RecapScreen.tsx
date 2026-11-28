@@ -7,8 +7,12 @@ import { Pill } from './Pill';
 import { Mascot } from './Mascot';
 import type { MascotState } from '../../content/mascotLines';
 import { dur, spring } from '../motion';
-import { celebrate, useFxTier } from '../fx';
-import { playSfx } from '../../core/audio/sfx';
+import { useFxTier } from '../fx/fxTier';
+import { juice } from '../juice';
+import { evaluateSessionRank, type JudgementCounts } from '../../core/gamification/rank';
+import { computeSessionTarget, type SessionScoreState } from '../../core/gamification/sessionScore';
+import { DEFAULT_VOICE } from '../../skins/_contract/defaults';
+import type { Rank } from '../../skins/_contract/types';
 import { CHARM_BY_ID } from '../../games/_shared/charms/catalog';
 import type { TriggeredCharmBonus } from '../../games/_shared/charms/engine';
 
@@ -60,8 +64,16 @@ export interface RecapScreenProps {
   /** Câu thoại riêng của Lexi trên màn Recap (tránh lặp câu mở đầu màn Hôm nay). */
   mascotSay?: string;
   examMode?: boolean;
-  /** Tự bắn confetti 1 lần khi độ chính xác >= 80% (mặc định true). */
+  /** Tự bắn hiệu ứng chúc mừng 1 lần khi độ chính xác >= 80% (mặc định true). */
   autoCelebrate?: boolean;
+  /** Điểm phiên trình diễn kiểu chip × mult (chỉ trình diễn, không ghi SRS/XP — INV-SK-05). */
+  sessionScore?: number | SessionScoreState;
+  /** Mục tiêu điểm phiên trình diễn (tuỳ chọn). */
+  sessionTarget?: number;
+  /** Phân bố judgement để tính Rank cuối phiên (>= 5 câu, chỉ trình diễn). */
+  judgementCounts?: JudgementCounts;
+  /** Xếp hạng cuối phiên truyền thẳng (nếu đã tính trước). */
+  rank?: Rank | null;
   className?: string;
 }
 
@@ -95,6 +107,10 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
   mascotSay,
   examMode = false,
   autoCelebrate = true,
+  sessionScore,
+  sessionTarget,
+  judgementCounts,
+  rank,
   className = '',
 }) => {
   const fx = useFxTier({ examMode });
@@ -102,6 +118,29 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
   const [displayXp, setDisplayXp] = useState<number>(shouldAnimateTally ? 0 : xpEarned);
   const [tallyDone, setTallyDone] = useState<boolean>(!shouldAnimateTally);
   const celebratedRef = useRef(false);
+
+  const sessionState = typeof sessionScore === 'object' && sessionScore !== null ? sessionScore : null;
+  const resolvedSessionPoints = examMode
+    ? 0
+    : typeof sessionScore === 'number'
+      ? Math.max(0, Math.round(sessionScore))
+      : sessionState?.totalScore ?? 0;
+  const resolvedSessionTarget = examMode
+    ? 0
+    : typeof sessionTarget === 'number'
+      ? Math.max(0, Math.round(sessionTarget))
+      : sessionState
+        ? sessionState.target || computeSessionTarget(sessionState.totalQuestions)
+        : 0;
+  const resolvedRank: Rank | null = examMode
+    ? null
+    : rank !== undefined
+      ? rank
+      : judgementCounts
+        ? evaluateSessionRank(judgementCounts).rank
+        : sessionState
+          ? evaluateSessionRank(sessionState.counts).rank
+          : null;
 
   const skipTally = useCallback(() => {
     setDisplayXp(xpEarned);
@@ -113,6 +152,9 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     if (!shouldAnimateTally) {
       setDisplayXp(xpEarned);
       setTallyDone(true);
+      if (!examMode) {
+        juice('session.end');
+      }
       return;
     }
     setDisplayXp(0);
@@ -132,7 +174,7 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
       const step = Math.floor(t * 6);
       if (step > lastTickStep && step < 6) {
         lastTickStep = step;
-        playSfx('tick', { rate: 1 + step * 0.1, examMode });
+        juice('score.tick', { magnitude: t });
       }
 
       if (t < 1) {
@@ -140,7 +182,7 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
       } else {
         setDisplayXp(xpEarned);
         setTallyDone(true);
-        playSfx('sessionDone', { examMode });
+        juice('session.end');
       }
     };
 
@@ -148,14 +190,19 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [xpEarned, shouldAnimateTally, examMode]);
 
-  // Confetti nhẹ 1 lần khi độ chính xác ≥ 80% và không ở Exam
+  // Chúc mừng 1 lần khi độ chính xác ≥ 80% hoặc có Rank phiên và không ở Exam
   useEffect(() => {
-    if (!autoCelebrate || celebratedRef.current) return;
-    if (!examMode && typeof accuracyPercent === 'number' && accuracyPercent >= 80 && fx.allowE3) {
+    if (!autoCelebrate || celebratedRef.current || examMode) return;
+    if (resolvedRank) {
       celebratedRef.current = true;
-      void celebrate('session', { examMode });
+      juice('session.rank', { rank: resolvedRank });
+      return;
     }
-  }, [autoCelebrate, accuracyPercent, examMode, fx.allowE3]);
+    if (typeof accuracyPercent === 'number' && accuracyPercent >= 80 && fx.allowE3) {
+      celebratedRef.current = true;
+      juice('session.end');
+    }
+  }, [autoCelebrate, accuracyPercent, examMode, fx.allowE3, resolvedRank]);
 
   const hasNextTask = Boolean(nextTask && onNextTask);
   const triggerPrimary = useCallback(() => {
@@ -206,7 +253,56 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
         </Suspense>
       )}
 
-      <Card padding="lg" className="space-y-6">
+      <Card data-ui="result" padding="lg" className="space-y-6">
+        {!examMode && (resolvedRank || resolvedSessionPoints > 0) && (
+          <div
+            data-testid="recap-rank-strip"
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[var(--radius-md)] border"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+            }}
+          >
+            {resolvedRank && (
+              <div className="flex items-center gap-3">
+                <span
+                  data-testid="recap-rank-badge"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 rounded-[var(--radius-sm)] border font-display text-xl font-extrabold tabular-nums"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--color-brand) 16%, var(--color-surface))',
+                    borderColor: 'var(--color-brand)',
+                    color: 'var(--color-brand)',
+                  }}
+                >
+                  {resolvedRank}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
+                    Hạng phiên này
+                  </div>
+                  <div className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
+                    {DEFAULT_VOICE.rankLabel[resolvedRank]}
+                  </div>
+                </div>
+              </div>
+            )}
+            {resolvedSessionPoints > 0 && (
+              <div className="text-right tabular-nums" style={{ fontFamily: 'var(--font-mono)' }}>
+                <div className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
+                  Điểm phiên
+                </div>
+                <div className="text-base font-extrabold" style={{ color: 'var(--color-text)' }}>
+                  {resolvedSessionPoints.toLocaleString('vi-VN')}
+                  {resolvedSessionTarget > 0 && (
+                    <span className="text-xs font-medium ml-1" style={{ color: 'var(--color-text-dim)' }}>
+                      / {resolvedSessionTarget.toLocaleString('vi-VN')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <div
           className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b"
           style={{ borderColor: 'var(--color-border)' }}

@@ -3,6 +3,9 @@ import { useLocation } from 'wouter';
 import { X, Volume2, VolumeX } from 'lucide-react';
 import { getGameById } from '../../games/registry';
 import { Button, Modal, Skeleton, EmptyState } from '../../design/components';
+import { GameHud } from '../../design/shell/GameHud';
+import { PlayStage } from '../../design/shell/PlayStage';
+import { resetJuiceSession } from '../../design/juice';
 import { useAtmosphere, useAudio } from '../providers';
 import { useAppHashSearch } from '../hashRouter';
 import { findNextTask, type NextTaskInfo } from '../playTask';
@@ -60,7 +63,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
   const [, navigate] = useLocation();
   const search = useAppHashSearch();
   const { muted, toggleMute } = useAudio();
-  const { effectiveAtmosphere, setExamLock, setReadingRoute } = useAtmosphere();
+  const { effectiveAtmosphere, isReadingRoute, setExamLock, setReadingRoute } = useAtmosphere();
   const game = getGameById(gameId);
 
   const params = useMemo(() => new URLSearchParams(search), [search]);
@@ -86,9 +89,10 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
     return React.lazy(game.load);
   }, [game]);
 
-  // Đặt lại trạng thái ghi đè Exam khi đổi game hoặc query mode trên URL
+  // Đặt lại trạng thái ghi đè Exam & nhịp Juice phiên khi đổi game hoặc query mode trên URL
   useEffect(() => {
     setGameExamOverride(null);
+    resetJuiceSession();
   }, [gameId, mode]);
 
   // Độ khó thích ứng (F6/G2): giữ level đồng bộ sẵn ngay lần mở đầu (không chặn bởi Skeleton),
@@ -223,77 +227,79 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
       style={{ backgroundColor: transparentBg ? 'transparent' : 'var(--color-bg)' }}
     >
       {/* Thanh trên 56px chuẩn 08 §4 & 09 §6 — đặt dải Bùa gọn cùng hàng (không đổi cardTop 375×667) */}
-      <header
-        className="h-14 px-3 sm:px-4 border-b flex items-center justify-between gap-2 sm:gap-3 shrink-0"
-        style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
-        }}
-      >
-        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={requestExit}
-            className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-[var(--radius-sm)] border cursor-pointer"
-            style={{
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-dim)',
-            }}
-            aria-label="Thoát phiên (Esc)"
-            title="Thoát (Esc)"
-            data-testid="play-exit"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <span
-            className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: `var(--color-${game.skill})` }}
-          />
-          <span
-            className="font-bold text-sm sm:text-base min-w-0 truncate"
-            style={{ color: 'var(--color-text)' }}
-          >
-            <span className="sm:hidden">{game.code}</span>
-            <span className="hidden sm:inline">
-              {game.code} · {game.title}
+      <GameHud
+        slotMeta={{ gameCode: game.code, gameTitle: game.title, skill: game.skill, examMode: effectiveExam }}
+        left={
+          <>
+            <button
+              type="button"
+              onClick={requestExit}
+              className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-[var(--radius-sm)] border cursor-pointer"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-dim)',
+              }}
+              aria-label="Thoát phiên (Esc)"
+              title="Thoát (Esc)"
+              data-testid="play-exit"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: `var(--color-${game.skill})` }}
+            />
+            <span
+              className="font-bold text-sm sm:text-base min-w-0 truncate"
+              style={{ color: 'var(--color-text)' }}
+            >
+              <span className="sm:hidden">{game.code}</span>
+              <span className="hidden sm:inline">
+                {game.code} · {game.title}
+              </span>
             </span>
-          </span>
-        </div>
+          </>
+        }
+        right={
+          <>
+            <CharmHudStrip gameId={game.id as GameId} examMode={effectiveExam} />
 
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          <CharmHudStrip gameId={game.id as GameId} examMode={effectiveExam} />
+            <span
+              className="text-xs font-semibold tabular-nums px-2 sm:px-2.5 py-1 rounded border whitespace-nowrap"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-dim)',
+              }}
+              data-testid="play-level-chip"
+            >
+              {playChipLabel({ mode: effectiveMode, level, calibrated })}
+            </span>
 
-          <span
-            className="text-xs font-semibold tabular-nums px-2 sm:px-2.5 py-1 rounded border whitespace-nowrap"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-dim)',
-            }}
-            data-testid="play-level-chip"
-          >
-            {playChipLabel({ mode: effectiveMode, level, calibrated })}
-          </span>
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-[var(--radius-sm)] border cursor-pointer"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-dim)',
+              }}
+              aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={toggleMute}
-            className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-[var(--radius-sm)] border cursor-pointer"
-            style={{
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-dim)',
-            }}
-            aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1">
+      <PlayStage
+        examMode={effectiveExam}
+        calm={isReadingRoute}
+        slotMeta={{ gameId: game.id, skill: game.skill }}
+      >
         <Suspense fallback={<DelayedPlayFallback delayMs={150} />}>
           <GameComponent
             mode={mode}
@@ -306,7 +312,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
             onExamModeChange={setGameExamOverride}
           />
         </Suspense>
-      </main>
+      </PlayStage>
 
       <Modal
         open={exitOpen}
