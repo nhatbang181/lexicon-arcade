@@ -19,7 +19,7 @@
 | 8 | **Chặng `V5` + Cổng `GV5`** (Ảnh tùy chọn + E2E + Review độc lập) | `VS-A`: `neon-medium` · `rv`: `hydrogen-high` | ✅ ĐẠT & MERGED | `00e5a38` → `c037288` → `a0b7730` (`master`) | `REVIEW-GV5-B`: **`9.48/10` ĐẠT GV5 (`0 CHẶN · 0 NẶNG · 0 NHẸ`)** sau vá `c037288` (3 NẶNG + 6 NHẸ). `master` verify: **`102/102` files (`947/947` tests)**, Ext **`20/20`** (`typecheck=0`, `dist=74.90 KB < 75 KB`), Precache **`1354.61 KiB`**, `e2e/vocab-studio.spec.ts` `5/5 PASS`. Đã gỡ worktree `VS-A` & `VS-B`. |
 | 9 | **Cổng `GA0`** (Khóa hợp đồng Atmosphere v2.1 trên `master`) | Nhạc trưởng | ✅ ĐẠT | `master` (`GA0`) | `tsc=0`, `qa:contrast = 455/455 (0 lỗi 7 bảng + 16% color-mix)`, `qa:colors = 0/314`, `qa:jargon = 0/314`, `vitest = 102/102 (947/947 PASS)`, `docs/10` khớp `160/240/400ms`, đã ghi `D-AT-01..07` vào `DECISIONS.md`. Đã tạo worktree `D:\English-wt\AT-A`. |
 | 10 | **Chặng `A2` + Cổng `GA2`** (Audio 2 đường iOS/PC + Synth 0KB + 2-Layer SFX + Ducking) | `AT-A`: `neon-high` · `rv`: `hydrogen-high` | ✅ ĐẠT & MERGED | `90b591e` (`master`) | `0 CHẶN · 0 NẶNG · 1 NHẸ` (`bgmEngine.ts:605` brainwave empty playlist guard → vá trong `A3`). `tsc` app/functions=0, `vitest 106/106 (969/969 PASS)`, `qa:colors=0`, `qa:jargon=0`. |
-| 11 | **Chặng `A3` + Cổng `GA3`** (UI 5 Không gian + `theme-boot.js` + `.cv-auto`) | `AT-A`: `neon-high` · `rv`: `hydrogen-high` | ⬜ Chờ | `feat/atmosphere-a` | `Precache ≤ 1500 KiB`, `0` CSP error, thẻ đọc `alpha=1`. |
+| 11 | **Chặng `A3` + Cổng `GA3`** (UI 5 Không gian + Icon 3D + VFX Canvas + `theme-boot.js` + `.cv-auto`) | `AT-A`: `neon-high` · `rv`: `hydrogen-high` | ✅ ĐẠT & MERGED | `c143e5d` (`master`) | `0 CHẶN · 0 NẶNG · 0 NHẸ`. `tsc=0`, `vitest 107/107 (976/976)`, `Precache 1390.06/1500 KiB`, `JS #/ 168.66/250 KB`, `CSS 96.07/130 KB`, `0 leaks`, `colors=0`, `contrast=0 (455/455)`, `jargon=0`, `dist/theme-boot.js` trong precache. |
 | 12 | **Chặng `A4` + Cổng `GA4`** (E2E + 17 E2E cũ + 4 ca iPhone + Chấm mù) | `AT-A`: `neon-medium` · `rv`: `carbon-high` + `hydrogen-xhigh` | ⬜ Chờ | `feat/atmosphere-a` | 4 ca iPhone thật (Bang) + `REVIEW-GA4-A/B`: `—/10`. |
 
 ---
@@ -28,14 +28,14 @@
 
 | Chỉ số | Mốc G7 (Nền `21e0e5a`) | Ngưỡng Trần | Sau `GV3` | Sau `GV5` | Sau `GA3` | Sau `GA4` |
 |---|---|---|---|---|---|---|
-| **Precache PWA** | `1312.82 KiB` | **`≤ 1500 KiB`** | *(GV3)* `1354.46 KiB` | *(GV5)* `1354.61 KiB` | — | — |
-| **JS `#/` (gzip)** | `160.88 KB` | **`≤ 250 KB`** | *(GV3)* `161.98 KB` | *(GV5)* `162.01 KB` | — | — |
-| **CSS chính** | `87.80 KB` | **`≤ 130 KB`** | *(GV3)* `88.98 KB` | *(GV5)* `89.02 KB` | — | — |
-| **Max lazy chunk (gzip)** | `48.76 KB` | **`≤ 120 KB`** | *(GV3)* `48.76 KB` | *(GV5)* `48.76 KB` | — | — |
-| **Extension bundle** | — | **`< 75 KB`** | *(GV2)* `56.05 KB` | *(GV5)* `74.90 KB` (all 13 files raw) | — | — |
-| **Vitest pass** | `93 file / 893 tests` | **`100%`** | *(GV3)* `102 / 942` | *(GV5)* `102 / 947` (+20 Ext) | — | — |
-| **`qa:contrast` (7 bảng)** | `144/144` (3 bảng) | **`0` lỗi (7 bảng)** | — | — | — | — |
-| **`qa:colors` / `qa:jargon`** | `0 / 0` | **`0 / 0`** | — | — | — | — |
+| **Precache PWA** | `1312.82 KiB` | **`≤ 1500 KiB`** | *(GV3)* `1354.46 KiB` | *(GV5)* `1354.61 KiB` | *(GA3)* `1390.06 KiB` | — |
+| **JS `#/` (gzip)** | `160.88 KB` | **`≤ 250 KB`** | *(GV3)* `161.98 KB` | *(GV5)* `162.01 KB` | *(GA3)* `168.66 KB` | — |
+| **CSS chính** | `87.80 KB` | **`≤ 130 KB`** | *(GV3)* `88.98 KB` | *(GV5)* `89.02 KB` | *(GA3)* `96.07 KB` | — |
+| **Max lazy chunk (gzip)** | `48.76 KB` | **`≤ 120 KB`** | *(GV3)* `48.76 KB` | *(GV5)* `48.76 KB` | *(GA3)* `48.76 KB` | — |
+| **Extension bundle** | — | **`< 75 KB`** | *(GV2)* `56.05 KB` | *(GV5)* `74.90 KB` (all 13 files raw) | `74.90 KB` | — |
+| **Vitest pass** | `93 file / 893 tests` | **`100%`** | *(GV3)* `102 / 942` | *(GV5)* `102 / 947` (+20 Ext) | *(GA3)* `107 / 976` | — |
+| **`qa:contrast` (7 bảng)** | `144/144` (3 bảng) | **`0` lỗi (7 bảng)** | — | — | *(GA3)* `455/455 (0 lỗi)` | — |
+| **`qa:colors` / `qa:jargon`** | `0 / 0` | **`0 / 0`** | — | — | *(GA3)* `0 / 0` | — |
 | **`INP` (`CPU ×4`) / `CLS`** | `24–136 ms / 0.0099` | **`≤ 200 ms / ≤ 0.02`** | — | — | — | — |
 | **Ổ đĩa `D:` trống** | `~87.9 GiB` | **`≥ 8.0 GB`** | — | — | — | — |
 
