@@ -183,8 +183,171 @@
   --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
+/* ============================================================================
+   Atmosphere Studio v2.1 — Pure 5-Layer Theme Packs (đặt sau exam để thắng specificity)
+   Các khối :root[data-atmosphere="..."] chỉ chứa biến phẳng cho scripts/qa/contrast.mjs.
+   ============================================================================ */
+
+:root[data-atmosphere="standard"]:not([data-theme="dark"]):not([data-theme="exam"]) {
+  --radius-lg: 4px;
+  --radius-md: 4px;
+  --shadow-card: none;
+  --dur-fast: 100ms;
+  --dur-base: 140ms;
+  --dur-slow: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-atmosphere="ocean"] {
+  --color-bg: #EBF7FC;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #DCEFF8;
+  --color-border: #537E99;
+  --color-border-strong: #36627D;
+  --color-border-subtle: #CBE4F2;
+  --color-text: #0B253A;
+  --color-text-reading: #112D42;
+  --color-text-dim: #2E4F68;
+  --color-text-faint: #43647D;
+  --color-vocab: #5B21B6;
+  --color-listening: #075985;
+  --color-reading: #065F46;
+  --color-writing: #854000;
+  --color-speaking: #9D174D;
+  --color-exam: #36627D;
+  --color-info: #075985;
+  --color-correct: #065F46;
+  --color-wrong: #991B1B;
+  --color-partial: #784208;
+  --color-on-accent: #FFFFFF;
+  --color-boss-dim: #082032;
+  --color-backdrop: rgba(8, 32, 50, 0.45);
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --shadow-sm: 0 2px 6px rgba(7, 89, 133, 0.08);
+  --shadow-card: 0 6px 20px -6px rgba(7, 89, 133, 0.14), 0 1px 2px rgba(7, 89, 133, 0.06);
+  --shadow-lg: 0 14px 36px -8px rgba(7, 89, 133, 0.18);
+  --dur-fast: 180ms;
+  --dur-base: 280ms;
+  --dur-slow: 480ms;
+  --ease-out: cubic-bezier(0.25, 0.6, 0.3, 1);
+}
+
+:root[data-atmosphere="lofi"] {
+  --color-bg: #F5ECE0;
+  --color-surface: #FFFDF9;
+  --color-surface-2: #EBDEC9;
+  --color-border: #7B6754;
+  --color-border-strong: #5D4B3B;
+  --color-border-subtle: #DFCDBA;
+  --color-text: #2B1D12;
+  --color-text-reading: #352518;
+  --color-text-dim: #56402F;
+  --color-text-faint: #68513F;
+  --color-vocab: #5B21B6;
+  --color-listening: #0C535C;
+  --color-reading: #16532D;
+  --color-writing: #7D3604;
+  --color-speaking: #941B3F;
+  --color-exam: #5D4B3B;
+  --color-info: #7D3604;
+  --color-correct: #16532D;
+  --color-wrong: #961B22;
+  --color-partial: #734200;
+  --color-on-accent: #FFFDF9;
+  --color-boss-dim: #24170E;
+  --color-backdrop: rgba(43, 29, 18, 0.48);
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --shadow-sm: 0 2px 6px rgba(93, 75, 59, 0.08);
+  --shadow-card: 0 4px 16px -4px rgba(93, 75, 59, 0.13), 0 1px 2px rgba(93, 75, 59, 0.06);
+  --shadow-lg: 0 14px 34px -8px rgba(93, 75, 59, 0.18);
+  --dur-fast: 180ms;
+  --dur-base: 280ms;
+  --dur-slow: 460ms;
+  --ease-out: cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+:root[data-atmosphere="brainwave"] {
+  --color-bg: #102027;
+  --color-surface: #172B34;
+  --color-surface-2: #203843;
+  --color-border: #6B8F9E;
+  --color-border-strong: #89ADBC;
+  --color-border-subtle: #284450;
+  --color-text: #ECF6F8;
+  --color-text-reading: #DFEEF1;
+  --color-text-dim: #B2CBD3;
+  --color-text-faint: #99B6C0;
+  --color-vocab: #C4B5FD;
+  --color-listening: #5CE1E6;
+  --color-reading: #6EE7B7;
+  --color-writing: #F6D58A;
+  --color-speaking: #F5A9BC;
+  --color-exam: #89ADBC;
+  --color-info: #5EEAD4;
+  --color-correct: #6EE7B7;
+  --color-wrong: #FCA5A5;
+  --color-partial: #FDE047;
+  --color-on-accent: #0C181D;
+  --color-boss-dim: #081217;
+  --color-backdrop: rgba(8, 18, 23, 0.68);
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --shadow-sm: 0 2px 8px rgba(4, 14, 18, 0.28);
+  --shadow-card: inset 0 1px 0 rgba(94, 234, 212, 0.18), 0 8px 24px rgba(4, 14, 18, 0.36);
+  --shadow-lg: 0 16px 40px rgba(4, 14, 18, 0.48);
+  --dur-fast: 200ms;
+  --dur-base: 320ms;
+  --dur-slow: 540ms;
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-atmosphere="phonk"] {
+  --color-bg: #120B24;
+  --color-surface: #1B1235;
+  --color-surface-2: #261A47;
+  --color-border: #7D6EA8;
+  --color-border-strong: #9C8CC9;
+  --color-border-subtle: #33245C;
+  --color-text: #F5F0FF;
+  --color-text-reading: #E7E0F7;
+  --color-text-dim: #BEB2DB;
+  --color-text-faint: #A597C8;
+  --color-vocab: #D896FF;
+  --color-listening: #38BDF8;
+  --color-reading: #4ADE80;
+  --color-writing: #FBBF24;
+  --color-speaking: #FF82D1;
+  --color-exam: #9C8CC9;
+  --color-info: #67E8F9;
+  --color-correct: #4ADE80;
+  --color-wrong: #FF758F;
+  --color-partial: #FACC15;
+  --color-on-accent: #120B24;
+  --color-boss-dim: #080412;
+  --color-backdrop: rgba(8, 4, 18, 0.72);
+  --radius-lg: 8px;
+  --radius-md: 6px;
+  --shadow-sm: 0 2px 8px rgba(8, 4, 18, 0.34);
+  --shadow-card: 0 0 0 1px rgba(216, 150, 255, 0.22), 0 10px 26px -8px rgba(103, 232, 249, 0.18);
+  --shadow-lg: 0 18px 42px rgba(8, 4, 18, 0.56);
+  --dur-fast: 110ms;
+  --dur-base: 170ms;
+  --dur-slow: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.1, 1);
+}
+
 @layer base {
-  html,
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    line-height: var(--leading-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-text);
@@ -192,6 +355,14 @@
     line-height: var(--leading-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[data-atmosphere]:not([data-atmosphere="standard"]) body {
+    background-color: transparent;
+  }
+
+  #root {
+    isolation: isolate;
   }
 
   /* Chống Safari iOS tự zoom khi focus ô nhập (12-UI-UX §2) */
@@ -222,6 +393,7 @@
   font-family: var(--font-reading);
   font-size: var(--text-reading);
   line-height: var(--leading-reading);
+  color: var(--color-text-reading, var(--color-text));
   max-width: 68ch;
 }
 
@@ -328,12 +500,57 @@
 .lexi-sweep { animation: lexi-sweep 400ms var(--ease-out) 1 forwards; }
 .lexi-choice-correct { animation: lexi-choice-correct 220ms var(--ease-out) 1; }
 .lexi-choice-wrong { animation: lexi-choice-wrong 300ms var(--ease-in-out) 1; }
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
+
+/* Nền CSS Ambient Mesh 0 KB cho 4 chủ đề (không dùng wallpaper, độ mờ dịu 10-18% giữ 100% WCAG AA) */
+.atmosphere-mesh-ocean {
+  background:
+    radial-gradient(62% 46% at 88% 8%, color-mix(in srgb, var(--color-info) 16%, transparent), transparent 68%),
+    radial-gradient(54% 44% at 12% 92%, color-mix(in srgb, var(--color-reading) 12%, transparent), transparent 70%),
+    var(--color-bg);
+}
+
+.atmosphere-mesh-lofi {
+  background:
+    radial-gradient(58% 48% at 14% 10%, color-mix(in srgb, var(--color-writing) 14%, transparent), transparent 68%),
+    radial-gradient(52% 42% at 88% 90%, color-mix(in srgb, var(--color-partial) 11%, transparent), transparent 72%),
+    var(--color-bg);
+}
+
+.atmosphere-mesh-brainwave {
+  background:
+    radial-gradient(70% 44% at 50% 0%, color-mix(in srgb, var(--color-info) 18%, transparent), transparent 70%),
+    radial-gradient(50% 42% at 15% 88%, color-mix(in srgb, var(--color-listening) 12%, transparent), transparent 72%),
+    var(--color-bg);
+}
+
+.atmosphere-mesh-phonk {
+  background:
+    radial-gradient(56% 44% at 86% 12%, color-mix(in srgb, var(--color-speaking) 16%, transparent), transparent 68%),
+    radial-gradient(56% 46% at 12% 88%, color-mix(in srgb, var(--color-info) 16%, transparent), transparent 70%),
+    var(--color-bg);
+}
+
+@keyframes atmosphere-breathe {
+  0%, 100% { opacity: 0.05; }
+  50% { opacity: 0.12; }
+}
+
+.atmosphere-breathe-ring {
+  animation: atmosphere-breathe 8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .atmosphere-breathe-ring { animation: none !important; opacity: 0.06 !important; }
   .live-card-depth::before { transform: none; }
   .design-btn:active:not(:disabled), .design-choice:active:not(:disabled) { transform: none !important; }
   .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+[data-reduced-motion="true"] .atmosphere-breathe-ring { animation: none !important; opacity: 0.06 !important; }
 [data-reduced-motion="true"] .design-btn:active:not(:disabled),
 [data-reduced-motion="true"] .design-choice:active:not(:disabled) { transform: none !important; }
 [data-reduced-motion="true"] .lexi-idle-co-vu,

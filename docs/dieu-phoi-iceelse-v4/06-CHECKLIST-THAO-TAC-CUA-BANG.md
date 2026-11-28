@@ -62,14 +62,13 @@
 
 ---
 
-## Mốc 4 — Tại Chặng `r-a1` / Cổng `GA1`: Duyệt Contact Sheet 4×3 & Đẩy Asset Lên Private R2
+## Mốc 4 — Tại Cổng `GA1`: Đẩy Gói Theme Pack v2.1 (Không Wallpaper) Lên Private R2
 
-1. **Duyệt mắt bảng phong cách chung:** Mở file `D:\English-assets\atmosphere\contact-sheet-4x3.webp` kiểm tra cả 4 không gian (`phonk`, `lofi`, `brainwave`, `ocean` × 3 ảnh) có đồng phong cách, tối mịn ở 2/3 dưới, không bị chói chữ hay không → báo *"Duyệt"* để `r-a1` nén chốt.
-2. **Đồng bộ lên Private R2 (`lexicon-vault-private`):**
+1. **Đồng bộ lên Private R2 (`lexicon-vault-private` — gồm 16 icon 3D, 8 VFX sprite, 4 SFX sprite, 19 BGM & 4 Ambience, không có wallpaper):**
    ```powershell
    rclone sync "D:\English-assets\atmosphere" "cf-r2:lexicon-vault-private/atmosphere" --progress
    ```
-   *(Sau lệnh này, web tự động tải ảnh nền và BGM qua `/vault/atmosphere/*` cùng origin, 0 byte vào Git, 0 byte vào precache PWA!)*
+   *(Sau lệnh này, web tự động tải icon 3D, VFX, SFX và BGM qua `/vault/atmosphere/*` cùng origin, 0 byte vào Git, 0 byte vào precache PWA!)*
 
 ---
 
@@ -87,12 +86,12 @@
 ## Mốc 6 — Tại Cổng Cuối `GA4`: Kiểm Tay 4 Ca Trên iPhone Thật (`C-AT-05`)
 
 Mở `https://iceelse.pages.dev` (PWA cài trên màn hình chính iPhone) và kiểm tra đúng 4 ca sau rồi báo Nhạc trưởng ghi vào `PROGRESS.md`:
-1. **Điều khiển & âm lượng:** Mở Không gian `Lofi đêm mưa` → xác nhận UI **không** hiện slider âm lượng bị vô hiệu hóa, công tắc bật/tắt `Nhạc` & `Tiếng nền` hoạt động, phím cứng âm lượng iPhone chỉnh được tiếng bình thường.
+1. **Điều khiển & âm lượng:** Mở Không gian `Lofi quán quen` (hoặc `Biển nắng`) → xác nhận UI **không** hiện slider âm lượng bị vô hiệu hóa, công tắc bật/tắt `Nhạc` & `Tiếng nền` hoạt động, phím cứng âm lượng iPhone chỉnh được tiếng bình thường.
 2. **Chuyển bài không "tạch":** Bấm `⏭` chuyển bài và nghe qua đoạn hết bài tự chuyển bài kế → không có tiếng "tạch" hay giật khựng.
 3. **Khóa màn hình `60 giây` rồi mở lại:**
    - Với BGM `.m4a` (`<audio>` thuần): nhạc tiếp tục phát hoặc dừng sạch — **chạm phát lại được ngay**, không kẹt câm.
-   - Với `Tiếng ồn êm` (WebAudio synth): nếu WebKit 291892 làm tạm ngưng khi mở lại, app hiện chip 1 chạm *"Chạm để nghe tiếp"* và chạm 1 cái phát lại ngay.
-4. **Thu âm Speaking không lọt nhạc:** Đang bật `Lofi đêm mưa` → vào `S1` hoặc `S2` bấm ghi âm nói thử 5 giây → bấm dừng và nghe lại file `.m4a` vừa thu → **tuyệt đối không nghe lọt tiếng nhạc nền** vào bản ghi âm, thoát/dừng xong không bị treo âm.
+   - Với `Cực quang êm` (WebAudio synth): nếu WebKit 291892 làm tạm ngưng khi mở lại, app hiện chip 1 chạm *"Chạm để nghe tiếp"* và chạm 1 cái phát lại ngay.
+4. **Thu âm Speaking không lọt nhạc:** Đang bật `Lofi quán quen` → vào `S1` hoặc `S2` bấm ghi âm nói thử 5 giây → bấm dừng và nghe lại file `.m4a` vừa thu → **tuyệt đối không nghe lọt tiếng nhạc nền** vào bản ghi âm, thoát/dừng xong không bị treo âm.
 
 ---
 

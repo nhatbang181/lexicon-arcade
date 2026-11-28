@@ -3,13 +3,13 @@
 > Mục tiêu: **giòn, nhanh, có nghĩa**. Mỗi animation hay âm thanh phải báo một điều gì đó: đúng, sai, tiến bộ, chuyển cảnh.
 > Không trang trí liên tục ở vùng chữ. Không có hiệu ứng nào làm chậm lượt chơi kế tiếp quá 400 ms.
 
-## 1. Thông số chung (`src/design/motion.ts`)
+## 1. Thông số chung (`src/design/motion.ts` & `src/design/tokens.css`)
 ```ts
-export const dur = { instant: 0.08, fast: 0.15, base: 0.22, slow: 0.35, celebrate: 0.6 } as const; // giây
-export const ease = { out: [0.16, 1, 0.3, 1], inOut: [0.65, 0, 0.35, 1], in: [0.4, 0, 1, 1] } as const;
-export const spring = { snappy: { type: 'spring', stiffness: 520, damping: 32 },
-                        soft:   { type: 'spring', stiffness: 260, damping: 26 },
-                        bouncy: { type: 'spring', stiffness: 420, damping: 14 } } as const;
+export const dur = { instant: 0.08, fast: 0.16, base: 0.24, slow: 0.4, celebrate: 0.9 } as const; // giây
+export const ease = { out: [0.2, 0.8, 0.2, 1], inOut: [0.65, 0, 0.35, 1], in: [0.4, 0, 1, 1] } as const;
+export const spring = { snappy: { type: 'spring', stiffness: 500, damping: 32 },
+                        soft:   { type: 'spring', stiffness: 220, damping: 26 },
+                        bouncy: { type: 'spring', stiffness: 380, damping: 14 } } as const;
 ```
 Thư viện: `motion/react` (`motion.div`, `AnimatePresence`, `LayoutGroup`). Chỉ animate `transform` và `opacity`. **Cấm animate width, height, top, left** trong vòng lặp game.
 
