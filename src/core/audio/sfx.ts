@@ -207,14 +207,6 @@ interface SynthProfileSpec {
 }
 
 const THEME_SYNTH_PROFILES: Readonly<Record<Exclude<AtmosphereId, 'standard'>, SynthProfileSpec>> = {
-  ocean: {
-    wave: 'sine',
-    tapFreq: [520, 390],
-    correctFreqs: [587, 880],
-    wrongFreq: [280, 210],
-    streakFreqs: [523, 659, 987],
-    flipFreq: [440, 620],
-  },
   lofi: {
     wave: 'triangle',
     tapFreq: [320, 170],
@@ -223,14 +215,6 @@ const THEME_SYNTH_PROFILES: Readonly<Record<Exclude<AtmosphereId, 'standard'>, S
     streakFreqs: [392, 494, 740],
     flipFreq: [360, 260],
   },
-  brainwave: {
-    wave: 'sine',
-    tapFreq: [432, 360],
-    correctFreqs: [432, 648],
-    wrongFreq: [240, 192],
-    streakFreqs: [432, 540, 864],
-    flipFreq: [380, 512],
-  },
   phonk: {
     wave: 'sawtooth',
     tapFreq: [240, 95],
@@ -238,6 +222,14 @@ const THEME_SYNTH_PROFILES: Readonly<Record<Exclude<AtmosphereId, 'standard'>, S
     wrongFreq: [180, 110],
     streakFreqs: [440, 587, 880],
     flipFreq: [310, 465],
+  },
+  pixel: {
+    wave: 'square',
+    tapFreq: [587, 440],
+    correctFreqs: [523, 784],
+    wrongFreq: [220, 147],
+    streakFreqs: [523, 659, 1046],
+    flipFreq: [392, 587],
   },
 };
 
