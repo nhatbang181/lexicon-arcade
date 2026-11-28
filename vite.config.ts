@@ -64,6 +64,61 @@ const cspMeta = (): Plugin => ({
   ],
 });
 
+// Phục vụ kho asset ngoài Git (D:\English-assets\{skins,atmosphere}) cho DEV sandbox (#/dev/skin-sandbox/:skin)
+const devLocalVaultSkins = (): Plugin => ({
+  name: 'dev-local-vault-skins',
+  apply: 'serve',
+  configureServer(server) {
+    const MIME: Record<string, string> = {
+      '.woff2': 'font/woff2',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+      '.json': 'application/json; charset=utf-8',
+      '.m4a': 'audio/mp4',
+      '.mp3': 'audio/mpeg',
+    };
+    const roots: Array<[string, string]> = [
+      ['/vault/skins/', path.resolve('D:/English-assets/skins')],
+      ['/vault/atmosphere/', path.resolve('D:/English-assets/atmosphere')],
+    ];
+    server.middlewares.use((req, res, next) => {
+      const urlPath = (req.url || '').split('?')[0];
+      const match = roots.find(([prefix]) => urlPath.startsWith(prefix));
+      if (!match) return next();
+      const [prefix, baseDir] = match;
+      const rel = decodeURIComponent(urlPath.slice(prefix.length));
+      if (rel.includes('..')) {
+        res.statusCode = 400;
+        return res.end('Bad path');
+      }
+      const fullPath = path.resolve(baseDir, rel);
+      if (!fullPath.startsWith(baseDir) || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+        return next();
+      }
+      const ext = path.extname(fullPath).toLowerCase();
+      res.setHeader('Content-Type', MIME[ext] ?? 'application/octet-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      const stat = fs.statSync(fullPath);
+      const range = req.headers.range;
+      if (range && range.startsWith('bytes=')) {
+        const [s, e] = range.slice(6).split('-');
+        const start = parseInt(s, 10) || 0;
+        const end = e ? Math.min(parseInt(e, 10), stat.size - 1) : stat.size - 1;
+        res.statusCode = 206;
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Content-Length', String(end - start + 1));
+        fs.createReadStream(fullPath, { start, end }).pipe(res);
+        return;
+      }
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Content-Length', String(stat.size));
+      fs.createReadStream(fullPath).pipe(res);
+    });
+  },
+});
+
 // Chunk nạp lười: đủ 18 chế độ (v1..v3, r1..r3, l1..l2, w1..w2, s1..s2, x1, n1..n5), Placement, màn phụ,
 // ChartRenderer/GradingPanel/Highlighter/MapView/PassageView/schemas/BYOD/Shadow/Reverse, kho legacy, fixture test.
 const LAZY_CHUNK_GLOBS = [
@@ -104,6 +159,7 @@ export default defineConfig(() => ({
   },
   plugins: [
     fontsourceWoff2Only(),
+    devLocalVaultSkins(),
     cspMeta(),
     react(),
     tailwindcss(),
