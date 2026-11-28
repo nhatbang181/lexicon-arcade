@@ -141,12 +141,20 @@ test.describe('Juice Bus (GS3 · G1 / G3 / G4)', () => {
     const midState = await page.evaluate(() => {
       const stage = document.querySelector('[data-ui="stage"]') as HTMLElement | null;
       const stagePointerEvents = stage ? getComputedStyle(stage).pointerEvents : 'auto';
+      // Kiểm G3 trên mọi finite feedback animations (bỏ qua infinite ambient loops)
       const maxDur = document
         .getAnimations()
         .filter((a) => a.playState === 'running')
         .reduce((acc, a) => {
-          const d = a.effect?.getTiming().duration;
-          return typeof d === 'number' && Number.isFinite(d) ? Math.max(acc, d) : acc;
+          const timing = a.effect?.getTiming();
+          if (!timing || timing.iterations === Infinity) return acc;
+          const d = timing.duration;
+          const iters = typeof timing.iterations === 'number' && Number.isFinite(timing.iterations) ? timing.iterations : 1;
+          const delay = typeof timing.delay === 'number' && Number.isFinite(timing.delay) ? Math.max(0, timing.delay) : 0;
+          if (typeof d === 'number' && Number.isFinite(d)) {
+            return Math.max(acc, delay + d * iters);
+          }
+          return acc;
         }, 0);
       return { stagePointerEvents, maxDur };
     });

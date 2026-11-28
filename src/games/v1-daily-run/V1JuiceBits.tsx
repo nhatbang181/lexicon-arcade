@@ -1,16 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   ChoiceButton,
   FeedbackPanel,
   Pill,
   type ChoiceState,
 } from '../../design/components';
-import { dur } from '../../design/motion';
 import { type FxTierCapabilities } from '../../design/fx';
 import type { CharDiffSegment, V1FeedbackState } from './engine';
-import { juice } from '../../design/juice';
 
 /** Thanh tiến độ dày 8px có vệt sáng chạy qua (400ms, chỉ transform/opacity, SR-44). */
 export const ProgressSweepBar: React.FC<{
@@ -55,7 +52,7 @@ export const ProgressSweepBar: React.FC<{
   );
 };
 
-/** Icon ✓ vẽ nét 220ms (`pathLength 0 -> 1`) dùng khi trả lời đúng (03 §3 dòng 3). */
+/** Icon ✓ gọn nhẹ thuần SVG (0 overhead motion/react trong đường phản hồi nóng). */
 export const AnimatedCheckIcon: React.FC<{ animate: boolean; className?: string }> = ({
   animate,
   className = 'w-4 h-4',
@@ -67,19 +64,14 @@ export const AnimatedCheckIcon: React.FC<{ animate: boolean; className?: string 
     strokeWidth={3}
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={className}
+    className={`${className} ${animate ? 'lexi-combo-pop' : ''}`}
     aria-hidden="true"
   >
-    <motion.path
-      d="M5 13l4 4L19 7"
-      initial={animate ? { pathLength: 0, opacity: 0.4 } : false}
-      animate={{ pathLength: 1, opacity: 1 }}
-      transition={{ duration: animate ? 0.22 : 0, ease: [0.2, 0.8, 0.2, 1] }}
-    />
+    <path d="M5 13l4 4L19 7" />
   </svg>
 );
 
-/** Bọc `ChoiceButton` bổ sung tap scale .97 (80ms) + ripple tại điểm chạm (WAAPI, 0 re-render) + tap SFX + haptic. */
+/** Bọc `ChoiceButton` giữ tương thích origin chạm; phản hồi tap/select đi 1 đường qua ChoiceCard (0 forced layout / double juice). */
 export const V1ChoiceItem: React.FC<{
   indexLabel: string;
   label: string;
@@ -88,57 +80,13 @@ export const V1ChoiceItem: React.FC<{
   examMode: boolean;
   fx: FxTierCapabilities;
   onSelect: (origin?: { x: number; y: number }) => void;
-}> = ({ indexLabel, label, state, disabled, examMode, fx, onSelect }) => {
+}> = React.memo(({ indexLabel, label, state, disabled, examMode, onSelect }) => {
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (disabled) return;
-    const btn = e.currentTarget;
     const clientX = e.clientX;
     const clientY = e.clientY;
     const origin = clientX > 0 || clientY > 0 ? { x: clientX, y: clientY } : undefined;
-
     onSelect(origin);
-
-    // Chờ qua khung paint phản hồi đầu (double-rAF) để ripple/getBoundingClientRect/appendChild
-    // không tranh nhịp trình bày khung click đầu tiên (INP thấp ở CPU ×4).
-    const runTapFeedback = () => {
-      juice('ui.tap');
-      if (fx.allowE1Slide && !examMode && btn.isConnected && btn.parentElement) {
-        const rect = btn.getBoundingClientRect();
-        const clickX = clientX > 0 ? clientX : rect.left + rect.width / 2;
-        const clickY = clientY > 0 ? clientY : rect.top + rect.height / 2;
-        const host = btn.parentElement;
-        const dot = document.createElement('span');
-        dot.setAttribute('aria-hidden', 'true');
-        dot.style.position = 'absolute';
-        dot.style.pointerEvents = 'none';
-        dot.style.width = '96px';
-        dot.style.height = '96px';
-        dot.style.borderRadius = '9999px';
-        dot.style.left = `${clickX - rect.left - 48}px`;
-        dot.style.top = `${clickY - rect.top - 48}px`;
-        dot.style.backgroundColor = 'var(--color-vocab)';
-        host.appendChild(dot);
-        if (typeof dot.animate === 'function') {
-          const anim = dot.animate(
-            [
-              { transform: 'scale(0)', opacity: 0.25 },
-              { transform: 'scale(2.6)', opacity: 0 },
-            ],
-            { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-          );
-          anim.onfinish = () => dot.remove();
-        } else {
-          window.setTimeout(() => dot.remove(), 250);
-        }
-      }
-    };
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(runTapFeedback);
-      });
-    } else {
-      window.setTimeout(runTapFeedback, 0);
-    }
   };
 
   return (
@@ -153,7 +101,7 @@ export const V1ChoiceItem: React.FC<{
       />
     </div>
   );
-};
+});
 
 export interface CharDiffBoxProps {
   segments: readonly CharDiffSegment[];
@@ -334,11 +282,12 @@ const TYPEWRITER_MS = 18;
  */
 export const V1FeedbackSection: React.FC<{
   feedback: V1FeedbackState;
+  visible?: boolean;
   isBossPhase: boolean;
   examMode: boolean;
   fx: FxTierCapabilities;
   onNext: () => void;
-}> = ({ feedback, isBossPhase, examMode, fx, onNext }) => {
+}> = ({ feedback, visible = true, isBossPhase, examMode, fx, onNext }) => {
   const vnTrapAlreadyInTip =
     Boolean(feedback.vnTrap) &&
     Boolean(feedback.nextTipVi && feedback.nextTipVi.includes(feedback.vnTrap!));
@@ -349,11 +298,11 @@ export const V1FeedbackSection: React.FC<{
       ? `${feedback.explanationVi} · Lưu ý: ${feedback.vnTrap}`
       : feedback.explanationVi;
 
-  const shouldTypewriter = feedback.status !== 'correct' && fx.allowE1Slide && !examMode;
+  const shouldTypewriter = visible && feedback.status !== 'correct' && fx.allowE1Slide && !examMode;
   const [shownChars, setShownChars] = useState<number>(
     shouldTypewriter ? 0 : fullExplanation.length,
   );
-  const isTyping = shownChars < fullExplanation.length;
+  const isTyping = visible && shownChars < fullExplanation.length;
 
   useEffect(() => {
     if (!shouldTypewriter) {
@@ -412,6 +361,7 @@ export const V1FeedbackSection: React.FC<{
   return (
     <div
       className="space-y-2.5"
+      style={{ contain: 'layout style' }}
       onClick={() => {
         if (shownChars < fullExplanation.length) {
           setShownChars(fullExplanation.length);
@@ -419,11 +369,10 @@ export const V1FeedbackSection: React.FC<{
       }}
     >
       {feedback.status === 'correct' && feedback.collocationHighlight && (
-        <motion.div
-          initial={fx.allowE1Slide ? { opacity: 0, y: 10 } : false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: dur.fast }}
-          className="rounded-[var(--radius-md)] border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+        <div
+          className={`rounded-[var(--radius-md)] border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+            fx.allowE1Slide ? 'lexi-toast-in' : ''
+          }`}
           style={{
             backgroundColor:
               'color-mix(in srgb, var(--color-correct) 12%, var(--color-surface))',
@@ -452,7 +401,7 @@ export const V1FeedbackSection: React.FC<{
           <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
             Tự chuyển · Enter
           </span>
-        </motion.div>
+        </div>
       )}
 
       {(feedback.status === 'wrong' || feedback.status === 'partial') && feedback.charDiff && (

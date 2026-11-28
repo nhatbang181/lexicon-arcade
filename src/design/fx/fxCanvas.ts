@@ -30,12 +30,25 @@ const CANVAS_ID = 'lexicon-fx-canvas';
 
 let canvasEl: HTMLCanvasElement | null = null;
 let ctx2d: CanvasRenderingContext2D | null = null;
+let canvasDpr = 1;
+let canvasCssW = 0;
+let canvasCssH = 0;
+let canvasDirty = false;
+let dirtyMinX = 0;
+let dirtyMinY = 0;
+let dirtyMaxX = 0;
+let dirtyMaxY = 0;
+let resizeBound = false;
 let particles: ActiveParticle[] = [];
 let rafId: number | null = null;
 let lastFrameTs = 0;
 
+const MAX_FX_CANVAS_DPR = 1.5;
+const TINT_SPRITE_SIZE = 32;
+
 const textureCache = new Map<ParticleTextureName, HTMLImageElement | null>();
 const tintedCache = new Map<string, HTMLCanvasElement>();
+const pendingTints = new Set<string>();
 
 function getBaseUrl(): string {
   const base = import.meta.env?.BASE_URL ?? '/';
@@ -52,25 +65,75 @@ function getTexture(name: ParticleTextureName): HTMLImageElement | null {
   return img;
 }
 
+function scheduleTintCreation(name: ParticleTextureName, color: string): void {
+  const key = `${name}:${color}`;
+  if (tintedCache.has(key) || pendingTints.has(key)) return;
+  if (typeof document === 'undefined' || typeof setTimeout !== 'function') return;
+  pendingTints.add(key);
+  setTimeout(() => {
+    pendingTints.delete(key);
+    if (tintedCache.has(key)) return;
+    const img = getTexture(name);
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const off = document.createElement('canvas');
+    off.width = TINT_SPRITE_SIZE;
+    off.height = TINT_SPRITE_SIZE;
+    const octx = off.getContext('2d');
+    if (!octx) return;
+    octx.drawImage(img, 0, 0, TINT_SPRITE_SIZE, TINT_SPRITE_SIZE);
+    octx.globalCompositeOperation = 'source-in';
+    octx.fillStyle = color;
+    octx.fillRect(0, 0, TINT_SPRITE_SIZE, TINT_SPRITE_SIZE);
+    if (tintedCache.size > 48) tintedCache.clear();
+    tintedCache.set(key, off);
+  }, 0);
+}
+
 function getTintedSprite(name: ParticleTextureName, color: string): HTMLCanvasElement | null {
-  const img = getTexture(name);
-  if (!img || !img.complete || img.naturalWidth === 0) return null;
   const key = `${name}:${color}`;
   const existing = tintedCache.get(key);
   if (existing) return existing;
-  if (typeof document === 'undefined') return null;
-  const off = document.createElement('canvas');
-  off.width = 64;
-  off.height = 64;
-  const octx = off.getContext('2d');
-  if (!octx) return null;
-  octx.drawImage(img, 0, 0, 64, 64);
-  octx.globalCompositeOperation = 'source-in';
-  octx.fillStyle = color;
-  octx.fillRect(0, 0, 64, 64);
-  if (tintedCache.size > 48) tintedCache.clear();
-  tintedCache.set(key, off);
-  return off;
+  const img = getTexture(name);
+  if (img && img.complete && img.naturalWidth > 0) {
+    scheduleTintCreation(name, color);
+  }
+  return null;
+}
+
+function syncCanvasSize(maxDpr: number): void {
+  if (!canvasEl || typeof window === 'undefined') return;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr, MAX_FX_CANVAS_DPR);
+  const cssW = Math.max(1, window.innerWidth);
+  const cssH = Math.max(1, window.innerHeight);
+  const w = Math.max(1, Math.floor(cssW * dpr));
+  const h = Math.max(1, Math.floor(cssH * dpr));
+  canvasDpr = dpr;
+  canvasCssW = cssW;
+  canvasCssH = cssH;
+  if (canvasEl.width !== w || canvasEl.height !== h) {
+    canvasEl.width = w;
+    canvasEl.height = h;
+    canvasDirty = false;
+  }
+  if (ctx2d) {
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+}
+
+function bindResizeListener(): void {
+  if (resizeBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return;
+  }
+  resizeBound = true;
+  window.addEventListener(
+    'resize',
+    () => {
+      if (canvasEl && canvasEl.isConnected) {
+        syncCanvasSize(getCurrentFxCapabilities(false).canvasMaxDpr);
+      }
+    },
+    { passive: true },
+  );
 }
 
 function ensureCanvas(maxDpr: number): CanvasRenderingContext2D | null {
@@ -90,18 +153,23 @@ function ensureCanvas(maxDpr: number): CanvasRenderingContext2D | null {
       document.body.appendChild(canvasEl);
     }
     ctx2d = canvasEl.getContext('2d');
+    bindResizeListener();
   }
-  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-  const w = Math.max(1, Math.floor(window.innerWidth * dpr));
-  const h = Math.max(1, Math.floor(window.innerHeight * dpr));
-  if (canvasEl.width !== w || canvasEl.height !== h) {
-    canvasEl.width = w;
-    canvasEl.height = h;
-  }
-  if (ctx2d) {
-    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
+  syncCanvasSize(maxDpr);
   return ctx2d;
+}
+
+function clearDirtyRegion(ctx: CanvasRenderingContext2D): void {
+  if (!canvasDirty) return;
+  ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+  const x = Math.max(0, Math.floor(dirtyMinX) - 2);
+  const y = Math.max(0, Math.floor(dirtyMinY) - 2);
+  const x2 = Math.min(canvasCssW, Math.ceil(dirtyMaxX) + 2);
+  const y2 = Math.min(canvasCssH, Math.ceil(dirtyMaxY) + 2);
+  if (x2 > x && y2 > y) {
+    ctx.clearRect(x, y, x2 - x, y2 - y);
+  }
+  canvasDirty = false;
 }
 
 function tick(ts: number): void {
@@ -117,18 +185,24 @@ function tick(ts: number): void {
   }
   lastFrameTs = ts;
 
-  const ctx = ensureCanvas(caps.canvasMaxDpr);
-  if (!ctx || !canvasEl) {
+  const ctx = ctx2d;
+  if (!ctx || !canvasEl || !canvasEl.isConnected) {
     rafId = null;
     particles = [];
     return;
   }
 
-  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  clearDirtyRegion(ctx);
 
   const next: ActiveParticle[] = [];
   const dtSec = dt / 1000;
-  for (const p of particles) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
     p.lifeMs += dt;
     if (p.lifeMs >= p.maxLifeMs) continue;
     p.vy += p.gravity * dtSec;
@@ -139,29 +213,46 @@ function tick(ts: number): void {
     const progress = p.lifeMs / p.maxLifeMs;
     const alpha = Math.max(0, 1 - progress * progress);
     const drawSize = p.size * (0.7 + 0.3 * (1 - progress));
+    const half = drawSize * 0.75;
+    if (p.x - half < minX) minX = p.x - half;
+    if (p.y - half < minY) minY = p.y - half;
+    if (p.x + half > maxX) maxX = p.x + half;
+    if (p.y + half > maxY) maxY = p.y + half;
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.rotation);
     const sprite = getTintedSprite(p.texture, p.color);
+
+    ctx.globalAlpha = alpha;
     if (sprite) {
+      const cos = Math.cos(p.rotation) * canvasDpr;
+      const sin = Math.sin(p.rotation) * canvasDpr;
+      ctx.setTransform(cos, sin, -sin, cos, p.x * canvasDpr, p.y * canvasDpr);
       ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
     } else {
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, p.x * canvasDpr, p.y * canvasDpr);
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, drawSize / 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
     next.push(p);
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+
+  if (next.length > 0 && minX < maxX && minY < maxY) {
+    dirtyMinX = minX;
+    dirtyMinY = minY;
+    dirtyMaxX = maxX;
+    dirtyMaxY = maxY;
+    canvasDirty = true;
   }
 
   particles = next;
   if (particles.length > 0) {
     rafId = requestAnimationFrame(tick);
   } else {
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    clearDirtyRegion(ctx);
     rafId = null;
     lastFrameTs = 0;
   }
@@ -181,6 +272,8 @@ export function enqueueParticles(newParticles: ActiveParticle[], examMode = fals
   if (accepted.length === 0) return 0;
 
   ensureCanvas(caps.canvasMaxDpr);
+  // Khởi tạo tải ảnh nền texture không đồng bộ nếu chưa có
+  getTexture(accepted[0].texture);
   particles.push(...accepted);
 
   if (rafId === null && typeof requestAnimationFrame === 'function') {
@@ -198,8 +291,11 @@ export function clearFxCanvas(): void {
   }
   rafId = null;
   if (ctx2d && canvasEl) {
+    ctx2d.setTransform(1, 0, 0, 1, 0, 0);
     ctx2d.clearRect(0, 0, canvasEl.width, canvasEl.height);
+    ctx2d.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
   }
+  canvasDirty = false;
 }
 
 export function destroyFxCanvasForTest(): void {

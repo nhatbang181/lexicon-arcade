@@ -410,8 +410,8 @@ function playSoundPlan(
 function isPointInsideCalmZone(x: number, y: number): boolean {
   if (typeof document === 'undefined') return false;
   const zones = document.querySelectorAll(CALM_ZONE_SELECTOR);
-  for (const el of Array.from(zones)) {
-    const rect = el.getBoundingClientRect();
+  for (let i = 0; i < zones.length; i++) {
+    const rect = zones[i].getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
     if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
       return true;
@@ -467,8 +467,9 @@ function announceLiveCopy(plan: ResolvedJuicePlan): void {
     region.className = 'sr-only';
     document.body.appendChild(region);
   }
-  region.textContent = '';
-  region.textContent = text;
+  if (region.textContent !== text) {
+    region.textContent = text;
+  }
 }
 
 /**
@@ -483,6 +484,15 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
   const reducedMotion = deps.isReducedMotion ? deps.isReducedMotion() : isDomReducedMotion();
   const { recipe } = plan;
 
+  // Đọc layout (getBoundingClientRect) TRƯỚC mọi thao tác ghi DOM / animate để tránh forced synchronous layout
+  let vfxPoint: { x: number; y: number } | null = null;
+  if (recipe.vfx && !reducedMotion) {
+    const pt = resolveVfxPoint(plan);
+    if (pt && !isPointInsideCalmZone(pt.x, pt.y)) {
+      vfxPoint = pt;
+    }
+  }
+
   if (recipe.motion) {
     runMotion(recipe.motion, plan.context.anchor, reducedMotion);
   }
@@ -495,22 +505,19 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
     playSoundPlan(plan, recipe.sound, deps);
   }
 
-  if (recipe.vfx && !reducedMotion) {
-    const pt = resolveVfxPoint(plan);
-    if (pt && !isPointInsideCalmZone(pt.x, pt.y)) {
-      const [minCount, maxCount] = recipe.vfx.count;
-      const count =
-        maxCount <= minCount
-          ? maxCount
-          : minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
-      if (count > 0) {
-        const emitFn = deps.emitFn ?? emit;
-        emitFn(mapVfxPreset(recipe.vfx.preset), {
-          x: pt.x,
-          y: pt.y,
-          count,
-        });
-      }
+  if (recipe.vfx && vfxPoint) {
+    const [minCount, maxCount] = recipe.vfx.count;
+    const count =
+      maxCount <= minCount
+        ? maxCount
+        : minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
+    if (count > 0) {
+      const emitFn = deps.emitFn ?? emit;
+      emitFn(mapVfxPreset(recipe.vfx.preset), {
+        x: vfxPoint.x,
+        y: vfxPoint.y,
+        count,
+      });
     }
   }
 

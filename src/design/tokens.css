@@ -639,6 +639,9 @@
 @keyframes lexi-sweep { from { opacity: 0.65; transform: translate3d(-100%, 0, 0); } to { opacity: 0; transform: translate3d(320%, 0, 0); } }
 @keyframes lexi-choice-correct { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
 @keyframes lexi-choice-wrong { 0%, 100% { transform: translate3d(0, 0, 0); } 18% { transform: translate3d(-6px, 0, 0); } 36% { transform: translate3d(6px, 0, 0); } 54% { transform: translate3d(-4px, 0, 0); } 72% { transform: translate3d(4px, 0, 0); } }
+@keyframes lexi-audio-bar { 0%, 100% { transform: scaleY(0.4); } 25% { transform: scaleY(1); } 50% { transform: scaleY(0.5); } 75% { transform: scaleY(0.9); } }
+@keyframes lexi-combo-pop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes lexi-ghost-drop { from { opacity: 1; transform: translate3d(0, 0, 0); } to { opacity: 0; transform: translate3d(0, 12px, 0); } }
 .lexi-idle-co-vu { animation: lexi-idle-co-vu 3s ease-in-out infinite; }
 .lexi-idle-suy-nghi { animation: lexi-idle-suy-nghi 3s ease-in-out infinite; }
 .lexi-idle-breathe { animation: lexi-idle-breathe 3s ease-in-out infinite; }
@@ -649,6 +652,9 @@
 .lexi-sweep { animation: lexi-sweep 400ms var(--ease-out) 1 forwards; }
 .lexi-choice-correct { animation: lexi-choice-correct 220ms var(--ease-out) 1; }
 .lexi-choice-wrong { animation: lexi-choice-wrong 300ms var(--ease-in-out) 1; }
+.lexi-audio-bar { animation: lexi-audio-bar 700ms ease-in-out infinite; }
+.lexi-combo-pop { animation: lexi-combo-pop 220ms cubic-bezier(0.2, 0.8, 0.2, 1) 1; }
+.lexi-ghost-drop { animation: lexi-ghost-drop 300ms var(--ease-out) 1 forwards; }
 .cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 160px;
@@ -689,7 +695,7 @@
   .shell-route-in { animation: none !important; transform: none !important; }
   .live-card-depth::before { transform: none; }
   .design-btn:active:not(:disabled), .design-choice:active:not(:disabled) { transform: none !important; }
-  .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
+  .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong, .lexi-audio-bar, .lexi-combo-pop, .lexi-ghost-drop { animation: none !important; transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 [data-reduced-motion="true"] [data-skin-tilt],
@@ -706,7 +712,10 @@
 [data-reduced-motion="true"] .lexi-card-in,
 [data-reduced-motion="true"] .lexi-sweep,
 [data-reduced-motion="true"] .lexi-choice-correct,
-[data-reduced-motion="true"] .lexi-choice-wrong { animation: none !important; transform: none !important; }
+[data-reduced-motion="true"] .lexi-choice-wrong,
+[data-reduced-motion="true"] .lexi-audio-bar,
+[data-reduced-motion="true"] .lexi-combo-pop,
+[data-reduced-motion="true"] .lexi-ghost-drop { animation: none !important; transform: none !important; }
 [data-reduced-motion="true"] *,
 [data-reduced-motion="true"] *::before,
 [data-reduced-motion="true"] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

@@ -18,7 +18,7 @@ export interface ChoiceCardProps extends React.ButtonHTMLAttributes<HTMLButtonEl
  * - Gắn `data-pressed="true"` ngay trong `pointerdown` (< 1 khung hình, G1), không chờ React.
  * - Giữ tương thích class `.design-choice` và `data-state` cho toàn bộ spec hiện có.
  */
-export const ChoiceCard: React.FC<ChoiceCardProps> = ({
+export const ChoiceCard: React.FC<ChoiceCardProps> = React.memo(({
   indexLabel,
   label,
   state = 'idle',
@@ -70,7 +70,7 @@ export const ChoiceCard: React.FC<ChoiceCardProps> = ({
     }
     return {
       backgroundColor: 'var(--color-surface)',
-      borderColor: disabled ? 'var(--color-border-subtle)' : 'var(--color-border-strong)',
+      borderColor: 'var(--color-border-strong)',
       color: 'var(--color-text)',
     };
   };
@@ -147,12 +147,14 @@ export const ChoiceCard: React.FC<ChoiceCardProps> = ({
           <span className="text-base font-medium leading-snug">{label}</span>
         </div>
 
-        {state === 'correct' || state === 'reveal-correct' ? (
-          <Check className="w-5 h-5 shrink-0" style={{ color: 'var(--color-correct)' }} aria-hidden="true" />
-        ) : state === 'wrong' ? (
-          <X className="w-5 h-5 shrink-0" style={{ color: 'var(--color-wrong)' }} aria-hidden="true" />
-        ) : null}
+        <span className="w-5 h-5 shrink-0 inline-flex items-center justify-center" aria-hidden="true">
+          {state === 'correct' || state === 'reveal-correct' ? (
+            <Check className="w-5 h-5" style={{ color: 'var(--color-correct)' }} />
+          ) : state === 'wrong' ? (
+            <X className="w-5 h-5" style={{ color: 'var(--color-wrong)' }} />
+          ) : null}
+        </span>
       </button>
     </div>
   );
-};
+});

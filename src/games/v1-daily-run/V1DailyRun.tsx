@@ -21,7 +21,6 @@ import {
   EyeOff,
   Gem,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   AnswerInput,
   AudioButton,
@@ -270,6 +269,24 @@ async function logMissingItems(items: V1RunState['missingItems']): Promise<void>
   }
 }
 
+function useMinWidth(minPx: number): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia(`(min-width: ${minPx}px)`).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(`(min-width: ${minPx}px)`);
+    setMatches(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setMatches(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, [minPx]);
+
+  return matches;
+}
+
 export const V1DailyRun: React.FC<GameProps> = ({
   mode,
   level,
@@ -279,6 +296,8 @@ export const V1DailyRun: React.FC<GameProps> = ({
 }) => {
   const isExam = mode === 'exam';
   const fx = useFxTier({ examMode: isExam });
+  const isDesktopMd = useMinWidth(768);
+  const isDesktopLg = useMinWidth(1024);
   const initialRunMode: V1RunMode = mode === 'sprint' ? 'busy' : 'standard';
 
   const [loadState, setLoadState] = useState<LoadState>({ kind: 'loading' });
@@ -337,8 +356,6 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const bossStageRef = useRef<HTMLDivElement | null>(null);
   const mobileHudRef = useRef<HTMLDivElement | null>(null);
   const desktopHudRef = useRef<HTMLDivElement | null>(null);
-  const mobileXpRef = useRef<HTMLSpanElement | null>(null);
-  const desktopXpRef = useRef<HTMLSpanElement | null>(null);
   const mobileComboRef = useRef<HTMLSpanElement | null>(null);
   const desktopComboRef = useRef<HTMLSpanElement | null>(null);
 
@@ -870,9 +887,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
         const audio = new Audio(url);
         audioElRef.current = audio;
         vocabAudioPriorityReleaseRef.current = acquireAudioPriority('vocab_tts');
-        setAudioPlaying(true);
-        setAudioFallbackNotice(null);
-        setAudioMissing(false);
+        if (!silent) {
+          setAudioPlaying(true);
+          setAudioFallbackNotice(null);
+          setAudioMissing(false);
+        }
 
         if (clip) {
           audio.addEventListener('loadedmetadata', () => {
@@ -891,6 +910,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
           });
         }
 
+        audio.onplaying = () => {
+          setAudioPlaying(true);
+        };
         audio.onended = () => {
           setAudioPlaying(false);
           releaseVocabAudioPriority();
@@ -913,18 +935,23 @@ export const V1DailyRun: React.FC<GameProps> = ({
     if (!runState?.feedback || runState.feedback.status !== 'correct') return;
     const delayMs = runState.feedback.autoAdvanceMs ?? 850;
     const timer = window.setTimeout(() => {
+      if (audioElRef.current) audioElRef.current.pause();
+      releaseVocabAudioPriority();
       juice('card.flip');
-      setProgressSweepKey((k) => k + 1);
+      setSelectedChoiceIdx(null);
+      setRevealCorrectReady(false);
       setRunState((prev) => (prev && prev.feedback ? advanceAfterFeedback(prev) : prev));
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [runState?.feedback, isExam]);
+  }, [runState?.feedback, isExam, releaseVocabAudioPriority]);
 
   // Chốt phiên khi vào Recap
   useEffect(() => {
     if (!runState || runState.phase !== 'recap' || !runState.recap) {
       return;
     }
+    if (audioElRef.current) audioElRef.current.pause();
+    releaseVocabAudioPriority();
     // Nếu RecapScreen không chạy bộ đếm (XP = 0 hoặc fxTier hạ bậc / reduced-motion), phát sessionDone một lần
     if (
       !isExam &&
@@ -1005,9 +1032,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
       advanceTimerRef.current = null;
     }
     const runAdvance = () => {
+      if (audioElRef.current) audioElRef.current.pause();
+      releaseVocabAudioPriority();
       pendingAdvanceRef.current = false;
       setPendingAdvance(false);
-      setProgressSweepKey((k) => k + 1);
+      setSelectedChoiceIdx(null);
+      setRevealCorrectReady(false);
       setRunState((prev) => {
         const nextAdv = prev && prev.feedback ? advanceAfterFeedback(prev) : prev;
         latestRunRef.current = nextAdv;
@@ -1112,7 +1142,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
     (
       overrideAnswer?: string,
       origin?: { x: number; y: number },
-      options?: { playTapFromKeyboard?: boolean },
+      options?: { playTapFromKeyboard?: boolean; choiceIdx?: number },
     ) => {
       if (!runState || !activeNode) return;
       if (runState.feedback) {
@@ -1130,11 +1160,16 @@ export const V1DailyRun: React.FC<GameProps> = ({
       const elapsedMs = Math.max(300, Date.now() - nodeStartedAtRef.current);
       const snapshotRun = runState;
       const snapshotNode = activeNode;
+      const isChoiceSubmission = options?.choiceIdx !== undefined;
 
-      // Luật Khung Hình Đầu (< 16 ms / B1): tick đồng bộ đầu tiên chỉ đánh dấu trạng thái cục bộ,
-      // đẩy chấm FSRS + setRunState(next) + SFX/VFX sang sau khi Frame 1 đã paint.
+      // Luật Khung Hình Đầu (< 16 ms / B1):
+      // - Với MCQ, ChoiceCard đã gắn data-pressed + WAAPI select ngay không cần React;
+      //   chỉ khoá ref đồng bộ rồi gộp setSelectedChoiceIdx + setRunState vào 1 lần render duy nhất sau Frame 1.
+      // - Với câu gõ, khoá nút Nộp qua pendingSubmit như cũ.
       pendingSubmitRef.current = true;
-      setPendingSubmit(true);
+      if (!isChoiceSubmission) {
+        setPendingSubmit(true);
+      }
 
       scheduleAfterFirstPaint(() => {
         if (options?.playTapFromKeyboard) {
@@ -1162,7 +1197,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
             return;
           }
         }
-        setMinorTypoNotice(null);
+        setMinorTypoNotice((prev) => (prev ? null : prev));
 
         const prevCombo = snapshotRun.combo;
         const next = submitNodeAnswer(snapshotRun, answerToScore, elapsedMs);
@@ -1172,7 +1207,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
           const advanced = advanceAfterFeedback(next);
           latestRunRef.current = advanced;
           pendingSubmitRef.current = false;
-          setPendingSubmit(false);
+          if (!isChoiceSubmission) setPendingSubmit(false);
+          setSelectedChoiceIdx(null);
+          setRevealCorrectReady(false);
           setProgressSweepKey((k) => k + 1);
           setRunState(advanced);
           window.setTimeout(() => {
@@ -1183,7 +1220,8 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
         latestRunRef.current = next;
         pendingSubmitRef.current = false;
-        setPendingSubmit(false);
+        if (!isChoiceSubmission) setPendingSubmit(false);
+        if (isChoiceSubmission) setSelectedChoiceIdx(options.choiceIdx!);
         setRunState(next);
 
         const cardEl = questionCardRef.current;
@@ -1208,21 +1246,20 @@ export const V1DailyRun: React.FC<GameProps> = ({
           }, Math.max(0, delayMs));
         };
 
-        const resolveFxAnchors = () => {
-          const cardRect = cardEl?.getBoundingClientRect();
-          const fxX = origin?.x ?? (cardRect ? cardRect.left + cardRect.width / 2 : window.innerWidth / 2);
-          const fxY = origin?.y ?? (cardRect ? cardRect.top + Math.min(120, cardRect.height / 2) : window.innerHeight / 2);
-          const xpEl = getVisibleElement(mobileXpRef.current, desktopXpRef.current);
-          const xpRect = xpEl?.getBoundingClientRect();
-          const xpTarget = xpRect
-            ? { x: xpRect.left + xpRect.width / 2, y: xpRect.top + xpRect.height / 2 }
-            : undefined;
+        // Đọc vị trí layout tối thiểu theo nhu cầu thực tế (tránh 7 lần getBoundingClientRect dư thừa gây forced layout)
+        const resolveHudElement = () =>
+          getVisibleElement(mobileHudRef.current, desktopHudRef.current);
+
+        const resolveComboPoint = () => {
           const comboEl = getVisibleElement(mobileComboRef.current, desktopComboRef.current);
           const comboRect = comboEl?.getBoundingClientRect();
-          const comboX = comboRect ? comboRect.left + comboRect.width / 2 : fxX;
-          const comboY = comboRect ? comboRect.top + comboRect.height / 2 : 70;
-          const hudEl = getVisibleElement(mobileHudRef.current, desktopHudRef.current);
-          return { fxX, fxY, xpTarget, comboX, comboY, hudEl };
+          if (comboRect && comboRect.width > 0 && comboRect.height > 0) {
+            return { x: comboRect.left + comboRect.width / 2, y: comboRect.top + comboRect.height / 2 };
+          }
+          return {
+            x: origin?.x ?? window.innerWidth / 2,
+            y: origin?.y ?? 70,
+          };
         };
 
         if (bossJustDefeated) {
@@ -1246,30 +1283,20 @@ export const V1DailyRun: React.FC<GameProps> = ({
           // Hit-stop 55ms chỉ ở bậc full (13-ANIMATION §4)
           scheduleEffects(fx.tier === 'full' && !isExam ? 55 : 0, () => {
             if (hitMilestone) {
-              juice('combo.milestone');
+              juice('combo.milestone', { combo: next.combo, point: origin });
+              const hudEl = resolveHudElement();
+              if (hudEl && fx.allowE1Slide && !isExam && typeof hudEl.animate === 'function') {
+                hudEl.animate(
+                  [
+                    { transform: 'scale(1)' },
+                    { transform: 'scale(1.06)' },
+                    { transform: 'scale(1)' },
+                  ],
+                  { duration: 120, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+                );
+              }
             } else {
-              juice('answer.perfect', { combo: next.combo });
-            }
-            const { hudEl } = resolveFxAnchors();
-            if (hitMilestone && hudEl && fx.allowE1Slide && !isExam && typeof hudEl.animate === 'function') {
-              hudEl.animate(
-                [
-                  { transform: 'scale(1)' },
-                  { transform: 'scale(1.06)' },
-                  { transform: 'scale(1)' },
-                ],
-                { duration: 120, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-              );
-            }
-            if (cardEl && fx.allowE1Slide && !isExam && typeof cardEl.animate === 'function') {
-              cardEl.animate(
-                [
-                  { transform: 'scale(1)' },
-                  { transform: 'scale(1.04)' },
-                  { transform: 'scale(1)' },
-                ],
-                { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-              );
+              juice('answer.perfect', { anchor: cardEl, combo: next.combo, point: origin });
             }
             if (
               snapshotNode.face !== 'ltrap_replay' &&
@@ -1277,7 +1304,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
               'audioUrl' in snapshotNode.prompt &&
               snapshotNode.prompt.audioUrl
             ) {
-              playCardAudio(snapshotNode.prompt.audioUrl, false);
+              playCardAudio(snapshotNode.prompt.audioUrl, false, { silent: true });
             }
           });
         } else if (status === 'wrong') {
@@ -1296,13 +1323,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
           scheduleEffects(0, () => {
             // Sai (≥ 3 kênh, CẤM hạt & CẤM rung cả màn hình theo L-7/Kao 2020)
             juice('answer.miss', { anchor: cardEl });
-            // Rung ngang ±6px × 3 / 220ms CHỈ trên thẻ câu hỏi (hoàn tất gọn trước thao tác Enter kế tiếp)
 
             // Vỡ combo (khi đang có chuỗi >= 3): rơi +12px mờ 300ms + 6 hạt smoke, KHÔNG phát tiếng phạt
             if (prevCombo >= 3 && next.combo === 0) {
-              const { comboX, comboY } = resolveFxAnchors();
+              const comboPt = resolveComboPoint();
               setBrokenComboGhost({ id: Date.now(), count: prevCombo });
-              juice('combo.break', { point: { x: comboX, y: comboY } });
+              juice('combo.break', { point: comboPt });
               window.setTimeout(() => setBrokenComboGhost(null), 320);
             }
           });
@@ -1350,8 +1376,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       if (!isChoicePrompt(activeNode.prompt)) return;
       const choiceText = activeNode.prompt.choices[choiceIdx];
       if (choiceText === undefined) return;
-      setSelectedChoiceIdx(choiceIdx);
-      handleSubmitAnswer(choiceText, origin, { playTapFromKeyboard: fromKeyboard });
+      handleSubmitAnswer(choiceText, origin, { playTapFromKeyboard: fromKeyboard, choiceIdx });
     },
     [activeNode, handleSubmitAnswer, runState],
   );
@@ -1466,21 +1491,32 @@ export const V1DailyRun: React.FC<GameProps> = ({
     runState,
   ]);
 
+  const lastFeedbackRef = useRef<V1RunState['feedback']>(null);
+  if (runState?.feedback) {
+    lastFeedbackRef.current = runState.feedback;
+  }
+  const activeFeedback = runState?.feedback ?? null;
+  const displayFeedback = activeFeedback ?? lastFeedbackRef.current;
+
   const feedbackSection = useMemo(() => {
-    if (!runState?.feedback) return null;
+    if (!displayFeedback) return null;
+    const isVisible = Boolean(activeFeedback);
     return (
-      <V1FeedbackSection
-        feedback={runState.feedback}
-        isBossPhase={runState.phase === 'boss'}
-        examMode={isExam}
-        fx={fx}
-        onNext={handleNextAfterFeedback}
-      />
+      <div className={isVisible ? undefined : 'hidden'} aria-hidden={!isVisible}>
+        <V1FeedbackSection
+          feedback={displayFeedback}
+          visible={isVisible}
+          isBossPhase={runState?.phase === 'boss'}
+          examMode={isExam}
+          fx={fx}
+          onNext={handleNextAfterFeedback}
+        />
+      </div>
     );
-  }, [runState?.feedback, runState?.phase, isExam, fx, handleNextAfterFeedback]);
+  }, [activeFeedback, displayFeedback, runState?.phase, isExam, fx, handleNextAfterFeedback]);
 
   const desktopRunMap = useMemo(() => {
-    if (!runState) return null;
+    if (!runState || !isDesktopLg) return null;
     return (
       <RunMap
         nodes={runState.nodes}
@@ -1497,6 +1533,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       />
     );
   }, [
+    isDesktopLg,
     runState?.nodes,
     runState?.currentIndex,
     runState?.currentStage,
@@ -2211,7 +2248,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   return (
     <div
       ref={bossStageRef}
-      className="min-h-[calc(100vh-3.5rem)] transition-colors duration-300"
+      className="min-h-[calc(100vh-3.5rem)] overflow-x-clip transition-colors duration-300"
       style={{
         backgroundColor: isBossPhase
           ? 'var(--color-boss-dim, color-mix(in srgb, var(--color-wrong) 10%, var(--color-bg)))'
@@ -2219,6 +2256,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       }}
     >
       {/* HUD Mobile siêu gọn (≤ 20 px) để thẻ câu hỏi [data-testid="v1-node"] bắt đầu tại top ≤ 80 px */}
+      {!isDesktopMd && (
       <div
         ref={mobileHudRef}
         data-testid="v1-mobile-hud"
@@ -2253,38 +2291,34 @@ export const V1DailyRun: React.FC<GameProps> = ({
           </span>
         )}
         {runState.combo >= 2 && !isExam && (
-          <motion.span
+          <span
             ref={mobileComboRef}
             key={`m-combo-${runState.combo}`}
             data-testid="v1-combo-badge"
-            initial={fx.allowE1Slide ? { scale: 1.4 } : false}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-            className="text-xs font-bold tabular-nums leading-none shrink-0"
+            className={`inline-flex items-center gap-0.5 text-xs font-bold tabular-nums leading-none shrink-0 ${
+              fx.allowE1Slide ? 'lexi-combo-pop' : ''
+            }`}
             style={{
               fontFamily: 'var(--font-mono)',
               color: comboMult > 1 ? 'var(--color-writing)' : 'var(--color-text)',
             }}
           >
-            🔥{comboMult > 1 ? `×${comboMult}` : runState.combo}
-          </motion.span>
+            <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>{comboMult > 1 ? `×${comboMult}` : runState.combo}</span>
+          </span>
         )}
         {brokenComboGhost && fx.allowE1Slide && !isExam && (
-          <motion.span
+          <span
             key={brokenComboGhost.id}
             aria-hidden="true"
-            initial={{ y: 0, opacity: 1 }}
-            animate={{ y: 12, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="text-xs font-bold leading-none shrink-0"
+            className="text-xs font-bold leading-none shrink-0 lexi-ghost-drop"
             style={{ color: 'var(--color-text-dim)' }}
           >
             ×{brokenComboGhost.count}
-          </motion.span>
+          </span>
         )}
         {!isExam && (
           <span
-            ref={mobileXpRef}
             data-testid="v1-xp-chip"
             className="text-xs font-bold tabular-nums leading-none shrink-0"
             style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
@@ -2293,10 +2327,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
           </span>
         )}
       </div>
+      )}
 
       {/* Khung nội dung chính: mobile sát trên; desktop căn giữa 720px + RunMap cột phải 280px */}
       <div className="max-w-[1040px] mx-auto px-3 pt-0.5 pb-20 md:p-4 lg:p-6 md:space-y-4">
         {/* HUD Desktop (≥ 768 px) */}
+        {isDesktopMd && (
         <div
           ref={desktopHudRef}
           className="hidden md:flex rounded-[var(--radius-md)] border px-4 py-2.5 flex-wrap items-center justify-between gap-3"
@@ -2366,14 +2402,13 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
           <div className="flex items-center gap-2.5">
             {runState.combo >= 2 && !isExam && (
-              <motion.span
+              <span
                 ref={desktopComboRef}
                 key={`d-combo-${runState.combo}`}
                 data-testid="v1-combo-badge-desktop"
-                initial={fx.allowE1Slide ? { scale: 1.4 } : false}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
+                  fx.allowE1Slide ? 'lexi-combo-pop' : ''
+                }`}
                 style={{
                   fontFamily: 'var(--font-mono)',
                   backgroundColor:
@@ -2386,24 +2421,20 @@ export const V1DailyRun: React.FC<GameProps> = ({
               >
                 <Flame className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{comboMult > 1 ? `×${comboMult} (${runState.combo})` : `${runState.combo}`}</span>
-              </motion.span>
+              </span>
             )}
             {brokenComboGhost && fx.allowE1Slide && !isExam && (
-              <motion.span
+              <span
                 key={`d-ghost-${brokenComboGhost.id}`}
                 aria-hidden="true"
-                initial={{ y: 0, opacity: 1 }}
-                animate={{ y: 12, opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                className="text-xs font-bold tabular-nums"
+                className="text-xs font-bold tabular-nums lexi-ghost-drop"
                 style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
               >
                 ×{brokenComboGhost.count}
-              </motion.span>
+              </span>
             )}
             {!isExam && (
               <span
-                ref={desktopXpRef}
                 className="text-sm font-bold tabular-nums"
                 style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-correct)' }}
               >
@@ -2412,19 +2443,18 @@ export const V1DailyRun: React.FC<GameProps> = ({
             )}
           </div>
         </div>
+        )}
 
         {/* Thân 2 cột trên desktop (câu hỏi max-w-[720px] căn giữa + RunMap cột phải 280px) */}
         <div className="flex flex-col lg:flex-row lg:items-start gap-5">
           <div className="flex-1 min-w-0 max-w-[720px] w-full mx-auto space-y-3">
             {activeNode && (
               <div
-                key={activeNode.nodeId}
                 ref={questionCardRef}
                 data-testid="v1-node"
                 data-node-id={activeNode.nodeId}
                 data-item-id={activeNode.itemId}
                 data-face={activeNode.face}
-                className={fx.allowE1Slide ? 'lexi-card-in' : undefined}
                 style={{ contain: 'layout style' }}
               >
                 <Card
@@ -2455,14 +2485,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
                       ...(isBossPhase ? { boxShadow: 'var(--shadow-glow-wrong)' } : {}),
                     }}
                   >
-                      {/* Hàng nhãn Face + tín hiệu sống nhẹ ngoài vùng chữ + Luật Boss / CEFR / POS */}
+                      {/* Hàng nhãn Face + biểu tượng loại thẻ gọn + Luật Boss / CEFR / POS */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             aria-hidden="true"
-                            className={`inline-flex w-4 h-4 rounded-full items-center justify-center shrink-0 ${
-                              fx.allowE2Living && !isExam ? 'lexi-idle-breathe' : ''
-                            }`}
+                            className="inline-flex w-4 h-4 rounded-full items-center justify-center shrink-0"
                             style={{
                               backgroundColor: isBossPhase
                                 ? 'color-mix(in srgb, var(--color-wrong) 22%, transparent)'
@@ -2551,14 +2579,22 @@ export const V1DailyRun: React.FC<GameProps> = ({
                         fx,
                       })}
 
-                      {/* Thanh hành động phụ + Nút chính (trên mobile dính đáy min-h-[52px]) */}
-                      {activeNode.face !== 'intro' && !runState.feedback && (
+                      {/* Thanh hành động phụ + Nút chính (giữ nguyên node khi hiện feedback để tránh unmount/remount gây layout thrash) */}
+                      {activeNode.face !== 'intro' && (
                         <div
-                          className="sticky bottom-0 z-10 md:static -mx-3.5 px-3.5 py-2.5 md:mx-0 md:px-0 md:pb-0 md:pt-3 border-t flex flex-wrap items-center justify-between gap-2"
+                          className={`${
+                            runState.feedback ? 'hidden' : 'flex'
+                          } ${
+                            isChoicePrompt(activeNode.prompt)
+                              ? 'pt-2.5'
+                              : 'sticky bottom-0 z-10 md:static -mx-3.5 px-3.5 py-2.5 md:mx-0 md:px-0 md:pb-0 md:pt-3'
+                          } border-t flex-wrap items-center justify-between gap-2`}
                           style={{
                             backgroundColor: 'var(--color-surface)',
                             borderColor: 'var(--color-border)',
-                            paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0px))',
+                            paddingBottom: isChoicePrompt(activeNode.prompt)
+                              ? undefined
+                              : 'max(0.5rem, env(safe-area-inset-bottom, 0px))',
                           }}
                         >
                           <div className="flex flex-wrap items-center gap-2">
@@ -2618,9 +2654,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
           </div>
 
           {/* Cột phải Desktop (≥ 1024px): RunMap thu gọn 280px */}
+          {isDesktopLg && (
           <aside className="hidden lg:block w-[280px] shrink-0 sticky top-4" style={{ contain: 'layout style' }}>
             {desktopRunMap}
           </aside>
+          )}
         </div>
       </div>
     </div>

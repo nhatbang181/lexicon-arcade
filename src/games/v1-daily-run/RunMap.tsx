@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Crown, Check, RotateCcw, Sparkles, ShieldAlert, HelpCircle, Flame } from 'lucide-react';
-import { motion } from 'motion/react';
 import { useFxTier } from '../../design/fx';
 import {
   BOSS_MODIFIER_INFO,
@@ -176,17 +175,11 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
               : baseColor;
 
           return (
-            <motion.div
+            <div
               key={node.nodeId}
-              animate={
-                !fx.allowE1Slide
-                  ? undefined
-                  : isCurrent
-                  ? { scale: [1, 1.06, 1] }
-                  : { scale: 1 }
-              }
-              transition={{ duration: 0.35 }}
-              className="relative inline-flex items-center justify-center w-7 h-7 rounded-full border text-xs font-bold shrink-0"
+              className={`relative inline-flex items-center justify-center w-7 h-7 rounded-full border text-xs font-bold shrink-0 ${
+                fx.allowE1Slide && isCurrent ? 'lexi-choice-correct' : ''
+              }`}
               style={{
                 backgroundColor: isDone
                   ? statusColor
@@ -215,21 +208,15 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
               ) : (
                 <span>{globalIdx + 1}</span>
               )}
-            </motion.div>
+            </div>
           );
         })}
 
         {/* Node Boss cuối chặng */}
-        <motion.div
-          animate={
-            !fx.allowE2Living
-              ? undefined
-              : isBossPhase && !bossDefeated
-              ? { scale: [1, 1.06, 1] }
-              : { scale: 1 }
-          }
-          transition={{ duration: 1.2, repeat: isBossPhase && !bossDefeated && fx.allowE2Living ? Infinity : 0 }}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-full border-2 font-bold shrink-0"
+        <div
+          className={`inline-flex items-center justify-center w-8 h-8 rounded-full border-2 font-bold shrink-0 ${
+            fx.allowE2Living && isBossPhase && !bossDefeated ? 'lexi-idle-breathe' : ''
+          }`}
           style={{
             backgroundColor: bossDefeated
               ? 'var(--color-correct)'
@@ -243,7 +230,7 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
           title="Boss cuối chặng (5 thẻ khó nhất)"
         >
           {bossDefeated ? <Check className="w-4 h-4" aria-hidden="true" /> : <Crown className="w-4 h-4" aria-hidden="true" />}
-        </motion.div>
+        </div>
       </div>
 
       {/* Thanh HP Boss + Luật Boss + Hiệu ứng vỡ thành 8 mảnh khi hạ Boss */}
@@ -277,12 +264,15 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
                   borderColor: 'color-mix(in srgb, var(--color-wrong) 50%, var(--color-border))',
                 }}
               >
-                <motion.div
-                  initial={false}
-                  animate={{ scaleX: Math.max(0, Math.min(1, bossHp / 100)) }}
-                  transition={{ duration: fx.allowE1Slide ? 0.25 : 0.1, ease: [0.2, 0.8, 0.2, 1] }}
+                <div
                   className="h-full w-full origin-left rounded-full"
-                  style={{ backgroundColor: 'var(--color-wrong)' }}
+                  style={{
+                    backgroundColor: 'var(--color-wrong)',
+                    transform: `scaleX(${Math.max(0, Math.min(1, bossHp / 100))})`,
+                    transition: fx.allowE1Slide
+                      ? 'transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+                      : 'transform 100ms ease-out',
+                  }}
                 />
               </div>
             ) : (
@@ -291,23 +281,13 @@ export const RunMap: React.FC<RunMapProps> = React.memo(({
                 data-testid="boss-hp-shatter"
               >
                 {SHATTER_SHARDS.map((shard) => (
-                  <motion.div
+                  <div
                     key={shard.id}
-                    initial={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
-                    animate={
-                      !fx.allowE1Slide
-                        ? { opacity: 0 }
-                        : {
-                            opacity: [1, 0.9, 0],
-                            x: shard.dx,
-                            y: shard.dy,
-                            rotate: shard.rot,
-                            scale: [1, 0.7, 0.2],
-                          }
-                    }
-                    transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
-                    className="h-full rounded-sm"
-                    style={{ backgroundColor: 'var(--color-wrong)' }}
+                    className={`h-full rounded-sm ${fx.allowE1Slide ? 'lexi-ghost-drop' : ''}`}
+                    style={{
+                      backgroundColor: 'var(--color-wrong)',
+                      opacity: fx.allowE1Slide ? undefined : 0,
+                    }}
                   />
                 ))}
               </div>

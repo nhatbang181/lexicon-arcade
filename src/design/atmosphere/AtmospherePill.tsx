@@ -92,7 +92,7 @@ export const AtmospherePill: React.FC<AtmospherePillProps> = ({ variant }) => {
         type="button"
         onClick={toggleDrawer}
         disabled={examLock}
-        aria-label="Không gian học"
+        aria-label={`Không gian học: ${preset.name}`}
         aria-expanded={drawerOpen}
         data-testid="atmosphere-pill-mobile"
         data-status={audioStatus}
@@ -121,7 +121,6 @@ export const AtmospherePill: React.FC<AtmospherePillProps> = ({ variant }) => {
       type="button"
       onClick={toggleDrawer}
       disabled={examLock}
-      aria-label="Không gian học"
       aria-expanded={drawerOpen}
       data-testid="atmosphere-pill-desktop"
       data-status={audioStatus}
@@ -147,12 +146,14 @@ export const AtmospherePill: React.FC<AtmospherePillProps> = ({ variant }) => {
           <span className="block text-xs font-bold truncate leading-tight">
             {isThemed ? preset.name : 'Không gian học'}
           </span>
+          {' '}
           <span
             className="block text-[11px] truncate leading-tight"
             style={{ color: 'var(--color-text-dim)' }}
           >
             {isThemed ? preset.tagline : preset.name}
           </span>
+          {isThemed && <span className="sr-only"> — Không gian học</span>}
         </span>
       </span>
 

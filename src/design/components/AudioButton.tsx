@@ -1,6 +1,6 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { useMotionPref } from '../fx/motionPref';
 
 export interface AudioButtonProps {
   playing?: boolean;
@@ -11,7 +11,7 @@ export interface AudioButtonProps {
   className?: string;
 }
 
-export const AudioButton: React.FC<AudioButtonProps> = ({
+export const AudioButton: React.FC<AudioButtonProps> = React.memo(({
   playing = false,
   onToggle,
   label,
@@ -19,7 +19,7 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
   disabled = false,
   className = '',
 }) => {
-  const prefersReduced = useReducedMotion();
+  const { reducedMotion } = useMotionPref();
   const sizeClass =
     size === 'sm' ? 'min-h-[36px] px-2.5 py-1.5 text-xs' : 'min-h-[44px] px-3.5 py-2 text-sm';
 
@@ -42,21 +42,13 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
       {playing ? (
         <span className="inline-flex items-end gap-0.5 h-4 w-4 justify-center" aria-hidden="true">
           {[0, 1, 2].map((bar) => (
-            <motion.span
+            <span
               key={bar}
-              animate={
-                prefersReduced
-                  ? { opacity: [0.5, 1, 0.5] }
-                  : { scaleY: [0.4, 1, 0.5, 0.9, 0.4] }
-              }
-              transition={{
-                duration: 0.7,
-                repeat: Infinity,
-                delay: bar * 0.12,
-                ease: 'easeInOut',
+              className={`w-1 h-3.5 rounded-full origin-bottom ${reducedMotion ? '' : 'lexi-audio-bar'}`}
+              style={{
+                backgroundColor: 'var(--color-listening)',
+                animationDelay: reducedMotion ? undefined : `${bar * 120}ms`,
               }}
-              className="w-1 h-3.5 rounded-full origin-bottom"
-              style={{ backgroundColor: 'var(--color-listening)' }}
             />
           ))}
         </span>
@@ -66,4 +58,4 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
       {label && <span>{label}</span>}
     </button>
   );
-};
+});
