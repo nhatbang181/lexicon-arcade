@@ -11,6 +11,7 @@ import {
 } from './bgmEngine';
 import {
   acquireAudioPriority,
+  hasActiveLongFormPlayback,
   resetDuckingCoordinatorForTests,
   setReadingCap,
 } from './duckingCoordinator';
@@ -328,6 +329,32 @@ describe('bgmEngine · 2 đường PC/iOS, playlist v2, ducking & warmTrackToCac
     activeAudio.emit('timeupdate');
     await Promise.resolve();
     expect(calls.length).toBeGreaterThanOrEqual(callsBefore);
+
+    engine.destroy();
+  });
+
+  it('brainwave (BGM_PLAYLISTS rỗng) + ambienceEnabled=false KHÔNG đặt isPlaying=true hay playback session', async () => {
+    const audioSession = { type: 'ambient' };
+    vi.stubGlobal('navigator', { audioSession });
+
+    const engine = new BgmEngine({
+      canSoftwareVolume: false,
+      audioFactory: () => new FakeBgmAudio(),
+    });
+
+    await engine.configure({
+      atmosphere: 'brainwave',
+      bgmEnabled: true,
+      ambienceEnabled: false,
+    });
+
+    expect(engine.getState().isPlaying).toBe(false);
+    expect(hasActiveLongFormPlayback()).toBe(false);
+    expect(audioSession.type).toBe('ambient');
+
+    await engine.resume();
+    expect(engine.getState().isPlaying).toBe(false);
+    expect(hasActiveLongFormPlayback()).toBe(false);
 
     engine.destroy();
   });

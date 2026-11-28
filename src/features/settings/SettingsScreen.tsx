@@ -13,6 +13,7 @@ import {
   History,
   MonitorCheck,
   Moon,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -21,7 +22,8 @@ import {
 } from 'lucide-react';
 import { Button, Card, Mascot, Modal, Pill, Toast, type ToastTone } from '../../design/components';
 import { useFxTier, useMotionPref } from '../../design/fx';
-import { useAudio, useTheme, type AppTheme } from '../../app/providers';
+import { useAtmosphere, useAudio, useTheme, type AppTheme } from '../../app/providers';
+import { ATMOSPHERE_PRESETS, clearAtmosphereCache } from '../../design/atmosphere';
 import {
   buildDiagnosticsExport,
   buildFlaggedItemsExport,
@@ -33,7 +35,6 @@ import {
   type PerfSample,
 } from '../../core/diagnostics/log';
 import {
-  clearAudioCache,
   downloadOfflinePack,
   estimateOfflineCacheStats,
   type AudioCacheStats,
@@ -104,6 +105,7 @@ export const SettingsScreen: React.FC = () => {
   const [, navigate] = useLocation();
   const { theme, setTheme, targetBands, setTargetBands, dailyGoalMin, setDailyGoalMin } =
     useTheme();
+  const { prefs: atmospherePrefs, openDrawer: openAtmosphereDrawer } = useAtmosphere();
   const { sfxVolume, setSfxVolume, muted, toggleMute } = useAudio();
   const motionPref = useMotionPref();
   const fx = useFxTier();
@@ -492,12 +494,12 @@ export const SettingsScreen: React.FC = () => {
   const handleClearAudioCache = async () => {
     setClearingAudioCache(true);
     try {
-      await clearAudioCache();
+      await clearAtmosphereCache();
       setOfflineProgress(null);
       await refreshMeta();
       setNotice({
         tone: 'info',
-        title: 'Đã xoá bộ nhớ đệm âm thanh',
+        title: 'Đã dọn nhạc và hiệu ứng đã tải',
         desc: 'Dữ liệu học và thẻ ôn trong IndexedDB vẫn được giữ nguyên. Âm thanh sẽ tự tải lại khi cần.',
       });
     } finally {
@@ -825,6 +827,27 @@ export const SettingsScreen: React.FC = () => {
               </button>
             );
           })}
+        </div>
+        <div
+          className="pt-3 border-t flex flex-wrap items-center justify-between gap-3"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
+          <div className="min-w-0">
+            <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+              Không gian học ({ATMOSPHERE_PRESETS[atmospherePrefs.atmosphere].name})
+            </div>
+            <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+              {ATMOSPHERE_PRESETS[atmospherePrefs.atmosphere].tagline}
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            leftIcon={<Sparkles className="w-4 h-4" />}
+            onClick={openAtmosphereDrawer}
+            data-testid="settings-open-atmosphere"
+          >
+            Mở Không gian học
+          </Button>
         </div>
       </Card>
 
@@ -1420,7 +1443,7 @@ export const SettingsScreen: React.FC = () => {
             disabled={clearingAudioCache || offlineDownloading}
             data-testid="settings-clear-audio-cache"
           >
-            {clearingAudioCache ? 'Đang xoá cache...' : 'Xoá bộ nhớ đệm âm thanh'}
+            {clearingAudioCache ? 'Đang dọn...' : 'Dọn nhạc và hiệu ứng đã tải'}
           </Button>
         </div>
       </Card>

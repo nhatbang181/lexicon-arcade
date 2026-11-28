@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { GameProps } from '../registry';
 import { db, type N4EncounterRecord } from '../../core/storage/db';
+import { acquireAudioPriority } from '../../core/audio/duckingCoordinator';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { cardRepo } from '../../core/storage/repos/cardRepo';
 import {
@@ -212,6 +213,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
   const [paperMode, setPaperMode] = useState<N4PaperMode>(readInitialPaperMode);
   const [fontSizePx, setFontSizePx] = useState(18);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const speechDuckReleaseRef = useRef<(() => void) | null>(null);
 
   // Flow mode state
   const readStartRef = useRef<number>(Date.now());
@@ -286,6 +288,8 @@ export const N4InputGarden: React.FC<GameProps> = ({
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
+      speechDuckReleaseRef.current?.();
+      speechDuckReleaseRef.current = null;
     };
   }, []);
 
@@ -351,12 +355,18 @@ export const N4InputGarden: React.FC<GameProps> = ({
     return { seeds, crystallized };
   }, [encounters]);
 
+  const releaseSpeechDuck = useCallback(() => {
+    speechDuckReleaseRef.current?.();
+    speechDuckReleaseRef.current = null;
+  }, []);
+
   const stopSpeech = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    releaseSpeechDuck();
     setIsSpeaking(false);
-  }, []);
+  }, [releaseSpeechDuck]);
 
   const toggleSpeech = (article: N4Article) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -368,8 +378,16 @@ export const N4InputGarden: React.FC<GameProps> = ({
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'en-GB';
     utterance.rate = 0.96;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+    utterance.onend = () => {
+      releaseSpeechDuck();
+      setIsSpeaking(false);
+    };
+    utterance.onerror = () => {
+      releaseSpeechDuck();
+      setIsSpeaking(false);
+    };
+    releaseSpeechDuck();
+    speechDuckReleaseRef.current = acquireAudioPriority('vocab_tts');
     setIsSpeaking(true);
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
@@ -957,7 +975,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
                   <Card
                     key={article.id}
                     padding="md"
-                    className="flex flex-col justify-between gap-3"
+                    className="flex flex-col justify-between gap-3 cv-auto"
                     data-testid={`n4-article-card-${article.id}`}
                   >
                     <div className="space-y-2">

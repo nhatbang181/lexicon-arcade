@@ -543,14 +543,25 @@
   animation: atmosphere-breathe 8s ease-in-out infinite;
 }
 
+@keyframes shell-route-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.shell-route-in {
+  animation: shell-route-in 160ms var(--ease-out) 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .atmosphere-breathe-ring { animation: none !important; opacity: 0.06 !important; }
+  .shell-route-in { animation: none !important; transform: none !important; }
   .live-card-depth::before { transform: none; }
   .design-btn:active:not(:disabled), .design-choice:active:not(:disabled) { transform: none !important; }
   .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 [data-reduced-motion="true"] .atmosphere-breathe-ring { animation: none !important; opacity: 0.06 !important; }
+[data-reduced-motion="true"] .shell-route-in { animation: none !important; transform: none !important; }
 [data-reduced-motion="true"] .design-btn:active:not(:disabled),
 [data-reduced-motion="true"] .design-choice:active:not(:disabled) { transform: none !important; }
 [data-reduced-motion="true"] .lexi-idle-co-vu,

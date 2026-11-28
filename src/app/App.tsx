@@ -10,13 +10,24 @@ import {
   GraduationCap,
   RefreshCw,
 } from 'lucide-react';
-import { ThemeProvider, AudioProvider } from './providers';
+import { ThemeProvider, AudioProvider, AtmosphereProvider, useAtmosphere } from './providers';
 import { AppRoutes } from './routes';
 import { useAppHashLocation, useAppHashSearch } from './hashRouter';
 import { useShellStats } from './useShellStats';
+import {
+  AtmosphereBackdrop,
+  AtmospherePill,
+  ThemeAccentIcon,
+  clearAtmosphereCache,
+} from '../design/atmosphere';
+import { useMotionPref } from '../design/fx/motionPref';
 
 const LazyQuickLookupModal = lazy(() =>
   import('../features/vocab/QuickLookupModal').then((m) => ({ default: m.QuickLookupModal })),
+);
+
+const LazyAmbientCanvas = lazy(() =>
+  import('../design/atmosphere/AmbientCanvas').then((m) => ({ default: m.AmbientCanvas })),
 );
 
 interface NavItem {
@@ -56,6 +67,8 @@ const NAV_ITEMS: NavItem[] = [
 const ShellLayout: React.FC = () => {
   const [location] = useLocation();
   const stats = useShellStats();
+  const { effectiveAtmosphere, examLock } = useAtmosphere();
+  const { reducedMotion } = useMotionPref();
   const xpText = `${stats.xp >= 1000 ? stats.xp.toLocaleString('vi-VN') : stats.xp} XP`;
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [quotaWarning, setQuotaWarning] = useState(false);
@@ -141,9 +154,24 @@ const ShellLayout: React.FC = () => {
     location.startsWith('/vocab/study') ||
     location.startsWith('/vocab/gym/');
 
+  const isExamOrLegacyRoute = location === '/legacy' || location.startsWith('/exam');
+  const showAtmosphereStage = effectiveAtmosphere !== 'standard' && !examLock && !isExamOrLegacyRoute;
+
   if (isFullscreenRoute) {
     return (
-      <div className="min-h-screen" style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-text)' }}>
+      <div
+        className="min-h-screen"
+        style={{
+          backgroundColor: showAtmosphereStage ? 'transparent' : 'var(--color-bg)',
+          color: 'var(--color-text)',
+        }}
+      >
+        {showAtmosphereStage && <AtmosphereBackdrop />}
+        {showAtmosphereStage && (
+          <Suspense fallback={null}>
+            <LazyAmbientCanvas />
+          </Suspense>
+        )}
         <AppRoutes />
         {quickLookupEverOpened && (
           <Suspense fallback={null}>
@@ -175,8 +203,17 @@ const ShellLayout: React.FC = () => {
   return (
     <div
       className="min-h-screen flex flex-col lg:flex-row"
-      style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-text)' }}
+      style={{
+        backgroundColor: showAtmosphereStage ? 'transparent' : 'var(--color-bg)',
+        color: 'var(--color-text)',
+      }}
     >
+      {showAtmosphereStage && <AtmosphereBackdrop />}
+      {showAtmosphereStage && (
+        <Suspense fallback={null}>
+          <LazyAmbientCanvas />
+        </Suspense>
+      )}
       {/* Sidebar Desktop (>= 1024px, rộng 240px chuẩn 08 §4) */}
       <aside
         className="hidden lg:flex lg:w-[240px] lg:shrink-0 lg:flex-col lg:justify-between border-r p-4 sticky top-0 h-screen"
@@ -241,46 +278,57 @@ const ShellLayout: React.FC = () => {
           </nav>
         </div>
 
-        {/* Streak & XP ở đáy sidebar */}
-        <div
-          className="p-3.5 rounded-[var(--radius-md)] border space-y-2"
-          style={{
-            backgroundColor: 'var(--color-surface-2)',
-            borderColor: 'var(--color-border)',
-          }}
-        >
-          <div className="flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-text)' }}>
-              <Flame className="w-4 h-4" style={{ color: 'var(--color-writing)' }} />
-              Chuỗi ngày học
-            </span>
-            <span
-              className="font-bold tabular-nums"
-              style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
-              data-testid="shell-streak"
-            >
-              {stats.streak} ngày
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-text)' }}>
-              <Star className="w-4 h-4" style={{ color: 'var(--color-partial)' }} />
-              Tổng kinh nghiệm
-            </span>
-            <span
-              className="font-bold tabular-nums"
-              style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
-              data-testid="shell-xp"
-            >
-              {xpText}
-            </span>
+        {/* Nút Không gian học + Streak & XP ở đáy sidebar */}
+        <div className="space-y-2.5">
+          <AtmospherePill variant="desktop" />
+          <div
+            className="p-3.5 rounded-[var(--radius-md)] border space-y-2"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+            }}
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-text)' }}>
+                <ThemeAccentIcon
+                  slot="streak"
+                  size={16}
+                  fallback={<Flame className="w-4 h-4 shrink-0" style={{ color: 'var(--color-writing)' }} />}
+                />
+                Chuỗi ngày học
+              </span>
+              <span
+                className="font-bold tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+                data-testid="shell-streak"
+              >
+                {stats.streak} ngày
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-text)' }}>
+                <ThemeAccentIcon
+                  slot="xp"
+                  size={16}
+                  fallback={<Star className="w-4 h-4 shrink-0" style={{ color: 'var(--color-partial)' }} />}
+                />
+                Tổng kinh nghiệm
+              </span>
+              <span
+                className="font-bold tabular-nums"
+                style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+                data-testid="shell-xp"
+              >
+                {xpText}
+              </span>
+            </div>
           </div>
         </div>
       </aside>
 
       {/* Header nhỏ cho Mobile/Tablet (<1024px) */}
       <header
-        className="flex lg:hidden items-center justify-between px-4 py-3 border-b sticky top-0 z-30"
+        className="flex lg:hidden items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b sticky top-0 z-30"
         style={{
           backgroundColor: 'var(--color-surface)',
           borderColor: 'var(--color-border)',
@@ -288,10 +336,10 @@ const ShellLayout: React.FC = () => {
       >
         <Link
           href="/"
-          className="flex items-center gap-2.5 min-h-[44px] text-left cursor-pointer"
+          className="flex items-center gap-2 min-w-0 min-h-[44px] text-left cursor-pointer"
         >
           <div
-            className="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center border"
+            className="w-8 h-8 rounded-[var(--radius-sm)] flex items-center justify-center border shrink-0"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))',
               borderColor: 'var(--color-info)',
@@ -300,11 +348,11 @@ const ShellLayout: React.FC = () => {
           >
             <GraduationCap className="w-4 h-4" />
           </div>
-          <div>
-            <span className="text-sm font-bold block leading-none" style={{ color: 'var(--color-text)' }}>
+          <div className="min-w-0">
+            <span className="text-sm font-bold block leading-none truncate" style={{ color: 'var(--color-text)' }}>
               IceElse
             </span>
-            <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+            <span className="text-xs block truncate" style={{ color: 'var(--color-text-dim)' }}>
               IELTS 8.0
             </span>
           </div>
@@ -312,23 +360,35 @@ const ShellLayout: React.FC = () => {
         </Link>
 
         <div
-          className="flex items-center gap-3 text-xs font-semibold tabular-nums"
+          className="flex items-center gap-2 text-xs font-semibold tabular-nums shrink-0"
           style={{ fontFamily: 'var(--font-mono)' }}
         >
           <span className="inline-flex items-center gap-1" data-testid="shell-streak-mobile">
-            <Flame className="w-3.5 h-3.5" style={{ color: 'var(--color-writing)' }} />
+            <ThemeAccentIcon
+              slot="streak"
+              size={14}
+              fallback={<Flame className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-writing)' }} />}
+            />
             {stats.streak}
           </span>
           <span className="inline-flex items-center gap-1" data-testid="shell-xp-mobile">
-            <Star className="w-3.5 h-3.5" style={{ color: 'var(--color-partial)' }} />
+            <ThemeAccentIcon
+              slot="xp"
+              size={14}
+              fallback={<Star className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-partial)' }} />}
+            />
             {xpText}
           </span>
+          <AtmospherePill variant="mobile" />
         </div>
       </header>
 
       {/* Vùng nội dung chính (tối đa 1200px chuẩn 08 §4) */}
       <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
-        <div className="max-w-[1200px] mx-auto">
+        <div
+          key={location}
+          className={`max-w-[1200px] mx-auto ${reducedMotion ? '' : 'shell-route-in'}`.trim()}
+        >
           {quotaWarning && !isFullscreenRoute && (
             <div
               role="alert"
@@ -342,24 +402,17 @@ const ShellLayout: React.FC = () => {
             >
               <span className="text-sm font-semibold">
                 {quotaUsagePct !== null
-                  ? `Bộ nhớ trình duyệt đã dùng ${quotaUsagePct}% dung lượng (≥ 80%) — hãy xoá bộ nhớ đệm âm thanh cũ để tiếp tục lưu tiến độ học.`
-                  : 'Bộ nhớ trình duyệt đã đầy — hãy xoá bộ nhớ đệm âm thanh cũ để tiếp tục lưu tiến độ học.'}
+                  ? `Bộ nhớ đã dùng ${quotaUsagePct}% rồi, dọn bớt nhạc cũ để lưu bài nha.`
+                  : 'Bộ nhớ sắp đầy rồi, dọn bớt nhạc và hiệu ứng cũ để lưu bài nha.'}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    if (typeof caches !== 'undefined') {
-                      void caches
-                        .delete('lexicon-audio')
-                        .finally(() => {
-                          setQuotaWarning(false);
-                          setQuotaUsagePct(null);
-                        });
-                    } else {
+                    void clearAtmosphereCache().finally(() => {
                       setQuotaWarning(false);
                       setQuotaUsagePct(null);
-                    }
+                    });
                   }}
                   className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-[var(--radius-md)] border text-sm font-semibold cursor-pointer"
                   style={{
@@ -368,7 +421,7 @@ const ShellLayout: React.FC = () => {
                     color: 'var(--color-text)',
                   }}
                 >
-                  Xoá bộ nhớ đệm âm thanh
+                  Dọn nhạc và hiệu ứng đã tải
                 </button>
                 <button
                   type="button"
@@ -476,11 +529,13 @@ const ShellLayout: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
-      <AudioProvider>
-        <Router hook={useAppHashLocation} searchHook={useAppHashSearch}>
-          <ShellLayout />
-        </Router>
-      </AudioProvider>
+      <AtmosphereProvider>
+        <AudioProvider>
+          <Router hook={useAppHashLocation} searchHook={useAppHashSearch}>
+            <ShellLayout />
+          </Router>
+        </AudioProvider>
+      </AtmosphereProvider>
     </ThemeProvider>
   );
 };

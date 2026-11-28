@@ -601,11 +601,24 @@ export class BgmEngine {
 
     const hasBgm = BGM_PLAYLISTS[this.atmosphere].length > 0;
     const hasAmb = AMBIENCE_TRACKS[this.atmosphere].length > 0;
+    const willPlayBgm = this.bgmEnabled && hasBgm;
+    const willPlayAmb = this.ambienceEnabled && hasAmb;
+
+    if (!willPlayBgm && !willPlayAmb) {
+      this.isPlaying = false;
+      this.pausedByDuckBgm = false;
+      this.pausedByDuckAmbience = false;
+      this.pauseBgmElements(false);
+      this.pauseAmbienceElements(false);
+      this.syncLongFormSession();
+      this.emit();
+      return;
+    }
 
     this.isPlaying = true;
     this.syncLongFormSession();
 
-    if (this.bgmEnabled && hasBgm) {
+    if (willPlayBgm) {
       if (spaceChanged || !this.currentTrack || this.bgmDecks[this.activeDeckIndex]?.audio.paused) {
         await this.playNextTrack(AUTO_CROSSFADE_MS);
       }
@@ -613,7 +626,7 @@ export class BgmEngine {
       this.pauseBgmElements(false);
     }
 
-    if (this.ambienceEnabled && hasAmb) {
+    if (willPlayAmb) {
       await this.startAmbienceLayers(spaceChanged);
     } else {
       this.pauseAmbienceElements(false);
@@ -842,7 +855,9 @@ export class BgmEngine {
 
   public async resume(): Promise<void> {
     if (this.destroyed || this.atmosphere === 'standard') return;
-    if (!this.bgmEnabled && !this.ambienceEnabled) return;
+    const willPlayBgm = this.bgmEnabled && BGM_PLAYLISTS[this.atmosphere].length > 0;
+    const willPlayAmb = this.ambienceEnabled && AMBIENCE_TRACKS[this.atmosphere].length > 0;
+    if (!willPlayBgm && !willPlayAmb) return;
     this.clearFadeOutTimer();
     this.isPlaying = true;
     this.syncLongFormSession();

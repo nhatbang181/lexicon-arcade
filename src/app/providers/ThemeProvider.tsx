@@ -26,8 +26,10 @@ const DEFAULT_TARGETS: TargetBands = {
   S: 7.5,
 };
 
+const LS_THEME_KEY = 'lexicon:theme';
+
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: 'dark',
+  theme: 'light',
   setTheme: () => undefined,
   targetBands: DEFAULT_TARGETS,
   setTargetBands: () => undefined,
@@ -55,17 +57,32 @@ function ensureDisplayFont(): void {
   }
 }
 
-function readDomTheme(): AppTheme {
-  if (typeof document === 'undefined') return 'dark';
+function readInitialTheme(): AppTheme {
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(LS_THEME_KEY) : null;
+    if (saved === 'light' || saved === 'exam' || saved === 'dark') return saved;
+  } catch {
+    // Bỏ qua khi bị chặn localStorage
+  }
+  if (typeof document === 'undefined') return 'light';
   const attr = document.documentElement.getAttribute('data-theme');
-  return attr === 'light' || attr === 'exam' || attr === 'dark' ? attr : 'dark';
+  return attr === 'light' || attr === 'exam' || attr === 'dark' ? attr : 'light';
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<AppTheme>(readDomTheme);
+  const [theme, setThemeState] = useState<AppTheme>(readInitialTheme);
   const [targetBands, setTargetBands] = useState<TargetBands>(DEFAULT_TARGETS);
   const [dailyGoalMin, setDailyGoalMin] = useState<number>(45);
   const { reducedMotion } = useMotionPref();
+
+  const setTheme = React.useCallback((next: AppTheme) => {
+    setThemeState(next);
+    try {
+      localStorage?.setItem(LS_THEME_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => ensureDisplayFont(), 1_200);
@@ -79,7 +96,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const syncFromDom = () => {
       const attr = root.getAttribute('data-theme');
       if (attr === 'dark' || attr === 'light' || attr === 'exam') {
-        setTheme((prev) => (prev === attr ? prev : attr));
+        setThemeState((prev) => (prev === attr ? prev : attr));
       }
     };
     const observer = new MutationObserver(syncFromDom);
@@ -92,7 +109,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (root.getAttribute('data-theme') !== theme) {
       root.setAttribute('data-theme', theme);
     }
-    if (theme === 'exam') {
+    const examLocked = root.getAttribute('data-exam-lock') === 'true';
+    const currentAtmosphere = root.getAttribute('data-atmosphere') || 'standard';
+    if (examLocked || (theme === 'exam' && currentAtmosphere === 'standard')) {
       root.setAttribute('data-mode', 'exam');
     } else {
       root.removeAttribute('data-mode');

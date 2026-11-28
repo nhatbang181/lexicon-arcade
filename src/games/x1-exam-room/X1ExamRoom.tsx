@@ -29,6 +29,7 @@ import type {
 } from '../../core/content/schemas';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { sfxEngine } from '../../core/audio/sfx';
+import { useAtmosphere } from '../../app/providers';
 import {
   TrackPlayerController,
   createIdleTrackState,
@@ -174,14 +175,18 @@ export const X1ExamRoom: React.FC<GameProps> = ({ onExit, onExamModeChange }) =>
   const [weeklyFocus, setWeeklyFocus] = useState<X1WeeklyFocusRecommendation | null>(null);
   const [showAllReview, setShowAllReview] = useState<boolean>(false);
 
+  const { setExamLock } = useAtmosphere();
+
   // Force Tier 0 exam mode on PlayScreen shell + mute non-exam SFX immediately on mount
   useEffect(() => {
     onExamModeChange?.(true);
+    setExamLock(true, 'x1');
     sfxEngine.setExamMode(true);
     return () => {
+      setExamLock(false, 'x1');
       sfxEngine.setExamMode(false);
     };
-  }, [onExamModeChange]);
+  }, [onExamModeChange, setExamLock]);
 
   // Load exam sets, attempt history, and any in-progress session on mount
   useEffect(() => {

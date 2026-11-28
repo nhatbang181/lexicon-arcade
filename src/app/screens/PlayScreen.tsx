@@ -3,7 +3,7 @@ import { useLocation } from 'wouter';
 import { X, Volume2, VolumeX } from 'lucide-react';
 import { getGameById } from '../../games/registry';
 import { Button, Modal, Skeleton, EmptyState } from '../../design/components';
-import { useAudio } from '../providers';
+import { useAtmosphere, useAudio } from '../providers';
 import { useAppHashSearch } from '../hashRouter';
 import { findNextTask, type NextTaskInfo } from '../playTask';
 import { applySessionLevel, readSkillLevel } from '../../core/adaptive/applySessionLevel';
@@ -60,6 +60,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
   const [, navigate] = useLocation();
   const search = useAppHashSearch();
   const { muted, toggleMute } = useAudio();
+  const { effectiveAtmosphere, setExamLock, setReadingRoute } = useAtmosphere();
   const game = getGameById(gameId);
 
   const params = useMemo(() => new URLSearchParams(search), [search]);
@@ -171,6 +172,21 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
     if (nextTask) navigate(nextTask.path);
   }, [navigate, nextTask]);
 
+  const effectiveExam = gameExamOverride ?? mode === 'exam';
+  const effectiveMode = effectiveExam ? 'exam' : mode;
+
+  // Khóa phòng thi tạm thời khi vào X1 hoặc ?mode=exam (không ghi đè lựa chọn không gian đã lưu)
+  useEffect(() => {
+    setExamLock(effectiveExam, 'play');
+    return () => setExamLock(false, 'play');
+  }, [effectiveExam, setExamLock]);
+
+  // Báo tuyến đọc/viết (R1/R2/R3/W1/W2/N4) cho luật nhịp âm thanh
+  useEffect(() => {
+    setReadingRoute(game?.id ?? null);
+    return () => setReadingRoute(null);
+  }, [game?.id, setReadingRoute]);
+
   if (!game || !LazyGame) {
     return (
       <div className="p-6 max-w-xl mx-auto">
@@ -187,9 +203,6 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
     );
   }
 
-  const effectiveExam = gameExamOverride ?? mode === 'exam';
-  const effectiveMode = effectiveExam ? 'exam' : mode;
-
   // Prop mở rộng cho game/Recap (F5/B7); game chưa nhận thì bỏ qua.
   const extraProps = {
     from: fromToday ? 'today' : undefined,
@@ -202,8 +215,13 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
     { mode: string; level: number; onExit: (result?: unknown) => void } & typeof extraProps
   >;
 
+  const transparentBg = effectiveAtmosphere !== 'standard' && !effectiveExam;
+
   return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--color-bg)' }}>
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: transparentBg ? 'transparent' : 'var(--color-bg)' }}
+    >
       {/* Thanh trên 56px chuẩn 08 §4 & 09 §6 — đặt dải Bùa gọn cùng hàng (không đổi cardTop 375×667) */}
       <header
         className="h-14 px-3 sm:px-4 border-b flex items-center justify-between gap-2 sm:gap-3 shrink-0"

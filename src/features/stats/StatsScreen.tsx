@@ -882,7 +882,7 @@ export const StatsScreen: React.FC = () => {
       </Card>
 
       {/* Sổ tay 5 Cấp Độ Bền (5-Tier Stability Vault) */}
-      <Card padding="lg" className="space-y-4" data-testid="stats-stability-vault">
+      <Card padding="lg" className="space-y-4 cv-auto" data-testid="stats-stability-vault">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <img
@@ -999,7 +999,7 @@ export const StatsScreen: React.FC = () => {
       </Card>
 
       {/* Danh sách phiên học gần nhất */}
-      <Card padding="lg" className="space-y-4">
+      <Card padding="lg" className="space-y-4 cv-auto">
         <div className="flex items-center gap-3">
           <img
             src={`${baseUrl}assets/icons/fluent/ui/calendar.webp`}
@@ -1091,7 +1091,7 @@ export const StatsScreen: React.FC = () => {
       </Card>
 
       {/* Lưới 12 huy hiệu Fluent 3D */}
-      <Card padding="lg" className="space-y-4">
+      <Card padding="lg" className="space-y-4 cv-auto">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <img

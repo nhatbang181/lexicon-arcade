@@ -27,6 +27,7 @@ import { Pill } from '../../design/components/Pill';
 import { ProgressRing } from '../../design/components/ProgressRing';
 import { Toast } from '../../design/components/Toast';
 import { useFxTier } from '../../design/fx/fxTier';
+import { ThemeAccentIcon } from '../../design/atmosphere/ThemeAccentIcon';
 
 const LazyMilestoneRituals = React.lazy(() =>
   import('../../games/_shared/charms/MilestoneRituals').then((m) => ({
@@ -750,14 +751,20 @@ export const TodayDashboard: React.FC = () => {
               }}
               data-testid="today-goal-chip"
             >
-              <img
-                src={`${baseUrl}assets/icons/fluent/ui/cloud.webp`}
-                alt=""
-                width={32}
-                height={32}
-                loading="eager"
-                decoding="async"
-                className="w-8 h-8 object-contain shrink-0"
+              <ThemeAccentIcon
+                slot="focus"
+                size={32}
+                fallback={
+                  <img
+                    src={`${baseUrl}assets/icons/fluent/ui/cloud.webp`}
+                    alt=""
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                }
               />
               <span>{effectiveDailyGoal}p/ngày</span>
             </div>
@@ -770,14 +777,20 @@ export const TodayDashboard: React.FC = () => {
               }}
               data-testid="today-streak-badge"
             >
-              <img
-                src={`${baseUrl}assets/icons/fluent/ui/freeze.webp`}
-                alt=""
-                width={32}
-                height={32}
-                loading="eager"
-                decoding="async"
-                className="w-8 h-8 object-contain shrink-0"
+              <ThemeAccentIcon
+                slot="streak"
+                size={32}
+                fallback={
+                  <img
+                    src={`${baseUrl}assets/icons/fluent/ui/freeze.webp`}
+                    alt=""
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                }
               />
               <Flame className="w-4 h-4 hidden" style={{ color: 'var(--color-writing)' }} />
               <span>{streakCount} ngày</span>
@@ -803,14 +816,20 @@ export const TodayDashboard: React.FC = () => {
               }}
               data-testid="today-xp-badge"
             >
-              <img
-                src={`${baseUrl}assets/icons/fluent/ui/xp.webp`}
-                alt=""
-                width={32}
-                height={32}
-                loading="eager"
-                decoding="async"
-                className="w-8 h-8 object-contain shrink-0"
+              <ThemeAccentIcon
+                slot="xp"
+                size={32}
+                fallback={
+                  <img
+                    src={`${baseUrl}assets/icons/fluent/ui/xp.webp`}
+                    alt=""
+                    width={32}
+                    height={32}
+                    loading="eager"
+                    decoding="async"
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                }
               />
               <Star className="w-4 h-4 hidden" style={{ color: 'var(--color-partial)' }} />
               <span>{totalXp >= 1000 ? totalXp.toLocaleString('vi-VN') : totalXp} XP</span>
