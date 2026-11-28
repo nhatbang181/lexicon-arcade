@@ -43,6 +43,18 @@
   --color-on-accent: #0B0F1A;
   --color-boss-dim: #070A12;
   --color-backdrop: rgba(5, 8, 16, 0.65);
+  --color-brand: #3B82F6;
+  --color-reading-bg: #121829;
+  --color-reading-ink: #E8ECF5;
+  --color-judge-perfect: #22C55E;
+  --color-judge-great: #38BDF8;
+  --color-judge-good: #EAB308;
+  --color-judge-miss: #F87171;
+  --border-w: 1px;
+  --shadow-press: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --texture-surface: none;
+  --tilt-max: 4deg;
+  --motion-scale: 1;
 
   /* Spacing (lưới 4px · 12-UI-UX §2) */
   --space-1: 4px;
@@ -118,6 +130,13 @@
   --color-text: #E8ECF5;
   --color-text-dim: #9AA5BE;
   --color-text-faint: #8792AB;
+  --color-brand: #3B82F6;
+  --color-reading-bg: #121829;
+  --color-reading-ink: #E8ECF5;
+  --color-judge-perfect: #22C55E;
+  --color-judge-great: #38BDF8;
+  --color-judge-good: #EAB308;
+  --color-judge-miss: #F87171;
 }
 
 [data-theme="light"] {
@@ -145,6 +164,13 @@
   --color-wrong: #991B1B;
   --color-partial: #854D0E;
   --color-info: #1E40AF;
+  --color-brand: #1E40AF;
+  --color-reading-bg: #FFFFFF;
+  --color-reading-ink: #0F172A;
+  --color-judge-perfect: #166534;
+  --color-judge-great: #1E40AF;
+  --color-judge-good: #854D0E;
+  --color-judge-miss: #991B1B;
 
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.07);
@@ -177,6 +203,13 @@
   --color-wrong: #991B1B;
   --color-partial: #854D0E;
   --color-info: #1E40AF;
+  --color-brand: #1E40AF;
+  --color-reading-bg: #FFFFFF;
+  --color-reading-ink: #111111;
+  --color-judge-perfect: #166534;
+  --color-judge-great: #1E40AF;
+  --color-judge-good: #854D0E;
+  --color-judge-miss: #991B1B;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -184,158 +217,274 @@
 }
 
 /* ============================================================================
-   Atmosphere Studio v2.1 — Pure 5-Layer Theme Packs (đặt sau exam để thắng specificity)
+   Skin Studio — 4 Sân Chơi (standard/Paper · phonk · lofi · pixel)
    Các khối :root[data-atmosphere="..."] chỉ chứa biến phẳng cho scripts/qa/contrast.mjs.
+   Bảng màu khoá theo 03..06-SKIN-*.md §2 + đính chính lead-R1 (100% WCAG AA).
    ============================================================================ */
 
-:root[data-atmosphere="standard"]:not([data-theme="dark"]):not([data-theme="exam"]) {
-  --radius-lg: 4px;
-  --radius-md: 4px;
-  --shadow-card: none;
+:root[data-atmosphere="standard"] {
+  --color-bg: #E9E3D5;
+  --color-surface: #F7F4EC;
+  --color-surface-2: #FCFBF7;
+  --color-text: #1F2328;
+  --color-text-reading: #1F2328;
+  --color-text-dim: #4A4F57;
+  --color-text-faint: #5A5E65;
+  --color-border: #767B82;
+  --color-border-subtle: #C9D3E0;
+  --color-rule-line: #C9D3E0;
+  --color-border-strong: #1F2328;
+  --color-brand: #C8102E;
+  --color-brand-deep: #A11D2B;
+  --color-stamp: #B3261E;
+  --color-stamp-blue: #23428A;
+  --color-info: #23428A;
+  --color-wrong: #A11D2B;
+  --color-correct: #185C37;
+  --color-partial: #7A4608;
+  --color-on-accent: #FCFBF7;
+  --color-vocab: #53249E;
+  --color-listening: #13556C;
+  --color-reading: #185C37;
+  --color-writing: #7C3B08;
+  --color-speaking: #961938;
+  --color-exam: #3B3D40;
+  --color-graphite: #3B3D40;
+  --color-dropout: #E9A3A8;
+  --color-highlight: rgba(255, 228, 92, 0.6);
+  --color-reading-bg: #F7F4EC;
+  --color-reading-ink: #1F2328;
+  --color-judge-perfect: #B3261E;
+  --color-judge-great: #23428A;
+  --color-judge-good: #7A4608;
+  --color-judge-miss: #A11D2B;
+  --color-boss-dim: #1F2328;
+  --color-backdrop: rgba(31, 35, 40, 0.45);
+  --radius-sm: 0px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --border-w: 1px;
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 1px 0 #0000000F, 0 6px 14px -8px #3A2E1A40;
+  --shadow-press: 0 1px 0 rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 24px -8px rgba(58, 46, 26, 0.28);
+  --texture-surface: none;
+  --tilt-max: 2deg;
+  --motion-scale: 0.9;
   --dur-fast: 100ms;
   --dur-base: 140ms;
   --dur-slow: 200ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
-:root[data-atmosphere="ocean"] {
-  --color-bg: #EBF7FC;
-  --color-surface: #FFFFFF;
-  --color-surface-2: #DCEFF8;
-  --color-border: #537E99;
-  --color-border-strong: #36627D;
-  --color-border-subtle: #CBE4F2;
-  --color-text: #0B253A;
-  --color-text-reading: #112D42;
-  --color-text-dim: #2E4F68;
-  --color-text-faint: #43647D;
-  --color-vocab: #5B21B6;
-  --color-listening: #075985;
-  --color-reading: #065F46;
-  --color-writing: #854000;
-  --color-speaking: #9D174D;
-  --color-exam: #36627D;
-  --color-info: #075985;
-  --color-correct: #065F46;
-  --color-wrong: #991B1B;
-  --color-partial: #784208;
-  --color-on-accent: #FFFFFF;
-  --color-boss-dim: #082032;
-  --color-backdrop: rgba(8, 32, 50, 0.45);
-  --radius-lg: 18px;
-  --radius-md: 12px;
-  --shadow-sm: 0 2px 6px rgba(7, 89, 133, 0.08);
-  --shadow-card: 0 6px 20px -6px rgba(7, 89, 133, 0.14), 0 1px 2px rgba(7, 89, 133, 0.06);
-  --shadow-lg: 0 14px 36px -8px rgba(7, 89, 133, 0.18);
-  --dur-fast: 180ms;
-  --dur-base: 280ms;
-  --dur-slow: 480ms;
-  --ease-out: cubic-bezier(0.25, 0.6, 0.3, 1);
+/* Giữ chế độ Tối chủ động ở Cài đặt khi người học đang ở standard + theme=dark */
+:root[data-atmosphere="standard"][data-theme="dark"] {
+  --color-bg: #0B0F1A;
+  --color-surface: #121829;
+  --color-surface-2: #1A2238;
+  --color-border: #606E8E;
+  --color-border-strong: #7988A8;
+  --color-border-subtle: #26304A;
+  --color-text: #E8ECF5;
+  --color-text-reading: #E8ECF5;
+  --color-text-dim: #9AA5BE;
+  --color-text-faint: #8792AB;
+  --color-on-accent: #0B0F1A;
+  --color-vocab: #A78BFA;
+  --color-listening: #06B6D4;
+  --color-reading: #10B981;
+  --color-writing: #F59E0B;
+  --color-speaking: #F43F5E;
+  --color-exam: #94A3B8;
+  --color-correct: #22C55E;
+  --color-wrong: #EF4444;
+  --color-partial: #EAB308;
+  --color-info: #3B82F6;
+  --color-brand: #3B82F6;
+  --color-reading-bg: #121829;
+  --color-reading-ink: #E8ECF5;
+  --color-judge-perfect: #22C55E;
+  --color-judge-great: #38BDF8;
+  --color-judge-good: #EAB308;
+  --color-judge-miss: #F87171;
+}
+
+:root[data-atmosphere="phonk"] {
+  --color-bg: #0B0A0E;
+  --color-surface: #17141C;
+  --color-surface-2: #221E29;
+  --color-text: #F2EDE4;
+  --color-text-reading: #E6E0D6;
+  --color-text-dim: #A59DAE;
+  --color-text-faint: #92899C;
+  --color-border: #787086;
+  --color-border-strong: #C9CCD3;
+  --color-chrome: #C9CCD3;
+  --color-border-subtle: #312B3B;
+  --color-brand: #FF2E4D;
+  --color-brand-deep: #C8102E;
+  --color-on-accent: #0B0A0E;
+  --color-correct: #B8FF2C;
+  --color-wrong: #FFB020;
+  --color-partial: #FFD166;
+  --color-info: #4CE0FF;
+  --color-listening: #38BDF8;
+  --color-vocab: #C49BFF;
+  --color-reading: #7DFF6B;
+  --color-writing: #FFB020;
+  --color-speaking: #FF6881;
+  --color-exam: #C9CCD3;
+  --color-accent-2: #9B6BFF;
+  --color-reading-bg: #15131A;
+  --color-reading-ink: #E6E0D6;
+  --color-judge-perfect: #B8FF2C;
+  --color-judge-great: #4CE0FF;
+  --color-judge-good: #FFD166;
+  --color-judge-miss: #FFB020;
+  --color-boss-dim: #070609;
+  --color-backdrop: rgba(7, 6, 9, 0.72);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --border-w: 2px;
+  --shadow-sm: 2px 2px 0 #070609;
+  --shadow-card: 4px 4px 0 #070609;
+  --shadow-press: 1px 1px 0 #070609;
+  --shadow-lg: 6px 6px 0 #070609;
+  --texture-surface: none;
+  --tilt-max: 13deg;
+  --motion-scale: 0.85;
+  --dur-fast: 90ms;
+  --dur-base: 160ms;
+  --dur-slow: 260ms;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.1, 1);
 }
 
 :root[data-atmosphere="lofi"] {
-  --color-bg: #F5ECE0;
-  --color-surface: #FFFDF9;
-  --color-surface-2: #EBDEC9;
-  --color-border: #7B6754;
-  --color-border-strong: #5D4B3B;
-  --color-border-subtle: #DFCDBA;
-  --color-text: #2B1D12;
-  --color-text-reading: #352518;
-  --color-text-dim: #56402F;
-  --color-text-faint: #68513F;
-  --color-vocab: #5B21B6;
-  --color-listening: #0C535C;
-  --color-reading: #16532D;
-  --color-writing: #7D3604;
-  --color-speaking: #941B3F;
-  --color-exam: #5D4B3B;
-  --color-info: #7D3604;
-  --color-correct: #16532D;
-  --color-wrong: #961B22;
-  --color-partial: #734200;
+  /* Lớp cảnh phòng đêm tách biệt khỏi bộ nền sổ ấm (tránh xung đột WCAG) */
+  --color-scene-bg: #2A2238;
+  --color-scene-1: #3A2F45;
+  --color-scene-2: #4B5D7A;
+  --color-scene-lamp: #FFC777;
+  --color-text-on-scene: #F3E9DC;
+  --color-text-dim-on-scene: #C9BBD0;
+  --color-judge-perfect-on-scene: #9DB49A;
+  --color-judge-great-on-scene: #FFC777;
+  --color-judge-good-on-scene: #C9BBD0;
+  --color-judge-miss-on-scene: #E7A9A0;
+
+  /* Bộ nền mặt bàn & sổ tay ấm cùng cực sáng */
+  --color-bg: #EFE2D0;
+  --color-surface: #F6EBDD;
+  --color-surface-2: #E6D6C1;
+  --color-text: #3B2A22;
+  --color-text-reading: #2E2019;
+  --color-text-dim: #5D4538;
+  --color-text-faint: #6B5142;
+  --color-border: #7A6352;
+  --color-border-strong: #564134;
+  --color-border-subtle: #DAC8B2;
+  --color-brand: #803410;
+  --color-writing: #803410;
   --color-on-accent: #FFFDF9;
-  --color-boss-dim: #24170E;
-  --color-backdrop: rgba(43, 29, 18, 0.48);
-  --radius-lg: 14px;
+  --color-correct: #1D543A;
+  --color-reading: #1D543A;
+  --color-wrong: #8D222B;
+  --color-speaking: #8D222B;
+  --color-partial: #754300;
+  --color-info: #1D566E;
+  --color-listening: #145460;
+  --color-vocab: #5B289E;
+  --color-exam: #564134;
+  --color-reading-bg: #F6EBDD;
+  --color-reading-ink: #2E2019;
+  --color-judge-perfect: #1D543A;
+  --color-judge-great: #1D566E;
+  --color-judge-good: #754300;
+  --color-judge-miss: #8D222B;
+  --color-boss-dim: #2A2238;
+  --color-backdrop: rgba(42, 34, 56, 0.52);
+  --radius-sm: 8px;
   --radius-md: 10px;
-  --shadow-sm: 0 2px 6px rgba(93, 75, 59, 0.08);
-  --shadow-card: 0 4px 16px -4px rgba(93, 75, 59, 0.13), 0 1px 2px rgba(93, 75, 59, 0.06);
-  --shadow-lg: 0 14px 34px -8px rgba(93, 75, 59, 0.18);
+  --radius-lg: 14px;
+  --border-w: 1px;
+  --shadow-sm: 0 2px 6px rgba(86, 65, 52, 0.1);
+  --shadow-card: 0 4px 16px -4px rgba(86, 65, 52, 0.14), 0 1px 2px rgba(86, 65, 52, 0.06);
+  --shadow-press: 0 1px 3px rgba(86, 65, 52, 0.12);
+  --shadow-lg: 0 14px 34px -8px rgba(86, 65, 52, 0.2);
+  --texture-surface: none;
+  --tilt-max: 6deg;
+  --motion-scale: 1.3;
   --dur-fast: 180ms;
   --dur-base: 280ms;
   --dur-slow: 460ms;
   --ease-out: cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
-:root[data-atmosphere="brainwave"] {
-  --color-bg: #102027;
-  --color-surface: #172B34;
-  --color-surface-2: #203843;
-  --color-border: #6B8F9E;
-  --color-border-strong: #89ADBC;
-  --color-border-subtle: #284450;
-  --color-text: #ECF6F8;
-  --color-text-reading: #DFEEF1;
-  --color-text-dim: #B2CBD3;
-  --color-text-faint: #99B6C0;
-  --color-vocab: #C4B5FD;
-  --color-listening: #5CE1E6;
-  --color-reading: #6EE7B7;
-  --color-writing: #F6D58A;
-  --color-speaking: #F5A9BC;
-  --color-exam: #89ADBC;
-  --color-info: #5EEAD4;
-  --color-correct: #6EE7B7;
-  --color-wrong: #FCA5A5;
-  --color-partial: #FDE047;
-  --color-on-accent: #0C181D;
-  --color-boss-dim: #081217;
-  --color-backdrop: rgba(8, 18, 23, 0.68);
-  --radius-lg: 16px;
-  --radius-md: 12px;
-  --shadow-sm: 0 2px 8px rgba(4, 14, 18, 0.28);
-  --shadow-card: inset 0 1px 0 rgba(94, 234, 212, 0.18), 0 8px 24px rgba(4, 14, 18, 0.36);
-  --shadow-lg: 0 16px 40px rgba(4, 14, 18, 0.48);
-  --dur-fast: 200ms;
-  --dur-base: 320ms;
-  --dur-slow: 540ms;
-  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+:root[data-atmosphere="lofi"][data-lofi-time="day"] {
+  --color-scene-bg: #D8E2DC;
+  --color-surface: #FFFDF9;
+  --color-bg: #F5ECE0;
 }
 
-:root[data-atmosphere="phonk"] {
-  --color-bg: #120B24;
-  --color-surface: #1B1235;
-  --color-surface-2: #261A47;
-  --color-border: #7D6EA8;
-  --color-border-strong: #9C8CC9;
-  --color-border-subtle: #33245C;
-  --color-text: #F5F0FF;
-  --color-text-reading: #E7E0F7;
-  --color-text-dim: #BEB2DB;
-  --color-text-faint: #A597C8;
-  --color-vocab: #D896FF;
-  --color-listening: #38BDF8;
-  --color-reading: #4ADE80;
-  --color-writing: #FBBF24;
-  --color-speaking: #FF82D1;
-  --color-exam: #9C8CC9;
-  --color-info: #67E8F9;
-  --color-correct: #4ADE80;
-  --color-wrong: #FF758F;
-  --color-partial: #FACC15;
-  --color-on-accent: #120B24;
-  --color-boss-dim: #080412;
-  --color-backdrop: rgba(8, 4, 18, 0.72);
-  --radius-lg: 8px;
-  --radius-md: 6px;
-  --shadow-sm: 0 2px 8px rgba(8, 4, 18, 0.34);
-  --shadow-card: 0 0 0 1px rgba(216, 150, 255, 0.22), 0 10px 26px -8px rgba(103, 232, 249, 0.18);
-  --shadow-lg: 0 18px 42px rgba(8, 4, 18, 0.56);
-  --dur-fast: 110ms;
-  --dur-base: 170ms;
-  --dur-slow: 280ms;
-  --ease-out: cubic-bezier(0.2, 0.9, 0.1, 1);
+:root[data-atmosphere="pixel"] {
+  --px: 3px;
+  --px-ink: #1a1c2c;
+  --color-bg: #1a1c2c;
+  --color-surface: #242b42;
+  --color-surface-2: #29366f;
+  --color-window: #29366f;
+  --color-border: #94b0c2;
+  --color-border-strong: #1a1c2c;
+  --color-border-subtle: #333c57;
+  --color-text: #f4f4f4;
+  --color-text-reading: #f4f4f4;
+  --color-text-dim: #b8cedc;
+  --color-text-faint: #94b0c2;
+  --color-on-accent: #1a1c2c;
+  --color-brand: #73eff7;
+  --color-info: #73eff7;
+  --color-listening: #73eff7;
+  --color-correct: #5de68a;
+  --color-reading: #5de68a;
+  --color-wrong: #ffa6b3;
+  --color-partial: #ffcd75;
+  --color-gold: #ffcd75;
+  --color-vocab: #ffcd75;
+  --color-writing: #ffa87a;
+  --color-warn: #ffa87a;
+  --color-speaking: #e2b0ff;
+  --color-rare: #e2b0ff;
+  --color-exam: #c7d5e0;
+  --color-xp: #a7f070;
+  --color-px-red: #b13e53;
+  --color-px-blue: #3b5dc9;
+  --color-px-purple: #5d275d;
+  --color-px-green: #38b764;
+  --color-px-slate: #566c86;
+  --color-reading-bg: #f4f4f4;
+  --color-reading-ink: #1a1c2c;
+  --color-judge-perfect: #5de68a;
+  --color-judge-great: #73eff7;
+  --color-judge-good: #ffcd75;
+  --color-judge-miss: #ffa6b3;
+  --color-boss-dim: #121420;
+  --color-backdrop: rgba(18, 20, 32, 0.72);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --border-w: 2px;
+  --shadow-sm: 0 3px 0 #1a1c2c;
+  --shadow-card: 0 3px 0 #1a1c2c;
+  --shadow-press: 0 1px 0 #1a1c2c;
+  --shadow-lg: 0 6px 0 #1a1c2c;
+  --texture-surface: none;
+  --tilt-max: 8deg;
+  --motion-scale: 1;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: steps(4, end);
 }
 
 @layer base {
@@ -505,14 +654,7 @@
   contain-intrinsic-size: auto 160px;
 }
 
-/* Nền CSS Ambient Mesh 0 KB cho 4 chủ đề (không dùng wallpaper, độ mờ dịu 10-18% giữ 100% WCAG AA) */
-.atmosphere-mesh-ocean {
-  background:
-    radial-gradient(62% 46% at 88% 8%, color-mix(in srgb, var(--color-info) 16%, transparent), transparent 68%),
-    radial-gradient(54% 44% at 12% 92%, color-mix(in srgb, var(--color-reading) 12%, transparent), transparent 70%),
-    var(--color-bg);
-}
-
+/* Nền CSS Ambient Mesh 0 KB cho 3 sân chơi ngoài Phòng thi (độ mờ dịu 10-16% giữ 100% WCAG AA) */
 .atmosphere-mesh-lofi {
   background:
     radial-gradient(58% 48% at 14% 10%, color-mix(in srgb, var(--color-writing) 14%, transparent), transparent 68%),
@@ -520,27 +662,16 @@
     var(--color-bg);
 }
 
-.atmosphere-mesh-brainwave {
-  background:
-    radial-gradient(70% 44% at 50% 0%, color-mix(in srgb, var(--color-info) 18%, transparent), transparent 70%),
-    radial-gradient(50% 42% at 15% 88%, color-mix(in srgb, var(--color-listening) 12%, transparent), transparent 72%),
-    var(--color-bg);
-}
-
 .atmosphere-mesh-phonk {
   background:
-    radial-gradient(56% 44% at 86% 12%, color-mix(in srgb, var(--color-speaking) 16%, transparent), transparent 68%),
-    radial-gradient(56% 46% at 12% 88%, color-mix(in srgb, var(--color-info) 16%, transparent), transparent 70%),
+    radial-gradient(52% 42% at 86% 12%, color-mix(in srgb, var(--color-brand) 12%, transparent), transparent 68%),
+    radial-gradient(52% 44% at 12% 88%, color-mix(in srgb, var(--color-info) 12%, transparent), transparent 70%),
     var(--color-bg);
 }
 
-@keyframes atmosphere-breathe {
-  0%, 100% { opacity: 0.05; }
-  50% { opacity: 0.12; }
-}
-
-.atmosphere-breathe-ring {
-  animation: atmosphere-breathe 8s ease-in-out infinite;
+.atmosphere-mesh-pixel {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-surface-2) 32%, var(--color-bg)) 0%, var(--color-bg) 100%);
 }
 
 @keyframes shell-route-in {
@@ -553,14 +684,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .atmosphere-breathe-ring { animation: none !important; opacity: 0.06 !important; }
+  [data-skin-tilt],
+  [data-skin-skew] { transform: none !important; }
   .shell-route-in { animation: none !important; transform: none !important; }
   .live-card-depth::before { transform: none; }
   .design-btn:active:not(:disabled), .design-choice:active:not(:disabled) { transform: none !important; }
   .lexi-idle-co-vu, .lexi-idle-suy-nghi, .lexi-idle-breathe, .lexi-idle-ngu, .lexi-idle-hop, .lexi-toast-in, .lexi-card-in, .lexi-sweep, .lexi-choice-correct, .lexi-choice-wrong { animation: none !important; transform: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
-[data-reduced-motion="true"] .atmosphere-breathe-ring { animation: none !important; opacity: 0.06 !important; }
+[data-reduced-motion="true"] [data-skin-tilt],
+[data-reduced-motion="true"] [data-skin-skew] { transform: none !important; }
 [data-reduced-motion="true"] .shell-route-in { animation: none !important; transform: none !important; }
 [data-reduced-motion="true"] .design-btn:active:not(:disabled),
 [data-reduced-motion="true"] .design-choice:active:not(:disabled) { transform: none !important; }

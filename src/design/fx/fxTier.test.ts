@@ -193,13 +193,14 @@ describe('Phase 7 · Hệ 4 Mức Hiệu Năng Thích Ứng (Tier 0..3)', () => 
     root.style.setProperty('--color-speaking', '#FF82D1');
     root.style.setProperty('--color-correct', '#4ADE80');
 
-    root.setAttribute('data-atmosphere', 'ocean');
-    expect(resolveAtmosphereColors('confetti')).toEqual(['#075985', '#065F46', '#854000']);
-    expect(resolveCelebrationColors()).toEqual(['#075985', '#065F46', '#854000']);
+    root.setAttribute('data-atmosphere', 'lofi');
+    expect(resolveAtmosphereColors('confetti')).toEqual(['#075985', '#854000']);
+    expect(resolveCelebrationColors()).toEqual(['#075985', '#854000']);
 
-    root.setAttribute('data-atmosphere', 'brainwave');
-    expect(resolveAtmosphereColors('confetti')).toEqual(['#075985', '#5CE1E6']);
-    expect(resolveCelebrationColors()).toEqual(['#075985', '#5CE1E6']);
+    root.setAttribute('data-atmosphere', 'pixel');
+    root.style.setProperty('--color-partial', '#FFCD75');
+    expect(resolveAtmosphereColors('confetti')).toEqual(['#075985', '#4ADE80', '#FFCD75']);
+    expect(resolveCelebrationColors()).toEqual(['#075985', '#4ADE80', '#FFCD75']);
 
     root.setAttribute('data-atmosphere', 'phonk');
     expect(resolveAtmosphereColors('spark')).toEqual(['#D896FF', '#075985', '#FF82D1']);

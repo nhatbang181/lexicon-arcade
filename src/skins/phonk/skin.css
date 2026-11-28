@@ -1,0 +1,9 @@
+/* ============================================================================
+   Skin Phonk ("Phonk" · id: phonk) — Layer 2 Material & UI Hooks (nạp lười)
+   Chặng GS0: khung trống chuẩn hợp đồng (chi tiết hoàn thiện ở Taste Gate / S5).
+   Luật: 0 mã màu cứng (chỉ dùng var(--color-...) từ src/design/tokens.css).
+   ============================================================================ */
+
+:root[data-atmosphere="phonk"] {
+  --skin-sheet-ready: 1;
+}

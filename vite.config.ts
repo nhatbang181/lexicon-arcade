@@ -68,7 +68,7 @@ const cspMeta = (): Plugin => ({
 // ChartRenderer/GradingPanel/Highlighter/MapView/PassageView/schemas/BYOD/Shadow/Reverse, kho legacy, fixture test.
 const LAZY_CHUNK_GLOBS = [
   'assets/{v1,v2,v3,r1,r2,r3,l1,l2,w1,w2,s1,s2,x1,n1,n2,n3,n4,n5}-*.js',
-  'assets/{PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,PlaceholderScreens,VocabStudioScreen,FlashcardStudyScreen,VocabGymScreen,QuickLookupModal,VocabDetailPanel,RescueSheet,ImagePickerSheet,BulkImportModal,VocabStatsPanel,gymEngines,bulkCodec,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry,log,integrity,sfx,AtmosphereDrawer,AmbientCanvas,bgmEngine,ambientSynth,RecapScreen,schemas,recorder,taxonomy,ReverseReadingFlow,ByodManagerCard,lexpackImporter,SafeRedo,surfaceLint,ShadowPlayer,ShadowEngine,PostMortem,TrackPlayer,HarvestSheet,SyntacticCardList,MasterStories,MultimodalExportCard,Take2Hud,VerbatimGate,PlanGate,ConnectorDiet,ExplanationV2Card,V2SprintRunner,N1ErrorBoss,N2OverviewForge,N3BackTranslation,N4InputGarden,N5ProsodyLab,S2ThreeSecondRule,R3GapFiller,X1ExamRoom}-*.{js,css}',
+  'assets/{skin-standard,skin-phonk,skin-lofi,skin-pixel,SkinPicker,RainWindow,PlacementScreen,ChartRenderer,GradingPanel,PortfolioScreen,OnboardingScreen,SettingsScreen,StatsScreen,CreditsScreen,PlaceholderScreens,VocabStudioScreen,FlashcardStudyScreen,VocabGymScreen,QuickLookupModal,VocabDetailPanel,RescueSheet,ImagePickerSheet,BulkImportModal,VocabStatsPanel,gymEngines,bulkCodec,Highlighter,MapView,PassageView,listeningAnswer,legacyEntry,log,integrity,sfx,AtmosphereDrawer,AmbientCanvas,bgmEngine,ambientSynth,RecapScreen,schemas,recorder,taxonomy,ReverseReadingFlow,ByodManagerCard,lexpackImporter,SafeRedo,surfaceLint,ShadowPlayer,ShadowEngine,PostMortem,TrackPlayer,HarvestSheet,SyntacticCardList,MasterStories,MultimodalExportCard,Take2Hud,VerbatimGate,PlanGate,ConnectorDiet,ExplanationV2Card,V2SprintRunner,N1ErrorBoss,N2OverviewForge,N3BackTranslation,N4InputGarden,N5ProsodyLab,S2ThreeSecondRule,R3GapFiller,X1ExamRoom}-*.{js,css}',
   'assets/*_fixtures-*.js',
 ];
 export default defineConfig(() => ({
@@ -81,9 +81,23 @@ export default defineConfig(() => ({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'wouter'],
-          dexie: ['dexie'],
+        manualChunks(id) {
+          const norm = id.replace(/\\/g, '/');
+          if (
+            norm.includes('/node_modules/react/') ||
+            norm.includes('/node_modules/react-dom/') ||
+            norm.includes('/node_modules/wouter/')
+          ) {
+            return 'vendor';
+          }
+          if (norm.includes('/node_modules/dexie/')) {
+            return 'dexie';
+          }
+          const skinMatch = /\/src\/skins\/(standard|phonk|lofi|pixel)\//.exec(norm);
+          if (skinMatch && !norm.includes('/sandbox/')) {
+            return `skin-${skinMatch[1]}`;
+          }
+          return undefined;
         },
       },
     },
@@ -133,6 +147,7 @@ export default defineConfig(() => ({
           'pwa-*.png',
           'maskable-*.png',
           'apple-touch-icon.png',
+          'fonts/skins/**',
           '**/*-cyrillic-*',
           '**/*-greek-*',
           '**/*.woff',
@@ -144,7 +159,7 @@ export default defineConfig(() => ({
           {
             // Workbox chỉ chép thân hàm vào sw.js nên regex và plugin phải tự chứa hoàn toàn bên trong (Bẫy B2 & B5).
             urlPattern: ({ url }) =>
-              /\/assets\/((v[123]|r[123]|l[12]|w[12]|s[12]|x1|n[12345])-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|PlaceholderScreens-|VocabStudioScreen-|FlashcardStudyScreen-|VocabGymScreen-|QuickLookupModal-|VocabDetailPanel-|RescueSheet-|ImagePickerSheet-|BulkImportModal-|VocabStatsPanel-|gymEngines-|bulkCodec-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|log-|integrity-|sfx-|AtmosphereDrawer-|AmbientCanvas-|bgmEngine-|ambientSynth-|RecapScreen-|schemas-|recorder-|taxonomy-|ReverseReadingFlow-|ByodManagerCard-|lexpackImporter-|SafeRedo-|surfaceLint-|ShadowPlayer-|ShadowEngine-|PostMortem-|TrackPlayer-|HarvestSheet-|SyntacticCardList-|MasterStories-|MultimodalExportCard-|Take2Hud-|VerbatimGate-|PlanGate-|ConnectorDiet-|ExplanationV2Card-|V2SprintRunner-|N1ErrorBoss-|N2OverviewForge-|N3BackTranslation-|N4InputGarden-|N5ProsodyLab-|S2ThreeSecondRule-|R3GapFiller-|X1ExamRoom-|[a-z0-9]+_fixtures-)/.test(
+              /\/assets\/((v[123]|r[123]|l[12]|w[12]|s[12]|x1|n[12345])-|skin-(standard|phonk|lofi|pixel)-|SkinPicker-|RainWindow-|PlacementScreen-|ChartRenderer-|GradingPanel-|PortfolioScreen-|OnboardingScreen-|SettingsScreen-|StatsScreen-|CreditsScreen-|PlaceholderScreens-|VocabStudioScreen-|FlashcardStudyScreen-|VocabGymScreen-|QuickLookupModal-|VocabDetailPanel-|RescueSheet-|ImagePickerSheet-|BulkImportModal-|VocabStatsPanel-|gymEngines-|bulkCodec-|Highlighter-|MapView-|PassageView-|listeningAnswer-|legacyEntry-|log-|integrity-|sfx-|AtmosphereDrawer-|AmbientCanvas-|bgmEngine-|ambientSynth-|RecapScreen-|schemas-|recorder-|taxonomy-|ReverseReadingFlow-|ByodManagerCard-|lexpackImporter-|SafeRedo-|surfaceLint-|ShadowPlayer-|ShadowEngine-|PostMortem-|TrackPlayer-|HarvestSheet-|SyntacticCardList-|MasterStories-|MultimodalExportCard-|Take2Hud-|VerbatimGate-|PlanGate-|ConnectorDiet-|ExplanationV2Card-|V2SprintRunner-|N1ErrorBoss-|N2OverviewForge-|N3BackTranslation-|N4InputGarden-|N5ProsodyLab-|S2ThreeSecondRule-|R3GapFiller-|X1ExamRoom-|[a-z0-9]+_fixtures-)/.test(
                 url.pathname,
               ),
             handler: 'CacheFirst',
@@ -178,6 +193,69 @@ export default defineConfig(() => ({
               cacheName: 'lexicon-data',
               expiration: { maxEntries: 250, maxAgeSeconds: 90 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              /\/vault\/skins\/.*\/fonts\/.*\.woff2$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lexicon-skin-fonts',
+              expiration: {
+                maxEntries: 24,
+                maxAgeSeconds: 90 * 24 * 60 * 60,
+                purgeOnQuotaError: true,
+              },
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              /\/vault\/skins\/.*\.(webp|png|svg|json|m4a)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lexicon-skin-assets',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 90 * 24 * 60 * 60,
+                purgeOnQuotaError: true,
+              },
+              cacheableResponse: { statuses: [200] },
+              rangeRequests: true,
               plugins: [
                 {
                   cacheWillUpdate: async ({ response }) => {

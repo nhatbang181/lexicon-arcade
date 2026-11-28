@@ -13,10 +13,14 @@ const args = parseArgs();
 const JARGON =
   /(Mốc M\d|Level \d+ ·|Node \d+\/\d+|kho FSRS|\bFSRS\b|thẻ SRS|\bZero-AI\b|\bs-2\.0\b|\bw-2\.0\b|\bword_form\b|Idea-Preserving Exemplar|Δ ?band|\bINV-[A-Z]|gói copy\/dán|\bD1\b|Cloudflare R2|\bR2 bucket\b|\bMCP\b|\bOAuth\b|\bLeech\b|\bConcreteness\b|Service Token|Workers AI|Shadow DOM|\bsync\b|\benrich\b|\bBinaural\b|\bIsochronic\b|\bVFX\b|\bFPS\b|10 phương pháp|Phòng Tập Chuyên Sâu)/;
 const STRICT_V4_JARGON =
-  /(\bAPI\b|\bR2\b|\bIndexedDB\b|\bquota\b|\bWebAudio\b|\bLUFS\b|GainNode|Workbox|\bBGM\b|\bSFX\b|\bDPR\b|\bGamma\b|\bAlpha\b)/;
+  /(\bAPI\b|\bR2\b|\bIndexedDB\b|\bquota\b|\bWebAudio\b|\bLUFS\b|GainNode|Workbox|\bBGM\b|\bSFX\b|\bDPR\b|\bGamma\b|\bAlpha\b|\bBPM\b|\blatency\b|\bJuice\b|\bhitstop\b)/;
 const isStrictV4Path = (rel) =>
   rel.startsWith('src/features/vocab/') ||
   rel.startsWith('src/design/atmosphere/') ||
+  rel.startsWith('src/design/shell/') ||
+  rel.startsWith('src/design/card/') ||
+  rel.startsWith('src/design/juice/') ||
+  rel.startsWith('src/skins/') ||
   rel === 'src/app/providers/AtmosphereProvider.tsx' ||
   rel.startsWith('extensions/iceelse-clipper/src/');
 const targetDir = args.dir ?? 'src';

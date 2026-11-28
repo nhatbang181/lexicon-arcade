@@ -1,15 +1,14 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Coffee,
   FileText,
+  Gamepad2,
   Headphones,
   Pause,
   Play,
   SkipBack,
   SkipForward,
-  Sparkles,
   Timer,
-  Waves,
   X,
   Zap,
 } from 'lucide-react';
@@ -44,14 +43,12 @@ const SLEEP_OPTIONS: ReadonlyArray<{ value: SleepTimerMinutes; label: string }> 
 
 function fallbackEmblemIcon(id: AtmosphereId): React.ReactNode {
   switch (id) {
-    case 'ocean':
-      return <Waves className="w-5 h-5" style={{ color: 'var(--color-listening)' }} />;
     case 'lofi':
       return <Coffee className="w-5 h-5" style={{ color: 'var(--color-writing)' }} />;
-    case 'brainwave':
-      return <Sparkles className="w-5 h-5" style={{ color: 'var(--color-info)' }} />;
     case 'phonk':
-      return <Zap className="w-5 h-5" style={{ color: 'var(--color-speaking)' }} />;
+      return <Zap className="w-5 h-5" style={{ color: 'var(--color-brand)' }} />;
+    case 'pixel':
+      return <Gamepad2 className="w-5 h-5" style={{ color: 'var(--color-brand)' }} />;
     case 'standard':
     default:
       return <FileText className="w-5 h-5" style={{ color: 'var(--color-text-dim)' }} />;
@@ -117,7 +114,7 @@ const SwitchRow: React.FC<SwitchRowProps> = ({
  * Ngăn kéo Không gian học dựng riêng với nền đặc 100% (--color-surface), không mờ kính:
  * - Máy tính: tấm trượt phải 360px không phủ tối toàn màn để nhìn trực tiếp bảng màu đổi ngay.
  * - Di động: ngăn dưới đáy cao tối đa 78dvh.
- * Gồm đúng 5 khối gọn gàng (không có khối Ảnh nền).
+ * Gồm đúng 5 khối gọn gàng (hỗ trợ 4 sân chơi + Tiếng ồn tập trung dùng chung ở mọi sân).
  */
 export const AtmosphereDrawer: React.FC = () => {
   const {
@@ -135,6 +132,7 @@ export const AtmosphereDrawer: React.FC = () => {
     prevTrack,
   } = useAtmosphere();
 
+  const [showAdvancedNoise, setShowAdvancedNoise] = useState(false);
   const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
@@ -152,8 +150,6 @@ export const AtmosphereDrawer: React.FC = () => {
   if (!drawerOpen) return null;
 
   const activePreset = ATMOSPHERE_PRESETS[effectiveAtmosphere];
-  const isStandard = effectiveAtmosphere === 'standard';
-  const isBrainwave = effectiveAtmosphere === 'brainwave';
 
   const handleRadioKeyDown = (idx: number, e: React.KeyboardEvent<HTMLButtonElement>) => {
     let nextIdx: number | null = null;
@@ -232,7 +228,7 @@ export const AtmosphereDrawer: React.FC = () => {
 
         {/* Nội dung cuộn gồm đúng 5 khối */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-          {/* Khối 1: Chọn 5 không gian */}
+          {/* Khối 1: Chọn 4 không gian học */}
           <section className="space-y-2" data-testid="atmosphere-block-spaces">
             <div
               role="radiogroup"
@@ -296,95 +292,13 @@ export const AtmosphereDrawer: React.FC = () => {
             </div>
           </section>
 
-          {/* Khối 2: Điều khiển phát nhạc hoặc Tiếng ồn êm */}
+          {/* Khối 2: Điều khiển phát nhạc */}
           <section
             className="space-y-3 pt-4 border-t"
             style={{ borderColor: 'var(--color-border-subtle)' }}
             data-testid="atmosphere-block-transport"
           >
-            {isStandard ? (
-              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Trắng trơn như thi thật
-              </p>
-            ) : isBrainwave ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                    Tiếng ồn êm
-                  </span>
-                  <button
-                    type="button"
-                    onClick={togglePlay}
-                    aria-label={isAudioPlaying ? 'Tạm dừng' : 'Phát'}
-                    data-testid="atmosphere-play-toggle"
-                    className="min-w-[44px] min-h-[44px] px-3 rounded-[var(--radius-md)] border inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
-                    style={{
-                      backgroundColor: isAudioPlaying
-                        ? 'var(--color-info)'
-                        : 'var(--color-surface-2)',
-                      borderColor: isAudioPlaying ? 'var(--color-info)' : 'var(--color-border)',
-                      color: isAudioPlaying ? 'var(--color-on-accent)' : 'var(--color-text)',
-                    }}
-                  >
-                    {isAudioPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                    <span>{isAudioPlaying ? 'Tạm dừng' : 'Bật nghe'}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2" role="group" aria-label="Màu tiếng ồn">
-                  {NOISE_OPTIONS.map((opt) => {
-                    const active = prefs.noiseColor === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => updatePrefs({ noiseColor: opt.id })}
-                        className="min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer transition-colors"
-                        style={{
-                          backgroundColor: active
-                            ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))'
-                            : 'var(--color-surface-2)',
-                          borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
-                          color: 'var(--color-text)',
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
-                    Nhịp rì rì · đang thử
-                  </div>
-                  <div className="grid grid-cols-3 gap-2" role="group" aria-label="Nhịp rì rì · đang thử">
-                    {BEAT_OPTIONS.map((opt) => {
-                      const active = prefs.beatMode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => updatePrefs({ beatMode: opt.id })}
-                          className="min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer transition-colors"
-                          style={{
-                            backgroundColor: active
-                              ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))'
-                              : 'var(--color-surface-2)',
-                            borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
-                            color: 'var(--color-text)',
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            ) : (
+            {activePreset.hasBgmPlaylist ? (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
@@ -439,84 +353,164 @@ export const AtmosphereDrawer: React.FC = () => {
                   </button>
                 </div>
               </div>
+            ) : (
+              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                {activePreset.tagline}
+              </p>
             )}
           </section>
 
-          {/* Khối 3: Lớp Nhạc / Tiếng nền + Đang đeo tai nghe + Qua tab khác vẫn phát */}
+          {/* Khối 3: Lớp Nhạc / Tiếng nền / Tiếng ồn tập trung dùng chung + Tuỳ chọn nghe */}
           <section
             className="space-y-3 pt-4 border-t"
             style={{ borderColor: 'var(--color-border-subtle)' }}
             data-testid="atmosphere-block-layers"
           >
-            {!isStandard && (
-              <>
-                {/* Lớp Nhạc (hoặc Tiếng ồn êm ở Cực quang êm) */}
-                <div className="space-y-2">
-                  <SwitchRow
-                    label="Nhạc"
-                    description={!canSoftwareVolume ? 'Dùng nút âm lượng máy' : undefined}
-                    checked={prefs.bgmEnabled}
-                    onToggle={() => updatePrefs({ bgmEnabled: !prefs.bgmEnabled })}
-                    testId="atmosphere-toggle-music"
-                  />
-                  {canSoftwareVolume && (
-                    <div className="flex items-center gap-3 px-1">
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={prefs.bgmVolume}
-                        disabled={!prefs.bgmEnabled}
-                        onChange={(e) => updatePrefs({ bgmVolume: Number(e.target.value) })}
-                        aria-label="Âm lượng Nhạc"
-                        data-testid="atmosphere-slider-music"
-                        className="flex-1 min-h-[44px] cursor-pointer disabled:opacity-45"
-                      />
-                      <span
-                        className="w-10 text-right text-xs font-bold tabular-nums"
-                        style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
-                      >
-                        {prefs.bgmVolume}%
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Lớp Tiếng nền */}
-                {activePreset.hasAmbience && (
-                  <div className="space-y-2">
-                    <SwitchRow
-                      label="Tiếng nền"
-                      description={!canSoftwareVolume ? 'Dùng nút âm lượng máy' : undefined}
-                      checked={prefs.ambienceEnabled}
-                      onToggle={() => updatePrefs({ ambienceEnabled: !prefs.ambienceEnabled })}
-                      testId="atmosphere-toggle-ambience"
+            {activePreset.hasBgmPlaylist && (
+              <div className="space-y-2">
+                <SwitchRow
+                  label="Nhạc"
+                  description={!canSoftwareVolume ? 'Dùng nút âm lượng máy' : undefined}
+                  checked={prefs.bgmEnabled}
+                  onToggle={() => updatePrefs({ bgmEnabled: !prefs.bgmEnabled })}
+                  testId="atmosphere-toggle-music"
+                />
+                {canSoftwareVolume && (
+                  <div className="flex items-center gap-3 px-1">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={prefs.bgmVolume}
+                      disabled={!prefs.bgmEnabled}
+                      onChange={(e) => updatePrefs({ bgmVolume: Number(e.target.value) })}
+                      aria-label="Âm lượng Nhạc"
+                      data-testid="atmosphere-slider-music"
+                      className="flex-1 min-h-[44px] cursor-pointer disabled:opacity-45"
                     />
-                    {canSoftwareVolume && (
-                      <div className="flex items-center gap-3 px-1">
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={prefs.ambienceVolume}
-                          disabled={!prefs.ambienceEnabled}
-                          onChange={(e) => updatePrefs({ ambienceVolume: Number(e.target.value) })}
-                          aria-label="Âm lượng Tiếng nền"
-                          data-testid="atmosphere-slider-ambience"
-                          className="flex-1 min-h-[44px] cursor-pointer disabled:opacity-45"
-                        />
-                        <span
-                          className="w-10 text-right text-xs font-bold tabular-nums"
-                          style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                    <span
+                      className="w-10 text-right text-xs font-bold tabular-nums"
+                      style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                    >
+                      {prefs.bgmVolume}%
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activePreset.hasAmbience && (
+              <div className="space-y-2">
+                <SwitchRow
+                  label="Tiếng nền"
+                  description={!canSoftwareVolume ? 'Dùng nút âm lượng máy' : undefined}
+                  checked={prefs.ambienceEnabled}
+                  onToggle={() => updatePrefs({ ambienceEnabled: !prefs.ambienceEnabled })}
+                  testId="atmosphere-toggle-ambience"
+                />
+                {canSoftwareVolume && (
+                  <div className="flex items-center gap-3 px-1">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={prefs.ambienceVolume}
+                      disabled={!prefs.ambienceEnabled}
+                      onChange={(e) => updatePrefs({ ambienceVolume: Number(e.target.value) })}
+                      aria-label="Âm lượng Tiếng nền"
+                      data-testid="atmosphere-slider-ambience"
+                      className="flex-1 min-h-[44px] cursor-pointer disabled:opacity-45"
+                    />
+                    <span
+                      className="w-10 text-right text-xs font-bold tabular-nums"
+                      style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text-dim)' }}
+                    >
+                      {prefs.ambienceVolume}%
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tiếng ồn tập trung (0 KB, dùng chung ở mọi sân chơi) */}
+            <div className="space-y-2">
+              <SwitchRow
+                label="Tiếng ồn tập trung"
+                description="Âm nền êm tự tạo, dùng được ở mọi không gian"
+                checked={prefs.focusNoise}
+                onToggle={() => updatePrefs({ focusNoise: !prefs.focusNoise })}
+                testId="atmosphere-toggle-focus-noise"
+              />
+              {prefs.focusNoise && (
+                <div className="space-y-2.5 pl-1">
+                  <div className="grid grid-cols-3 gap-2" role="group" aria-label="Màu tiếng ồn">
+                    {NOISE_OPTIONS.map((opt) => {
+                      const active = prefs.noiseColor === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updatePrefs({ noiseColor: opt.id })}
+                          className="min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer transition-colors"
+                          style={{
+                            backgroundColor: active
+                              ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))'
+                              : 'var(--color-surface-2)',
+                            borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                            color: 'var(--color-text)',
+                          }}
                         >
-                          {prefs.ambienceVolume}%
-                        </span>
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedNoise((prev) => !prev)}
+                      data-testid="atmosphere-noise-advanced-toggle"
+                      className="min-h-[44px] px-2 text-xs font-semibold cursor-pointer underline"
+                      style={{ color: 'var(--color-text-dim)' }}
+                    >
+                      {showAdvancedNoise ? 'Ẩn tuỳ chọn nâng cao' : 'Nâng cao'}
+                    </button>
+                    {showAdvancedNoise && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>
+                          Nhịp rì rì · đang thử
+                        </div>
+                        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Nhịp rì rì · đang thử">
+                          {BEAT_OPTIONS.map((opt) => {
+                            const active = prefs.beatMode === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => updatePrefs({ beatMode: opt.id })}
+                                className="min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer transition-colors"
+                                style={{
+                                  backgroundColor: active
+                                    ? 'color-mix(in srgb, var(--color-info) 16%, var(--color-surface-2))'
+                                    : 'var(--color-surface-2)',
+                                  borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                                  color: 'var(--color-text)',
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>
-                )}
-              </>
-            )}
+                </div>
+              )}
+            </div>
 
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--color-text-dim)' }}>

@@ -33,13 +33,6 @@ interface SpaceParticleConfig {
 }
 
 const SPACE_CONFIGS: Record<Exclude<AtmosphereId, 'standard'>, SpaceParticleConfig> = {
-  ocean: {
-    countFull: 16,
-    countMedium: 10,
-    fpsFull: 30,
-    fpsMedium: 24,
-    colorVars: ['--color-info', '--color-reading'],
-  },
   lofi: {
     countFull: 20,
     countMedium: 12,
@@ -47,19 +40,19 @@ const SPACE_CONFIGS: Record<Exclude<AtmosphereId, 'standard'>, SpaceParticleConf
     fpsMedium: 24,
     colorVars: ['--color-writing', '--color-partial'],
   },
-  brainwave: {
-    countFull: 10,
-    countMedium: 6,
-    fpsFull: 24,
-    fpsMedium: 20,
-    colorVars: ['--color-info', '--color-listening'],
-  },
   phonk: {
     countFull: 14,
     countMedium: 8,
     fpsFull: 30,
     fpsMedium: 24,
-    colorVars: ['--color-speaking', '--color-info'],
+    colorVars: ['--color-brand', '--color-info'],
+  },
+  pixel: {
+    countFull: 12,
+    countMedium: 8,
+    fpsFull: 24,
+    fpsMedium: 20,
+    colorVars: ['--color-brand', '--color-partial'],
   },
 };
 
@@ -73,18 +66,6 @@ function spawnParticle(
   // Giữ hạt tập trung vùng biên để vùng đọc ở giữa thoáng sạch
   const edgeX = Math.random() < 0.5 ? Math.random() * w * 0.24 : w * (0.76 + Math.random() * 0.24);
 
-  if (space === 'ocean') {
-    return {
-      x: edgeX,
-      y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 8,
-      vy: spriteIdx === 1 ? -(10 + Math.random() * 14) : 4 + Math.random() * 8,
-      size: spriteIdx === 1 ? 16 + Math.random() * 14 : 18 + Math.random() * 14,
-      alpha: 0.18 + Math.random() * 0.2,
-      spriteIdx,
-      phase: Math.random() * Math.PI * 2,
-    };
-  }
   if (space === 'lofi') {
     if (spriteIdx === 0) {
       // Hạt mưa nghiêng nhẹ 12 độ
@@ -111,14 +92,14 @@ function spawnParticle(
       phase: Math.random() * Math.PI * 2,
     };
   }
-  if (space === 'brainwave') {
+  if (space === 'pixel') {
     return {
       x: edgeX,
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 5,
-      vy: -3 - Math.random() * 5,
-      size: 24 + Math.random() * 20,
-      alpha: 0.12 + Math.random() * 0.14,
+      vx: 0,
+      vy: -(12 + Math.random() * 12),
+      size: 6,
+      alpha: 0.22 + Math.random() * 0.18,
       spriteIdx,
       phase: Math.random() * Math.PI * 2,
     };
@@ -270,6 +251,10 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ atmosphere: atmosp
         context.stroke();
       } else if (space === 'phonk' && p.spriteIdx === 0) {
         context.fillRect(p.x, p.y, p.size * 1.4, 2);
+      } else if (space === 'pixel') {
+        const qx = Math.round(p.x / 3) * 3;
+        const qy = Math.round(p.y / 3) * 3;
+        context.fillRect(qx, qy, 6, 6);
       } else {
         context.beginPath();
         context.arc(p.x, p.y, Math.max(2, p.size * 0.22), 0, Math.PI * 2);
@@ -299,9 +284,6 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ atmosphere: atmosp
         for (const p of particles) {
           p.x += p.vx * dtSec;
           p.y += p.vy * dtSec;
-          if (space === 'ocean' || space === 'brainwave') {
-            p.x += Math.sin(now * 0.0008 + p.phase) * 0.15;
-          }
 
           if (p.y < -p.size) p.y = h + p.size;
           else if (p.y > h + p.size) p.y = -p.size;

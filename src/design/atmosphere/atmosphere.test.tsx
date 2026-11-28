@@ -16,8 +16,12 @@ import {
   ATMOSPHERE_IDS,
   AtmosphereBackdrop,
   AtmospherePill,
+  SKIN_CACHE_NAMES,
   ThemeAccentIcon,
   clearAtmosphereCache,
+  clearUnusedSkinCache,
+  migrateAtmosphereId,
+  migrateAtmospherePrefs,
 } from './index';
 
 const Harness: React.FC = () => {
@@ -30,6 +34,7 @@ const Harness: React.FC = () => {
       <AtmospherePill variant="mobile" />
       <div data-testid="eff-atmo">{atmo.effectiveAtmosphere}</div>
       <div data-testid="saved-atmo">{atmo.prefs.atmosphere}</div>
+      <div data-testid="focus-noise">{String(atmo.prefs.focusNoise)}</div>
       <div data-testid="theme-val">{theme}</div>
       <button type="button" data-testid="btn-lofi" onClick={() => atmo.setAtmosphere('lofi')}>
         lofi
@@ -37,15 +42,8 @@ const Harness: React.FC = () => {
       <button type="button" data-testid="btn-phonk" onClick={() => atmo.setAtmosphere('phonk')}>
         phonk
       </button>
-      <button type="button" data-testid="btn-ocean" onClick={() => atmo.setAtmosphere('ocean')}>
-        ocean
-      </button>
-      <button
-        type="button"
-        data-testid="btn-brainwave"
-        onClick={() => atmo.setAtmosphere('brainwave')}
-      >
-        brainwave
+      <button type="button" data-testid="btn-pixel" onClick={() => atmo.setAtmosphere('pixel')}>
+        pixel
       </button>
       <button
         type="button"
@@ -83,7 +81,7 @@ const Harness: React.FC = () => {
   );
 };
 
-describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentIcon & Cache', () => {
+describe('Skin Studio Atmosphere — 4 skin, di trú ocean/brainwave, examLock, Drawer & Cache', () => {
   beforeEach(async () => {
     resetDuckingCoordinatorForTests();
     localStorage.clear();
@@ -100,7 +98,7 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
     resetDuckingCoordinatorForTests();
   });
 
-  it('mặc định Bản 0 (standard + light) và đổi đủ 5 không gian với CSS Ambient Mesh 0 KB', async () => {
+  it('mặc định Phòng thi (standard) và đổi đủ 4 skin (standard, phonk, lofi, pixel)', () => {
     render(
       <ThemeProvider>
         <AtmosphereProvider>
@@ -109,29 +107,60 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
       </ThemeProvider>,
     );
 
+    expect(ATMOSPHERE_IDS).toEqual(['standard', 'phonk', 'lofi', 'pixel']);
     expect(screen.getByTestId('eff-atmo').textContent).toBe('standard');
     expect(document.documentElement.getAttribute('data-atmosphere')).toBe('standard');
     expect(screen.queryByTestId('atmosphere-backdrop')).toBeNull();
     expect(screen.getByTestId('streak-fallback')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('btn-ocean'));
-    expect(document.documentElement.getAttribute('data-atmosphere')).toBe('ocean');
-    expect(screen.getByTestId('atmosphere-backdrop').className).toContain('atmosphere-mesh-ocean');
-    expect(screen.getByTestId('atmosphere-backdrop').querySelector('img')).toBeNull();
-
-    fireEvent.click(screen.getByTestId('btn-brainwave'));
-    expect(document.documentElement.getAttribute('data-atmosphere')).toBe('brainwave');
-    expect(screen.getByTestId('atmosphere-backdrop').className).toContain(
-      'atmosphere-mesh-brainwave',
-    );
-    expect(screen.getByTestId('atmosphere-breathe-ring')).toBeTruthy();
-
     fireEvent.click(screen.getByTestId('btn-phonk'));
     expect(document.documentElement.getAttribute('data-atmosphere')).toBe('phonk');
     expect(screen.getByTestId('atmosphere-backdrop').className).toContain('atmosphere-mesh-phonk');
+    expect(screen.getByTestId('atmosphere-backdrop').querySelector('img')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('btn-lofi'));
+    expect(document.documentElement.getAttribute('data-atmosphere')).toBe('lofi');
+    expect(screen.getByTestId('atmosphere-backdrop').className).toContain('atmosphere-mesh-lofi');
+
+    fireEvent.click(screen.getByTestId('btn-pixel'));
+    expect(document.documentElement.getAttribute('data-atmosphere')).toBe('pixel');
+    expect(screen.getByTestId('atmosphere-backdrop').className).toContain('atmosphere-mesh-pixel');
   });
 
-  it('examLock cưỡng chế standard + data-mode=exam, KHÔNG ghi đè db.kv / localStorage và giữ vững khi ThemeProvider cập nhật', async () => {
+  it('di trú pref cũ: ocean -> lofi (focusNoise=false) và brainwave -> lofi + focusNoise=true', async () => {
+    expect(migrateAtmosphereId('ocean')).toEqual({ id: 'lofi', migratedFrom: 'ocean' });
+    expect(migrateAtmosphereId('brainwave')).toEqual({ id: 'lofi', migratedFrom: 'brainwave' });
+    expect(migrateAtmosphereId('pixel')).toEqual({ id: 'pixel' });
+    expect(migrateAtmosphereId('unknown-id')).toEqual({ id: 'standard' });
+
+    const fromOcean = migrateAtmospherePrefs({ atmosphere: 'ocean' });
+    expect(fromOcean.atmosphere).toBe('lofi');
+    expect(fromOcean.focusNoise).toBe(false);
+
+    const fromBrainwave = migrateAtmospherePrefs({ atmosphere: 'brainwave', noiseColor: 'pink' });
+    expect(fromBrainwave.atmosphere).toBe('lofi');
+    expect(fromBrainwave.focusNoise).toBe(true);
+    expect(fromBrainwave.noiseColor).toBe('pink');
+
+    // Hydrate từ db.kv chứa dữ liệu brainwave cũ
+    await db.kv.put({ key: ATMOSPHERE_KV_KEY, value: { atmosphere: 'brainwave', noiseColor: 'white' } });
+    render(
+      <ThemeProvider>
+        <AtmosphereProvider>
+          <Harness />
+        </AtmosphereProvider>
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('eff-atmo').textContent).toBe('lofi');
+      expect(screen.getByTestId('focus-noise').textContent).toBe('true');
+      expect(document.documentElement.getAttribute('data-atmosphere')).toBe('lofi');
+      expect(localStorage.getItem(ATMOSPHERE_LS_KEY)).toBe('lofi');
+    });
+  });
+
+  it('examLock cưỡng chế standard + data-mode=exam, KHÔNG ghi đè db.kv / localStorage', async () => {
     render(
       <ThemeProvider>
         <AtmosphereProvider>
@@ -147,30 +176,25 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
       expect((row?.value as { atmosphere?: string } | undefined)?.atmosphere).toBe('lofi');
     });
 
-    // Bật examLock (vào X1)
     fireEvent.click(screen.getByTestId('btn-exam-on'));
     expect(screen.getByTestId('eff-atmo').textContent).toBe('standard');
     expect(document.documentElement.getAttribute('data-atmosphere')).toBe('standard');
     expect(document.documentElement.getAttribute('data-mode')).toBe('exam');
 
-    // ThemeProvider chạy effect setTheme('light') cũng KHÔNG được xoá nhầm data-mode="exam"
     fireEvent.click(screen.getByTestId('btn-theme-light'));
     expect(document.documentElement.getAttribute('data-mode')).toBe('exam');
 
-    // Kho lưu trữ vẫn giữ nguyên 'lofi'
     expect(localStorage.getItem(ATMOSPHERE_LS_KEY)).toBe('lofi');
     const rowDuringExam = await db.kv.get(ATMOSPHERE_KV_KEY);
     expect((rowDuringExam?.value as { atmosphere?: string } | undefined)?.atmosphere).toBe('lofi');
 
-    // Thoát X1 -> khôi phục đúng 'lofi' và gỡ data-mode="exam"
     fireEvent.click(screen.getByTestId('btn-exam-off'));
     expect(screen.getByTestId('eff-atmo').textContent).toBe('lofi');
     expect(document.documentElement.getAttribute('data-atmosphere')).toBe('lofi');
     expect(document.documentElement.getAttribute('data-mode')).toBeNull();
   });
 
-  it('AtmosphereDrawer có đúng 5 khối (không có ảnh nền), điều hướng mũi tên không đóng ngăn và ẩn slider trên iOS', async () => {
-    // Giả lập iOS: el.volume read-only
+  it('AtmosphereDrawer đủ 4 skin + 5 khối, hỗ trợ Tiếng ồn tập trung ở mọi skin và ẩn slider trên iOS', async () => {
     class IosAudioProbe {
       get volume() {
         return 1;
@@ -193,7 +217,6 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
     const drawer = await screen.findByTestId('atmosphere-drawer');
     expect(drawer).toBeTruthy();
 
-    // Đủ 5 khối, không có chữ "Ảnh nền"
     expect(screen.getByTestId('atmosphere-block-spaces')).toBeTruthy();
     expect(screen.getByTestId('atmosphere-block-transport')).toBeTruthy();
     expect(screen.getByTestId('atmosphere-block-layers')).toBeTruthy();
@@ -201,32 +224,34 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
     expect(screen.getByTestId('atmosphere-block-smooth')).toBeTruthy();
     expect(drawer.textContent).not.toContain('Ảnh nền');
 
-    // Đủ 5 ô radio mang data-atmosphere
     for (const id of ATMOSPHERE_IDS) {
       const opt = screen.getByTestId(`atmosphere-option-${id}`);
       expect(opt.getAttribute('role')).toBe('radio');
       expect(opt.getAttribute('data-atmosphere')).toBe(id);
     }
 
-    // Phím mũi tên phải đổi ngay sang ocean và KHÔNG đóng drawer
+    // Phím mũi tên phải đổi ngay sang phonk và KHÔNG đóng drawer
     const standardRadio = screen.getByTestId('atmosphere-option-standard');
     fireEvent.keyDown(standardRadio, { key: 'ArrowRight' });
-    expect(document.documentElement.getAttribute('data-atmosphere')).toBe('ocean');
+    expect(document.documentElement.getAttribute('data-atmosphere')).toBe('phonk');
     expect(screen.getByTestId('atmosphere-drawer')).toBeTruthy();
 
     // iOS ẩn slider âm lượng, hiện hướng dẫn nút âm lượng máy
     expect(screen.queryByTestId('atmosphere-slider-music')).toBeNull();
     expect(drawer.textContent).toContain('Dùng nút âm lượng máy');
 
-    // Chọn Cực quang êm -> hiện 3 chip Nâu / Hồng / Trắng & Nhịp rì rì · đang thử
-    fireEvent.click(screen.getByTestId('atmosphere-option-brainwave'));
+    // Bật Tiếng ồn tập trung (dùng được ở mọi skin) -> hiện 3 màu tiếng ồn & nút Nâng cao
+    fireEvent.click(screen.getByTestId('atmosphere-toggle-focus-noise'));
     expect(drawer.textContent).toContain('Nâu');
     expect(drawer.textContent).toContain('Hồng');
     expect(drawer.textContent).toContain('Trắng');
+    expect(drawer.textContent).not.toContain('Nhịp rì rì · đang thử');
+
+    fireEvent.click(screen.getByTestId('atmosphere-noise-advanced-toggle'));
     expect(drawer.textContent).toContain('Nhịp rì rì · đang thử');
   });
 
-  it('ThemeAccentIcon giữ icon gốc ở Bản 0, hiển thị 3D webp kích thước cố định khi bật chủ đề và rơi về SVG khi lỗi ảnh', () => {
+  it('ThemeAccentIcon giữ icon gốc ở Phòng thi, hiện 3D webp ở Lofi và rơi về SVG khi lỗi ảnh', () => {
     render(
       <ThemeProvider>
         <AtmosphereProvider>
@@ -235,18 +260,15 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
       </ThemeProvider>,
     );
 
-    // Ở standard luôn dùng fallback
     expect(screen.getByTestId('streak-fallback')).toBeTruthy();
 
-    // Sang ocean -> hiển thị img 32x32
-    fireEvent.click(screen.getByTestId('btn-ocean'));
-    const img = document.querySelector('img[src*="vault/atmosphere/icons/ocean/streak.webp"]');
+    fireEvent.click(screen.getByTestId('btn-lofi'));
+    const img = document.querySelector('img[src*="vault/atmosphere/icons/lofi/streak.webp"]');
     expect(img).toBeTruthy();
     expect(img?.getAttribute('width')).toBe('32');
     expect(img?.getAttribute('height')).toBe('32');
     expect(img?.getAttribute('alt')).toBe('');
 
-    // Kích hoạt onError -> rơi về fallback SVG sạch
     fireEvent.error(img!);
     expect(screen.getByTestId('streak-fallback')).toBeTruthy();
   });
@@ -270,26 +292,51 @@ describe('Atmosphere Studio v2.1 — UI, examLock, Drawer 5 khối, ThemeAccentI
     expect(document.documentElement.getAttribute('data-atmosphere')).toBe('lofi');
   });
 
-  it('clearAtmosphereCache xoá đúng 3 cache (ui, bgm, audio) mà không đụng Dexie', async () => {
-    await db.kv.put({ key: ATMOSPHERE_KV_KEY, value: { atmosphere: 'ocean' } });
-    const deleted: string[] = [];
+  it('clearAtmosphereCache xoá toàn bộ cache (gồm lexicon-skin-assets & lexicon-skin-fonts) và clearUnusedSkinCache chỉ dọn skin khác', async () => {
+    await db.kv.put({ key: ATMOSPHERE_KV_KEY, value: { atmosphere: 'lofi' } });
+    const deletedCaches: string[] = [];
+    const deletedUrls: string[] = [];
+
+    const fakeEntries: Record<string, string[]> = {
+      'lexicon-skin-assets': [
+        'https://app.local/vault/skins/lofi/room.webp',
+        'https://app.local/vault/skins/phonk/halftone.png',
+        'https://app.local/vault/skins/pixel/tiles.png',
+      ],
+      'lexicon-skin-fonts': [
+        'https://app.local/vault/skins/lofi/fonts/nunito.woff2',
+        'https://app.local/vault/skins/phonk/fonts/anton.woff2',
+      ],
+    };
+
     vi.stubGlobal('caches', {
       delete: vi.fn(async (name: string) => {
-        deleted.push(name);
+        deletedCaches.push(name);
         return true;
       }),
+      open: vi.fn(async (name: string) => ({
+        keys: async () => (fakeEntries[name] ?? []).map((url) => ({ url })),
+        delete: async (req: { url: string }) => {
+          deletedUrls.push(req.url);
+          return true;
+        },
+      })),
     });
 
-    await clearAtmosphereCache();
-    expect(deleted).toEqual([...ATMOSPHERE_CACHE_NAMES]);
-    expect(deleted).toEqual([
-      'lexicon-atmosphere-ui',
-      'lexicon-atmosphere-bgm',
-      'lexicon-audio',
+    const removed = await clearUnusedSkinCache('lofi');
+    expect(removed).toBe(3);
+    expect(deletedUrls.sort()).toEqual([
+      'https://app.local/vault/skins/phonk/fonts/anton.woff2',
+      'https://app.local/vault/skins/phonk/halftone.png',
+      'https://app.local/vault/skins/pixel/tiles.png',
     ]);
 
-    // Dexie không hề bị xóa
+    await clearAtmosphereCache();
+    expect(deletedCaches).toEqual([...ATMOSPHERE_CACHE_NAMES]);
+    expect(SKIN_CACHE_NAMES).toEqual(['lexicon-skin-assets', 'lexicon-skin-fonts']);
+
+    // Dexie không hề bị xoá
     const row = await db.kv.get(ATMOSPHERE_KV_KEY);
-    expect((row?.value as { atmosphere?: string } | undefined)?.atmosphere).toBe('ocean');
+    expect((row?.value as { atmosphere?: string } | undefined)?.atmosphere).toBe('lofi');
   });
 });

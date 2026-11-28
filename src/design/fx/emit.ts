@@ -24,10 +24,9 @@ const KIND_TEXTURE: Record<FxEmitKind, ParticleTextureName> = {
 };
 
 const ATMOSPHERE_PALETTE_TOKENS: Readonly<Record<string, readonly string[]>> = {
-  ocean: ['--color-info', '--color-reading', '--color-writing'],
   lofi: ['--color-info', '--color-writing'],
-  brainwave: ['--color-info', '--color-listening'],
   phonk: ['--color-vocab', '--color-info', '--color-speaking'],
+  pixel: ['--color-info', '--color-correct', '--color-partial'],
 };
 
 function readActiveAtmosphereAttr(): string {

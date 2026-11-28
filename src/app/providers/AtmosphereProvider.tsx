@@ -21,13 +21,12 @@ import type { BgmEngine } from '../../core/audio/bgmEngine';
 import type { AmbientSynth } from '../../core/audio/ambientSynth';
 import { getRuntimeFxTier, subscribeFxTier } from '../../design/fx/fxTier';
 import {
+  ATMOSPHERE_PRESETS,
   DEFAULT_ATMOSPHERE_PREFS,
-  isAtmosphereId,
+  migrateAtmosphereId,
+  migrateAtmospherePrefs,
   type AtmosphereId,
   type AtmospherePrefs,
-  type BeatMode,
-  type NoiseColor,
-  type SleepTimerMinutes,
 } from '../../design/atmosphere/types';
 import { useTheme } from './ThemeProvider';
 
@@ -91,69 +90,33 @@ function detectCanSoftwareVolumeInline(): boolean {
 
 function normalizePrefs(raw: unknown): AtmospherePrefs {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_ATMOSPHERE_PREFS };
-  const obj = raw as Record<string, unknown>;
-  const atmosphere: AtmosphereId = isAtmosphereId(obj.atmosphere)
-    ? obj.atmosphere
-    : DEFAULT_ATMOSPHERE_PREFS.atmosphere;
-  const noiseColor: NoiseColor =
-    obj.noiseColor === 'brown' || obj.noiseColor === 'pink' || obj.noiseColor === 'white'
-      ? obj.noiseColor
-      : DEFAULT_ATMOSPHERE_PREFS.noiseColor;
-  const beatMode: BeatMode =
-    obj.beatMode === 'off' || obj.beatMode === 'gamma40' || obj.beatMode === 'alpha10'
-      ? obj.beatMode
-      : DEFAULT_ATMOSPHERE_PREFS.beatMode;
-  const sleepTimerMin: SleepTimerMinutes =
-    obj.sleepTimerMin === 0 || obj.sleepTimerMin === 25 || obj.sleepTimerMin === 50
-      ? obj.sleepTimerMin
-      : DEFAULT_ATMOSPHERE_PREFS.sleepTimerMin;
-  const clampVol = (v: unknown, fallback: number) =>
-    typeof v === 'number' && Number.isFinite(v)
-      ? Math.max(0, Math.min(100, Math.round(v)))
-      : fallback;
-
-  return {
-    atmosphere,
-    bgmEnabled:
-      typeof obj.bgmEnabled === 'boolean' ? obj.bgmEnabled : DEFAULT_ATMOSPHERE_PREFS.bgmEnabled,
-    bgmVolume: clampVol(obj.bgmVolume, DEFAULT_ATMOSPHERE_PREFS.bgmVolume),
-    ambienceEnabled:
-      typeof obj.ambienceEnabled === 'boolean'
-        ? obj.ambienceEnabled
-        : DEFAULT_ATMOSPHERE_PREFS.ambienceEnabled,
-    ambienceVolume: clampVol(obj.ambienceVolume, DEFAULT_ATMOSPHERE_PREFS.ambienceVolume),
-    noiseColor,
-    beatMode,
-    wearingHeadphones:
-      typeof obj.wearingHeadphones === 'boolean'
-        ? obj.wearingHeadphones
-        : DEFAULT_ATMOSPHERE_PREFS.wearingHeadphones,
-    playInBackground:
-      typeof obj.playInBackground === 'boolean'
-        ? obj.playInBackground
-        : DEFAULT_ATMOSPHERE_PREFS.playInBackground,
-    ultraSmooth:
-      typeof obj.ultraSmooth === 'boolean'
-        ? obj.ultraSmooth
-        : DEFAULT_ATMOSPHERE_PREFS.ultraSmooth,
-    sleepTimerMin,
-  };
+  return migrateAtmospherePrefs(raw as Partial<Record<string, unknown>>);
 }
 
 function readInitialPrefs(): AtmospherePrefs {
   try {
     const saved =
       typeof localStorage !== 'undefined' ? localStorage.getItem(ATMOSPHERE_LS_KEY) : null;
-    if (isAtmosphereId(saved)) {
-      return { ...DEFAULT_ATMOSPHERE_PREFS, atmosphere: saved };
+    if (saved) {
+      const { id, migratedFrom } = migrateAtmosphereId(saved);
+      return {
+        ...DEFAULT_ATMOSPHERE_PREFS,
+        atmosphere: id,
+        focusNoise: migratedFrom === 'brainwave' ? true : DEFAULT_ATMOSPHERE_PREFS.focusNoise,
+      };
     }
   } catch {
     // ignore storage errors
   }
   if (typeof document !== 'undefined') {
     const attr = document.documentElement.getAttribute('data-atmosphere');
-    if (isAtmosphereId(attr)) {
-      return { ...DEFAULT_ATMOSPHERE_PREFS, atmosphere: attr };
+    if (attr) {
+      const { id, migratedFrom } = migrateAtmosphereId(attr);
+      return {
+        ...DEFAULT_ATMOSPHERE_PREFS,
+        atmosphere: id,
+        focusNoise: migratedFrom === 'brainwave' ? true : DEFAULT_ATMOSPHERE_PREFS.focusNoise,
+      };
     }
   }
   return { ...DEFAULT_ATMOSPHERE_PREFS };
@@ -367,7 +330,10 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       examPriorityReleaseRef.current?.();
       examPriorityReleaseRef.current = acquireAudioPriority('exam');
       const cur = prefsRef.current;
-      if (cur.atmosphere !== 'standard' && (cur.bgmEnabled || cur.ambienceEnabled)) {
+      if (
+        (cur.atmosphere !== 'standard' && (cur.bgmEnabled || cur.ambienceEnabled)) ||
+        cur.focusNoise
+      ) {
         showNotice('Vô phòng thi rồi, nhạc nghỉ xíu');
       }
     } else if (!examLock && prevExamLockRef.current) {
@@ -465,11 +431,11 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, [isReadingRoute, effectiveAtmosphere, examLock, showNotice, setAtmosphere, dismissNotice]);
 
-  // Đồng bộ engine phát nhạc / tiếng nền (chỉ dynamic import khi rời Bản 0!)
+  // Đồng bộ engine phát nhạc / tiếng nền / tiếng ồn tập trung (dùng chung ở mọi skin)
   useEffect(() => {
     let cancelled = false;
 
-    if (effectiveAtmosphere === 'standard') {
+    if (examLock) {
       bgmRef.current?.stop();
       synthRef.current?.stop();
       setBgmPlaying(false);
@@ -481,60 +447,54 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return;
     }
 
-    const syncAudio = async () => {
-      if (effectiveAtmosphere === 'brainwave') {
-        if (prefs.bgmEnabled) {
-          const synth = await ensureAmbientSynth();
-          if (cancelled) return;
-          const ok = await synth.startNoise({
-            noiseColor: prefs.noiseColor,
-            beatMode: prefs.beatMode,
-            wearingHeadphones: prefs.wearingHeadphones,
-            volume: prefs.bgmVolume,
-          });
-          if (!cancelled) setSynthPlaying(ok);
-        } else if (synthRef.current) {
-          synthRef.current.stop();
-          setSynthPlaying(false);
-        }
+    const activePreset = ATMOSPHERE_PRESETS[effectiveAtmosphere];
+    const wantBgm = activePreset.hasBgmPlaylist && prefs.bgmEnabled;
+    const wantAmbience = activePreset.hasAmbience && prefs.ambienceEnabled;
+    const wantFocusNoise = prefs.focusNoise;
 
-        if (prefs.ambienceEnabled) {
-          const eng = await ensureBgmEngine();
-          if (cancelled) return;
-          await eng.configure({
-            atmosphere: 'brainwave',
-            bgmEnabled: false,
-            ambienceEnabled: true,
-            bgmVolume: prefs.bgmVolume,
-            ambienceVolume: prefs.ambienceVolume,
-          });
-        } else if (bgmRef.current) {
-          bgmRef.current.stop();
-          setBgmPlaying(false);
-        }
-        return;
+    if (!wantBgm && !wantAmbience && !wantFocusNoise) {
+      bgmRef.current?.stop();
+      synthRef.current?.stop();
+      setBgmPlaying(false);
+      setSynthPlaying(false);
+      if (!activePreset.hasBgmPlaylist) {
+        setCurrentTrackTitle(null);
+      }
+      setAutoplayBlocked(false);
+      setSynthStuck(false);
+      setBgmLoadError(false);
+      return;
+    }
+
+    const syncAudio = async () => {
+      if (wantFocusNoise) {
+        const synth = await ensureAmbientSynth();
+        if (cancelled) return;
+        const ok = await synth.startNoise({
+          noiseColor: prefs.noiseColor,
+          beatMode: prefs.beatMode,
+          wearingHeadphones: prefs.wearingHeadphones,
+          volume: prefs.ambienceVolume,
+        });
+        if (!cancelled) setSynthPlaying(ok);
+      } else if (synthRef.current && synthRef.current.getState().mode === 'noise') {
+        synthRef.current.stop();
+        setSynthPlaying(false);
       }
 
-      // ocean / lofi / phonk
-      if (prefs.bgmEnabled || prefs.ambienceEnabled) {
-        if (synthRef.current && synthRef.current.getState().mode === 'noise') {
-          synthRef.current.stop();
-          setSynthPlaying(false);
-        }
+      if (wantBgm || wantAmbience) {
         const eng = await ensureBgmEngine();
         if (cancelled) return;
         await eng.configure({
           atmosphere: effectiveAtmosphere,
-          bgmEnabled: prefs.bgmEnabled,
-          ambienceEnabled: prefs.ambienceEnabled,
+          bgmEnabled: wantBgm,
+          ambienceEnabled: wantAmbience,
           bgmVolume: prefs.bgmVolume,
           ambienceVolume: prefs.ambienceVolume,
         });
-      } else {
-        bgmRef.current?.stop();
-        synthRef.current?.stop();
+      } else if (bgmRef.current) {
+        bgmRef.current.stop();
         setBgmPlaying(false);
-        setSynthPlaying(false);
       }
     };
 
@@ -543,11 +503,13 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       cancelled = true;
     };
   }, [
+    examLock,
     effectiveAtmosphere,
     prefs.bgmEnabled,
     prefs.ambienceEnabled,
     prefs.bgmVolume,
     prefs.ambienceVolume,
+    prefs.focusNoise,
     prefs.noiseColor,
     prefs.beatMode,
     prefs.wearingHeadphones,
@@ -561,14 +523,9 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (fallbackNoticeForSpaceRef.current === effectiveAtmosphere) return;
     fallbackNoticeForSpaceRef.current = effectiveAtmosphere;
     showNotice('Nhạc chưa tải được, nghe tiếng nền đỡ nha');
-    if (effectiveAtmosphere === 'ocean' || effectiveAtmosphere === 'lofi') {
+    if (effectiveAtmosphere === 'lofi') {
       void ensureAmbientSynth()
-        .then((synth) =>
-          synth.startFallback(
-            effectiveAtmosphere === 'ocean' ? 'ocean' : 'rain',
-            prefsRef.current.ambienceVolume,
-          ),
-        )
+        .then((synth) => synth.startFallback('rain', prefsRef.current.ambienceVolume))
         .then((ok) => setSynthPlaying(ok))
         .catch(() => undefined);
     }
@@ -599,13 +556,13 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         }
         if (pausedByHiddenSynthRef.current) {
           pausedByHiddenSynthRef.current = false;
-          if (cur.atmosphere === 'brainwave' && cur.bgmEnabled && synthRef.current) {
+          if (cur.focusNoise && synthRef.current) {
             void synthRef.current
               .startNoise({
                 noiseColor: cur.noiseColor,
                 beatMode: cur.beatMode,
                 wearingHeadphones: cur.wearingHeadphones,
-                volume: cur.bgmVolume,
+                volume: cur.ambienceVolume,
               })
               .then((ok) => setSynthPlaying(ok))
               .catch(() => undefined);
@@ -618,14 +575,14 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [examLock]);
 
   // Hẹn tắt nhạc (25 / 50 phút)
-  const isAudioPlaying = !examLock && effectiveAtmosphere !== 'standard' && (bgmPlaying || synthPlaying);
+  const isAudioPlaying = !examLock && (bgmPlaying || synthPlaying);
   useEffect(() => {
     if (prefs.sleepTimerMin <= 0 || !isAudioPlaying) return;
     const timer = window.setTimeout(() => {
       bgmRef.current?.fadeOutAndStop();
       synthRef.current?.stop();
       setSynthPlaying(false);
-      updatePrefs({ bgmEnabled: false, ambienceEnabled: false, sleepTimerMin: 0 });
+      updatePrefs({ bgmEnabled: false, ambienceEnabled: false, focusNoise: false, sleepTimerMin: 0 });
     }, prefs.sleepTimerMin * 60_000);
     return () => window.clearTimeout(timer);
   }, [prefs.sleepTimerMin, isAudioPlaying, updatePrefs]);
@@ -646,21 +603,28 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [effectiveAtmosphere, showNotice]);
 
   const togglePlay = useCallback(() => {
-    if (examLock || effectiveAtmosphere === 'standard') return;
+    if (examLock) return;
     const cur = prefsRef.current;
+    const preset = ATMOSPHERE_PRESETS[effectiveAtmosphere];
     if (isAudioPlaying) {
-      updatePrefs({ bgmEnabled: false, ambienceEnabled: false });
+      updatePrefs({ bgmEnabled: false, ambienceEnabled: false, focusNoise: false });
       return;
     }
-    updatePrefs({ bgmEnabled: true });
-    if (cur.bgmEnabled) {
-      void bgmRef.current?.resume().catch(() => undefined);
-      void synthRef.current?.resumeFromGesture().catch(() => undefined);
+    if (preset.hasBgmPlaylist) {
+      updatePrefs({ bgmEnabled: true });
+      if (cur.bgmEnabled) {
+        void bgmRef.current?.resume().catch(() => undefined);
+      }
+    } else {
+      updatePrefs({ focusNoise: true });
+      if (cur.focusNoise) {
+        void synthRef.current?.resumeFromGesture().catch(() => undefined);
+      }
     }
   }, [examLock, effectiveAtmosphere, isAudioPlaying, updatePrefs]);
 
   const nextTrack = useCallback(() => {
-    if (examLock || effectiveAtmosphere === 'standard' || effectiveAtmosphere === 'brainwave') {
+    if (examLock || !ATMOSPHERE_PRESETS[effectiveAtmosphere].hasBgmPlaylist) {
       return;
     }
     if (!prefsRef.current.bgmEnabled) {
@@ -673,7 +637,7 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [examLock, effectiveAtmosphere, ensureBgmEngine, updatePrefs]);
 
   const prevTrack = useCallback(() => {
-    if (examLock || effectiveAtmosphere === 'standard' || effectiveAtmosphere === 'brainwave') {
+    if (examLock || !ATMOSPHERE_PRESETS[effectiveAtmosphere].hasBgmPlaylist) {
       return;
     }
     if (!prefsRef.current.bgmEnabled) {
@@ -686,7 +650,7 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [examLock, effectiveAtmosphere, ensureBgmEngine, updatePrefs]);
 
   const resumeFromGesture = useCallback(() => {
-    if (examLock || effectiveAtmosphere === 'standard') return;
+    if (examLock) return;
     setAutoplayBlocked(false);
     setSynthStuck(false);
     void bgmRef.current?.resume().catch(() => undefined);
@@ -696,7 +660,7 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         if (ok) setSynthPlaying(true);
       })
       .catch(() => undefined);
-  }, [examLock, effectiveAtmosphere]);
+  }, [examLock]);
 
   const openDrawer = useCallback(() => {
     setDrawerEverOpened(true);
@@ -716,16 +680,16 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     duckState &&
       (duckState.activeReason !== null || duckState.readingCap),
   );
-  const needsGestureResume =
-    !examLock && effectiveAtmosphere !== 'standard' && (autoplayBlocked || synthStuck);
+  const needsGestureResume = !examLock && (autoplayBlocked || synthStuck);
 
   const audioStatus: AtmosphereAudioStatus = useMemo(() => {
-    if (effectiveAtmosphere === 'standard') return 'standard';
+    if (examLock) return 'standard';
     if (needsGestureResume) return 'blocked';
     if (isAudioPlaying && isDucked) return 'ducked';
     if (isAudioPlaying) return 'playing';
+    if (effectiveAtmosphere === 'standard') return 'standard';
     return 'idle';
-  }, [effectiveAtmosphere, needsGestureResume, isAudioPlaying, isDucked]);
+  }, [examLock, effectiveAtmosphere, needsGestureResume, isAudioPlaying, isDucked]);
 
   const value = useMemo<AtmosphereContextValue>(
     () => ({

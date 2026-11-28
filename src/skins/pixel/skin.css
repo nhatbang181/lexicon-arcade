@@ -1,0 +1,10 @@
+/* ============================================================================
+   Skin Pixel ("Phiêu lưu Pixel" · id: pixel) — Layer 2 Material & UI Hooks (nạp lười)
+   Chặng GS0: khung trống chuẩn hợp đồng (chi tiết hoàn thiện ở Taste Gate / S6).
+   Luật: 0 mã màu cứng (chỉ dùng var(--color-...) từ src/design/tokens.css).
+   Không đặt image-rendering lên body/html; chỉ nạp lười ngoài entry CSS.
+   ============================================================================ */
+
+:root[data-atmosphere="pixel"] {
+  --skin-sheet-ready: 1;
+}

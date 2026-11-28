@@ -71,6 +71,14 @@ const SpeechDevScreen = import.meta.env.DEV
       import('../features/dev/SpeechDevScreen').then((m) => ({ default: m.SpeechDevScreen })),
     )
   : null;
+const SkinSandboxScreens = import.meta.env.DEV
+  ? {
+      standard: lazy(() => import('../skins/standard/sandbox')),
+      phonk: lazy(() => import('../skins/phonk/sandbox')),
+      lofi: lazy(() => import('../skins/lofi/sandbox')),
+      pixel: lazy(() => import('../skins/pixel/sandbox')),
+    }
+  : null;
 
 /** B7: giữ khung trong suốt trong 150ms đầu để chuyển route nhanh không loé Skeleton. */
 export const DelayedFallback: React.FC<{ delayMs?: number; className?: string }> = ({
@@ -177,6 +185,15 @@ export const AppRoutes: React.FC = () => {
           <Route path="/credits" component={CreditsScreen} />
           {DevComponentsScreen && <Route path="/dev/components" component={DevComponentsScreen} />}
           {SpeechDevScreen && <Route path="/dev/speech" component={SpeechDevScreen} />}
+          {SkinSandboxScreens && (
+            <Route path="/dev/skin-sandbox/:skin">
+              {(params) => {
+                const key = params.skin as keyof typeof SkinSandboxScreens;
+                const SandboxComp = SkinSandboxScreens[key] ?? SkinSandboxScreens.standard;
+                return <SandboxComp />;
+              }}
+            </Route>
+          )}
           <Route path="/legacy" component={LegacyScreen} />
           <Route>{() => <TodayScreen />}</Route>
         </Switch>

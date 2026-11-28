@@ -21,6 +21,11 @@
     "qa:fold": "node scripts/qa/fold.mjs",
     "qa:licenses": "node scripts/qa/licenses.mjs",
     "qa:vocab-acc": "node scripts/qa/vocab-acc.mjs",
+    "qa:skin-contract": "node scripts/qa/skin-contract.mjs",
+    "qa:font-glyph": "node scripts/qa/font-glyph.mjs",
+    "qa:juice": "node scripts/qa/juice-coverage.mjs",
+    "qa:calm-zone": "node scripts/qa/calm-zone.mjs",
+    "qa:skin-parity": "node scripts/qa/skin-parity.mjs",
     "build:ext": "npm --prefix extensions/iceelse-clipper run build",
     "test:ext": "npm --prefix extensions/iceelse-clipper test",
     "verify:all": "node scripts/qa/verify-all.mjs"
