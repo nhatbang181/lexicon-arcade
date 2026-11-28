@@ -14,7 +14,6 @@ import {
   Swords,
   Zap,
 } from 'lucide-react';
-import { playSfx } from '../../core/audio/sfx';
 import { Rating, scheduleCard, type SRSCard } from '../../core/srs/fsrsAdapter';
 import { db, type ReviewRecord } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -36,6 +35,7 @@ import {
   type AudioWalkTrack,
 } from '../../core/vocab/gymEngines';
 import type { PersonalVocabRecord, VocabGymModeId } from '../../core/vocab/types';
+import { juice } from '../../design/juice';
 
 interface GymModeMeta {
   id: VocabGymModeId;
@@ -543,7 +543,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
   const handleSpeedAnswer = (choice: string) => {
     const item = speedPool.items[idx % Math.max(1, speedPool.items.length)];
     if (!item || !speedRunning) return;
-    playSfx('tap');
+    juice('ui.tap');
     if (choice === item.meaningVi) {
       setScore((s) => s + 1);
     }
@@ -558,7 +558,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
     if (!item || selectedChoice !== null) return;
     setSelectedChoice(choice);
     const ok = choice.toLowerCase() === item.answerLead.toLowerCase();
-    playSfx('tap');
+    juice('ui.tap');
     if (ok) setScore((s) => s + 1);
     void incrementVocabExposures([item.recordId]);
   };
@@ -568,7 +568,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
     if (!item || selectedChoice !== null) return;
     setSelectedChoice(choice);
     const ok = choice.toLowerCase() === item.targetTerm.toLowerCase();
-    playSfx('tap');
+    juice('ui.tap');
     if (ok) setScore((s) => s + 1);
 
     const card = cardById.get(item.targetCardId);
@@ -596,7 +596,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
     if (!item || selectedChoice !== null) return;
     setSelectedChoice(choice);
     const ok = choice.toLowerCase() === item.targetForm.toLowerCase();
-    playSfx('tap');
+    juice('ui.tap');
     if (ok) setScore((s) => s + 1);
 
     const card = item.cardId ? cardById.get(item.cardId) : undefined;

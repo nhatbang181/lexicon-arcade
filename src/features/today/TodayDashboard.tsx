@@ -72,6 +72,7 @@ import { ScreenErrorState } from '../shared/ScreenErrorState';
 import { useAsyncData } from '../shared/useAsyncData';
 import { downloadDailyReminderIcs } from './icsReminder';
 import { ensureReadyTasks, swapToReadyGame } from './readyPlan';
+import { juice } from '../../design/juice';
 
 const ALL_GAME_IDS: GameId[] = GAME_REGISTRY.map((g) => g.id);
 const DEFAULT_DISPLAY_NAME = 'bạn';
@@ -573,37 +574,12 @@ export const TodayDashboard: React.FC = () => {
       if (row?.value === todayKey) return;
       await db.kv.put({ key: GOAL_CELEBRATED_KV, value: todayKey });
       const cx = typeof window !== 'undefined' ? Math.round(window.innerWidth * 0.5) : 195;
-      const [{ playSfx }, fxMod] = await Promise.all([
-        import('../../core/audio/sfx'),
-        import('../../design/fx'),
-      ]);
-      playSfx('sessionDone', { examMode: false });
-      fxMod.emit('star', { x: cx, y: 140, count: 24, examMode: false });
-      fxMod.numberPop('✓ Xong mục tiêu ngày!', {
-        x: Math.max(24, cx - 80),
-        y: 108,
-        colorVar: 'var(--color-correct)',
-        examMode: false,
-      });
-      const nav =
-        typeof navigator !== 'undefined'
-          ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
-          : null;
-      if (nav && nav.userActivation?.hasBeenActive !== false) {
-        fxMod.haptic('celebrate', { examMode: false });
-      }
-      const did = await fxMod.celebrate('dailyGoal');
-      if (did) usedConfettiRef.current = true;
+      juice('session.end', { label: '✓ Xong mục tiêu ngày!', point: { x: cx, y: 140 } });
     })();
   }, [dailyGoalReached, todayKey]);
 
   useEffect(() => {
     return () => {
-      if (celebratedTodayRef.current !== null) {
-        void import('../../design/fx')
-          .then((m) => m.clearFxCanvas())
-          .catch(() => undefined);
-      }
       if (usedConfettiRef.current) {
         usedConfettiRef.current = false;
         void import('canvas-confetti')

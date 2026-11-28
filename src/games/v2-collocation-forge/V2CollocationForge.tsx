@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import type { CollocationItem } from '../../core/content/schemas';
-import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
+import { playSfx, sfxEngine } from '../../core/audio/sfx';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
@@ -43,7 +43,7 @@ import {
   reducedRouteVariants,
   wrongShakeVariants,
 } from '../../design/motion';
-import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { useFxTier } from '../../design/fx';
 import { emitProfileUpdated, useCharms } from '../_shared/charms';
 import type { GameProps } from '../registry';
 import {
@@ -86,6 +86,7 @@ import {
   type V2EngineState,
   type V2Stage,
 } from './engine';
+import { juice } from '../../design/juice';
 
 const V2_SPRINT_BEST_KV_KEY = 'v2_sprint_best_xp';
 const V2_LAST_HEADWORD_KV_KEY = 'v2_last_headword';
@@ -435,11 +436,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       pickVisibleRect(nungQuizCardRef.current);
     const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const cy = rect ? rect.top + rect.height / 3 : window.innerHeight / 3;
-    const count = Math.min(fx.maxParticles, combo >= 10 ? 18 : combo >= 5 ? 14 : 12);
-    emit('spark', { x: cx, y: cy, count, examMode: isExam });
+    juice('score.tick', { combo: combo, point: { x: cx, y: cy } });
     // numberPop +XP (03 §3 dòng 15)
     if (fx.allowE1Slide && xpAmount > 0) {
-      numberPop(`+${xpAmount} XP`, { x: cx, y: cy - 20, colorVar: '--color-correct', examMode: isExam });
+      juice('score.tick', { label: `+${xpAmount} XP`, point: { x: cx, y: cy - 20 } });
     }
     // CSS sparks vẫn hiện thêm
     setSparkKey((k) => k + 1);
@@ -469,9 +469,8 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
           ? nungQuizCardRef.current
           : null;
     if (target) {
-      screenPunch(target, { examMode: isExam });
+      juice('answer.miss', { anchor: target });
     }
-    haptic('wrong', { examMode: isExam });
   }, [fx.allowShake, isExam, anvilControls, nungQuizControls]);
 
   // Tín hiệu sống J9 đặt trên huy hiệu v2.webp (transform-only) — không làm rung nút bấm (Đổi lò/Sprint/Nghe)
@@ -514,7 +513,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   // SFX tick ở 10 giây cuối Sprint (C7)
   useEffect(() => {
     if (state?.stage === 'sprint' && sprintRemaining > 0 && sprintRemaining <= 10) {
-      playSfx('tick', { examMode: isExam });
+      juice('timer.warn');
     }
   }, [state?.stage, sprintRemaining, isExam]);
 
@@ -539,7 +538,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   useEffect(() => {
     if (!state || state.stage !== 'recap' || sessionSavedRef.current) return;
     sessionSavedRef.current = true;
-    playSfx('sessionDone', { examMode: isExam });
+    juice('session.end');
 
     const endedAt = state.endedAt ?? Date.now();
 
@@ -585,7 +584,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
   // --- Stage 1: NUNG handlers (C7: không gọi playSfx trong updater) ---
   const handleToggleNung = useCallback((idx: number) => {
-    playSfx('tap', { examMode: isExam });
+    juice('ui.tap');
     setState((prev) => (prev ? toggleNungChoice(prev, idx) : prev));
   }, [isExam]);
 
@@ -598,12 +597,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const evt = events[0];
     if (evt && evt.type === 'nung_scored') {
       if (evt.correct) {
-        playSfx('correct', { examMode: isExam });
-        haptic('correct', { examMode: isExam });
+        juice('answer.perfect');
         triggerSparks(nungQuizCardRef.current, next.combo, 0);
       } else {
-        playSfx('wrong', { examMode: isExam });
-        haptic('wrong', { examMode: isExam });
+        juice('answer.miss');
         triggerAnvilShake(nungQuizCardRef.current);
       }
     }
@@ -611,7 +608,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   }, [persistSnapshot, isExam, triggerSparks, triggerAnvilShake]);
 
   const handleAdvanceFromNung = useCallback(() => {
-    playSfx('flip', { examMode: isExam });
+    juice('card.flip');
     setDapInput('');
     questionStartRef.current = Date.now();
     setState((prev) => (prev ? advanceFromNung(prev).state : prev));
@@ -619,7 +616,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
   // --- Stage 2: DAP handlers ---
   const handleUseDapHint = useCallback(() => {
-    playSfx('highlight', { examMode: isExam });
+    juice('answer.reveal');
     setState((prev) => (prev ? useDapHint(prev) : prev));
     dapWrapRef.current?.querySelector('input')?.focus();
   }, [isExam]);
@@ -634,9 +631,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        const rate = computeComboRate(next.combo);
-        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
-        haptic('correct', { examMode: isExam });
+        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
         const xp = scored.xpEarned ?? 0;
         const usedHint = Boolean(state.dapQuestions[state.dapIndex]?.hintUsed);
         if (!usedHint && xp > 0 && !state.isRetry) {
@@ -644,8 +639,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
         }
         triggerSparks(dapWrapRef.current?.querySelector('button') as HTMLElement | null, next.combo, xp);
       } else {
-        playSfx('wrong', { examMode: isExam });
-        haptic('wrong', { examMode: isExam });
+        juice('answer.miss');
         triggerAnvilShake(dapWrapRef.current?.querySelector('button') as HTMLElement | null);
       }
     }
@@ -653,7 +647,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   }, [state, dapInput, isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   const handleNextDap = useCallback(() => {
-    playSfx('flip', { examMode: isExam });
+    juice('card.flip');
     setDapInput('');
     questionStartRef.current = Date.now();
     setState((prev) => (prev ? nextDapQuestion(prev).state : prev));
@@ -668,7 +662,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       if (!round || round.step !== 'spot') return;
 
       if (round.trapCount >= 2) {
-        playSfx('tap', { examMode: isExam });
+        juice('ui.tap');
         const { state: next } = toggleToiCard(prev, cardIdx);
         stateRef.current = next;
         setState(next);
@@ -682,13 +676,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       const scored = events.find((e) => e.type === 'answer_scored');
       if (scored && scored.type === 'answer_scored') {
         if (scored.correct) {
-          const rate = computeComboRate(next.combo);
-          playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
-          haptic('correct', { examMode: isExam });
+          juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
           triggerSparks(anvilCardRef.current, next.combo, scored.xpEarned ?? 0);
         } else {
-          playSfx('wrong', { examMode: isExam });
-          haptic('wrong', { examMode: isExam });
+          juice('answer.miss');
           triggerAnvilShake();
         }
       }
@@ -710,13 +701,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        const rate = computeComboRate(next.combo);
-        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
-        haptic('correct', { examMode: isExam });
+        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
         triggerSparks(anvilCardRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        playSfx('wrong', { examMode: isExam });
-        haptic('wrong', { examMode: isExam });
+        juice('answer.miss');
         triggerAnvilShake();
       }
     }
@@ -732,13 +720,10 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        const rate = computeComboRate(next.combo);
-        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
-        haptic('correct', { examMode: isExam });
+        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
         triggerSparks(toiWrapRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        playSfx('wrong', { examMode: isExam });
-        haptic('wrong', { examMode: isExam });
+        juice('answer.miss');
         triggerAnvilShake(toiWrapRef.current);
       }
     }
@@ -746,7 +731,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
   }, [state, toiFixInput, isExam, triggerSparks, triggerAnvilShake, persistSnapshot]);
 
   const handleNextToi = useCallback(() => {
-    playSfx('flip', { examMode: isExam });
+    juice('card.flip');
     setToiFixInput('');
     setState((prev) => (prev ? nextToiRound(prev, Date.now()).state : prev));
   }, [isExam]);
@@ -772,17 +757,14 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        const rate = computeComboRate(next.combo);
-        playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
-        haptic('correct', { examMode: isExam });
+        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
         const sprintTurnXp = scored.xpEarned ?? 0;
         if (sprintTurnXp > 0 && !state.isRetry) {
           firstAttemptProdXpRef.current += sprintTurnXp;
         }
         triggerSparks(sprintWrapRef.current, next.combo, sprintTurnXp);
       } else {
-        playSfx('wrong', { examMode: isExam });
-        haptic('wrong', { examMode: isExam });
+        juice('answer.miss');
         triggerAnvilShake(sprintWrapRef.current);
       }
     }
@@ -1017,7 +999,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 aria-selected={active}
                 data-testid={`v2-tab-${id}`}
                 onClick={() => {
-                  playSfx('tap', { examMode: isExam });
+                  juice('ui.tap');
                   setActiveSubmode(id);
                 }}
                 className="min-h-[44px] px-2 py-1.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
@@ -1377,7 +1359,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                         type="button"
                         onClick={() => {
                           if (isCurrent) return;
-                          playSfx('tap', { examMode: isExam });
+                          juice('ui.tap');
                           startNewSession(f, 'training', allCollocations, existingCards, sprintBestXp);
                         }}
                         aria-pressed={isCurrent}
@@ -2416,7 +2398,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
                 key={forge.headwordId}
                 type="button"
                 onClick={() => {
-                  playSfx('tap', { examMode: isExam });
+                  juice('ui.tap');
                   setSheetOpen(false);
                   startNewSession(forge, 'training', allCollocations, existingCards, sprintBestXp);
                 }}

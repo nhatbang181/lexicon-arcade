@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import type { ParaphraseItem } from '../../core/content/schemas';
-import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
-import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
+import { playSfx, sfxEngine } from '../../core/audio/sfx';
+import { useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import type { SRSCard } from '../../core/srs/fsrsAdapter';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
@@ -61,6 +61,7 @@ import {
   type CharSpan,
   type V3EngineState,
 } from './engine';
+import { juice } from '../../design/juice';
 
 const V3_PREV_AVG_KV_KEY = 'v3_prev_avg_sec';
 const V3_RECENT_ITEMS_KV_KEY = 'v3_recent_items';
@@ -390,26 +391,14 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           if (activeBet === 'sure' && !prev.isRetry) {
             sureBetCorrectCountRef.current += 1;
           }
-          const rate = computeComboRate(next.combo);
-          playSfx(next.combo >= 3 ? 'streak' : 'correct', { rate, examMode: isExam });
-          haptic('correct', { examMode: isExam });
+          juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
           // Hiệu ứng mở vùng paraphrase: 10 hạt tại vùng chữ (03§3 #11)
-          if (fx.allowParticles && contextRef.current) {
-            const rect = contextRef.current.getBoundingClientRect();
-            emit('spark', { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, count: Math.min(fx.maxParticles, 10), examMode: isExam });
-          }
           // highlight SFX & numberPop +XP lệch 80ms sau correct (03§3 #11, #15)
-          const xp = scored.xpEarned ?? 0;
-          const rect = contextRef.current?.getBoundingClientRect() ?? null;
           window.setTimeout(() => {
-            if (!isExam) playSfx('highlight', { examMode: isExam });
-            if (fx.allowE1Slide && xp > 0 && rect) {
-              numberPop(`+${xp} XP`, { x: rect.left + rect.width / 2, y: rect.top + 20, colorVar: '--color-correct', examMode: isExam });
-            }
+            if (!isExam) juice('answer.reveal');
           }, 80);
         } else {
-          playSfx('wrong', { examMode: isExam });
-          haptic('wrong', { examMode: isExam });
+          juice('answer.miss');
           // Sai: lắc thẻ ±6px × 3 / 300ms + dịu sáng 150ms, 0 hạt, không rung màn hình (L-7)
           if (!isExam && fx.allowShake) {
             void cardControls.start('wrong');
@@ -426,7 +415,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   const handleNextRound = useCallback(() => {
     const prev = stateRef.current;
     if (!prev || prev.stage !== 'playing' || !prev.answered) return;
-    playSfx('flip', { examMode: isExam });
+    juice('card.flip');
     const { state: next } = nextV3Round(prev, Date.now());
     stateRef.current = next;
     setState(next);
@@ -456,7 +445,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   // V3-8: SFX tick ở 10 giây cuối
   useEffect(() => {
     if (state?.stage === 'playing' && !state.answered && remainingSec > 0 && remainingSec <= 10) {
-      playSfx('tick', { examMode: isExam });
+      juice('timer.warn');
     }
   }, [state?.stage, state?.answered, remainingSec, isExam]);
 
@@ -519,7 +508,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
   useEffect(() => {
     if (!state || state.stage !== 'recap' || sessionSavedRef.current) return;
     sessionSavedRef.current = true;
-    playSfx('sessionDone', { examMode: isExam });
+    juice('session.end');
 
     const now = Date.now();
     const avgSec = computeAvgResponseSec(state.responseTimesMs);
@@ -602,7 +591,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           const to = wordPieces[Math.max(anchor, nextIdx)];
           const snapped = snapSpanToWords(currentItem.context, from.start, to.end);
           if (snapped) {
-            playSfx('tap', { examMode: isExam });
+            juice('ui.tap');
             setState((prev) => (prev ? { ...prev, selectedSpan: snapped } : prev));
           }
         } else {
@@ -617,7 +606,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         const idx = Math.max(0, Math.min(wordPieces.length - 1, activeWordIdx));
         const word = wordPieces[idx];
         if (!word) return;
-        playSfx('tap', { examMode: isExam });
+        juice('ui.tap');
         const chunk = expandClickToChunk(currentItem, word.start);
         const span: CharSpan = chunk
           ? { start: chunk.start, end: chunk.end, text: chunk.text }
@@ -675,7 +664,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
         didDragMoveRef.current = false;
         return;
       }
-      playSfx('tap', { examMode: isExam });
+      juice('ui.tap');
       const chunk = expandClickToChunk(currentItem, piece.start);
       const span: CharSpan = chunk
         ? { start: chunk.start, end: chunk.end, text: chunk.text }
@@ -840,7 +829,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
                 aria-selected={active}
                 data-testid={`v3-tab-${id}`}
                 onClick={() => {
-                  playSfx('tap', { examMode: isExam });
+                  juice('ui.tap');
                   setActiveTab(id);
                 }}
                 className="min-h-[44px] px-2 py-1.5 rounded-[var(--radius-sm)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"

@@ -7,7 +7,6 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { playSfx } from '../../core/audio/sfx';
 import {
   previewCardRatings,
   Rating,
@@ -31,6 +30,7 @@ import {
   type PersonalStudyStage,
 } from '../../core/vocab/queuePersonal';
 import { RescueSheet, type RescueSheetSavePayload } from './RescueSheet';
+import { juice } from '../../design/juice';
 
 function startOfLocalDay(now: Date): number {
   const d = new Date(now);
@@ -211,7 +211,7 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
 
   const handleReveal = useCallback(() => {
     if (!currentItem || revealed) return;
-    playSfx('flip');
+    juice('card.flip');
     setRevealed(true);
   }, [currentItem, revealed]);
 
@@ -235,7 +235,7 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
     async (rating: Grade) => {
       if (!currentItem || !revealed || transitioning) return;
       // Chỉ phát 'tap' khi chấm — KHÔNG phát 'correct'/'wrong' (`01-SPEC` §4.1)
-      playSfx('tap');
+      juice('ui.tap');
 
       const now = new Date();
       const durationMs = Math.max(0, now.getTime() - cardShownAtRef.current);
@@ -272,7 +272,7 @@ export const FlashcardStudyScreen: React.FC<FlashcardStudyScreenProps> = ({ init
 
   const handleMuteDayZero = useCallback(async () => {
     if (!currentItem || currentItem.card.reps > 0) return;
-    playSfx('tap');
+    juice('ui.tap');
     try {
       await cardRepo.muteDayZero(currentItem.card.id);
     } catch {

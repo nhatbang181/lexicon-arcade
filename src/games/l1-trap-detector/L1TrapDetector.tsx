@@ -25,7 +25,7 @@ import {
   type TrackPlayerState,
 } from '../../core/audio/trackPlayer';
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
-import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { useFxTier } from '../../design/fx';
 import { appNavigate } from '../../app/hashRouter';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
@@ -115,6 +115,7 @@ import {
   type L1EpisodeV2Ext,
 } from './listeningLoader';
 import { ReverseListeningFlow } from './ReverseListeningFlow';
+import { juice } from '../../design/juice';
 
 const KV_EXAM_DONE_KEY = 'l1.examDoneEpisodeIds';
 
@@ -587,9 +588,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     setDebriefFilter(firstWrong ? 'wrong' : 'all');
     setActiveDebriefQid(firstWrong?.qid ?? graded.results[0]?.qid ?? null);
     if (graded.mode === 'training') {
-      playSfx(graded.correctCount >= Math.ceil(graded.totalQuestions * 0.7) ? 'correct' : 'flip', {
-        examMode: false,
-      });
+      juice(graded.correctCount >= Math.ceil(graded.totalQuestions * 0.7) ? 'answer.perfect' : 'card.flip');
     }
   }, []);
 
@@ -630,7 +629,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     setSession(recapState);
     // RecapScreen đã phát 'sessionDone' ở cuối nhịp đếm Balatro khi xpEarned > 0; chỉ phát khi 0 XP và không ở Exam
     if (recapState.totalXp === 0 && recapState.mode !== 'exam') {
-      playSfx('sessionDone', { examMode: false });
+      juice('session.end');
     }
 
     if (!savedOnceRef.current) {
@@ -1518,7 +1517,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                 onSelectSlot={(slotKey) => {
                   if (!isEditable || !activeQuestion) return;
                   if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
-                    playSfx('tap', { examMode: false });
+                    juice('ui.tap');
                   }
                   setSession((prev) => (prev ? setAnswer(prev, activeQuestion.qid, slotKey) : prev));
                 }}
@@ -1807,7 +1806,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                   onClick={() => {
                     if (!isEditable) return;
                     if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
-                      playSfx('tap', { examMode: false });
+                      juice('ui.tap');
                     }
                     setSession((prev) =>
                       prev ? toggleMcqMultiChoice(prev, group.groupId, firstQ.qid, keyUpper) : prev,
@@ -1888,7 +1887,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                             });
                             if (trackStateRef.current.status !== 'playing' && !isExamSurface) {
                               window.requestAnimationFrame(() => {
-                                playSfx('tap', { examMode: false });
+                                juice('ui.tap');
                               });
                             }
                           }}
@@ -2610,7 +2609,6 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                   const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
                                   const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
                                   const matchedTrap = evt.matched;
-                                  const xpDelta = evt.xpDelta ?? 0;
 
                                   window.requestAnimationFrame(() => {
                                     // Luật cứng J3/J7/B7: tuyệt đối không phát SFX/hạt khi audio đang chạy hoặc ở Exam
@@ -2619,39 +2617,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                     }
 
                                     if (matchedTrap) {
-                                      playSfx('correct', { examMode: false });
+                                      juice('answer.perfect', { point: { x, y } });
                                       if (highlightTimerRef.current !== null) {
                                         window.clearTimeout(highlightTimerRef.current);
                                       }
                                       highlightTimerRef.current = window.setTimeout(() => {
                                         highlightTimerRef.current = null;
                                         if (trackStateRef.current.status !== 'playing') {
-                                          playSfx('highlight', { examMode: false });
+                                          juice('answer.reveal');
                                         }
                                       }, 80);
-                                      emit('spark', { x, y, count: 10, examMode: false });
-                                      if (xpDelta > 0) {
-                                        const clampedPopX = Math.max(
-                                          24,
-                                          Math.min(window.innerWidth - 96, Math.round(x - 24)),
-                                        );
-                                        numberPop(`+${xpDelta} XP`, {
-                                          x: clampedPopX,
-                                          y: Math.max(48, Math.round(y - 12)),
-                                          examMode: false,
-                                        });
-                                      }
-                                      haptic('correct', { examMode: false });
                                     } else {
                                       // L-7: rung nhẹ chỉ trên thẻ câu sai (±6px/300ms), 0 hạt
-                                      screenPunch(debriefCardRefs.current[r.qid], {
-                                        mode: 'wrong-card',
-                                        amplitudePx: 6,
-                                        durationMs: 300,
-                                        examMode: false,
-                                      });
-                                      playSfx('wrong', { examMode: false });
-                                      haptic('wrong', { examMode: false });
+                                      juice('answer.miss', { anchor: debriefCardRefs.current[r.qid] });
                                     }
                                   });
                                 }}

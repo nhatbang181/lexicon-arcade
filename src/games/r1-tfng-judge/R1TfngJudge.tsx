@@ -25,8 +25,8 @@ import type {
   ReadingTrap,
   Span,
 } from '../../core/content/schemas';
-import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
-import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
+import { sfxEngine } from '../../core/audio/sfx';
+import { useFxTier } from '../../design/fx';
 import {
   DAILY_MASTERY_XP_CAP,
   awardMasteryXp,
@@ -115,6 +115,7 @@ import {
   setR1Kv,
   type PassageCatalogItem,
 } from './readingLoader';
+import { juice } from '../../design/juice';
 
 type R1ActiveMode = 'judge' | 'passage_training' | 'passage_exam';
 
@@ -888,7 +889,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
       } catch {
         setRolling30DayMatrix(judgeState.confusionMatrix);
       }
-      playSfx('sessionDone', { examMode: isExam });
+      juice('session.end');
     })();
   }, [activeMode, judgeState, persistJudgeSnapshot, isExam]);
 
@@ -908,7 +909,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     const isPassageExam = passageState.mode === 'exam';
 
     if (passageState.isRetry) {
-      playSfx('sessionDone', { examMode: isExam });
+      juice('session.end');
       return;
     }
 
@@ -984,7 +985,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
         // Ignore storage errors in constrained environments
       }
       if (!isPassageExam) {
-        playSfx('sessionDone', { examMode: isExam });
+        juice('session.end');
       }
     })();
   }, [activeMode, passageState, isExam]);
@@ -994,10 +995,10 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     (span: Span) => {
       if (activeMode === 'judge') {
         setJudgeState((prev) => (prev ? selectJudgeEvidence(prev, span) : prev));
-        playSfx('highlight', { examMode: isExam });
+        juice('answer.reveal');
       } else if (activeMode === 'passage_training' && passageState) {
         setPassageState((prev) => (prev ? setPassageEvidence(prev, prev.currentQid, span) : prev));
-        playSfx('highlight', { examMode: isExam });
+        juice('answer.reveal');
       }
     },
     [activeMode, passageState, isExam],
@@ -1008,7 +1009,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
       if (!judgeState || !canSubmitJudgeVerdict(judgeState, verdict)) return;
       // Gavel drop animation + low-pitched tap SFX (R1 §10: rate 0.85)
       setGavelHitVerdict(verdict);
-      playSfx('tap', { rate: 0.85, examMode: isExam });
+      juice('ui.tap');
       window.setTimeout(() => setGavelHitVerdict(null), 160);
 
       const next = submitJudgeVerdict(judgeState, verdict, questionElapsedSec * 1000);
@@ -1018,52 +1019,32 @@ export const R1TfngJudge: React.FC<GameProps> = ({
 
       if (next.lastResult) {
         const isPerfect = next.lastResult.outcome === 'perfect';
-        const anchorRect = statementCardRef.current?.getBoundingClientRect();
-        const cx = anchorRect ? anchorRect.left + anchorRect.width / 2 : window.innerWidth / 2;
-        const cy = anchorRect ? Math.max(80, anchorRect.top + 48) : 160;
 
         if (isPerfect) {
           const newCount = consecutiveChuanCount + 1;
-          const rate = computeComboRate(newCount);
-          playSfx('correct', { rate, examMode: isExam });
-          haptic('correct', { examMode: isExam });
+          juice('answer.perfect', { combo: newCount });
           // Highlight bằng chứng: highlight SFX + 4 tia sáng (03§3 #10; dùng statementCardRef đã mount sẵn nên không bao giờ null)
           if (!isExam) {
             window.setTimeout(() => {
-              playSfx('highlight', { examMode: isExam });
+              juice('answer.reveal');
             }, 80);
-            if (fx.allowParticles) {
-              emit('spark', { x: cx, y: cy, count: Math.min(fx.maxParticles, 4), examMode: isExam });
-            }
             // Con dấu "CHUẨN" + chuỗi 5 Chuẩn liên tiếp (tính cả NOT GIVEN đạt perfect — 01-GAME §6.3)
             setConsecutiveChuanCount(newCount);
             if (newCount >= 5) {
               setShowPhanQuyetBadge(true);
-              haptic('celebrate', { examMode: isExam });
+              juice('combo.milestone');
               setConsecutiveChuanCount(0);
-            }
-            const xp = next.lastResult.xpEarned ?? 0;
-            if (xp > 0 && fx.allowE1Slide) {
-              window.setTimeout(() => {
-                numberPop(`+${xp} XP`, { x: cx, y: cy - 12, colorVar: '--color-correct', examMode: isExam });
-              }, 80);
             }
           }
         } else if (next.lastResult.outcome === 'lucky') {
-          playSfx('reveal', { examMode: isExam });
+          juice('answer.reveal');
           if (!isExam) {
             setConsecutiveChuanCount(0);
-            haptic('tap', { examMode: false });
             setLuckyFlash(true);
             window.setTimeout(() => setLuckyFlash(false), 450);
-            const xp = next.lastResult.xpEarned ?? 0;
-            if (xp > 0 && fx.allowE1Slide) {
-              numberPop(`+${xp} XP`, { x: cx, y: cy - 12, colorVar: '--color-partial', examMode: false });
-            }
           }
         } else {
-          playSfx('wrong', { examMode: isExam });
-          haptic('wrong', { examMode: isExam });
+          juice('answer.miss');
           // Lắc thẻ ±6px × 3 / 300ms + tối nhẹ brightness(.85) 150ms, 0 hạt, không rung body (L-7)
           if (!isExam && fx.allowShake) {
             void statementControls.start('wrong');
@@ -1082,7 +1063,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
     setLuckyFlash(false);
     setJudgeState((prev) => (prev ? nextJudgeQuestion(prev) : prev));
     setQuestionElapsedSec(0);
-    playSfx('flip', { examMode: isExam });
+    juice('card.flip');
   }, [isExam]);
 
   const handleAddParaphraseSrs = useCallback(async (suggestion: ParaphraseSuggestion) => {
@@ -1093,7 +1074,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
       // Ignore storage error
     }
     setAddedParaphraseIds((prev) => ({ ...prev, [suggestion.id]: true }));
-    playSfx('tap', { examMode: isExam });
+    juice('ui.tap');
   }, [isExam]);
 
   // Keyboard shortcuts for Judge mode: T/F/N (TFNG), Y/N/G (YNNG), Enter (Next)
@@ -2330,7 +2311,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                       type="button"
                       onClick={() => {
                         setJudgeState((prev) => (prev ? useJudgeParagraphHint(prev) : prev));
-                        playSfx('tap', { examMode: isExam });
+                        juice('ui.tap');
                       }}
                       data-testid="r1-hint-para-btn"
                       className="inline-flex items-center gap-1 min-h-[44px] text-xs font-medium px-2.5 py-1.5 rounded border cursor-pointer"
@@ -2401,7 +2382,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                     type="button"
                     onClick={() => {
                       setJudgeState((prev) => (prev ? toggleJudgeNoDirectInfo(prev) : prev));
-                      playSfx('tap', { examMode: isExam });
+                      juice('ui.tap');
                     }}
                     aria-pressed={judgeState.noDirectInfo}
                     data-testid="r1-no-direct-info-btn"

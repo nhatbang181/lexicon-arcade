@@ -24,7 +24,7 @@ import {
 } from '../../core/audio/trackPlayer';
 import { filterByAudioFile } from '../../core/audio/audioAvailability';
 import { warmAudio } from '../../core/audio/warmAudio';
-import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
+import { sfxEngine } from '../../core/audio/sfx';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { resolveAssetUrl } from '../../core/content/loaders';
@@ -47,7 +47,7 @@ import {
   Skeleton,
   type RecapMistakeItem,
 } from '../../design/components';
-import { emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { useFxTier } from '../../design/fx';
 import {
   dur,
   ease,
@@ -101,6 +101,7 @@ import {
   type L2MaskPercent,
   type L2SessionState,
 } from './engine';
+import { juice } from '../../design/juice';
 
 const KV_SPELLING_MISS_KEY = 'l2.spellingMiss';
 
@@ -961,19 +962,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const hitStopMs = fx.tier === 'full' ? 55 : 0;
         const triggerCorrect = () => {
           setCorrectPulseKey((k) => k + 1);
-          playSfx('correct', { rate: computeComboRate(next.combo), examMode: false });
-          emit('spark', { x: anchorX, y: anchorY, count: 14, examMode: false });
-          if (g.xpEarned > 0) {
-            // SR-85 / J3: Kẹp toạ độ X (left edge) trong [84, innerWidth - 110] và dịch lên trên HUD để không đè +XP ở góc phải
-            const xpPopX = Math.max(84, Math.min(window.innerWidth - 110, Math.round(anchorX - 60)));
-            const xpPopY = Math.max(46, Math.round(anchorY - 12));
-            numberPop(`+${g.xpEarned} XP`, {
-              x: xpPopX,
-              y: xpPopY,
-              examMode: false,
-            });
-          }
-          haptic('correct', { examMode: false });
+          juice('answer.perfect', { combo: next.combo, point: { x: anchorX, y: anchorY } });
         };
         if (hitStopMs > 0) {
           scheduleFx(hitStopMs, triggerCorrect);
@@ -983,15 +972,9 @@ export const L2DictationLadder: React.FC<GameProps> = ({
 
         // Mốc Combo x3 / x5 / x10 (03 §3 dòng 6): HUD punch 1.06 + streak tăng cao độ + 10/24 hạt ember
         if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
-          const streakRate = next.combo >= 10 ? 1.25 : next.combo >= 5 ? 1.12 : 1.0;
-          const emberCount = next.combo >= 10 ? 24 : 10;
           scheduleFx(hitStopMs + 95, () => {
             setHudPunchKey((k) => k + 1);
-            playSfx('streak', { rate: streakRate, examMode: false });
-            if (!next.justLeveledUpTier) {
-              emit('ember', { x: anchorX, y: anchorY, count: emberCount, examMode: false });
-            }
-            haptic('streak', { examMode: false });
+            juice('combo.milestone');
           });
         }
 
@@ -1000,51 +983,26 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         if (next.justLeveledUpTier) {
           const playCardTop = playCardRef.current?.getBoundingClientRect().top ?? 86;
           const tierCenterX = Math.round(window.innerWidth / 2);
-          const tierPopX = Math.max(84, Math.min(window.innerWidth - 140, tierCenterX - 58));
           const tierPopY = Math.max(70, Math.min(92, Math.round(playCardTop - 4)));
           // SR-47 / G7: phát numberPop với forceMilestone=true để mốc 'LÊN TẦNG!' luôn đi qua #lexicon-fx-pop-layer > span kể cả khi fxTier tự hạ bậc 'low'
-          numberPop('LÊN TẦNG!', {
-            x: tierPopX,
-            y: tierPopY,
-            colorVar: 'var(--color-listening)',
-            durationMs: 900,
-            examMode: false,
-            forceMilestone: true,
-          });
           scheduleFx(hitStopMs + 220, () => {
             setHudPunchKey((k) => k + 1);
-            playSfx('levelUp', { examMode: false });
-            emit('star', {
-              x: tierCenterX,
-              y: tierPopY,
-              count: 14,
-              examMode: false,
-            });
-            haptic('streak', { examMode: false });
+            juice('level.up', { point: { x: tierCenterX, y: tierPopY } });
           });
         }
       } else if (g.effectiveScore >= 0.7) {
         // Gần đúng (03 §3 dòng 5): highlight 0.9x + 6 hạt spark nhẹ trên HUD + nhấp nháy từ sai + haptic
-        playSfx('highlight', { rate: 0.9, examMode: false });
-        emit('spark', { x: anchorX, y: anchorY, count: 6, examMode: false });
-        haptic('tap', { examMode: false });
+        juice('answer.reveal', { point: { x: anchorX, y: anchorY } });
         // Vỡ chuỗi khi đang >= 3 (03 §3 dòng 7): khói xám 6 hạt (không phạt âm thanh)
         if (next.prevComboBeforeBreak >= 3) {
-          emit('smoke', { x: anchorX, y: anchorY, count: 6, examMode: false });
+          juice('combo.break', { point: { x: anchorX, y: anchorY } });
         }
       } else {
         // Sai (L-7): screenPunch wrong-card ±6px/300ms chỉ trên thẻ câu + wrong SFX + haptic + 0 hạt thưởng
-        screenPunch(playCardRef.current, {
-          mode: 'wrong-card',
-          amplitudePx: 6,
-          durationMs: 300,
-          examMode: false,
-        });
-        playSfx('wrong', { examMode: false });
-        haptic('wrong', { examMode: false });
+        juice('answer.miss', { anchor: playCardRef.current });
         // Chỉ phát khói xám khi vỡ chuỗi >= 3 (03 §3 dòng 7), giữ 0 hạt khi câu sai thường
         if (next.prevComboBeforeBreak >= 3) {
-          emit('smoke', { x: anchorX, y: anchorY, count: 6, examMode: false });
+          juice('combo.break', { point: { x: anchorX, y: anchorY } });
         }
       }
     }
@@ -1076,7 +1034,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
     setRetypeFeedback(null);
     // 03 §3 dòng 8: flip rate ngẫu nhiên 0.95–1.05 + vệt sáng thanh tiến độ khi sang câu mới
     if (!examMode) {
-      playSfx('flip', { rate: 0.95 + Math.random() * 0.1, examMode: false });
+      juice('card.flip');
       setProgressShimmerKey((k) => k + 1);
     }
     setSession((prev) => (prev ? advanceToNextSentence(prev) : prev));
@@ -1161,7 +1119,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         sessionNonceRef.current += 1;
 
         if (session.totalXp === 0) {
-          playSfx('sessionDone', { examMode });
+          juice('session.end');
         }
       } catch {
         // Non-fatal in private browsing / mock storage
@@ -1179,9 +1137,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const rect = promotionBannerRef.current?.getBoundingClientRect();
         const burstX = Math.round(window.innerWidth / 2);
         const burstY = rect ? Math.max(88, Math.min(240, Math.round(rect.top + rect.height / 2))) : 120;
-        playSfx('levelUp', { examMode: false });
-        emit('star', { x: burstX, y: burstY, count: 24, examMode: false });
-        haptic('streak', { examMode: false });
+        juice('level.up', { point: { x: burstX, y: burstY } });
         setPromotionPulseKey((k) => k + 1);
       }
       try {

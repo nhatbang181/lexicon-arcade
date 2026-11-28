@@ -11,8 +11,6 @@ import {
   Sprout,
   XCircle,
 } from 'lucide-react';
-import { playSfx } from '../../core/audio/sfx';
-import { haptic } from '../../design/fx';
 import { Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
 import { HarvestSheet, type HarvestCandidate } from '../_shared/HarvestSheet';
 import { loadV2PrecisionDuels, loadV2RegisterTriples } from './loader';
@@ -33,6 +31,7 @@ import {
   type RegisterTier,
   type RegisterTripleItem,
 } from './submodesEngine';
+import { juice } from '../../design/juice';
 
 const REASON_TYPE_LABEL_VI: Record<PrecisionDuelItem['reasonType'], string> = {
   nuance: 'Sắc thái nghĩa',
@@ -49,7 +48,7 @@ export interface V2SubmodesPanelProps {
 
 export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
   submode,
-  isExam = false,
+  isExam: _isExam = false,
   onBackToForge,
 }) => {
   const [loading, setLoading] = useState(true);
@@ -347,8 +346,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                     disabled={isFeedback}
                     data-testid={`duel-word-${opt}`}
                     onClick={() => {
-                      playSfx('tap', { examMode: isExam });
-                      haptic('tap', { examMode: isExam });
+                      juice('ui.tap');
                       setDuelSession((prev) => (prev ? selectDuelWord(prev, opt) : prev));
                     }}
                     className="min-h-[48px] px-3 py-2.5 rounded-[var(--radius-md)] border-2 font-bold text-sm sm:text-base transition-colors cursor-pointer disabled:cursor-default text-center break-words"
@@ -398,14 +396,11 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                           const next = selectDuelReason(prev, ro.id);
                           const outcome = next.lastResult?.outcome;
                           if (outcome === 'perfect') {
-                            playSfx('correct', { examMode: isExam });
-                            haptic('correct', { examMode: isExam });
+                            juice('answer.perfect');
                           } else if (outcome === 'partial') {
-                            playSfx('highlight', { examMode: isExam });
-                            haptic('tap', { examMode: isExam });
+                            juice('answer.reveal');
                           } else {
-                            playSfx('wrong', { examMode: isExam });
-                            haptic('wrong', { examMode: isExam });
+                            juice('answer.miss');
                           }
                           return next;
                         });
@@ -472,7 +467,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                   skill="vocab"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => {
-                    playSfx('flip', { examMode: isExam });
+                    juice('card.flip');
                     setDuelSession((prev) => (prev ? nextDuelRound(prev) : prev));
                   }}
                   data-testid="v2-duel-next-btn"
@@ -584,8 +579,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
   const allPlaced = Boolean(round.assigned.informal && round.assigned.neutral && round.assigned.academic);
 
   const handleAssignToTier = (tier: RegisterTier, phrase: string) => {
-    playSfx('tap', { examMode: isExam });
-    haptic('tap', { examMode: isExam });
+    juice('ui.tap');
     setRegSession((prev) => (prev ? assignRegisterSlot(prev, tier, phrase) : prev));
     setActiveRegChip(null);
   };
@@ -658,7 +652,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                         setActiveRegChip(phrase);
                       }}
                       onClick={() => {
-                        playSfx('tap', { examMode: isExam });
+                        juice('ui.tap');
                         setActiveRegChip(isPicked ? null : phrase);
                       }}
                       data-testid={`reg-chip-${phrase}`}
@@ -713,7 +707,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                   if (activeRegChip) {
                     handleAssignToTier(tier.id, activeRegChip);
                   } else if (placed) {
-                    playSfx('tap', { examMode: isExam });
+                    juice('ui.tap');
                     setRegSession((prev) => (prev ? clearRegisterSlot(prev, tier.id) : prev));
                   } else if (unassignedChips.length === 1) {
                     handleAssignToTier(tier.id, unassignedChips[0]);
@@ -793,11 +787,9 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                   if (!prev) return prev;
                   const next = submitRegisterRound(prev);
                   if (next.lastResult?.allCorrect) {
-                    playSfx('correct', { examMode: isExam });
-                    haptic('correct', { examMode: isExam });
+                    juice('answer.perfect');
                   } else {
-                    playSfx('wrong', { examMode: isExam });
-                    haptic('wrong', { examMode: isExam });
+                    juice('answer.miss');
                   }
                   return next;
                 });
@@ -875,7 +867,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                   skill="writing"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                   onClick={() => {
-                    playSfx('flip', { examMode: isExam });
+                    juice('card.flip');
                     setActiveRegChip(null);
                     setRegSession((prev) => (prev ? nextRegisterRound(prev) : prev));
                   }}

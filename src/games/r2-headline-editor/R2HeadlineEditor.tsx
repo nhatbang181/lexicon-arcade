@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReadingPassage } from '../../core/content/schemas';
-import { playSfx, computeComboRate, sfxEngine } from '../../core/audio/sfx';
-import { emit, haptic, numberPop, useFxTier } from '../../design/fx';
+import { sfxEngine } from '../../core/audio/sfx';
+import { useFxTier } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import {
   DAILY_MASTERY_XP_CAP,
@@ -100,6 +100,7 @@ import {
   setR2Kv,
   type HeadlineCatalogItem,
 } from './readingLoader';
+import { juice } from '../../design/juice';
 
 const R2_RECENT_PASSAGES_KV_KEY = 'r2_recent_passages_v1';
 const R2_RECENT_TTL_MS = 14 * 86_400_000;
@@ -427,7 +428,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
   useEffect(() => {
     if (!session || !session.completed || sessionSaved) return;
     setSessionSaved(true);
-    playSfx('sessionDone', { examMode: gameMode === 'exam' });
+    juice('session.end');
     void persistSnapshot(session, true);
   }, [session, sessionSaved, gameMode, persistSnapshot]);
 
@@ -472,11 +473,11 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       if (rejected) {
         setRejectedHeadingKey(headingKey);
         setShakeTrigger((n) => n + 1);
-        playSfx('wrong', { examMode: gameMode === 'exam' });
+        juice('answer.miss');
         window.setTimeout(() => setRejectedHeadingKey(null), 500);
         return;
       }
-      playSfx('page', { examMode: gameMode === 'exam' });
+      juice('card.flip');
       setSession(transition.state);
       setMobileBankOpen(false);
     },
@@ -496,27 +497,11 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, gradedEvt.srsCard];
       }
       if (gradedEvt.result.headingCorrect) {
-        playSfx('correct', { examMode: isExam });
-        haptic('correct', { examMode: isExam });
+        juice('answer.perfect');
         // Spark + numberPop '+XP' tại vùng đoạn hiện tại (03§3)
-        const rect = activeParaElRef.current?.getBoundingClientRect();
-        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-        const cy = rect ? Math.max(80, rect.top + 20) : 160;
-        if (fx.allowParticles) {
-          emit('spark', { x: cx, y: cy, count: Math.min(fx.maxParticles, 8), examMode: isExam });
-        }
-        if (fx.allowE1Slide && gradedEvt.result.totalXp > 0 && !isExam) {
-          numberPop(`+${gradedEvt.result.totalXp} XP`, {
-            x: cx,
-            y: cy,
-            colorVar: '--color-correct',
-            examMode: isExam,
-          });
-        }
       } else {
         setShakeTrigger((n) => n + 1);
-        playSfx('wrong', { examMode: isExam });
-        haptic('wrong', { examMode: isExam });
+        juice('answer.miss');
       }
     }
     void persistSnapshot(transition.state, false);
@@ -524,7 +509,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
   const handleAdvanceNext = useCallback(() => {
     if (!session) return;
-    playSfx('page', { examMode: isExam });
+    juice('card.flip');
     const transition = advanceAfterParagraphGrade(session);
     setParaElapsedSec(0);
     sessionRef.current = transition.state;
@@ -546,8 +531,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, ...gradedEvt.srsCards];
       // R2-4: phản hồi âm thanh khi nộp cả bài
       const anyCorrect = gradedEvt.results.some((r) => r.headingCorrect);
-      playSfx(anyCorrect ? 'correct' : 'wrong', { examMode: isExam });
-      haptic(anyCorrect ? 'correct' : 'wrong', { examMode: isExam });
+      juice(anyCorrect ? 'answer.perfect' : 'answer.miss');
       // Lật nhịp Balatro: lần lượt hiện kết quả từng đoạn, cách nhau 120ms theo TỔNG số đoạn của passage (01-GAME §6.3, SR-85)
       if (!isExam && fx.tier !== 'reduced' && fx.tier !== 'exam') {
         const totalDisplayParas = passage ? passage.paragraphs.length : gradedEvt.results.length;
@@ -557,10 +541,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             setRevealedParaCount(i);
             const r = gradedEvt.results[i - 1];
             if (r) {
-              playSfx(r.headingCorrect ? 'tick' : 'tap', {
-                rate: computeComboRate(Math.min(i, 10)),
-                examMode: isExam,
-              });
+              juice(r.headingCorrect ? 'timer.warn' : 'ui.tap', { combo: Math.min(i, 10) });
             }
           }, i * 120);
         }
@@ -1855,7 +1836,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
                       autoScrollToAnswer={false}
                       onSelectSpan={(sp) => {
                         if (!isActive || isCurrentGraded) return;
-                        playSfx('highlight', { examMode: gameMode === 'exam' });
+                        juice('answer.reveal');
                         const tr = selectMainIdeaSpan(session, {
                           paragraph: para.label,
                           start: sp.start,

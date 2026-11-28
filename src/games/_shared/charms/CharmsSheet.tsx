@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Check, Lock, Sparkles } from 'lucide-react';
-import { playSfx } from '../../../core/audio/sfx';
 import type { GameId } from '../../../core/planner/today';
 import { Button, LiveCard, Pill, Sheet } from '../../../design/components';
 import {
@@ -10,6 +9,7 @@ import {
   type CharmId,
 } from './catalog';
 import { useCharms } from './useCharms';
+import { juice } from '../../../design/juice';
 
 export interface CharmsSheetProps {
   open: boolean;
@@ -45,14 +45,14 @@ export const CharmsSheet: React.FC<CharmsSheetProps> = ({
     setLimitNotice(null);
     const res = await toggleEquip(id);
     if (res.reason === 'max_equipped') {
-      playSfx('wrong');
+      juice('answer.miss');
       setLimitNotice(
         `Đã đeo tối đa ${MAX_EQUIPPED_CHARMS}/${MAX_EQUIPPED_CHARMS} Bùa — hãy tháo bớt 1 Bùa trước khi chọn thêm.`,
       );
       return;
     }
     if (res.changed) {
-      playSfx(res.reason === 'equipped' ? 'correct' : 'tap');
+      juice(res.reason === 'equipped' ? 'answer.perfect' : 'ui.tap');
     }
   };
 

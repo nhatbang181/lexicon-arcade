@@ -10,7 +10,6 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
-import { playSfx } from '../../core/audio/sfx';
 import { countIeltsWords } from '../../core/text/tokenize';
 import { Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
 import { ConnectorDiet } from '../_shared/ConnectorDiet';
@@ -31,6 +30,7 @@ import {
   type V2SprintType,
   type W2SprintsV2Bank,
 } from './v2Sprints';
+import { juice } from '../../design/juice';
 
 export interface V2SprintRunnerProps {
   sprintType: V2SprintType;
@@ -171,7 +171,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
   const advanceRound = () => {
     if (roundIdx + 1 >= totalRounds) {
       setDone(true);
-      playSfx('levelUp');
+      juice('level.up');
       return;
     }
     setRoundIdx((i) => i + 1);
@@ -303,7 +303,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 const res = scoreUpgrade5Response(upInput, currentUpgrade5);
                 setUpResult(res);
                 setTotalStars((s) => s + res.stars);
-                playSfx(res.stars >= 2 ? 'correct' : 'wrong');
+                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
               }}
               data-testid="w2-up5-submit-btn"
             >
@@ -438,7 +438,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 const res = scoreSpecificityOrder(specOrder, specRewrite);
                 setSpecResult(res);
                 setTotalStars((s) => s + res.stars);
-                playSfx(res.stars >= 2 ? 'correct' : 'wrong');
+                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
               }}
               data-testid="w2-spec-submit-btn"
             >
@@ -500,7 +500,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 const res = scoreNoLinkerResponse(nlInput, currentNoLinker);
                 setNlResult(res);
                 setTotalStars((s) => s + res.stars);
-                playSfx(res.stars >= 2 ? 'correct' : 'wrong');
+                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
               }}
               data-testid="w2-nolink-submit-btn"
             >
@@ -618,7 +618,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 );
                 setExResult(res);
                 setTotalStars((s) => s + res.stars);
-                playSfx(res.stars >= 2 ? 'correct' : 'wrong');
+                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
               }}
               data-testid="w2-examiner-submit-btn"
             >
@@ -734,7 +734,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                   const summary = evaluateFreewriteSession(fwText, Math.max(30, fwElapsed));
                   setFwSummary(summary);
                   setTotalStars(summary.stars);
-                  playSfx('correct');
+                  juice('answer.perfect');
                 }}
                 data-testid="w2-freewrite-finish-btn"
               >

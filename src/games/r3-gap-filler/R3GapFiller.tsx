@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Span } from '../../core/content/schemas';
-import { playSfx, sfxEngine } from '../../core/audio/sfx';
+import { sfxEngine } from '../../core/audio/sfx';
 import {
   readSubskillEloStore,
   updateSubskillElo,
@@ -69,6 +69,7 @@ import {
 } from './engine';
 import { loadR3Passages } from './loader';
 import type { R3PassageV2, R3QuestionType } from './types';
+import { juice } from '../../design/juice';
 
 type R3ActiveMode = 'training' | 'exam' | 'reverse';
 
@@ -82,14 +83,14 @@ function readR3ReverseFromHash(): boolean {
   return new URLSearchParams(hash.slice(qIdx + 1)).get('reverse') === '1';
 }
 
-function scheduleTapSfx(examMode: boolean): void {
+function scheduleTapSfx(_examMode: boolean): void {
   if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
-    playSfx('tap', { examMode });
+    juice('ui.tap');
     return;
   }
   window.requestAnimationFrame(() => {
     window.setTimeout(() => {
-      playSfx('tap', { examMode });
+      juice('ui.tap');
     }, 0);
   });
 }
@@ -238,7 +239,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
         // Ignore storage errors in constrained environments
       }
       if (!isExam) {
-        playSfx('sessionDone', { examMode: false });
+        juice('session.end');
       }
     })();
   }, [session, activeMode, isExam]);
@@ -258,7 +259,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
     setSession(next);
     const grade = next.results[entry.question.qid];
     if (grade) {
-      playSfx(grade.correct ? 'correct' : 'wrong', { examMode: false });
+      juice(grade.correct ? 'answer.perfect' : 'answer.miss');
     }
   }, [session]);
 
@@ -838,7 +839,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
                         setSession((prev) =>
                           prev ? setR3DraftAnswer(prev, question.qid, opt.key) : prev,
                         );
-                        playSfx('tap', { examMode: isExam });
+                        juice('ui.tap');
                       }}
                       className="min-h-[44px] px-2.5 py-2 rounded-[var(--radius-md)] border text-left flex items-center gap-2 cursor-pointer disabled:cursor-default transition-colors"
                       style={{
@@ -1009,7 +1010,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
                 rightIcon={<ArrowRight className="w-4 h-4" />}
                 onClick={() => {
                   setSession((prev) => (prev ? nextR3Question(prev) : prev));
-                  playSfx('flip', { examMode: false });
+                  juice('card.flip');
                 }}
                 data-testid="r3-next-btn"
               >

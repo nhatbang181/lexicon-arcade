@@ -8,9 +8,9 @@ import {
   type ChoiceState,
 } from '../../design/components';
 import { dur } from '../../design/motion';
-import { haptic, type FxTierCapabilities } from '../../design/fx';
-import { playSfx } from '../../core/audio/sfx';
+import { type FxTierCapabilities } from '../../design/fx';
 import type { CharDiffSegment, V1FeedbackState } from './engine';
+import { juice } from '../../design/juice';
 
 /** Thanh tiến độ dày 8px có vệt sáng chạy qua (400ms, chỉ transform/opacity, SR-44). */
 export const ProgressSweepBar: React.FC<{
@@ -101,8 +101,7 @@ export const V1ChoiceItem: React.FC<{
     // Chờ qua khung paint phản hồi đầu (double-rAF) để ripple/getBoundingClientRect/appendChild
     // không tranh nhịp trình bày khung click đầu tiên (INP thấp ở CPU ×4).
     const runTapFeedback = () => {
-      playSfx('tap', { examMode });
-      haptic('tap', { examMode });
+      juice('ui.tap');
       if (fx.allowE1Slide && !examMode && btn.isConnected && btn.parentElement) {
         const rect = btn.getBoundingClientRect();
         const clickX = clientX > 0 ? clientX : rect.left + rect.width / 2;

@@ -9,9 +9,9 @@ import { upsertSenses } from '../../core/storage/repos/personalVocabRepo';
 import type { PersonalStudyItem } from '../../core/vocab/queuePersonal';
 import type { PersonalVocabRecord } from '../../core/vocab/types';
 
-const mockPlaySfx = vi.fn();
-vi.mock('../../core/audio/sfx', () => ({
-  playSfx: (...args: unknown[]) => mockPlaySfx(...args),
+const mockJuice = vi.fn();
+vi.mock('../../design/juice', () => ({
+  juice: (...args: unknown[]) => mockJuice(...args),
 }));
 
 import { FlashcardStudyScreen } from './FlashcardStudyScreen';
@@ -79,7 +79,7 @@ function makeStudyItem(overrides: {
 
 describe('TDD-9 · VocabStudioScreen & FlashcardStudyScreen MVP', () => {
   beforeEach(async () => {
-    mockPlaySfx.mockReset();
+    mockJuice.mockReset();
     await db.open();
     await Promise.all([db.personalVocab.clear(), db.cards.clear(), db.reviews.clear(), db.kv.clear()]);
   });
@@ -107,17 +107,17 @@ describe('TDD-9 · VocabStudioScreen & FlashcardStudyScreen MVP', () => {
     fireEvent.click(termEl);
     fireEvent.click(screen.getByTestId('flashcard-body'));
     expect(screen.queryByTestId('flashcard-back')).toBeNull();
-    expect(mockPlaySfx).not.toHaveBeenCalled();
+    expect(mockJuice).not.toHaveBeenCalled();
 
     // Clicking "Xem câu gốc" reveals source sentence without flipping
     fireEvent.click(screen.getByTestId('flashcard-show-source'));
     expect(screen.getByTestId('flashcard-source-sentence').textContent).toContain('mitigate flood risks');
     expect(screen.queryByTestId('flashcard-back')).toBeNull();
 
-    // Pressing Space flips card and plays ONLY 'flip'
+    // Pressing Space flips card and plays ONLY 'card.flip'
     fireEvent.keyDown(window, { key: ' ', code: 'Space' });
     expect(screen.getByTestId('flashcard-back')).toBeTruthy();
-    expect(mockPlaySfx).toHaveBeenCalledWith('flip');
+    expect(mockJuice).toHaveBeenCalledWith('card.flip');
 
     // Only "Nhớ rồi" has solid background var(--color-vocab)
     const againBtn = screen.getByTestId('vocab-rate-again');
@@ -131,11 +131,11 @@ describe('TDD-9 · VocabStudioScreen & FlashcardStudyScreen MVP', () => {
     expect(hardBtn.style.backgroundColor).toBe('var(--color-surface)');
     expect(easyBtn.style.backgroundColor).toBe('var(--color-surface)');
 
-    // Rating "Nhớ rồi" plays ONLY 'tap' (never 'correct' or 'wrong')
+    // Rating "Nhớ rồi" plays ONLY 'ui.tap' (never 'answer.perfect' or 'answer.miss')
     fireEvent.click(goodBtn);
-    expect(mockPlaySfx).toHaveBeenCalledWith('tap');
-    expect(mockPlaySfx).not.toHaveBeenCalledWith('correct');
-    expect(mockPlaySfx).not.toHaveBeenCalledWith('wrong');
+    expect(mockJuice).toHaveBeenCalledWith('ui.tap');
+    expect(mockJuice).not.toHaveBeenCalledWith('answer.perfect');
+    expect(mockJuice).not.toHaveBeenCalledWith('answer.miss');
 
     await waitFor(() => expect(screen.getByTestId('vocab-study-done')).toBeTruthy());
     expect(screen.getByText('Xong hết rồi đó ✨')).toBeTruthy();

@@ -28,9 +28,7 @@ import {
   seedDiagnosticBossesInDb,
 } from '../../core/boss/bossRepo';
 import { BOSS_FAMILIES, getTaxonomyItem } from '../../core/boss/taxonomy';
-import { playSfx } from '../../core/audio/sfx';
 import { Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
-import { emit, haptic, useFxTier } from '../../design/fx';
 import type { GameProps } from '../registry';
 import { BossAvatar } from './BossAvatar';
 import {
@@ -44,11 +42,11 @@ import {
   type Round3CheckResult,
 } from './engine';
 import { loadN1BossBaits, type N1BossBaitsPack } from './n1Loader';
+import { juice } from '../../design/juice';
 
 type N1Phase = 'lobby' | 'diagnostic' | 'diagnostic_done' | 'arena' | 'arena_done';
 
 export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
-  const fx = useFxTier();
   const [pack, setPack] = useState<N1BossBaitsPack | null>(null);
   const [store, setStore] = useState<ErrorBossStore | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -158,8 +156,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
         quote: currentDiagItem.wrongSentence,
       },
     ]);
-    playSfx(correct ? 'correct' : 'wrong');
-    if (correct) haptic('tap');
+    juice(correct ? 'answer.perfect' : 'answer.miss');
   };
 
   const handleDiagNext = async () => {
@@ -185,10 +182,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     setStore(res.store);
     setDiagSpawnedCodes(res.spawnedCodes);
     setPhase('diagnostic_done');
-    playSfx('levelUp');
-    if (fx.allowParticles) {
-      emit('confetti', { x: 200, y: 120, count: 16 });
-    }
+    juice('level.up');
   };
 
   // -------------------------------------------------------------------------
@@ -238,10 +232,9 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     if (correct) {
       setArenaCorrectCount((c) => c + 1);
       applyHitVisual(ROUND1_HIT_DAMAGE);
-      playSfx('correct');
-      haptic('tap');
+      juice('answer.perfect');
     } else {
-      playSfx('wrong');
+      juice('answer.miss');
     }
   };
 
@@ -264,10 +257,9 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     if (fixCorrect) {
       setArenaCorrectCount((c) => c + 1);
       applyHitVisual(damage);
-      playSfx('correct', { rate: weaponCorrect ? 1.15 : 1.0 });
-      haptic('tap');
+      juice('answer.perfect');
     } else {
-      playSfx('wrong');
+      juice('answer.miss');
     }
   };
 
@@ -282,14 +274,13 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
       if (result.passed) {
         setArenaCorrectCount((c) => c + 1);
         applyHitVisual(ROUND3_HIT_DAMAGE);
-        playSfx('correct', { rate: 1.12 });
-        haptic('tap');
+        juice('answer.perfect');
       } else {
-        playSfx('wrong');
+        juice('answer.miss');
       }
     } else if (result.passed && !r3Check.passed) {
       applyHitVisual(Math.round(ROUND3_HIT_DAMAGE * 0.6));
-      playSfx('correct');
+      juice('answer.perfect');
     }
   };
 
@@ -350,10 +341,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     setStore(hitRes.store);
     setArenaFinishBoss(hitRes.boss);
     setPhase('arena_done');
-    playSfx('levelUp');
-    if (fx.allowParticles) {
-      emit('confetti', { x: 200, y: 120, count: 18 });
-    }
+    juice('level.up');
   };
 
   // -------------------------------------------------------------------------

@@ -16,9 +16,7 @@ import type { ChartKind } from '../../core/content/schemas';
 import { readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
 import { db } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
-import { playSfx } from '../../core/audio/sfx';
 import { Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
-import { emit, haptic, useFxTier } from '../../design/fx';
 import { emitProfileUpdated } from '../_shared/charms';
 import { ChartRenderer } from '../_shared/ChartRenderer';
 import type { GameProps } from '../registry';
@@ -39,6 +37,7 @@ import {
   type Step4CompletionResult,
 } from './engine';
 import { loadN2OverviewForge, type N2ForgeItem } from './n2Loader';
+import { juice } from '../../design/juice';
 
 const ALL_CHART_KINDS: readonly ChartKind[] = [
   'bar',
@@ -53,7 +52,6 @@ const ALL_CHART_KINDS: readonly ChartKind[] = [
 type ForgePhase = 'lobby' | 'step1' | 'step2' | 'step3' | 'step4';
 
 export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
-  const fx = useFxTier();
   const sessionStartedAtRef = useRef<number>(Date.now());
   const step4SavedRef = useRef(false);
   const [items, setItems] = useState<N2ForgeItem[] | null>(null);
@@ -177,7 +175,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
     });
     setActiveChip(null);
     setStep2Eval(null);
-    haptic('tap');
+    juice('ui.tap');
   };
 
   const removeFromBucket = (label: string) => {
@@ -193,8 +191,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
     if (!activeItem) return;
     const res = evaluateGroupingPartition(buckets, activeItem);
     setStep2Eval(res);
-    playSfx(res.passed ? 'correct' : 'wrong');
-    if (res.passed) haptic('tap');
+    juice(res.passed ? 'answer.perfect' : 'answer.miss');
   };
 
   const handleToggleFeature = (id: string) => {
@@ -209,8 +206,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
   const handleCheckStep3 = () => {
     const res = evaluateStep3Selection(selectedFeatureIds, step3Candidates);
     setStep3Eval(res);
-    playSfx(res.passed ? 'correct' : 'wrong');
-    if (res.passed) haptic('tap');
+    juice(res.passed ? 'answer.perfect' : 'answer.miss');
   };
 
   const handleConfirmStep4 = async () => {
@@ -232,12 +228,9 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
       await db.kv
         .put({ key: N2_MASTERED_KINDS_KV_KEY, value: nextKinds })
         .catch(() => undefined);
-      playSfx('levelUp');
-      if (fx.allowParticles) {
-        emit('confetti', { x: 200, y: 120, count: 18 });
-      }
+      juice('level.up');
     } else {
-      playSfx(result.perfect3of3 ? 'correct' : 'tap');
+      juice(result.perfect3of3 ? 'answer.perfect' : 'ui.tap');
     }
 
     if (!step4SavedRef.current || result.isNewChartKindMastered) {
@@ -568,7 +561,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                 onClick={() => {
                   setStep1Checked(true);
                   const allOk = step1Checks.every((q) => step1Answers[q.id] === q.correctIndex);
-                  playSfx(allOk ? 'correct' : 'tap');
+                  juice(allOk ? 'answer.perfect' : 'ui.tap');
                 }}
                 data-testid="n2-s1-check-btn"
               >

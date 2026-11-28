@@ -14,12 +14,10 @@ import {
   Sprout,
   Waves,
 } from 'lucide-react';
-import { playSfx } from '../../core/audio/sfx';
 import { awardMasteryXp, readDailyMasteryXpEarnedInDb } from '../../core/gamification/xp';
 import { db, type UserItemRecord } from '../../core/storage/db';
 import { attemptRepo } from '../../core/storage/repos/attemptRepo';
 import { userItemRepo } from '../../core/storage/repos/userItemRepo';
-import { haptic } from '../../design/fx';
 import { AnswerInput, Button, Card, EmptyState, Pill, Skeleton } from '../../design/components';
 import { emitProfileUpdated } from '../_shared/charms';
 import { HarvestSheet, saveHarvestCandidates, type HarvestCandidate } from '../_shared/HarvestSheet';
@@ -35,6 +33,7 @@ import {
   type DailyPuzzleSlot,
   type PairPondEntry,
 } from './dailyPuzzleEngine';
+import { juice } from '../../design/juice';
 
 const V3_DAILY_HISTORY_KV = 'v3_daily_puzzle_history';
 
@@ -177,8 +176,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
     if (!activePuzzle || summary) return;
     const scored = scoreDailyPuzzle(activePuzzle, answers, todayKey);
     setSummary(scored);
-    playSfx(scored.totalAxesPassed >= 6 ? 'correct' : 'highlight', { examMode: isExam });
-    haptic(scored.totalAxesPassed >= 6 ? 'correct' : 'tap', { examMode: isExam });
+    juice(scored.totalAxesPassed >= 6 ? 'answer.perfect' : 'answer.reveal');
 
     if (!isBonusPuzzle) {
       const history = await getV3Kv<Record<string, SavedDailyRecord>>(V3_DAILY_HISTORY_KV, {});
@@ -234,7 +232,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
     setRevealedHints([false, false, false]);
     setSummary(null);
     setCopiedGrid(false);
-    playSfx('flip', { examMode: isExam });
+    juice('card.flip');
   };
 
   const handleCopyShareGrid = async () => {
@@ -267,7 +265,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
         1,
       );
       await reloadHarvested();
-      playSfx('correct', { examMode: isExam });
+      juice('answer.perfect');
     } finally {
       setSavingCoreId(null);
     }
@@ -666,7 +664,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
                 variant="primary"
                 skill="vocab"
                 onClick={() => {
-                  playSfx('flip', { examMode: isExam });
+                  juice('card.flip');
                   setPondFlipped(true);
                 }}
               >
@@ -677,7 +675,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    playSfx('tap', { examMode: isExam });
+                    juice('ui.tap');
                     setPondFlipped(false);
                     setPondIndex((i) => i + 1);
                   }}
@@ -689,7 +687,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
                   skill="reading"
                   leftIcon={<CheckCircle2 className="w-4 h-4" />}
                   onClick={() => {
-                    playSfx('correct', { examMode: isExam });
+                    juice('answer.perfect');
                     setPondRemembered((c) => c + 1);
                     setPondFlipped(false);
                     setPondIndex((i) => i + 1);

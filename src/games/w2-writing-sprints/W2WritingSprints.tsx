@@ -33,7 +33,7 @@ import {
   Skeleton,
   type RecapMistakeItem,
 } from '../../design/components';
-import { clearFxCanvas, emit, haptic, numberPop, screenPunch, useFxTier } from '../../design/fx';
+import { useFxTier } from '../../design/fx';
 import { dur, ease, questionSlideVariants, spring } from '../../design/motion';
 import {
   ChartRenderer,
@@ -49,51 +49,7 @@ import {
   formatTopicVi,
   IDEA_SIDE_LABELS_VI,
 } from '../w1-essay-lab/engine';
-import {
-  applyClaudeSprintResult,
-  buildClicheDrillItems,
-  buildNextTimeTipVi,
-  buildW2SprintPacketInput,
-  buildWinSentence,
-  computeRoundXp,
-  computeSessionSummary,
-  EMPTY_IDEA_CHECKLIST,
-  EMPTY_IDEA_OUTLINE,
-  EMPTY_OVERVIEW_CHECKLIST,
-  formatIdeaOutlineText,
-  formatSprintClock,
-  getComboAudioRate,
-  getComboMultiplier,
-  getRoundDurationSec,
-  getSprintMeta,
-  getStreakMilestoneRate,
-  getTimerTone,
-  IDEA_CHECKLIST_META,
-  OVERVIEW_CHECKLIST_META,
-  rankIdeaBankBySimilarity,
-  resolveLockedCompletionBonusXp,
-  scoreClicheDrill,
-  scoreIdeaSelfCheck,
-  scoreOverviewSelfCheck,
-  scoreThesisResponse,
-  scoreUpgradeDrill,
-  selectAcademicUpgradeItems,
-  selectIdeaPrompts,
-  selectOverviewPrompts,
-  SESSION_COMPLETION_BONUS_XP,
-  sliceRetryMistakes,
-  splitByKeyPhrases,
-  SPRINT_CATALOG,
-  updateSprintStreak,
-  type AcademicUpgradeItem,
-  type ClicheDrillItem,
-  type CompletedSprintRound,
-  type IdeaChecklist,
-  type IdeaOutlineInput,
-  type OverviewChecklist,
-  type SprintClicheEntry,
-  type SprintType,
-} from './engine';
+import { applyClaudeSprintResult, buildClicheDrillItems, buildNextTimeTipVi, buildW2SprintPacketInput, buildWinSentence, computeRoundXp, computeSessionSummary, EMPTY_IDEA_CHECKLIST, EMPTY_IDEA_OUTLINE, EMPTY_OVERVIEW_CHECKLIST, formatIdeaOutlineText, formatSprintClock, getComboMultiplier, getRoundDurationSec, getSprintMeta, getStreakMilestoneRate, getTimerTone, IDEA_CHECKLIST_META, OVERVIEW_CHECKLIST_META, rankIdeaBankBySimilarity, resolveLockedCompletionBonusXp, scoreClicheDrill, scoreIdeaSelfCheck, scoreOverviewSelfCheck, scoreThesisResponse, scoreUpgradeDrill, selectAcademicUpgradeItems, selectIdeaPrompts, selectOverviewPrompts, SESSION_COMPLETION_BONUS_XP, sliceRetryMistakes, splitByKeyPhrases, SPRINT_CATALOG, updateSprintStreak, type AcademicUpgradeItem, type ClicheDrillItem, type CompletedSprintRound, type IdeaChecklist, type IdeaOutlineInput, type OverviewChecklist, type SprintClicheEntry, type SprintType } from './engine';
 import {
   loadSprintCliches,
   loadSprintTask1Index,
@@ -103,6 +59,7 @@ import {
 } from './sprintLoader';
 import { isV2SprintType } from './v2Sprints';
 import { V2SprintRunner } from './V2SprintRunner';
+import { juice } from '../../design/juice';
 
 // ---------------------------------------------------------------------------
 // Helpers & Distinct Fluent 3D Icon Mapping (M2 / M7: 0 duplicate icons)
@@ -336,7 +293,6 @@ export const W2WritingSprints: React.FC<GameProps> = ({
 
   const clearAllSprintFx = useCallback(() => {
     clearFxTimers();
-    clearFxCanvas();
     void import('canvas-confetti')
       .then((mod) => {
         const fn = mod.default ?? mod;
@@ -432,7 +388,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         }
         const next = prev - 1;
         if (next <= 10 && next > 0) {
-          playSfx('tick', { rate: 1.0 });
+          juice('timer.warn');
         }
         return next;
       });
@@ -494,60 +450,28 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       if (stars >= 2) {
         setRoundOutcomeTone('correct');
         setBrokenCombo(null);
-        const xpPos = getHudAnchor(false);
-        const comboRate = getComboAudioRate(nextStreakState.streak);
-        playSfx('correct', { rate: comboRate });
-        haptic('correct');
+        juice('answer.perfect', { combo: nextStreakState.streak });
 
-        const hitStopDelay = fx.tier === 'full' ? 50 : 0;
-        scheduleFx(hitStopDelay, () => {
-          emit('spark', { x: xpPos.x, y: xpPos.y, count: 14 });
-          if (roundXp > 0) {
-            numberPop(`+${roundXp} XP`, {
-              x: Math.max(24, xpPos.x - 36),
-              y: xpPos.y,
-              colorVar: 'var(--color-correct)',
-            });
-          }
-        });
 
         // W2-09: Mốc chuỗi x3 / x5 / x10
         const milestoneRate = getStreakMilestoneRate(nextStreakState.streak);
         if (milestoneRate !== null) {
           setComboBurstKey((k) => k + 1);
-          screenPunch(hudRef.current, { mode: 'levelup', amplitudePx: 4, durationMs: 140 });
           scheduleFx(95, () => {
             const comboPos = getHudAnchor(true);
-            playSfx('streak', { rate: milestoneRate });
-            haptic('streak');
-            emit('ember', {
-              x: comboPos.x,
-              y: comboPos.y,
-              count: nextStreakState.streak >= 10 ? 24 : 14,
-            });
-            numberPop(`Chuỗi ×${nextStreakState.streak}!`, {
-              x: Math.max(24, comboPos.x - 42),
-              y: comboPos.y + 12,
-              colorVar: 'var(--color-writing)',
-            });
+            juice('combo.milestone', { label: `Chuỗi ×${nextStreakState.streak}!`, point: { x: comboPos.x, y: comboPos.y } });
           });
         }
       } else {
         setRoundOutcomeTone('wrong');
         // L-7: Lắc chỉ thẻ câu hỏi ±6 px × 3 trong 300 ms, tuyệt đối không rung body
-        screenPunch(questionCardRef.current, {
-          mode: 'wrong-card',
-          amplitudePx: 6,
-          durationMs: 300,
-        });
-        playSfx('wrong');
-        haptic('wrong');
+        juice('answer.miss', { anchor: questionCardRef.current });
 
         // 03 §3 dòng 7: Vỡ combo (chỉ khi trước đó đang có chuỗi > 0) -> rơi mờ + 6 khói, 0 SFX phạt thêm
         if (prevStreak > 0) {
           setBrokenCombo({ count: prevStreak, key: Date.now() });
           const comboPos = getHudAnchor(true);
-          emit('smoke', { x: comboPos.x, y: comboPos.y, count: 6 });
+          juice('combo.break', { point: { x: comboPos.x, y: comboPos.y } });
         }
       }
     },
@@ -590,7 +514,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
           },
         );
         setSavedPhrases((prev) => new Set(prev).add(cleaned));
-        playSfx('highlight');
+        juice('answer.reveal');
         showToast(`Đã lưu "${cleaned}" vào sổ ôn tập`);
       } catch {
         showToast('Không thể lưu vào sổ ôn lúc này.');
@@ -627,7 +551,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       clearAllSprintFx();
       setSprintType(type);
       if (isV2SprintType(type)) {
-        playSfx('tap');
+        juice('ui.tap');
         setPhase('playing');
         return;
       }
@@ -709,7 +633,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         }
       }
 
-      playSfx('tap');
+      juice('ui.tap');
       setPhase('playing');
     },
     [clearAllSprintFx, cliches, completedTodayW2, level, task1Index, task2Prompts],
@@ -782,7 +706,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     if (sprintType === 'thesis' && currentThesisScore) {
       triggerRoundFeedbackFx(currentThesisScore.stars);
     } else {
-      playSfx('flip');
+      juice('card.flip');
     }
   }, [roundStage, sprintType, currentThesisScore, triggerRoundFeedbackFx]);
 
@@ -1062,7 +986,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
     setIdeaChecks(EMPTY_IDEA_CHECKLIST);
     setThesisInput('');
     setSelectedChoiceIdx(null);
-    playSfx('flip');
+    juice('card.flip');
   }, [
     totalSec,
     remainingSec,
@@ -1116,7 +1040,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
         }
       }
 
-      playSfx('levelUp');
+      juice('level.up');
       const statusNote = isRetrySessionRef.current ? 'phiên ôn lại (0 XP)' : 'đã cập nhật sao & gợi ý';
       showToast(
         outcome.missingRefs.length > 0
@@ -1484,14 +1408,14 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                   data-testid={`w2-select-${meta.type}`}
                   onClick={() => {
                     setSelectedSprint(meta.type);
-                    playSfx('tap');
+                    juice('ui.tap');
                     scrollMobileToHero();
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       setSelectedSprint(meta.type);
-                      playSfx('tap');
+                      juice('ui.tap');
                       scrollMobileToHero();
                     }
                   }}
@@ -2090,7 +2014,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                                     onClick={() => {
                                       const next = { ...overviewChecks, [item.key]: !checked };
                                       setOverviewChecks(next);
-                                      if (!checked) playSfx('tap');
+                                      if (!checked) juice('ui.tap');
                                     }}
                                     className="min-h-[44px] w-full flex items-center gap-2.5 rounded-[var(--radius-sm)] border p-2.5 text-left text-xs sm:text-sm cursor-pointer disabled:opacity-55 disabled:cursor-default"
                                     style={{
@@ -2422,7 +2346,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
                               onClick={() => {
                                 const next = { ...ideaChecks, [item.key]: !checked };
                                 setIdeaChecks(next);
-                                if (!checked) playSfx('tap');
+                                if (!checked) juice('ui.tap');
                               }}
                               className="min-h-[44px] w-full flex items-center gap-2.5 rounded-[var(--radius-sm)] border p-2.5 text-left text-xs sm:text-sm cursor-pointer disabled:opacity-55 disabled:cursor-default"
                               style={{

@@ -35,18 +35,11 @@ import {
   RecapScreen,
   type ChoiceState,
 } from '../../design/components';
-import {
-  emit,
-  haptic,
-  numberPop,
-  screenPunch,
-  useFxTier,
-  type FxTierCapabilities,
-} from '../../design/fx';
+import { useFxTier, type FxTierCapabilities } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { acquireAudioPriority } from '../../core/audio/duckingCoordinator';
-import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
+import { sfxEngine } from '../../core/audio/sfx';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import {
   applyArenaDamageInDb,
@@ -118,6 +111,7 @@ import {
   V1ChoiceItem,
   V1FeedbackSection,
 } from './V1JuiceBits';
+import { juice } from '../../design/juice';
 
 export function resolveV1AudioUrl(audioPath: string): string {
   if (audioPath.startsWith('/api/') || /^https?:\/\//i.test(audioPath)) {
@@ -919,7 +913,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
     if (!runState?.feedback || runState.feedback.status !== 'correct') return;
     const delayMs = runState.feedback.autoAdvanceMs ?? 850;
     const timer = window.setTimeout(() => {
-      playSfx('flip', { examMode: isExam });
+      juice('card.flip');
       setProgressSweepKey((k) => k + 1);
       setRunState((prev) => (prev && prev.feedback ? advanceAfterFeedback(prev) : prev));
     }, delayMs);
@@ -938,7 +932,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       (runState.recap.totalXp <= 0 || !fx.allowE1Slide)
     ) {
       sessionDoneSfxPlayedRef.current = true;
-      playSfx('sessionDone', { examMode: isExam });
+      juice('session.end');
     }
     if (sessionSaved) {
       return;
@@ -1020,7 +1014,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         return nextAdv;
       });
       window.setTimeout(() => {
-        playSfx('flip', { examMode: isExam });
+        juice('card.flip');
       }, 0);
     };
     if (typeof requestAnimationFrame === 'function') {
@@ -1043,15 +1037,13 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
   const handleToggleIntroFlip = useCallback(() => {
     setIntroFlipped((prev) => !prev);
-    playSfx('flip', { examMode: isExam });
-    haptic('tap', { examMode: isExam });
+    juice('card.flip');
   }, [isExam]);
 
   const handleChooseFork = useCallback(
     (path: V1ForkPath) => {
       if (!runState || runState.phase !== 'checkpoint') return;
-      playSfx(path === 'thorny' ? 'streak' : 'flip', { examMode: isExam });
-      haptic(path === 'thorny' ? 'streak' : 'tap', { examMode: isExam });
+      juice(path === 'thorny' ? 'combo.milestone' : 'card.flip');
       const next = chooseCheckpointFork(runState, path);
       setRunState(next);
       showStageInterstitial(
@@ -1084,7 +1076,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         latestRunRef.current = nextIntro;
         pendingSubmitRef.current = false;
         setPendingSubmit(false);
-        playSfx(action === 'seen' ? 'flip' : 'tap', { examMode: isExam });
+        juice(action === 'seen' ? 'card.flip' : 'ui.tap');
         setRunState(nextIntro);
       });
     },
@@ -1105,8 +1097,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       setPendingSubmit(false);
       setMinorTypoNotice(null);
       setProgressSweepKey((k) => k + 1);
-      playSfx('flip', { examMode: isExam });
-      haptic('tap', { examMode: isExam });
+      juice('card.flip');
       setRunState(nextMuted);
       void cardRepo.muteDayZero(cardIdToMute).catch(() => undefined);
     });
@@ -1147,8 +1138,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
       scheduleAfterFirstPaint(() => {
         if (options?.playTapFromKeyboard) {
-          playSfx('tap', { examMode: isExam });
-          haptic('tap', { examMode: isExam });
+          juice('ui.tap');
         }
 
         // Tha lỗi trượt phím nhẹ (d=1, qua khiên ngữ pháp -s/-ed/phủ định): nhắc màu hổ phách & cho gõ lại không trừ combo/FSRS
@@ -1168,8 +1158,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
             setMinorTypoNotice(
               typoCheck.messageVi ?? 'Trượt phím nhẹ · Gõ lại chính xác nhé (không mất chuỗi!)',
             );
-            playSfx('tap', { examMode: isExam });
-            haptic('tap', { examMode: isExam });
+            juice('ui.tap');
             return;
           }
         }
@@ -1187,7 +1176,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
           setProgressSweepKey((k) => k + 1);
           setRunState(advanced);
           window.setTimeout(() => {
-            if (mountedRef.current) playSfx('flip', { examMode: isExam });
+            if (mountedRef.current) juice('card.flip');
           }, 0);
           return;
         }
@@ -1241,29 +1230,13 @@ export const V1DailyRun: React.FC<GameProps> = ({
             void applyArenaDamageInDb(snapshotRun.activeErrorBoss.code, 20).catch(() => undefined);
           }
           // Hạ Boss: hit-stop 50ms + screenPunch ≤ 8px/300ms + hạt vỡ khiên + levelUp SFX
-          playSfx('levelUp', { examMode: isExam });
-          haptic('celebrate', { examMode: isExam });
+          juice('level.up');
           setProgressSweepKey((k) => k + 1);
-          screenPunch(bossStageRef.current ?? cardEl, {
-            mode: 'boss',
-            amplitudePx: 8,
-            durationMs: 300,
-            hitStopMs: 50,
-            examMode: isExam,
-          });
-          scheduleEffects(fx.tier === 'full' && !isExam ? 50 : 0, () => {
-            const { fxX, fxY, xpTarget } = resolveFxAnchors();
-            emit('spark', { x: fxX, y: fxY, count: 24, examMode: isExam });
-            emit('star', { x: fxX, y: fxY, count: 12, examMode: isExam });
-            if (!isExam && !snapshotRun.isExtraPractice) {
-              numberPop('+50 XP', { x: fxX, y: fxY - 12, to: xpTarget, examMode: isExam });
-            }
-          });
+          juice('boss.hit', { anchor: bossStageRef.current ?? cardEl });
           return;
         }
 
         if (status === 'correct' || status === 'partial') {
-          const xpGain = next.feedback?.xpEarned ?? 0;
           const hitMilestone =
             next.combo > prevCombo &&
             (next.combo === 3 || next.combo === 5 || next.combo === 10);
@@ -1272,14 +1245,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
           // Hit-stop 55ms chỉ ở bậc full (13-ANIMATION §4)
           scheduleEffects(fx.tier === 'full' && !isExam ? 55 : 0, () => {
-            haptic(hitMilestone ? 'streak' : 'correct', { examMode: isExam });
             if (hitMilestone) {
-              const streakRate = next.combo >= 10 ? 1.25 : next.combo >= 5 ? 1.12 : 1.0;
-              playSfx('streak', { rate: streakRate, examMode: isExam });
+              juice('combo.milestone');
             } else {
-              playSfx('correct', { rate: computeComboRate(next.combo), examMode: isExam });
+              juice('answer.perfect', { combo: next.combo });
             }
-            const { fxX, fxY, xpTarget, comboX, comboY, hudEl } = resolveFxAnchors();
+            const { hudEl } = resolveFxAnchors();
             if (hitMilestone && hudEl && fx.allowE1Slide && !isExam && typeof hudEl.animate === 'function') {
               hudEl.animate(
                 [
@@ -1299,19 +1270,6 @@ export const V1DailyRun: React.FC<GameProps> = ({
                 ],
                 { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
               );
-            }
-            emit('spark', { x: fxX, y: fxY, count: 14, examMode: isExam });
-            if (hitMilestone) {
-              const emberCount = next.combo >= 10 ? 24 : next.combo >= 5 ? 14 : 8;
-              emit('ember', { x: comboX, y: comboY, count: emberCount, examMode: isExam });
-            }
-            if (xpGain > 0 && !isExam) {
-              numberPop(`+${xpGain} XP`, {
-                x: fxX,
-                y: fxY - 10,
-                to: xpTarget,
-                examMode: isExam,
-              });
             }
             if (
               snapshotNode.face !== 'ltrap_replay' &&
@@ -1337,21 +1295,14 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
           scheduleEffects(0, () => {
             // Sai (≥ 3 kênh, CẤM hạt & CẤM rung cả màn hình theo L-7/Kao 2020)
-            playSfx('wrong', { examMode: isExam });
-            haptic('wrong', { examMode: isExam });
+            juice('answer.miss', { anchor: cardEl });
             // Rung ngang ±6px × 3 / 220ms CHỈ trên thẻ câu hỏi (hoàn tất gọn trước thao tác Enter kế tiếp)
-            screenPunch(cardEl, {
-              mode: 'wrong-card',
-              amplitudePx: 6,
-              durationMs: 220,
-              examMode: isExam,
-            });
 
             // Vỡ combo (khi đang có chuỗi >= 3): rơi +12px mờ 300ms + 6 hạt smoke, KHÔNG phát tiếng phạt
             if (prevCombo >= 3 && next.combo === 0) {
               const { comboX, comboY } = resolveFxAnchors();
               setBrokenComboGhost({ id: Date.now(), count: prevCombo });
-              emit('smoke', { x: comboX, y: comboY, count: 6, examMode: isExam });
+              juice('combo.break', { point: { x: comboX, y: comboY } });
               window.setTimeout(() => setBrokenComboGhost(null), 320);
             }
           });
@@ -1376,8 +1327,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
   const handleHint = useCallback(() => {
     if (!runState || !activeNode || runState.feedback) return;
     if (runState.phase === 'boss' && runState.bossModifier === 'no_hints') return;
-    playSfx('tap', { examMode: isExam });
-    haptic('tap', { examMode: isExam });
+    juice('ui.tap');
     const next = applyNodeHint(runState);
     setRunState(next);
 
@@ -1448,7 +1398,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
       if (runState.phase === 'map_intro' && e.key === 'Enter') {
         e.preventDefault();
-        playSfx('flip', { examMode: isExam });
+        juice('card.flip');
         setRunState((prev) => (prev ? startPlayingFromMap(prev) : prev));
         return;
       }
@@ -1850,7 +1800,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
               rightIcon={<ArrowRight className="w-4 h-4" />}
               onClick={() => {
                 if (!isExam) sfxEngine.unlock();
-                playSfx('flip', { examMode: isExam });
+                juice('card.flip');
                 setRunState(startPlayingFromMap(runState));
               }}
             >

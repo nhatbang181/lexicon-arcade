@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Award, Sparkles, X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { playSfx } from '../../../core/audio/sfx';
 import type { BadgeDefinition } from '../../../core/gamification/badges';
 import {
   GAMIFICATION_MILESTONES_KV_KEY,
@@ -10,11 +9,12 @@ import {
   parseMilestoneCursor,
 } from '../../../core/gamification/milestones';
 import { db } from '../../../core/storage/db';
-import { celebrate, clearFxCanvas, emit, haptic, numberPop, useFxTier } from '../../../design/fx';
+import { useFxTier } from '../../../design/fx';
 import { dur, spring } from '../../../design/motion';
 import { CHARM_BY_ID, type CharmId } from './catalog';
 import { getCharmsUnlockedBetweenLevels } from './engine';
 import { syncCharmUnlocks } from './storage';
+import { juice } from '../../../design/juice';
 
 export const PROFILE_UPDATED_EVENT = 'lexicon:profile-updated';
 
@@ -38,11 +38,6 @@ function getBadgeIconPath(badgeId: string): string {
   return BADGE_ICON_BY_ID[badgeId] ?? 'assets/icons/fluent/badges/band-80.webp';
 }
 
-function canTriggerHaptic(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const nav = navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } };
-  return nav.userActivation?.hasBeenActive !== false;
-}
 
 export function emitProfileUpdated(): void {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -148,20 +143,7 @@ export const MilestoneRituals: React.FC<MilestoneRitualsProps> = ({
           });
 
           // ≥ 3 kênh: motion (card spring.bouncy) + SFX levelUp + particles/confetti + numberPop + haptic
-          playSfx('levelUp', { examMode: false });
-          emit('star', { x: cx, y: 124, count: 28, examMode: false });
-          void celebrate('bandUp', { examMode: false }).then((did) => {
-            if (did) usedConfettiRef.current = true;
-          });
-          numberPop(`Lên Cấp ${transition.levelUp.to}!`, {
-            x: Math.max(24, cx - 54),
-            y: 92,
-            colorVar: 'var(--color-partial)',
-            examMode: false,
-          });
-          if (canTriggerHaptic()) {
-            haptic('celebrate', { examMode: false });
-          }
+          juice('level.up', { label: `Lên Cấp ${transition.levelUp.to}!`, point: { x: cx, y: 124 } });
         }
 
         if (transition.newBadges.length > 0) {
@@ -171,20 +153,7 @@ export const MilestoneRituals: React.FC<MilestoneRitualsProps> = ({
           });
 
           // ≥ 3 kênh: motion (banner spring.snappy) + SFX + particles spark + numberPop + haptic
-          playSfx(transition.levelUp ? 'streak' : 'levelUp', {
-            rate: 1.15,
-            examMode: false,
-          });
-          emit('spark', { x: cx, y: 156, count: 20, examMode: false });
-          numberPop(`Huy hiệu: ${transition.newBadges[0].titleVi}`, {
-            x: Math.max(24, cx - 72),
-            y: 128,
-            colorVar: 'var(--color-vocab)',
-            examMode: false,
-          });
-          if (canTriggerHaptic()) {
-            haptic('correct', { examMode: false });
-          }
+          juice(transition.levelUp ? 'combo.milestone' : 'level.up', { label: `Huy hiệu: ${transition.newBadges[0].titleVi}`, point: { x: cx, y: 156 } });
         }
       } catch {
         // Bỏ qua trong môi trường bị chặn lưu trữ
@@ -208,7 +177,6 @@ export const MilestoneRituals: React.FC<MilestoneRitualsProps> = ({
       active = false;
       window.clearTimeout(followUpTimer);
       window.removeEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
-      clearFxCanvas();
       if (usedConfettiRef.current) {
         usedConfettiRef.current = false;
         void import('canvas-confetti')

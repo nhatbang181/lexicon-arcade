@@ -81,7 +81,7 @@ import {
   Skeleton,
   Timer,
 } from '../../design/components';
-import { clearFxCanvas, emit, haptic, numberPop, useFxTier } from '../../design/fx';
+import { useFxTier } from '../../design/fx';
 import { dur, spring } from '../../design/motion';
 import {
   getTopActiveBossesFromDb,
@@ -150,6 +150,7 @@ import {
   type ClicheEntry,
   type Task1IndexEntry,
 } from './writingLoader';
+import { juice } from '../../design/juice';
 
 // ---------------------------------------------------------------------------
 // Constants & Helpers
@@ -200,16 +201,7 @@ const WritingStarsStrip: React.FC<{
       const idx = i;
       const t = window.setTimeout(() => {
         setLitCount(idx);
-        playSfx('tick', { rate: 1 + idx * 0.12, examMode: false });
-        if (fx.allowParticles && containerRef.current) {
-          const rect = containerRef.current.getBoundingClientRect();
-          emit('star', {
-            x: rect.left + Math.min(rect.width - 32, 48 + idx * 36),
-            y: Math.max(72, rect.top + 28),
-            count: 8,
-            examMode: false,
-          });
-        }
+        juice('timer.warn');
       }, idx * 180);
       timers.push(t);
     }
@@ -631,7 +623,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
       window.clearTimeout(confettiResetTimerRef.current);
       confettiResetTimerRef.current = null;
     }
-    clearFxCanvas();
     void import('canvas-confetti')
       .then((mod) => {
         const fn = mod.default ?? mod;
@@ -1081,7 +1072,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   );
 
   const handleStartSelected = useCallback(() => {
-    if (!isExam) playSfx('tap', { examMode: false });
+    if (!isExam) juice('ui.tap');
     if (taskType === 'task2' && featuredTask2) {
       startTask2(featuredTask2);
     } else if (taskType === 'task1' && featuredTask1) {
@@ -1090,7 +1081,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   }, [isExam, taskType, featuredTask2, featuredTask1, startTask2, startTask1]);
 
   const handlePickSuggested = useCallback(() => {
-    if (!isExam) playSfx('tap', { examMode: false });
+    if (!isExam) juice('ui.tap');
     if (taskType === 'task2') {
       const picked = pickSuggestedTask2(task2Prompts, completedPromptIds, level);
       if (picked) {
@@ -1313,8 +1304,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 : 'Đã nộp bài thi. Tiếp tục tự chấm & chấm với Claude.',
             );
           } else if (wordEval.meetsMinimum && !pastedFlag && !isRetryPromptRef.current) {
-            playSfx('correct', { examMode: false });
-            haptic('correct', { examMode: false });
+            juice('answer.perfect');
             showToast(
               'Đã lưu bài viết. Chấm bài & tự sửa Draft 2 để mở khóa bài mẫu (+60 Mastery XP)!',
             );
@@ -1327,7 +1317,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
           }
         } else {
           if (essayMode !== 'exam') {
-            playSfx('correct', { examMode: false });
+            juice('answer.perfect');
           }
           showToast(`Đã lưu bản sửa v${lifecycle.revisionNumber + 1}. Sao chép gói chấm lại cho Claude!`);
         }
@@ -1373,7 +1363,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
     if (manualChecklistDone && !checklistAwarded && lifecycle.stage === 'review') {
       setChecklistAwarded(true);
       if (essayMode !== 'exam') {
-        playSfx('correct', { examMode: false });
+        juice('answer.perfect');
       }
       showToast('Đã hoàn thành danh mục tự chấm.');
     }
@@ -1468,7 +1458,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
   const handleAddSrsItem = useCallback(
     async (item: SrsFeedbackItem) => {
       await upsertWritingSrsItem(item);
-      if (!isExam) playSfx('highlight', { examMode: false });
+      if (!isExam) juice('answer.reveal');
       showToast(`Đã lưu "${item.back}" vào sổ ôn tập!`);
     },
     [upsertWritingSrsItem, isExam, showToast],
@@ -1510,7 +1500,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             setSessionXpEarned((x) => x + claimed.awardedXp);
             setBonusXpParts((prev) => [...prev, `+${claimed.awardedXp} sửa bài Draft 2`]);
             emitProfileUpdated();
-            playSfx('correct', { examMode: false });
+            juice('answer.perfect');
             showToast(`Hoàn thành Draft 2 — mở khóa Giai đoạn 2 (+${claimed.awardedXp} Mastery XP)!`);
           }
         }
@@ -1705,13 +1695,9 @@ export const W1EssayLab: React.FC<GameProps> = ({
         const leftFxX = 24;
         const rightFxX = Math.max(64, window.innerWidth - 24);
         const topFxY = 36;
-        const popX = Math.max(24, window.innerWidth - 132);
 
         if (effectiveDelta >= 0.5) {
-          playSfx('levelUp', { examMode: false });
-          haptic('celebrate', { examMode: false });
-          emit('confetti', { x: leftFxX, y: topFxY, count: 18, examMode: false });
-          emit('confetti', { x: rightFxX, y: topFxY, count: 18, examMode: false });
+          juice('level.up', { label: `+${effectiveDelta.toFixed(1)} Band!`, point: { x: leftFxX, y: topFxY } });
           if (fx.allowE3 && fx.maxConfetti > 0) {
             const perSide = Math.max(12, Math.floor(Math.min(80, fx.maxConfetti) / 2));
             void import('canvas-confetti')
@@ -1758,16 +1744,8 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 .catch(() => {});
             }, 850);
           }
-          numberPop(`+${effectiveDelta.toFixed(1)} Band!`, {
-            x: popX,
-            y: 34,
-            colorVar: 'var(--color-correct)',
-            examMode: false,
-          });
         } else {
-          playSfx('correct', { examMode: false });
-          haptic('correct', { examMode: false });
-          emit('spark', { x: rightFxX - 24, y: topFxY, count: 14, examMode: false });
+          juice('answer.perfect', { point: { x: rightFxX - 24, y: topFxY } });
         }
       }
 
@@ -2480,7 +2458,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                       data-testid={`w1-prompt-${p.id}`}
                       onClick={() => {
                         setSelectedTask2Id(p.id);
-                        if (!isExam) playSfx('tap', { examMode: false });
+                        if (!isExam) juice('ui.tap');
                         scrollMobileToHero();
                       }}
                       onKeyDown={(e) => {
@@ -2566,7 +2544,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                     data-testid={`w1-prompt-${entry.id}`}
                     onClick={() => {
                       setSelectedTask1Id(entry.id);
-                      if (!isExam) playSfx('tap', { examMode: false });
+                      if (!isExam) juice('ui.tap');
                       scrollMobileToHero();
                     }}
                     onKeyDown={(e) => {
