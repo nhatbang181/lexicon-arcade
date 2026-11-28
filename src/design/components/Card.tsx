@@ -1,4 +1,5 @@
 import React from 'react';
+import { juice } from '../juice';
 import { Button, type SkillColor } from './Button';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -51,6 +52,10 @@ export const Card: React.FC<CardProps> = ({
   children,
   onClick,
   onKeyDown,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
   role,
   tabIndex,
   ...rest
@@ -78,9 +83,33 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <div
+      data-ui="card"
       role={attachButtonRole ? (role ?? 'button') : role}
       tabIndex={attachButtonRole ? (tabIndex ?? 0) : tabIndex}
-      onClick={onClick}
+      onPointerDown={(e) => {
+        if (isClickable) e.currentTarget.setAttribute('data-pressed', 'true');
+        onPointerDown?.(e);
+      }}
+      onPointerUp={(e) => {
+        e.currentTarget.removeAttribute('data-pressed');
+        onPointerUp?.(e);
+      }}
+      onPointerCancel={(e) => {
+        e.currentTarget.removeAttribute('data-pressed');
+        onPointerCancel?.(e);
+      }}
+      onPointerLeave={(e) => {
+        e.currentTarget.removeAttribute('data-pressed');
+        onPointerLeave?.(e);
+      }}
+      onClick={
+        onClick
+          ? (e) => {
+              if (isClickable) juice('ui.tap', { anchor: e.currentTarget });
+              onClick(e);
+            }
+          : undefined
+      }
       onKeyDown={isClickable ? handleKeyDown : onKeyDown}
       className={`rounded-[var(--radius-lg)] border transition-transform duration-150 ${padClass} ${
         isClickable ? 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.99]' : ''

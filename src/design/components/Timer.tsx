@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Clock } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import { juice } from '../juice';
 
 export interface TimerProps {
   remainingSec: number;
@@ -29,6 +30,16 @@ export const Timer: React.FC<TimerProps> = ({
   const ratio = Math.max(0, Math.min(1, remainingSec / safeTotal));
   const isDanger = ratio <= 0.1;
   const isWarning = !isDanger && ratio <= 0.25;
+  const warnedRef = useRef(false);
+
+  useEffect(() => {
+    if (isDanger && !warnedRef.current) {
+      warnedRef.current = true;
+      juice('timer.warn');
+    } else if (!isDanger) {
+      warnedRef.current = false;
+    }
+  }, [isDanger]);
 
   const textColor = isDanger
     ? 'var(--color-wrong)'
@@ -46,7 +57,8 @@ export const Timer: React.FC<TimerProps> = ({
 
   return (
     <motion.div
-      animate={shouldPulse ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+      data-ui="timer"
+      animate={shouldPulse ? { scale: [1, 1.04, 1] } : undefined}
       transition={shouldPulse ? { duration: 1, repeat: Infinity, ease: 'easeInOut' } : undefined}
       className={`inline-flex items-center gap-2 rounded-[var(--radius-sm)] border font-semibold tabular-nums ${sizeClass} ${className}`}
       style={{

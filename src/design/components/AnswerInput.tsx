@@ -111,6 +111,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
       >
         <input
           id={inputId}
+          data-ui="input"
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}

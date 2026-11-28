@@ -4,6 +4,9 @@ import { Clock, Compass, FileText, Mic, Play, Repeat, ShieldAlert } from 'lucide
 import { Button } from '../../design/components/Button';
 import { Mascot } from '../../design/components/Mascot';
 import { Pill } from '../../design/components/Pill';
+import { HubCard } from '../../design/card/HubCard';
+import { SlotHost } from '../../design/shell/SlotHost';
+import { useAtmosphere } from '../providers';
 import {
   CHARM_BY_ID,
   MAX_EQUIPPED_CHARMS,
@@ -163,6 +166,7 @@ interface HubStatsData {
 
 export const HubScreen: React.FC = () => {
   const [, navigate] = useLocation();
+  const { prefs: atmospherePrefs } = useAtmosphere();
   const [selectedZone, setSelectedZone] = useState<FilterZone>('all');
   const [activeGame, setActiveGame] = useState<GameDefinition | null>(null);
   const [sheetEverOpened, setSheetEverOpened] = useState(false);
@@ -324,22 +328,13 @@ export const HubScreen: React.FC = () => {
     const isBossArena = game.id === 'n1';
     const liveBossCount = hubStats?.liveBossCount ?? 0;
 
-    const accent = `var(--color-${game.skill})`;
     return (
-      <div
+      <HubCard
         key={game.id}
+        skill={game.skill}
+        comingSoon={comingSoon}
+        gyroEnabled={atmospherePrefs.gyroTilt}
         onClick={() => openGameSheet(game)}
-        className="h-full rounded-[var(--radius-lg)] border p-4 sm:p-5 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
-        style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: comingSoon
-            ? 'var(--color-border)'
-            : `color-mix(in srgb, ${accent} 38%, var(--color-border))`,
-          borderStyle: comingSoon ? 'dashed' : 'solid',
-          borderLeftWidth: '3px',
-          borderLeftColor: accent,
-          boxShadow: 'var(--shadow-card)',
-        }}
       >
         <div
           className="flex flex-col justify-between gap-4 h-full"
@@ -473,11 +468,11 @@ export const HubScreen: React.FC = () => {
             })()}
           </div>
         </div>
-      </div>
+      </HubCard>
     );
   };
 
-  return (
+  const defaultHub = (
     <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Hero Sảnh 6 Khu */}
       <div
@@ -864,5 +859,21 @@ export const HubScreen: React.FC = () => {
         </Suspense>
       )}
     </div>
+  );
+
+  return (
+    <SlotHost
+      name="HubLayout"
+      slotProps={{
+        selectedZone,
+        onSelectZone: setSelectedZone,
+        visibleZones,
+        recommendedGame,
+        openCharmsSheet,
+        onOpenVocab: () => navigate('/vocab'),
+        unlockedGateBadges,
+      }}
+      fallback={defaultHub}
+    />
   );
 };

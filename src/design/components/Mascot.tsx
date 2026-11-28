@@ -7,8 +7,8 @@ import {
   type MascotState,
 } from '../../content/mascotLines';
 import { useFxTier } from '../fx/fxTier';
-import { haptic } from '../fx/haptic';
 import { useMotionPref } from '../fx/motionPref';
+import { juice } from '../juice';
 
 export interface MascotProps {
   state: MascotState;
@@ -81,23 +81,7 @@ export const Mascot: React.FC<MascotProps> = ({
     tapCountRef.current += 1;
     setTapState(TAP_EXPRESSIONS[count % TAP_EXPRESSIONS.length]);
     setTapTip(getMascotTapTip(count));
-    haptic('tap', { examMode });
-
-    if (fx.allowParticles) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      void import('../fx/emit')
-        .then((m) =>
-          m.emit('spark', {
-            x,
-            y,
-            count: 4,
-            examMode,
-          }),
-        )
-        .catch(() => undefined);
-    }
+    juice('ui.tap', { anchor: e.currentTarget });
 
     if (tapResetRef.current) clearTimeout(tapResetRef.current);
     tapResetRef.current = setTimeout(() => {
@@ -140,6 +124,7 @@ export const Mascot: React.FC<MascotProps> = ({
 
   return (
     <div
+      data-ui="mascot"
       data-mascot={activeState}
       className={`inline-flex items-center gap-3 max-w-full ${className}`}
     >

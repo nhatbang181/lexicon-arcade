@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, Flag, X } from 'lucide-react';
+import { juice } from '../juice';
 
 export interface QuestionNavItem {
   qid: string;
@@ -35,6 +36,7 @@ export const QuestionNav: React.FC<QuestionNavProps> = ({
 
   return (
     <nav
+      data-ui="nav"
       aria-label="Điều hướng câu hỏi"
       className={`flex flex-col gap-2.5 ${className}`}
       data-testid="question-nav"
@@ -69,7 +71,10 @@ export const QuestionNav: React.FC<QuestionNavProps> = ({
                 key={item.qid}
                 type="button"
                 role="listitem"
-                onClick={() => onSelect(item.qid)}
+                onClick={(e) => {
+                  juice('ui.nav', { anchor: e.currentTarget });
+                  onSelect(item.qid);
+                }}
                 aria-current={isCurrent ? 'step' : undefined}
                 aria-label={`Câu ${item.number}${item.answered ? ', đã làm' : ', chưa làm'}${
                   item.flagged ? ', đã cắm cờ' : ''
@@ -121,7 +126,10 @@ export const QuestionNav: React.FC<QuestionNavProps> = ({
         {onToggleFlag && currentItem && (
           <button
             type="button"
-            onClick={() => onToggleFlag(currentItem.qid)}
+            onClick={(e) => {
+              juice('ui.toggle', { anchor: e.currentTarget });
+              onToggleFlag(currentItem.qid);
+            }}
             aria-pressed={Boolean(currentItem.flagged)}
             data-testid="qnav-flag-toggle"
             className="inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-colors"

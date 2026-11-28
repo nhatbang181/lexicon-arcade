@@ -46,6 +46,8 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
 
   return (
     <div
+      data-ui="panel"
+      data-status={status}
       className={`rounded-[var(--radius-lg)] border p-5 space-y-4 ${className}`}
       style={{
         backgroundColor: 'var(--color-surface)',

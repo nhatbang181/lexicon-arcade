@@ -20,6 +20,7 @@ import {
 import type { BgmEngine } from '../../core/audio/bgmEngine';
 import type { AmbientSynth } from '../../core/audio/ambientSynth';
 import { getRuntimeFxTier, subscribeFxTier } from '../../design/fx/fxTier';
+import { setJuiceLevel, setJuiceRuntimeSignals } from '../../design/juice';
 import {
   ATMOSPHERE_PRESETS,
   DEFAULT_ATMOSPHERE_PREFS,
@@ -33,6 +34,12 @@ import { useTheme } from './ThemeProvider';
 const LazyAtmosphereDrawer = lazy(() =>
   import('../../design/atmosphere/AtmosphereDrawer').then((m) => ({
     default: m.AtmosphereDrawer,
+  })),
+);
+
+const LazySkinPicker = lazy(() =>
+  import('../../design/shell/SkinPicker').then((m) => ({
+    default: m.SkinPicker,
   })),
 );
 
@@ -61,6 +68,9 @@ export interface AtmosphereContextValue {
   openDrawer: () => void;
   closeDrawer: () => void;
   toggleDrawer: () => void;
+  skinPickerOpen: boolean;
+  openSkinPicker: () => void;
+  closeSkinPicker: () => void;
   updatePrefs: (patch: Partial<AtmospherePrefs>) => void;
   setAtmosphere: (id: AtmosphereId) => void;
   canSoftwareVolume: boolean;
@@ -133,6 +143,9 @@ const AtmosphereContext = createContext<AtmosphereContextValue>({
   openDrawer: () => undefined,
   closeDrawer: () => undefined,
   toggleDrawer: () => undefined,
+  skinPickerOpen: false,
+  openSkinPicker: () => undefined,
+  closeSkinPicker: () => undefined,
   updatePrefs: () => undefined,
   setAtmosphere: () => undefined,
   canSoftwareVolume: true,
@@ -156,6 +169,8 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [isReadingRoute, setIsReadingRoute] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerEverOpened, setDrawerEverOpened] = useState(false);
+  const [skinPickerOpen, setSkinPickerOpen] = useState(false);
+  const [skinPickerEverOpened, setSkinPickerEverOpened] = useState(false);
   const [canSoftwareVolume] = useState<boolean>(detectCanSoftwareVolumeInline);
 
   // Trạng thái phát thực tế đồng bộ từ engine tải lười
@@ -374,7 +389,13 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     (patch: Partial<AtmospherePrefs>) => {
       userMutatedRef.current = true;
       setPrefs((prev) => {
-        const next = normalizePrefs({ ...prev, ...patch });
+        const synced: Partial<AtmospherePrefs> = { ...patch };
+        if (patch.juiceLevel !== undefined && patch.ultraSmooth === undefined) {
+          synced.ultraSmooth = patch.juiceLevel !== 'full';
+        } else if (patch.ultraSmooth !== undefined && patch.juiceLevel === undefined) {
+          synced.juiceLevel = patch.ultraSmooth ? 'light' : 'full';
+        }
+        const next = normalizePrefs({ ...prev, ...synced });
         persistPrefs(next);
         return next;
       });
@@ -576,6 +597,19 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Hẹn tắt nhạc (25 / 50 phút)
   const isAudioPlaying = !examLock && (bgmPlaying || synthPlaying);
+
+  // Đồng bộ môi trường sống của Juice Bus với AtmosphereProvider (G16/G17/G18)
+  useEffect(() => {
+    setJuiceLevel(prefs.juiceLevel);
+    setJuiceRuntimeSignals({
+      skin: effectiveAtmosphere,
+      juiceLevel: prefs.juiceLevel,
+      examLock,
+      bgmPlaying: isAudioPlaying,
+      calm: false,
+    });
+  }, [effectiveAtmosphere, prefs.juiceLevel, examLock, isAudioPlaying]);
+
   useEffect(() => {
     if (prefs.sleepTimerMin <= 0 || !isAudioPlaying) return;
     const timer = window.setTimeout(() => {
@@ -676,6 +710,16 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setDrawerOpen((prev) => !prev);
   }, []);
 
+  const openSkinPicker = useCallback(() => {
+    setDrawerOpen(false);
+    setSkinPickerEverOpened(true);
+    setSkinPickerOpen(true);
+  }, []);
+
+  const closeSkinPicker = useCallback(() => {
+    setSkinPickerOpen(false);
+  }, []);
+
   const isDucked = Boolean(
     duckState &&
       (duckState.activeReason !== null || duckState.readingCap),
@@ -703,6 +747,9 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       openDrawer,
       closeDrawer,
       toggleDrawer,
+      skinPickerOpen,
+      openSkinPicker,
+      closeSkinPicker,
       updatePrefs,
       setAtmosphere,
       canSoftwareVolume,
@@ -729,6 +776,9 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       openDrawer,
       closeDrawer,
       toggleDrawer,
+      skinPickerOpen,
+      openSkinPicker,
+      closeSkinPicker,
       updatePrefs,
       setAtmosphere,
       canSoftwareVolume,
@@ -816,6 +866,19 @@ export const AtmosphereProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       {drawerEverOpened && (
         <Suspense fallback={null}>
           <LazyAtmosphereDrawer />
+        </Suspense>
+      )}
+
+      {/* Bộ chọn 4 sân chơi toàn màn hình nạp lười khi người học mở */}
+      {skinPickerEverOpened && (
+        <Suspense fallback={null}>
+          <LazySkinPicker
+            open={skinPickerOpen}
+            onClose={closeSkinPicker}
+            inPlaySession={
+              typeof window !== 'undefined' && window.location.hash.startsWith('#/play/')
+            }
+          />
         </Suspense>
       )}
     </AtmosphereContext.Provider>

@@ -60,6 +60,7 @@ export const Sheet: React.FC<SheetProps> = ({
           <motion.div
             ref={panelRef}
             tabIndex={-1}
+            data-ui="sheet"
             initial={initialPos}
             animate={animatePos}
             exit={initialPos}

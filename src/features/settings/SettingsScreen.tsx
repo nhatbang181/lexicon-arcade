@@ -21,9 +21,10 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Button, Card, Mascot, Modal, Pill, Toast, type ToastTone } from '../../design/components';
+import { requestCardGyroPermission } from '../../design/card/feel';
 import { useFxTier, useMotionPref } from '../../design/fx';
 import { useAtmosphere, useAudio, useTheme, type AppTheme } from '../../app/providers';
-import { ATMOSPHERE_PRESETS, clearAtmosphereCache } from '../../design/atmosphere';
+import { ATMOSPHERE_PRESETS, clearAtmosphereCache, type BeatVisualMode } from '../../design/atmosphere';
 import {
   buildDiagnosticsExport,
   buildFlaggedItemsExport,
@@ -105,7 +106,12 @@ export const SettingsScreen: React.FC = () => {
   const [, navigate] = useLocation();
   const { theme, setTheme, targetBands, setTargetBands, dailyGoalMin, setDailyGoalMin } =
     useTheme();
-  const { prefs: atmospherePrefs, openDrawer: openAtmosphereDrawer } = useAtmosphere();
+  const {
+    prefs: atmospherePrefs,
+    openDrawer: openAtmosphereDrawer,
+    openSkinPicker,
+    updatePrefs: updateAtmospherePrefs,
+  } = useAtmosphere();
   const { sfxVolume, setSfxVolume, muted, toggleMute } = useAudio();
   const motionPref = useMotionPref();
   const fx = useFxTier();
@@ -840,18 +846,28 @@ export const SettingsScreen: React.FC = () => {
               {ATMOSPHERE_PRESETS[atmospherePrefs.atmosphere].tagline}
             </p>
           </div>
-          <Button
-            variant="secondary"
-            leftIcon={<Sparkles className="w-4 h-4" />}
-            onClick={openAtmosphereDrawer}
-            data-testid="settings-open-atmosphere"
-          >
-            Mở Không gian học
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              skill="info"
+              leftIcon={<Sparkles className="w-4 h-4" />}
+              onClick={openSkinPicker}
+              data-testid="settings-open-skin-picker"
+            >
+              Chọn sân chơi
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={openAtmosphereDrawer}
+              data-testid="settings-open-atmosphere"
+            >
+              Mở Không gian học
+            </Button>
+          </div>
         </div>
       </Card>
 
-      {/* 1b. Chuyển động, Hiệu ứng & Nhân vật (khớp T3-A useMotionPref) */}
+      {/* 1b. Chuyển động, Hiệu ứng & Nhân vật (khớp T3-A useMotionPref + Skin Studio) */}
       <Card padding="lg" className="space-y-4">
         <div className="flex items-center gap-3">
           <img
@@ -868,13 +884,214 @@ export const SettingsScreen: React.FC = () => {
               Chuyển động, Hiệu ứng & Nhân vật
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Tôn trọng cài đặt giảm chuyển động của hệ điều hành và cho phép tắt riêng từng nhóm hiệu
+              Tôn trọng cài đặt giảm chuyển động của hệ điều hành và cho phép tinh chỉnh riêng từng nhóm hiệu
               ứng.
             </p>
           </div>
         </div>
 
+        {/* Hiệu ứng: Đầy / Nhẹ / Tắt */}
+        <div
+          className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
+          style={{
+            backgroundColor: 'var(--color-surface-2)',
+            borderColor: 'var(--color-border)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                Hiệu ứng
+              </div>
+              <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                Chọn mức phản hồi hình ảnh khi trả lời và đạt chuỗi.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1.5" role="group" aria-label="Mức hiệu ứng">
+              {(
+                [
+                  { id: 'full', label: 'Đầy' },
+                  { id: 'light', label: 'Nhẹ' },
+                  { id: 'off', label: 'Tắt' },
+                ] as const
+              ).map((opt) => {
+                const active = atmospherePrefs.juiceLevel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`settings-juice-${opt.id}`}
+                    onClick={() => updateAtmospherePrefs({ juiceLevel: opt.id })}
+                    className="min-w-[56px] min-h-[44px] px-3 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--color-info)' : 'var(--color-surface)',
+                      borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                      color: active ? 'var(--color-on-accent)' : 'var(--color-text)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Nhịp hình ảnh + thanh bù trễ */}
+          <div
+            className="pt-3 border-t space-y-2.5"
+            style={{ borderColor: 'var(--color-border)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                  Nhịp hình ảnh
+                </div>
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                  Đồng bộ nhịp nhảy và tem khen theo điệu nhạc đang phát.
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5" role="group" aria-label="Nhịp hình ảnh">
+                {(
+                  [
+                    { id: 'auto', label: 'Tự động' },
+                    { id: 'off', label: 'Tắt' },
+                  ] as ReadonlyArray<{ id: BeatVisualMode; label: string }>
+                ).map((opt) => {
+                  const active =
+                    opt.id === 'off'
+                      ? atmospherePrefs.beatVisualMode === 'off'
+                      : atmospherePrefs.beatVisualMode !== 'off';
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`settings-beat-visual-${opt.id}`}
+                      onClick={() => updateAtmospherePrefs({ beatVisualMode: opt.id })}
+                      className="min-w-[76px] min-h-[44px] px-3 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--color-info)' : 'var(--color-surface)',
+                        borderColor: active ? 'var(--color-info)' : 'var(--color-border)',
+                        color: active ? 'var(--color-on-accent)' : 'var(--color-text)',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {atmospherePrefs.beatVisualMode !== 'off' && (
+              <div className="flex items-center gap-3 pt-1">
+                <label
+                  htmlFor="settings-beat-offset-slider"
+                  className="text-xs font-medium shrink-0"
+                  style={{ color: 'var(--color-text-dim)' }}
+                >
+                  Bù trễ nhịp hình ảnh
+                </label>
+                <input
+                  id="settings-beat-offset-slider"
+                  type="range"
+                  min={-300}
+                  max={100}
+                  step={10}
+                  value={atmospherePrefs.beatOffsetMs}
+                  onChange={(e) =>
+                    updateAtmospherePrefs({
+                      beatVisualMode: 'offset',
+                      beatOffsetMs: Number(e.target.value),
+                    })
+                  }
+                  aria-label="Bù trễ nhịp hình ảnh"
+                  data-testid="settings-beat-offset"
+                  className="flex-1 min-h-[44px] cursor-pointer"
+                />
+                <span
+                  className="w-16 text-right text-xs font-bold tabular-nums shrink-0"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+                >
+                  {atmospherePrefs.beatOffsetMs > 0
+                    ? `+${atmospherePrefs.beatOffsetMs} ms`
+                    : `${atmospherePrefs.beatOffsetMs} ms`}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
         <div className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
+          {/* Nghiêng thẻ theo máy (tắt mặc định) */}
+          <div className="py-3 flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                Nghiêng thẻ theo máy
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                Nghiêng nhẹ các thẻ khi xoay điện thoại (tắt mặc định để tiết kiệm pin).
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={atmospherePrefs.gyroTilt}
+              aria-label="Nghiêng thẻ theo máy"
+              data-testid="settings-gyro-tilt"
+              onClick={() => {
+                if (!atmospherePrefs.gyroTilt) {
+                  void requestCardGyroPermission().then((granted) => {
+                    updateAtmospherePrefs({ gyroTilt: granted });
+                  });
+                } else {
+                  updateAtmospherePrefs({ gyroTilt: false });
+                }
+              }}
+              className="inline-flex items-center justify-center min-w-[68px] min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer shrink-0 transition-colors"
+              style={{
+                backgroundColor: atmospherePrefs.gyroTilt
+                  ? 'var(--color-info)'
+                  : 'var(--color-surface-2)',
+                borderColor: atmospherePrefs.gyroTilt ? 'var(--color-info)' : 'var(--color-border)',
+                color: atmospherePrefs.gyroTilt ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
+              }}
+            >
+              {atmospherePrefs.gyroTilt ? 'Bật' : 'Tắt'}
+            </button>
+          </div>
+
+          {/* Tiếng ồn tập trung (dùng chung ở mọi sân chơi) */}
+          <div className="py-3 flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+                Tiếng ồn tập trung
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
+                Phát âm nền êm đều giúp giảm xao nhãng, dùng được ở mọi sân chơi.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={atmospherePrefs.focusNoise}
+              aria-label="Tiếng ồn tập trung"
+              data-testid="settings-focus-noise"
+              onClick={() => updateAtmospherePrefs({ focusNoise: !atmospherePrefs.focusNoise })}
+              className="inline-flex items-center justify-center min-w-[68px] min-h-[44px] px-3 rounded-[var(--radius-md)] border text-xs font-bold cursor-pointer shrink-0 transition-colors"
+              style={{
+                backgroundColor: atmospherePrefs.focusNoise
+                  ? 'var(--color-info)'
+                  : 'var(--color-surface-2)',
+                borderColor: atmospherePrefs.focusNoise ? 'var(--color-info)' : 'var(--color-border)',
+                color: atmospherePrefs.focusNoise
+                  ? 'var(--color-on-accent)'
+                  : 'var(--color-text-dim)',
+              }}
+            >
+              {atmospherePrefs.focusNoise ? 'Bật' : 'Tắt'}
+            </button>
+          </div>
           {motionSwitches.map((sw) => {
             const checked = prefs[sw.key];
             return (

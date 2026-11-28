@@ -43,6 +43,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
 
   return (
     <div
+      data-ui="progress"
       className={`relative inline-flex items-center justify-center ${className}`}
       style={{ width: size, height: size }}
       role="progressbar"
