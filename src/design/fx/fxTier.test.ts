@@ -4,10 +4,13 @@ import {
   detectInitialHardwareTier,
   getFxCapabilities,
   getRuntimeFxTier,
+  isInteractionPaused,
+  pauseForInteraction,
   reportFrameSample,
   resetFxTierForTests,
   resolveFxTier,
 } from './fxTier';
+import { resolveAtmosphereColors, resolveCelebrationColors } from './emit';
 import { resetMotionPrefForTest, setMotionPref } from './motionPref';
 
 describe('Phase 7 · Hệ 4 Mức Hiệu Năng Thích Ứng (Tier 0..3)', () => {
@@ -144,5 +147,67 @@ describe('Phase 7 · Hệ 4 Mức Hiệu Năng Thích Ứng (Tier 0..3)', () => 
     expect(resolveFxTier({ examMode: false, reducedMotion: true, runtime: 'full' })).toBe('reduced');
     setMotionPref({ disableParticles: true });
     expect(resolveFxTier({ examMode: false, reducedMotion: false, runtime: 'full' })).toBe('low');
+  });
+
+  it('Governor v2: ánh xạ đúng 3 capability ambient (allowAmbientCanvas, ambientFpsCap 0/24/30, ambientDprCap 1.0)', () => {
+    const t3 = getFxCapabilities('full');
+    expect(t3.allowAmbientCanvas).toBe(true);
+    expect(t3.ambientFpsCap).toBe(30);
+    expect(t3.ambientDprCap).toBe(1.0);
+
+    const t2 = getFxCapabilities('medium');
+    expect(t2.allowAmbientCanvas).toBe(true);
+    expect(t2.ambientFpsCap).toBe(24);
+    expect(t2.ambientDprCap).toBe(1.0);
+
+    for (const tier of ['low', 'reduced', 'exam'] as const) {
+      const caps = getFxCapabilities(tier);
+      expect(caps.allowAmbientCanvas).toBe(false);
+      expect(caps.ambientFpsCap).toBe(0);
+      expect(caps.ambientDprCap).toBe(1.0);
+    }
+  });
+
+  it('Governor v2: pauseForInteraction(120) tạm đóng băng vẽ trong đúng cửa sổ tương tác', () => {
+    resetFxTierForTests('full');
+    expect(isInteractionPaused(1000)).toBe(false);
+
+    pauseForInteraction(120, 1000);
+    expect(isInteractionPaused(1000)).toBe(true);
+    expect(isInteractionPaused(1119)).toBe(true);
+    expect(isInteractionPaused(1120)).toBe(false);
+
+    // Gọi nối dài cửa sổ khi người học bấm liên tiếp
+    pauseForInteraction(120, 1050);
+    expect(isInteractionPaused(1169)).toBe(true);
+    expect(isInteractionPaused(1170)).toBe(false);
+  });
+
+  it('emit.ts & celebrate.ts đọc bảng màu động theo data-atmosphere (gồm --color-listening)', () => {
+    const root = document.documentElement;
+    root.style.setProperty('--color-info', '#075985');
+    root.style.setProperty('--color-reading', '#065F46');
+    root.style.setProperty('--color-writing', '#854000');
+    root.style.setProperty('--color-listening', '#5CE1E6');
+    root.style.setProperty('--color-vocab', '#D896FF');
+    root.style.setProperty('--color-speaking', '#FF82D1');
+    root.style.setProperty('--color-correct', '#4ADE80');
+
+    root.setAttribute('data-atmosphere', 'ocean');
+    expect(resolveAtmosphereColors('confetti')).toEqual(['#075985', '#065F46', '#854000']);
+    expect(resolveCelebrationColors()).toEqual(['#075985', '#065F46', '#854000']);
+
+    root.setAttribute('data-atmosphere', 'brainwave');
+    expect(resolveAtmosphereColors('confetti')).toEqual(['#075985', '#5CE1E6']);
+    expect(resolveCelebrationColors()).toEqual(['#075985', '#5CE1E6']);
+
+    root.setAttribute('data-atmosphere', 'phonk');
+    expect(resolveAtmosphereColors('spark')).toEqual(['#D896FF', '#075985', '#FF82D1']);
+    expect(resolveCelebrationColors()).toEqual(['#D896FF', '#075985', '#FF82D1']);
+
+    root.setAttribute('data-atmosphere', 'standard');
+    expect(resolveCelebrationColors()).toContain('#5CE1E6');
+
+    root.removeAttribute('data-atmosphere');
   });
 });

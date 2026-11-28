@@ -45,6 +45,7 @@ import {
 } from '../../design/fx';
 import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
+import { acquireAudioPriority } from '../../core/audio/duckingCoordinator';
 import { computeComboRate, playSfx, sfxEngine } from '../../core/audio/sfx';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import {
@@ -309,6 +310,14 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
   const nodeStartedAtRef = useRef<number>(Date.now());
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const vocabAudioPriorityReleaseRef = useRef<(() => void) | null>(null);
+  const releaseVocabAudioPriority = useCallback(() => {
+    const release = vocabAudioPriorityReleaseRef.current;
+    if (release) {
+      vocabAudioPriorityReleaseRef.current = null;
+      release();
+    }
+  }, []);
   const fallbackTimerRef = useRef<number | null>(null);
   const hitStopTimerRef = useRef<number | null>(null);
   const hitStopRafRef = useRef<number | null>(null);
@@ -645,8 +654,9 @@ export const V1DailyRun: React.FC<GameProps> = ({
       if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
       if (interstitialTimerRef.current !== null) window.clearTimeout(interstitialTimerRef.current);
       if (audioElRef.current) audioElRef.current.pause();
+      releaseVocabAudioPriority();
     };
-  }, [initialRunMode, level, startRun]);
+  }, [initialRunMode, level, releaseVocabAudioPriority, startRun]);
 
   const handleStartWithStarter = useCallback(async () => {
     if (loadState.kind !== 'empty' || starting) return;
@@ -833,6 +843,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       }
 
       const reportMissing = () => {
+        releaseVocabAudioPriority();
         setAudioPlaying(false);
         if (quotaNodeId) {
           setRunState((prev) => (prev ? refundNodeAudioPlay(prev, quotaNodeId) : prev));
@@ -860,9 +871,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
       try {
         if (audioElRef.current) audioElRef.current.pause();
+        releaseVocabAudioPriority();
         const url = resolveV1AudioUrl(audioRelativePath);
         const audio = new Audio(url);
         audioElRef.current = audio;
+        vocabAudioPriorityReleaseRef.current = acquireAudioPriority('vocab_tts');
         setAudioPlaying(true);
         setAudioFallbackNotice(null);
         setAudioMissing(false);
@@ -879,11 +892,15 @@ export const V1DailyRun: React.FC<GameProps> = ({
             if (audio.currentTime >= clip.end) {
               audio.pause();
               setAudioPlaying(false);
+              releaseVocabAudioPriority();
             }
           });
         }
 
-        audio.onended = () => setAudioPlaying(false);
+        audio.onended = () => {
+          setAudioPlaying(false);
+          releaseVocabAudioPriority();
+        };
         audio.onerror = reportMissing;
 
         const playPromise = audio.play();
@@ -894,7 +911,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
         reportMissing();
       }
     },
-    [runState],
+    [releaseVocabAudioPriority, runState],
   );
 
   // Auto-advance after <= 1.2s on exact 'correct' feedback

@@ -1,4 +1,11 @@
 import { resolveAssetUrl } from '../content/loaders';
+import {
+  acquireAudioPriority,
+  setLongFormPlaybackActive,
+  syncAudioSession,
+} from './duckingCoordinator';
+
+export { syncAudioSession };
 
 export const ALLOWED_PLAYBACK_RATES = [0.75, 0.85, 0.9, 1, 1.15, 1.25] as const;
 export type PlaybackRate = (typeof ALLOWED_PLAYBACK_RATES)[number];
@@ -118,25 +125,15 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-interface NavigatorWithAudioSession {
-  audioSession?: { type: string };
-}
-
 /**
- * Safari iOS 17+ (TU-03, 14-TOI-UU-WEB §9): đặt audioSession.type = 'playback' để âm thanh học
- * không bị công tắc im lặng tắt tiếng. Cấm dùng 'transient'/'transient-solo' (bug WebKit 264473).
+ * Safari iOS 17+ (TU-03, BA-04): ủy quyền về `syncAudioSession(true)` để đặt `'playback'`
+ * khi phát bài nghe dài, cấm dùng `'transient'` / `'transient-solo'`.
  */
 export function ensurePlaybackAudioSession(): void {
-  if (typeof navigator === 'undefined') return;
-  try {
-    const nav = navigator as unknown as NavigatorWithAudioSession;
-    if (nav.audioSession && nav.audioSession.type !== 'playback') {
-      nav.audioSession.type = 'playback';
-    }
-  } catch {
-    // Trình duyệt không hỗ trợ hoặc từ chối đổi audioSession
-  }
+  syncAudioSession(true);
 }
+
+let trackPlayerSessionSeq = 0;
 
 function defaultAudioFactory(): AudioElementLike {
   if (typeof Audio === 'function') {
@@ -172,7 +169,27 @@ export class TrackPlayerController {
   private lastSimTickMs = 0;
   private preloadedAudio: AudioElementLike | null = null;
   private preloadedUrl: string | null = null;
+  private readonly longFormSourceId = `track-player-${++trackPlayerSessionSeq}`;
+  private releasePriorityFn: (() => void) | null = null;
   private destroyed = false;
+
+  private acquireListeningPriority(): void {
+    if (!this.releasePriorityFn) {
+      this.releasePriorityFn = acquireAudioPriority('listening');
+    }
+    setLongFormPlaybackActive(this.longFormSourceId, true);
+    syncAudioSession(true);
+  }
+
+  private releaseListeningPriority(): void {
+    if (this.releasePriorityFn) {
+      const release = this.releasePriorityFn;
+      this.releasePriorityFn = null;
+      release();
+    }
+    setLongFormPlaybackActive(this.longFormSourceId, false);
+    syncAudioSession();
+  }
 
   constructor(options: TrackPlayerOptions = {}) {
     this.audioFactory = options.audioFactory ?? defaultAudioFactory;
@@ -220,6 +237,7 @@ export class TrackPlayerController {
     if (this.destroyed) return;
 
     this.stopTimers();
+    this.releaseListeningPriority();
     this.detachAudio();
 
     const resolvedUrl = isAbsoluteOrSpecialUrl(url)
@@ -318,12 +336,12 @@ export class TrackPlayerController {
   }
 
   public unlock(): void {
-    ensurePlaybackAudioSession();
+    syncAudioSession(true);
   }
 
   public async play(): Promise<void> {
     if (this.destroyed || !this.state.url) return;
-    ensurePlaybackAudioSession();
+    syncAudioSession(true);
 
     // Exam mode: strictly single pass. Cannot restart once ended.
     if (this.state.examLocked && this.state.examStarted && this.state.status === 'ended') {
@@ -347,6 +365,8 @@ export class TrackPlayerController {
       return;
     }
 
+    this.acquireListeningPriority();
+
     try {
       if (this.state.examLocked) {
         this.audio.playbackRate = 1;
@@ -359,7 +379,10 @@ export class TrackPlayerController {
         await playResult;
       }
 
-      if (this.destroyed) return;
+      if (this.destroyed) {
+        this.releaseListeningPriority();
+        return;
+      }
 
       this.updateState({
         status: 'playing',
@@ -372,6 +395,7 @@ export class TrackPlayerController {
         this.startSegmentWatcher();
       }
     } catch (err) {
+      this.releaseListeningPriority();
       if (this.destroyed) return;
       const name = (err as { name?: string } | null)?.name;
       if (name === 'NotAllowedError') {
@@ -397,6 +421,7 @@ export class TrackPlayerController {
     }
 
     this.stopTimers();
+    this.releaseListeningPriority();
 
     if (this.audio && !this.state.simulatedMode) {
       try {
@@ -522,6 +547,7 @@ export class TrackPlayerController {
     if (this.destroyed) return;
     this.destroyed = true;
     this.stopTimers();
+    this.releaseListeningPriority();
     this.detachAudio();
     this.preloadedAudio = null;
     this.preloadedUrl = null;
@@ -573,6 +599,7 @@ export class TrackPlayerController {
     const onEnded = () => {
       if (this.destroyed || this.audio !== audio) return;
       this.stopTimers();
+      this.releaseListeningPriority();
       const finalTime = this.state.duration > 0 ? this.state.duration : this.state.currentTime;
       this.updateState({
         status: 'ended',
@@ -618,6 +645,7 @@ export class TrackPlayerController {
 
   private enterAudioMissing(message: string): void {
     this.stopTimers();
+    this.releaseListeningPriority();
     this.detachAudio();
     const fallbackDuration = this.state.duration > 0 ? this.state.duration : 120;
     this.updateState({
@@ -700,6 +728,7 @@ export class TrackPlayerController {
     if (!seg) return false;
     if (currentSec >= seg.endSec) {
       this.stopTimers();
+      this.releaseListeningPriority();
       if (this.audio && !this.state.simulatedMode) {
         try {
           this.audio.pause();

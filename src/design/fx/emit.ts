@@ -23,35 +23,81 @@ const KIND_TEXTURE: Record<FxEmitKind, ParticleTextureName> = {
   twirl: 'twirl',
 };
 
+const ATMOSPHERE_PALETTE_TOKENS: Readonly<Record<string, readonly string[]>> = {
+  ocean: ['--color-info', '--color-reading', '--color-writing'],
+  lofi: ['--color-info', '--color-writing'],
+  brainwave: ['--color-info', '--color-listening'],
+  phonk: ['--color-vocab', '--color-info', '--color-speaking'],
+};
+
+function readActiveAtmosphereAttr(): string {
+  if (typeof document === 'undefined' || !document.documentElement) return 'standard';
+  return document.documentElement.getAttribute('data-atmosphere') || 'standard';
+}
+
 function resolveTokenColor(varName: string, fallback: string): string {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
   const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
   return val || fallback;
 }
 
-function defaultColorsFor(kind: FxEmitKind): string[] {
+/**
+ * Đọc bảng màu hạt động từ biến CSS của Không gian hiện tại (0 mã màu cứng).
+ * Dùng chung cho cả `emit.ts` lẫn `celebrate.ts`.
+ */
+export function resolveAtmosphereColors(kind: FxEmitKind = 'confetti'): string[] {
+  if (kind === 'smoke') {
+    return [resolveTokenColor('--color-text-dim', 'currentColor')];
+  }
+
+  const atmosphere = readActiveAtmosphereAttr();
+  const themeTokens = ATMOSPHERE_PALETTE_TOKENS[atmosphere];
+  if (themeTokens && themeTokens.length > 0) {
+    return themeTokens.map((tok) => resolveTokenColor(tok, 'currentColor'));
+  }
+
   const ok = resolveTokenColor('--color-correct', 'currentColor');
   const vocab = resolveTokenColor('--color-vocab', 'currentColor');
   const write = resolveTokenColor('--color-writing', 'currentColor');
   const info = resolveTokenColor('--color-info', 'currentColor');
-  const dim = resolveTokenColor('--color-text-dim', 'currentColor');
+  const listen = resolveTokenColor('--color-listening', 'currentColor');
   switch (kind) {
-    case 'smoke':
-      return [dim];
     case 'ember':
       return [write, resolveTokenColor('--color-speaking', write)];
     case 'star':
     case 'magic':
       return [ok, vocab, write];
     case 'confetti':
-      return [ok, vocab, write, info];
+      return [ok, vocab, write, info, listen];
     default:
-      return [ok, info, vocab];
+      return [ok, info, vocab, listen];
   }
 }
 
 /**
- * Bắn hạt VFX dùng 8 texture Kenney CC0 lên canvas overlay duy nhất.
+ * Trả về danh sách màu hợp lệ (không rỗng, không phải `currentColor`) cho `canvas-confetti`
+ * theo đúng Không gian hiện hành.
+ */
+export function resolveCelebrationColors(): string[] {
+  const atmosphere = readActiveAtmosphereAttr();
+  const tokens =
+    ATMOSPHERE_PALETTE_TOKENS[atmosphere] ?? [
+      '--color-correct',
+      '--color-vocab',
+      '--color-writing',
+      '--color-info',
+      '--color-listening',
+    ];
+  const resolved: string[] = [];
+  for (const tok of tokens) {
+    const val = resolveTokenColor(tok, '');
+    if (val) resolved.push(val);
+  }
+  return resolved;
+}
+
+/**
+ * Bắn hạt dùng 8 texture Kenney CC0 lên canvas overlay duy nhất.
  * Tự động hạ số hạt hoặc tắt theo `useFxTier()` / `prefers-reduced-motion` / `examMode`.
  */
 export function emit(kind: FxEmitKind, options: FxEmitOptions): number {
@@ -62,7 +108,8 @@ export function emit(kind: FxEmitKind, options: FxEmitOptions): number {
   const count = Math.min(requested, caps.maxParticles);
   if (count <= 0) return 0;
 
-  const palette = options.colors && options.colors.length > 0 ? options.colors : defaultColorsFor(kind);
+  const palette =
+    options.colors && options.colors.length > 0 ? options.colors : resolveAtmosphereColors(kind);
   const texture = KIND_TEXTURE[kind];
   const spread = options.spread ?? Math.PI * 2;
   const list: ActiveParticle[] = [];

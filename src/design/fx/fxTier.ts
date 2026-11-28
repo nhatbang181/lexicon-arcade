@@ -39,6 +39,12 @@ export interface FxTierCapabilities {
   allowE3: boolean;
   maxConfetti: number;
   canvasMaxDpr: number;
+  /** Governor v2: cho phép lớp hạt nền AmbientCanvas (tắt ở Tier 0/1). */
+  allowAmbientCanvas: boolean;
+  /** Governor v2: giới hạn FPS cho AmbientCanvas (0 / 24 / 30). */
+  ambientFpsCap: number;
+  /** Governor v2: giới hạn DPR cho AmbientCanvas (khóa 1.0). */
+  ambientDprCap: number;
 }
 
 interface FrameSample {
@@ -55,7 +61,21 @@ const SEVERE_SPIKE_MS = 50;
 let samples: FrameSample[] = [];
 let runtimeTier: 'full' | 'medium' | 'low' = detectInitialHardwareTier();
 let lastTransitionTs = 0;
+let interactionPausedUntil = 0;
 const tierListeners = new Set<() => void>();
+
+/**
+ * Governor v2 (BA-14): tạm dừng vẽ AmbientCanvas trong `ms` (mặc định 120ms) khi người học
+ * bấm phím / chạm đáp án để giữ Frame 1 < 16ms và INP <= 200ms.
+ */
+export function pauseForInteraction(ms = 120, now = Date.now()): void {
+  if (!Number.isFinite(ms) || ms <= 0) return;
+  interactionPausedUntil = Math.max(interactionPausedUntil, now + ms);
+}
+
+export function isInteractionPaused(now = Date.now()): boolean {
+  return now < interactionPausedUntil;
+}
 
 export function detectInitialHardwareTier(): 'full' | 'medium' {
   if (typeof navigator === 'undefined') return 'full';
@@ -165,6 +185,9 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
         allowE3: false,
         maxConfetti: 0,
         canvasMaxDpr: 1,
+        allowAmbientCanvas: false,
+        ambientFpsCap: 0,
+        ambientDprCap: 1.0,
       };
     case 'reduced':
       return {
@@ -183,6 +206,9 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
         allowE3: false,
         maxConfetti: 0,
         canvasMaxDpr: 1,
+        allowAmbientCanvas: false,
+        ambientFpsCap: 0,
+        ambientDprCap: 1.0,
       };
     case 'low':
       return {
@@ -201,6 +227,9 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
         allowE3: false,
         maxConfetti: 0,
         canvasMaxDpr: 1,
+        allowAmbientCanvas: false,
+        ambientFpsCap: 0,
+        ambientDprCap: 1.0,
       };
     case 'medium':
       return {
@@ -219,6 +248,9 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
         allowE3: true,
         maxConfetti: 40,
         canvasMaxDpr: 1.5,
+        allowAmbientCanvas: true,
+        ambientFpsCap: 24,
+        ambientDprCap: 1.0,
       };
     case 'full':
     default:
@@ -238,6 +270,9 @@ export function getFxCapabilities(tier: FxTier): FxTierCapabilities {
         allowE3: true,
         maxConfetti: 120,
         canvasMaxDpr: 2,
+        allowAmbientCanvas: true,
+        ambientFpsCap: 30,
+        ambientDprCap: 1.0,
       };
   }
 }
@@ -251,6 +286,7 @@ export function resetFxTierForTests(initial: 'full' | 'medium' | 'low' = 'full')
   samples = [];
   runtimeTier = initial;
   lastTransitionTs = 0;
+  interactionPausedUntil = 0;
   notifyTier();
 }
 

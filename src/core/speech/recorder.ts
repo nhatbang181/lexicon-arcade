@@ -5,6 +5,8 @@
  * Pure TypeScript (no React, no DOM manipulation).
  */
 
+import { acquireAudioPriority } from '../audio/duckingCoordinator';
+
 export const AUDIO_MIME_CANDIDATES = [
   'audio/webm;codecs=opus',
   'audio/webm',
@@ -318,7 +320,22 @@ export class AudioRecorder {
   private pausedAccumMs = 0;
   private pausedAtMs: number | null = null;
   private stopPromise: Promise<RecordingResult> | null = null;
+  private releaseMicPriorityFn: (() => void) | null = null;
   private disposed = false;
+
+  private acquireMicPriority(): void {
+    if (!this.releaseMicPriorityFn) {
+      this.releaseMicPriorityFn = acquireAudioPriority('speaking_mic');
+    }
+  }
+
+  private releaseMicPriority(): void {
+    if (this.releaseMicPriorityFn) {
+      const release = this.releaseMicPriorityFn;
+      this.releaseMicPriorityFn = null;
+      release();
+    }
+  }
 
   constructor(options: AudioRecorderOptions = {}) {
     this.audioBitsPerSecond = options.audioBitsPerSecond ?? 48_000;
@@ -385,6 +402,9 @@ export class AudioRecorder {
       throw new Error(error.messageVi);
     }
 
+    // BA-03: chiếm quyền speaking_mic (hạ 0% <= 80ms + pause BGM/synth) TRƯỚC khi gọi getUserMedia
+    this.acquireMicPriority();
+
     let streamToUse: MediaStreamLike;
     if (existingStream) {
       streamToUse = existingStream;
@@ -395,6 +415,7 @@ export class AudioRecorder {
         streamToUse = await this.getUserMediaFn({ audio: this.audioConstraints });
         this.ownsStream = true;
       } catch (err) {
+        this.releaseMicPriority();
         const error = classifyMicError(err);
         this.updateState({ status: 'error', error });
         throw err;
@@ -420,6 +441,7 @@ export class AudioRecorder {
       };
 
       rec.onerror = (ev) => {
+        this.releaseMicPriority();
         const error: RecorderError = {
           code: 'recording_failed',
           messageVi: 'Đã xảy ra lỗi trong lúc ghi âm.',
@@ -443,6 +465,7 @@ export class AudioRecorder {
 
       return streamToUse;
     } catch (err) {
+      this.releaseMicPriority();
       if (this.ownsStream) {
         stopMediaStream(this.stream);
         this.stream = null;
@@ -492,6 +515,7 @@ export class AudioRecorder {
       const mimeType = this.state.mimeType || 'audio/webm';
       const blob = new Blob(this.chunks, { type: mimeType });
       this.maybeReleaseStreamOnStop();
+      this.releaseMicPriority();
       this.updateState({ status: 'stopped', durationMs: 0 });
       return Promise.resolve({
         blob,
@@ -518,6 +542,7 @@ export class AudioRecorder {
         this.stopPromise = null;
         this.pausedAtMs = null;
         this.maybeReleaseStreamOnStop();
+        this.releaseMicPriority();
 
         this.updateState({
           status: 'stopped',
@@ -541,6 +566,7 @@ export class AudioRecorder {
         this.recorder = null;
         this.stopPromise = null;
         this.maybeReleaseStreamOnStop();
+        this.releaseMicPriority();
         const error: RecorderError = {
           code: 'recording_failed',
           messageVi: 'Lỗi khi dừng ghi âm.',
@@ -556,6 +582,7 @@ export class AudioRecorder {
         this.recorder = null;
         this.stopPromise = null;
         this.maybeReleaseStreamOnStop();
+        this.releaseMicPriority();
         const error: RecorderError = {
           code: 'recording_failed',
           messageVi: 'Không thể dừng bộ ghi âm.',
@@ -590,6 +617,7 @@ export class AudioRecorder {
     this.pausedAccumMs = 0;
     this.pausedAtMs = null;
     this.maybeReleaseStreamOnStop();
+    this.releaseMicPriority();
     this.updateState({
       status: 'idle',
       startedAt: null,
@@ -613,6 +641,7 @@ export class AudioRecorder {
     if (this.disposed) return;
     this.disposed = true;
     this.cancel();
+    this.releaseMicPriority();
     if (this.ownsStream) {
       this.releaseStream();
     }
