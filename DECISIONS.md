@@ -106,3 +106,20 @@
 5. **D-AT-05 (2-Layer `Howl` Real Theme SFX Sprites + WebAudio Fallback & `syncAudioSession`):** `sfx.ts` giữ `baseHowl` cho 7 cue hệ thống và nạp lười `themeHowl` (`html5: false`, `${getBaseUrl()}vault/atmosphere/sfx/${id}.m4a` ~30 KB `-22 LUFS`) cho 5 cue tương tác (`tap`, `correct`, `wrong`, `streak/combo`, `flip/page`) + fallback WebAudio 0 KB qua `foleyMasterGain ≤ -1 dBFS`; thay mọi `ensurePlaybackAudioSession()` cứng bằng `syncAudioSession()` (`'ambient'` SFX-only vs `'playback'` BGM/noise/track, cấm `'transient'`).
 6. **D-AT-06 (UI/UX, Motion & Workbox 2-Cache Tối Ưu):** Đồng bộ `docs/10` với `tokens.css` (`160/240/400ms`); `public/theme-boot.js` 0 FOUC hợp CSP (gộp 1 thẻ `<meta name="theme-color">` trong `index.html`); `.cv-auto` chỉ gắn `N4InputGarden` & cuối `StatsScreen`; đặt 2 cache `lexicon-atmosphere-ui` (`maxEntries: 40`) & `lexicon-atmosphere-bgm` (`maxEntries: 30`) TRƯỚC `lexicon-vault-shards` & `lexicon-audio` (`0` byte vào precache).
 7. **D-AT-07 (WCAG AA 7 bảng màu Sáng/Ấm + Tối Dịu & Chip `16% color-mix`):** `contrast.mjs` đọc gộp `@theme` + `:root` + `:root[data-atmosphere]`, mặc định kiểm đủ 7 bảng (`dark, light, exam, ocean, lofi, brainwave, phonk`) + `--color-on-accent` + accent trên `surface-2` & mô phỏng chip `16% color-mix` (fail-fast `< 15` token/bảng), đạt `0` cặp lỗi.
+
+## H. Skin Studio (D-SK-01..10)
+
+1. **D-SK-01** Thay "không gian" v2.1 bằng **4 skin**: `standard` (Paper), `phonk`, `lofi`, `pixel`; gỡ `ocean`, `brainwave` (di trú pref → lofi; noise synth thành "Tiếng ồn tập trung" chung).
+2. **D-SK-02** Kiến trúc **Skin Engine 8 lớp** (`02-KIEN-TRUC` §1); game không import skin; chỉ ⑦ là React lazy.
+3. **D-SK-03** **Juice Bus + Governor G1–G20** là đường duy nhất cho phản hồi; `qa:juice = 0` lời gọi trực tiếp trong game.
+4. **D-SK-04** **Judgement theo chất lượng câu trả lời** (PERFECT/GREAT/GOOD/NEAR/MISS), **không thưởng tốc độ**, điểm phiên/rank chỉ trình diễn (không chạm SRS/band/XP).
+5. **D-SK-05** **Card Feel Kit** theo tham số `mixandjam/Balatro-Feel` (MIT), tách lớp, gyro opt-in.
+6. **D-SK-06** **Beat Clock** chỉ dùng beat-grid tĩnh đo offline; không AnalyserNode; nhịp không bao giờ chấm điểm.
+7. **D-SK-07** Paper = "juice bằng mực"; `examLock` (X1/timed) im tới khi nộp; bỏ ép đơn sắc `#374151`.
+8. **D-SK-08** **Taste Gate**: mỗi skin phải có sandbox DEV (`#/dev/skin-sandbox/:skin`, `skin.css` thật) + video 15 s có tiếng được Bang duyệt trước khi tích hợp slot/juice (`10-TASTE-GATE`).
+9. **D-SK-09** Allowlist asset mới (`07` §1) cho app private phi thương mại; CREDITS bắt buộc; cấm Chillhop/Lofi Girl/LPC/Zpix/Moodist/StreamBeats/YouTube Audio Library.
+10. **D-SK-10** Ngân sách: chỉ token màu/hình khối phẳng 4 skin + `standard/skin.css` nằm trong CSS khởi động (`≤ 6 KB` gzip), còn `skin.css` của `phonk/lofi/pixel` nạp lười cùng `src/skins/<id>/index.ts` (tổng 4 `skin.css` ≤ 14 KB gzip, giữ CSS chính xa trần 130 KB và tránh rò chuỗi `'pixelated'` vào `entryCss` của `size-budget.mjs`), JS skin ≤ 30 KB gzip/skin (lazy), font ≤ 160 KB/skin (lazy trên R2 `/vault/skins/<id>/fonts/`, không precache), asset first-load ≤ 450 KB/skin, precache ≤ 1.500 KiB không đổi.
+- **2026-11-28 (Nhạc trưởng):** Huỷ Atmosphere v2.1 chặng A4 (`r-a4-e2e-polish`) & dọn worktree `AT-A`, thay bằng Skin Studio trên 3 worktree `SK-A`, `SK-B`, `SK-T`.
+- **2026-11-28 (Nhạc trưởng):** Taste Gate làm trên sandbox DEV trong repo (H2c, `#/dev/skin-sandbox/:skin`).
+- **2026-11-28 (Nhạc trưởng):** Dialog Pixel dùng **Ark Pixel 12px** (kiểm `cmap` Ơ/ơ/Ư/ư ở GS1), **Handjet** làm dự phòng.
+- **2026-11-28 (Nhạc trưởng):** Do bể quota Claude trong Antigravity hiện = `0%` (reset 30/11), dùng `gemini-4-carbon-high` (thiết kế/nhạc trưởng) và `gemini-4-hydrogen-high/xhigh` (reviewer khác dòng với builder `Neon`) theo luật `/dieu-phoi`.
