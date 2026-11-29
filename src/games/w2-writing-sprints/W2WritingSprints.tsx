@@ -450,7 +450,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       if (stars >= 2) {
         setRoundOutcomeTone('correct');
         setBrokenCombo(null);
-        reportAnswer({ correct: true, combo: nextStreakState.streak, skill: 'writing' });
+        reportAnswer({
+          correct: true,
+          combo: nextStreakState.streak,
+          skill: 'writing',
+          label: roundXp > 0 ? `+${roundXp} XP` : undefined,
+        });
 
 
         // W2-09: Mốc chuỗi x3 / x5 / x10

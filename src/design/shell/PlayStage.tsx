@@ -32,10 +32,8 @@ export const PlayStage: React.FC<PlayStageProps> = ({
     </main>
   );
 
-  if (examMode) {
-    return defaultStage;
-  }
-
+  // Một cây JSX ổn định bất kể examMode: đổi `examLock` giữa phiên không được swap SlotHost <-> main
+  // (remount làm game con mất state, ví dụ essayMode của W1). Skin nhận `examMode` qua slotProps để tự giữ sân chơi phẳng.
   return (
     <SlotHost
       name="StageFrame"

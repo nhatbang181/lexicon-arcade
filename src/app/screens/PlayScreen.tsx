@@ -65,6 +65,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
   const { muted, toggleMute } = useAudio();
   const { effectiveAtmosphere, isReadingRoute, setExamLock, setReadingRoute } = useAtmosphere();
   const game = getGameById(gameId);
+  // W1/W2: Calm Zone chỉ khoá ô viết + vùng đọc ([data-ui="passage"], textarea, input); không khoá cả sân chơi để hạt chúc mừng khi nộp bài vẫn bay.
+  const isWritingSprintRoute = game?.id === 'w1' || game?.id === 'w2';
 
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const fromToday = params.get('from') === 'today';
@@ -297,7 +299,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ gameId }) => {
 
       <PlayStage
         examMode={effectiveExam}
-        calm={isReadingRoute}
+        calm={isReadingRoute && !isWritingSprintRoute}
         slotMeta={{ gameId: game.id, skill: game.skill }}
       >
         <Suspense fallback={<DelayedPlayFallback delayMs={150} />}>

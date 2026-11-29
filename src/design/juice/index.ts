@@ -176,12 +176,17 @@ export function juice(event: JuiceEvent, ctx?: JuiceContext): ResolvedJuicePlan 
   return admitted;
 }
 
-export function reportAnswer(report: AnswerReport): JudgementResult {
+/** Báo đáp án qua bus; `label` (ví dụ "+5 XP") và `point` được chuyển nguyên cho bước thực thi. */
+export type ReportAnswerInput = AnswerReport & Pick<JuiceContext, 'label' | 'point'>;
+
+export function reportAnswer(report: ReportAnswerInput): JudgementResult {
   const result = evaluateJudgement(report);
   juice(result.event, {
     anchor: report.anchor,
     combo: report.combo,
     skill: report.skill,
+    label: report.label,
+    point: report.point,
   });
   return result;
 }

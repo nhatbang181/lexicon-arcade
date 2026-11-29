@@ -665,7 +665,7 @@ export const SettingsScreen: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5 pb-8">
+    <div className="space-y-5 pb-8 min-w-0">
       {/* Hero Cài đặt đồng bộ hệ thiết kế T3-A (Lexi + Fluent 3D) */}
       <div
         className="relative overflow-hidden rounded-[var(--radius-lg)] border p-4 sm:p-5 min-h-[155px] flex flex-col justify-between gap-3"
@@ -892,14 +892,14 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Hiệu ứng: Đầy / Nhẹ / Tắt */}
         <div
-          className="p-3.5 rounded-[var(--radius-md)] border space-y-2.5"
+          className="p-3 sm:p-3.5 rounded-[var(--radius-md)] border space-y-2.5 min-w-0"
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-border)',
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
               <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
                 Hiệu ứng
               </div>
@@ -907,7 +907,7 @@ export const SettingsScreen: React.FC = () => {
                 Chọn mức phản hồi hình ảnh khi trả lời và đạt chuỗi.
               </p>
             </div>
-            <div className="inline-flex items-center gap-1.5" role="group" aria-label="Mức hiệu ứng">
+            <div className="inline-flex flex-wrap items-center gap-1.5" role="group" aria-label="Mức hiệu ứng">
               {(
                 [
                   { id: 'full', label: 'Đầy' },
@@ -939,11 +939,11 @@ export const SettingsScreen: React.FC = () => {
 
           {/* Nhịp hình ảnh + thanh bù trễ */}
           <div
-            className="pt-3 border-t space-y-2.5"
+            className="pt-3 border-t space-y-2.5 min-w-0"
             style={{ borderColor: 'var(--color-border)' }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0">
                 <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
                   Nhịp hình ảnh
                 </div>
@@ -951,7 +951,7 @@ export const SettingsScreen: React.FC = () => {
                   Đồng bộ nhịp nhảy và tem khen theo điệu nhạc đang phát.
                 </p>
               </div>
-              <div className="inline-flex items-center gap-1.5" role="group" aria-label="Nhịp hình ảnh">
+              <div className="inline-flex flex-wrap items-center gap-1.5" role="group" aria-label="Nhịp hình ảnh">
                 {(
                   [
                     { id: 'auto', label: 'Tự động' },
@@ -984,7 +984,7 @@ export const SettingsScreen: React.FC = () => {
             </div>
 
             {atmospherePrefs.beatVisualMode !== 'off' && (
-              <div className="flex items-center gap-3 pt-1">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 pt-1 min-w-0">
                 <label
                   htmlFor="settings-beat-offset-slider"
                   className="text-xs font-medium shrink-0"
@@ -992,31 +992,33 @@ export const SettingsScreen: React.FC = () => {
                 >
                   Bù trễ nhịp hình ảnh
                 </label>
-                <input
-                  id="settings-beat-offset-slider"
-                  type="range"
-                  min={-300}
-                  max={100}
-                  step={10}
-                  value={atmospherePrefs.beatOffsetMs}
-                  onChange={(e) =>
-                    updateAtmospherePrefs({
-                      beatVisualMode: 'offset',
-                      beatOffsetMs: Number(e.target.value),
-                    })
-                  }
-                  aria-label="Bù trễ nhịp hình ảnh"
-                  data-testid="settings-beat-offset"
-                  className="flex-1 min-h-[44px] cursor-pointer"
-                />
-                <span
-                  className="w-16 text-right text-xs font-bold tabular-nums shrink-0"
-                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
-                >
-                  {atmospherePrefs.beatOffsetMs > 0
-                    ? `+${atmospherePrefs.beatOffsetMs} ms`
-                    : `${atmospherePrefs.beatOffsetMs} ms`}
-                </span>
+                <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full sm:w-auto">
+                  <input
+                    id="settings-beat-offset-slider"
+                    type="range"
+                    min={-300}
+                    max={100}
+                    step={10}
+                    value={atmospherePrefs.beatOffsetMs}
+                    onChange={(e) =>
+                      updateAtmospherePrefs({
+                        beatVisualMode: 'offset',
+                        beatOffsetMs: Number(e.target.value),
+                      })
+                    }
+                    aria-label="Bù trễ nhịp hình ảnh"
+                    data-testid="settings-beat-offset"
+                    className="flex-1 min-w-0 w-full min-h-[44px] cursor-pointer"
+                  />
+                  <span
+                    className="w-16 text-right text-xs font-bold tabular-nums shrink-0"
+                    style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
+                  >
+                    {atmospherePrefs.beatOffsetMs > 0
+                      ? `+${atmospherePrefs.beatOffsetMs} ms`
+                      : `${atmospherePrefs.beatOffsetMs} ms`}
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -1430,8 +1432,8 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 3. Âm thanh SFX */}
       <Card padding="lg" className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src={`${baseUrl}assets/icons/fluent/ui/party.webp`}
               alt=""
@@ -1446,7 +1448,7 @@ export const SettingsScreen: React.FC = () => {
             ) : (
               <Volume2 className="w-4 h-4 hidden" style={{ color: 'var(--color-listening)' }} />
             )}
-            <div>
+            <div className="min-w-0">
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
                 Âm thanh & hiệu ứng
               </h2>
@@ -1456,12 +1458,12 @@ export const SettingsScreen: React.FC = () => {
             </div>
           </div>
 
-          <Button variant="secondary" size="md" onClick={toggleMute}>
+          <Button variant="secondary" size="md" onClick={toggleMute} className="shrink-0">
             {muted ? 'Đang tắt tiếng' : 'Tắt tiếng'}
           </Button>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <input
             type="range"
             min={0}
@@ -1469,11 +1471,11 @@ export const SettingsScreen: React.FC = () => {
             value={muted ? 0 : sfxVolume}
             onChange={(e) => setSfxVolume(Number(e.target.value))}
             aria-label="Âm lượng SFX"
-            className="flex-1 min-h-[44px] appearance-none rounded-full h-2 cursor-pointer"
+            className="flex-1 min-w-0 w-full min-h-[44px] appearance-none rounded-full h-2 cursor-pointer"
             style={{ backgroundColor: 'var(--color-surface-2)' }}
           />
           <span
-            className="w-12 text-right text-sm font-bold tabular-nums"
+            className="w-12 text-right text-sm font-bold tabular-nums shrink-0"
             style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-text)' }}
           >
             {muted ? 0 : sfxVolume}%
@@ -1999,7 +2001,7 @@ export const SettingsScreen: React.FC = () => {
       <div ref={diagSectionRef} data-testid="settings-diagnostics-section">
         <Card padding="lg" className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
               <img
                 src={`${baseUrl}assets/icons/fluent/ui/chart.webp`}
                 alt=""
@@ -2167,7 +2169,7 @@ export const SettingsScreen: React.FC = () => {
       <Card skillAccent="vocab" padding="lg" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
               <img
                 src={`${baseUrl}assets/icons/fluent/ui/calendar.webp`}
                 alt=""

@@ -8,6 +8,7 @@ import type { PlaySfxOptions, SfxName } from '../../core/audio/sfx';
 import { createSfxBank, type SfxBank } from '../../core/audio/sfxBank';
 import { emit, type FxEmitKind } from '../fx/emit';
 import { haptic } from '../fx/haptic';
+import { numberPop } from '../fx/numberPop';
 import { isReducedMotionActive } from '../fx/motionPref';
 import { CALM_ZONE_SELECTOR } from './calm';
 
@@ -18,6 +19,7 @@ export interface SfxEngineAdapter {
 export interface JuiceExecuteDeps {
   sfxEngine?: SfxEngineAdapter | null;
   emitFn?: typeof emit;
+  numberPopFn?: typeof numberPop;
   hapticFn?: typeof haptic;
   getSoundKit?: () => SoundKit | null;
   isReducedMotion?: () => boolean;
@@ -50,6 +52,39 @@ const CANONICAL_SFX_NAMES: ReadonlySet<string> = new Set<string>([
   'recordStop',
   'record_stop',
 ]);
+
+/** Sự kiện được phép nổi chữ "+N XP"/mốc khi game truyền `ctx.label` (không gồm ui.* như đổi skin). */
+const POP_EVENTS: ReadonlySet<string> = new Set<string>([
+  'answer.perfect',
+  'answer.great',
+  'answer.good',
+  'answer.near',
+  'score.tick',
+  'combo.milestone',
+  'level.up',
+  'session.end',
+  'session.rank',
+  'unlock',
+]);
+/** Mốc quan trọng vẫn nổi chữ khi fxTier tự hạ 'low' (vẫn tắt ở Exam và reduced-motion). */
+const MILESTONE_POP_EVENTS: ReadonlySet<string> = new Set<string>(['combo.milestone', 'level.up']);
+
+/**
+ * Governor G9 cắt kênh theo thứ tự ưu tiên nên haptic của answer.* bị rơi khi đã đủ motion + sound + vfx.
+ * Xúc giác không chiếm thị giác/thính giác, nên executor tự bù lại đúng mức mặc định (03 §3: đúng = rung nhẹ)
+ * — chỉ khi công thức không còn haptic, và vẫn bỏ qua nếu điểm neo nằm trong Calm Zone (G15).
+ */
+const ANSWER_HAPTIC_FALLBACK: Readonly<Record<string, number>> = {
+  'answer.perfect': 14,
+  'answer.great': 10,
+  'answer.good': 8,
+};
+
+/**
+ * Hạt nhẹ mặc định cho "gần đúng" (03 §3 dòng 5: 6 hạt spark trên HUD) khi công thức của skin không khai báo vfx.
+ * Vẫn đi qua kiểm tra Calm Zone và reduced-motion như mọi hạt khác; Exam đã bị chặn từ resolve.
+ */
+const NEAR_FALLBACK_VFX = { preset: 'spark', count: [5, 6] as [number, number], from: 'anchor' as const };
 
 const VFX_PRESET_MAP: Readonly<Record<string, FxEmitKind>> = {
   spark: 'spark',
@@ -485,11 +520,21 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
   const { recipe } = plan;
 
   // Đọc layout (getBoundingClientRect) TRƯỚC mọi thao tác ghi DOM / animate để tránh forced synchronous layout
+  const popLabel =
+    typeof plan.context.label === 'string' && plan.context.label.trim().length > 0 && POP_EVENTS.has(plan.event)
+      ? plan.context.label.trim()
+      : null;
+  const vfx = recipe.vfx ?? (plan.event === 'answer.near' ? NEAR_FALLBACK_VFX : undefined);
+  const hapticFallback = recipe.haptic === undefined ? ANSWER_HAPTIC_FALLBACK[plan.event] : undefined;
   let vfxPoint: { x: number; y: number } | null = null;
-  if (recipe.vfx && !reducedMotion) {
+  let popPoint: { x: number; y: number } | null = null;
+  let hapticAllowed = false;
+  if ((vfx || popLabel || hapticFallback !== undefined) && !reducedMotion) {
     const pt = resolveVfxPoint(plan);
     if (pt && !isPointInsideCalmZone(pt.x, pt.y)) {
-      vfxPoint = pt;
+      if (vfx) vfxPoint = pt;
+      if (popLabel) popPoint = pt;
+      hapticAllowed = hapticFallback !== undefined;
     }
   }
 
@@ -505,15 +550,15 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
     playSoundPlan(plan, recipe.sound, deps);
   }
 
-  if (recipe.vfx && vfxPoint) {
-    const [minCount, maxCount] = recipe.vfx.count;
+  if (vfx && vfxPoint) {
+    const [minCount, maxCount] = vfx.count;
     const count =
       maxCount <= minCount
         ? maxCount
         : minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
     if (count > 0) {
       const emitFn = deps.emitFn ?? emit;
-      emitFn(mapVfxPreset(recipe.vfx.preset), {
+      emitFn(mapVfxPreset(vfx.preset), {
         x: vfxPoint.x,
         y: vfxPoint.y,
         count,
@@ -521,9 +566,30 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
     }
   }
 
+  if (popLabel && popPoint) {
+    const popFn = deps.numberPopFn ?? numberPop;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const estWidth = Math.round(popLabel.length * 10);
+    const halfW = Math.round(estWidth / 2);
+    const x =
+      vw > 0
+        ? Math.max(24, Math.min(vw - 24 - estWidth, Math.round(popPoint.x - halfW)))
+        : Math.round(popPoint.x - halfW);
+    const isMilestone = MILESTONE_POP_EVENTS.has(plan.event);
+    popFn(popLabel, {
+      x,
+      y: Math.max(48, Math.round(popPoint.y - 12)),
+      durationMs: isMilestone ? 900 : undefined,
+      forceMilestone: isMilestone,
+    });
+  }
+
   if (recipe.haptic !== undefined) {
     const hapticFn = deps.hapticFn ?? haptic;
     hapticFn(recipe.haptic);
+  } else if (hapticAllowed && hapticFallback !== undefined) {
+    const hapticFn = deps.hapticFn ?? haptic;
+    hapticFn(hapticFallback);
   }
 
   if (recipe.copy?.aria) {

@@ -2484,6 +2484,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                       <Button
                         variant="secondary"
                         size="sm"
+                        suppressJuice
                         leftIcon={<Play className="w-3.5 h-3.5" />}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -2503,6 +2504,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                         <Button
                           variant="secondary"
                           size="sm"
+                          suppressJuice
                           leftIcon={<ShieldAlert className="w-3.5 h-3.5" />}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2612,6 +2614,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                   // INV-PERF-01: cập nhật state ngay trong Frame-1 (< 16ms), đẩy SFX/FX sang rAF
                                   const chipEl = e.currentTarget;
                                   const matchedTrap = evt.matched;
+                                  const xpDelta = evt.xpDelta ?? 0;
 
                                   window.requestAnimationFrame(() => {
                                     // Luật cứng J3/J7/B7: tuyệt đối không phát SFX/hạt khi audio đang chạy hoặc ở Exam
@@ -2620,14 +2623,19 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                     }
 
                                     if (matchedTrap) {
-                                      reportAnswer({ correct: true, anchor: chipEl, skill: 'listening' });
+                                      reportAnswer({
+                                        correct: true,
+                                        anchor: chipEl,
+                                        skill: 'listening',
+                                        label: xpDelta > 0 ? `+${xpDelta} XP` : undefined,
+                                      });
                                       if (highlightTimerRef.current !== null) {
                                         window.clearTimeout(highlightTimerRef.current);
                                       }
                                       highlightTimerRef.current = window.setTimeout(() => {
                                         highlightTimerRef.current = null;
                                         if (trackStateRef.current.status !== 'playing') {
-                                          juice('answer.reveal');
+                                          juice('answer.reveal', { anchor: chipEl });
                                         }
                                       }, 80);
                                     } else {

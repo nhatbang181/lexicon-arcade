@@ -233,6 +233,75 @@ describe('design/juice/execute — WAAPI, sfxEngine/sfxBank, fxCanvas, haptic, G
     expect(emitSpy).not.toHaveBeenCalled();
   });
 
+  const plan = (
+    event: ResolvedJuicePlan['event'],
+    context: ResolvedJuicePlan['context'],
+    recipe: ResolvedJuicePlan['recipe'] = {},
+  ): ResolvedJuicePlan => ({
+    event,
+    context,
+    accentDelayMs: 0,
+    intensityScale: 1,
+    suppressed: false,
+    recipe,
+  });
+
+  it('chữ nổi: ctx.label (+N XP) của answer.* đi qua numberPop, tắt trong calm zone, reduced-motion và với sự kiện ui.*', () => {
+    const popSpy = vi.fn(() => true);
+    const base = { numberPopFn: popSpy, emitFn: vi.fn(() => 0), isReducedMotion: () => false };
+
+    executeJuicePlan(plan('answer.perfect', { label: '+5 XP', point: { x: 300, y: 200 } }), base);
+    expect(popSpy).toHaveBeenCalledTimes(1);
+    expect(popSpy.mock.calls[0]).toMatchObject(['+5 XP', { forceMilestone: false }]);
+
+    executeJuicePlan(plan('level.up', { label: 'LÊN TẦNG!', point: { x: 300, y: 200 } }), base);
+    expect(popSpy.mock.calls[1]).toMatchObject(['LÊN TẦNG!', { forceMilestone: true, durationMs: 900 }]);
+
+    executeJuicePlan(plan('ui.toggle', { label: 'Lofi', point: { x: 300, y: 200 } }), base);
+    expect(popSpy).toHaveBeenCalledTimes(2);
+
+    executeJuicePlan(plan('answer.perfect', { label: '+5 XP', point: { x: 300, y: 200 } }), {
+      ...base,
+      isReducedMotion: () => true,
+    });
+    expect(popSpy).toHaveBeenCalledTimes(2);
+
+    const passage = document.createElement('article');
+    passage.setAttribute('data-ui', 'passage');
+    passage.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 600, right: 600, bottom: 600, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    document.body.appendChild(passage);
+    executeJuicePlan(plan('answer.perfect', { label: '+5 XP', point: { x: 300, y: 200 } }), base);
+    expect(popSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('answer.near không có vfx trong công thức vẫn bắn hạt nhẹ; answer.perfect bị governor cắt haptic vẫn rung nhẹ', () => {
+    const emitSpy = vi.fn(() => 5);
+    const hapticSpy = vi.fn(() => true);
+    const deps = { emitFn: emitSpy, hapticFn: hapticSpy, isReducedMotion: () => false };
+
+    executeJuicePlan(plan('answer.near', { point: { x: 300, y: 200 } }), deps);
+    expect(emitSpy).toHaveBeenCalledTimes(1);
+    const emitted = emitSpy.mock.calls[0] as unknown as [string, { count: number }];
+    expect(emitted[1].count).toBeGreaterThanOrEqual(5);
+
+    executeJuicePlan(plan('answer.perfect', { point: { x: 300, y: 200 } }), deps);
+    expect(hapticSpy).toHaveBeenCalledWith(14);
+
+    // Công thức đã có haptic thì dùng đúng haptic đó, không bù thêm
+    hapticSpy.mockClear();
+    executeJuicePlan(plan('answer.perfect', { point: { x: 300, y: 200 } }, { haptic: 20 }), deps);
+    expect(hapticSpy).toHaveBeenCalledTimes(1);
+    expect(hapticSpy).toHaveBeenCalledWith(20);
+
+    // answer.miss không bao giờ được bù haptic/hạt
+    hapticSpy.mockClear();
+    emitSpy.mockClear();
+    executeJuicePlan(plan('answer.miss', { point: { x: 300, y: 200 } }), deps);
+    expect(hapticSpy).not.toHaveBeenCalled();
+    expect(emitSpy).not.toHaveBeenCalled();
+  });
+
   it('G19 + reducedMotion qua motionPref chặn transform ngay từ tầng bus', () => {
     restoreDefaultJuiceExecutor();
     setMotionPref({ prefReducedMotion: true });

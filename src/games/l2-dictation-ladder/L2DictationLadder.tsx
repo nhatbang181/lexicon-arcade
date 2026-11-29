@@ -967,6 +967,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
             combo: next.combo,
             anchor: xpBadgeRef.current,
             skill: 'listening',
+            label: g.xpEarned > 0 ? `+${g.xpEarned} XP` : undefined,
           });
         };
         if (hitStopMs > 0) {
@@ -992,7 +993,7 @@ export const L2DictationLadder: React.FC<GameProps> = ({
           // SR-47 / G7: phát numberPop với forceMilestone=true để mốc 'LÊN TẦNG!' luôn đi qua #lexicon-fx-pop-layer > span kể cả khi fxTier tự hạ bậc 'low'
           scheduleFx(hitStopMs + 220, () => {
             setHudPunchKey((k) => k + 1);
-            juice('level.up', { point: { x: tierCenterX, y: tierPopY } });
+            juice('level.up', { label: 'LÊN TẦNG!', skill: 'listening', point: { x: tierCenterX, y: tierPopY } });
           });
         }
       } else if (g.effectiveScore >= 0.7) {
