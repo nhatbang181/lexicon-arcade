@@ -42,6 +42,8 @@ import {
   Sheet,
   Skeleton,
 } from '../../design/components';
+import { ChoiceCard, GameCard } from '../../design/card';
+import { reportAnswer } from '../../design/juice';
 import { SyntacticCardList } from '../_shared/SyntacticCardList';
 import { emitProfileUpdated } from '../_shared/charms';
 import {
@@ -435,6 +437,11 @@ export const N4InputGarden: React.FC<GameProps> = ({
     if (!activeArticle) return;
     const grade = gradeComprehension(activeArticle.comprehensionQuestions.slice(0, 3), quizAnswers);
     setQuizGrade(grade);
+    reportAnswer({
+      correct: grade.total > 0 && grade.correct === grade.total,
+      partial: grade.total > 0 ? grade.correct / grade.total : 0,
+      skill: 'reading',
+    });
   };
 
   const handleDigTerm = async (rawTerm: string) => {
@@ -1083,6 +1090,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
           </div>
 
           <section
+            data-ui="passage"
             data-paper-mode={paperMode}
             data-paper={toCanonicalDataPaper(paperMode)}
             className="rounded-[var(--radius-lg)] border p-4 sm:p-6 space-y-4 transition-colors"
@@ -1162,7 +1170,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
               const selected = quizAnswers[q.qid];
               const gradedItem = quizGrade?.items.find((i) => i.qid === q.qid);
               return (
-                <Card key={q.qid} padding="md" className="space-y-3">
+                <GameCard key={q.qid} skill="reading" padding="md" className="space-y-3">
                   <div className="flex items-start gap-2">
                     <Pill tone="info">Câu {idx + 1}</Pill>
                     <p className="text-sm font-semibold leading-snug" style={{ color: 'var(--color-text)' }}>
@@ -1173,38 +1181,28 @@ export const N4InputGarden: React.FC<GameProps> = ({
                   <div className="space-y-2">
                     {q.options.map((opt) => {
                       const isChosen = selected === opt.key;
-                      const isCorrectOpt = quizGrade && opt.key === q.answer;
-                      const isWrongChosen = quizGrade && isChosen && opt.key !== q.answer;
+                      const isCorrectOpt = Boolean(quizGrade && opt.key === q.answer);
+                      const isWrongChosen = Boolean(quizGrade && isChosen && opt.key !== q.answer);
+                      const cardState = isCorrectOpt
+                        ? isChosen
+                          ? 'correct'
+                          : 'reveal-correct'
+                        : isWrongChosen
+                          ? 'wrong'
+                          : isChosen
+                            ? 'selected'
+                            : 'idle';
                       return (
-                        <button
+                        <ChoiceCard
                           key={opt.key}
-                          type="button"
+                          indexLabel={opt.key}
+                          label={opt.text}
+                          state={cardState}
                           disabled={Boolean(quizGrade)}
                           aria-pressed={isChosen}
                           data-testid={`n4-q-${q.qid}-opt-${opt.key}`}
                           onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.qid]: opt.key }))}
-                          className="w-full min-h-[44px] px-3 py-2.5 rounded-[var(--radius-md)] border text-left text-sm flex items-start gap-2.5 cursor-pointer disabled:cursor-default"
-                          style={{
-                            backgroundColor: isCorrectOpt
-                              ? 'color-mix(in srgb, var(--color-correct) 16%, var(--color-surface-2))'
-                              : isWrongChosen
-                                ? 'color-mix(in srgb, var(--color-wrong) 14%, var(--color-surface-2))'
-                                : isChosen
-                                  ? 'color-mix(in srgb, var(--color-reading) 14%, var(--color-surface-2))'
-                                  : 'var(--color-surface-2)',
-                            borderColor: isCorrectOpt
-                              ? 'var(--color-correct)'
-                              : isWrongChosen
-                                ? 'var(--color-wrong)'
-                                : isChosen
-                                  ? 'var(--color-reading)'
-                                  : 'var(--color-border)',
-                            color: 'var(--color-text)',
-                          }}
-                        >
-                          <span className="font-bold shrink-0">{opt.key}.</span>
-                          <span className="min-w-0 flex-1">{opt.text}</span>
-                        </button>
+                        />
                       );
                     })}
                   </div>
@@ -1224,7 +1222,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
                       <p className="italic">“{q.evidenceSpan.quote}”</p>
                     </div>
                   )}
-                </Card>
+                </GameCard>
               );
             })}
           </div>
@@ -1351,6 +1349,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
           )}
 
           <section
+            data-ui="passage"
             data-paper-mode={paperMode}
             data-paper={toCanonicalDataPaper(paperMode)}
             className="rounded-[var(--radius-lg)] border p-4 sm:p-6 space-y-4 transition-colors"

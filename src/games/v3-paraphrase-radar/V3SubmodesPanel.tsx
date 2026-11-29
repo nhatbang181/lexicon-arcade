@@ -33,7 +33,7 @@ import {
   type DailyPuzzleSlot,
   type PairPondEntry,
 } from './dailyPuzzleEngine';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 const V3_DAILY_HISTORY_KV = 'v3_daily_puzzle_history';
 
@@ -176,7 +176,11 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
     if (!activePuzzle || summary) return;
     const scored = scoreDailyPuzzle(activePuzzle, answers, todayKey);
     setSummary(scored);
-    juice(scored.totalAxesPassed >= 6 ? 'answer.perfect' : 'answer.reveal');
+    reportAnswer({
+      correct: scored.totalAxesPassed >= 6,
+      partial: scored.totalAxesPassed / 9,
+      skill: 'vocab',
+    });
 
     if (!isBonusPuzzle) {
       const history = await getV3Kv<Record<string, SavedDailyRecord>>(V3_DAILY_HISTORY_KV, {});
@@ -265,7 +269,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
         1,
       );
       await reloadHarvested();
-      juice('answer.perfect');
+      juice('card.select');
     } finally {
       setSavingCoreId(null);
     }
@@ -687,7 +691,7 @@ export const V3SubmodesPanel: React.FC<V3SubmodesPanelProps> = ({
                   skill="reading"
                   leftIcon={<CheckCircle2 className="w-4 h-4" />}
                   onClick={() => {
-                    juice('answer.perfect');
+                    reportAnswer({ correct: true, attempt: 1, skill: 'reading' });
                     setPondRemembered((c) => c + 1);
                     setPondFlipped(false);
                     setPondIndex((i) => i + 1);

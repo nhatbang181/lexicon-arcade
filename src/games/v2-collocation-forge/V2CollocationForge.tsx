@@ -28,7 +28,6 @@ import {
   Button,
   Card,
   EmptyState,
-  LiveCard,
   Pill,
   RecapScreen,
   Sheet,
@@ -86,7 +85,8 @@ import {
   type V2EngineState,
   type V2Stage,
 } from './engine';
-import { juice } from '../../design/juice';
+import { GameCard } from '../../design/card';
+import { juice, reportAnswer } from '../../design/juice';
 
 const V2_SPRINT_BEST_KV_KEY = 'v2_sprint_best_xp';
 const V2_LAST_HEADWORD_KV_KEY = 'v2_last_headword';
@@ -436,10 +436,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       pickVisibleRect(nungQuizCardRef.current);
     const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const cy = rect ? rect.top + rect.height / 3 : window.innerHeight / 3;
-    juice('score.tick', { combo: combo, point: { x: cx, y: cy } });
-    // numberPop +XP (03 §3 dòng 15)
+    // numberPop +XP (03 §3 dòng 15) — hạt tia sáng đã phát qua reportAnswer() tại caller
     if (fx.allowE1Slide && xpAmount > 0) {
-      juice('score.tick', { label: `+${xpAmount} XP`, point: { x: cx, y: cy - 20 } });
+      juice('score.tick', { combo, label: `+${xpAmount} XP`, point: { x: cx, y: cy - 20 } });
     }
     // CSS sparks vẫn hiện thêm
     setSparkKey((k) => k + 1);
@@ -447,9 +446,9 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     window.setTimeout(() => { setShowSparks(false); }, 380);
   }, [fx.allowParticles, fx.allowE1Slide, fx.maxParticles, isExam]);
 
-  const triggerAnvilShake = useCallback((sourceEl?: HTMLElement | null) => {
+  const triggerAnvilShake = useCallback((_sourceEl?: HTMLElement | null) => {
     if (!fx.allowShake) return;
-    // Lắc thẻ ±6px × 3 / 300ms, không rung màn hình (L-7)
+    // Lắc thẻ ±6px × 3 / 300ms, không rung màn hình (L-7); âm thanh/juice miss đã gọi qua reportAnswer() tại caller
     const isVisible = (el: HTMLElement | null | undefined): el is HTMLElement => {
       if (!el) return false;
       const r = el.getBoundingClientRect();
@@ -461,17 +460,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     if (isVisible(nungQuizCardRef.current)) {
       void nungQuizControls.start('wrong');
     }
-    const target = isVisible(sourceEl)
-      ? sourceEl
-      : isVisible(anvilCardRef.current)
-        ? anvilCardRef.current
-        : isVisible(nungQuizCardRef.current)
-          ? nungQuizCardRef.current
-          : null;
-    if (target) {
-      juice('answer.miss', { anchor: target });
-    }
-  }, [fx.allowShake, isExam, anvilControls, nungQuizControls]);
+  }, [fx.allowShake, anvilControls, nungQuizControls]);
 
   // Tín hiệu sống J9 đặt trên huy hiệu v2.webp (transform-only) — không làm rung nút bấm (Đổi lò/Sprint/Nghe)
   useBreath(anvilCardRef, false, true);
@@ -597,10 +586,21 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const evt = events[0];
     if (evt && evt.type === 'nung_scored') {
       if (evt.correct) {
-        juice('answer.perfect');
+        reportAnswer({
+          correct: true,
+          attempt: prev.isRetry ? 2 : 1,
+          combo: next.combo,
+          anchor: nungQuizCardRef.current,
+          skill: 'vocab',
+        });
         triggerSparks(nungQuizCardRef.current, next.combo, 0);
       } else {
-        juice('answer.miss');
+        reportAnswer({
+          correct: false,
+          attempt: prev.isRetry ? 2 : 1,
+          anchor: nungQuizCardRef.current,
+          skill: 'vocab',
+        });
         triggerAnvilShake(nungQuizCardRef.current);
       }
     }
@@ -630,17 +630,33 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
+      const dapAnchor = (dapWrapRef.current?.querySelector('button') as HTMLElement | null) ?? anvilCardRef.current;
       if (scored.correct) {
-        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
         const xp = scored.xpEarned ?? 0;
         const usedHint = Boolean(state.dapQuestions[state.dapIndex]?.hintUsed);
         if (!usedHint && xp > 0 && !state.isRetry) {
           firstAttemptProdXpRef.current += xp;
         }
-        triggerSparks(dapWrapRef.current?.querySelector('button') as HTMLElement | null, next.combo, xp);
+        reportAnswer({
+          correct: true,
+          attempt: state.isRetry ? 2 : 1,
+          hintUsed: usedHint,
+          combo: next.combo,
+          anchor: dapAnchor,
+          skill: 'vocab',
+        });
+        if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+          juice('combo.milestone', { combo: next.combo, anchor: dapAnchor });
+        }
+        triggerSparks(dapAnchor, next.combo, xp);
       } else {
-        juice('answer.miss');
-        triggerAnvilShake(dapWrapRef.current?.querySelector('button') as HTMLElement | null);
+        reportAnswer({
+          correct: false,
+          attempt: state.isRetry ? 2 : 1,
+          anchor: dapAnchor,
+          skill: 'vocab',
+        });
+        triggerAnvilShake(dapAnchor);
       }
     }
     void persistSnapshot(next, false);
@@ -676,10 +692,24 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
       const scored = events.find((e) => e.type === 'answer_scored');
       if (scored && scored.type === 'answer_scored') {
         if (scored.correct) {
-          juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
+          reportAnswer({
+            correct: true,
+            attempt: prev.isRetry ? 2 : 1,
+            combo: next.combo,
+            anchor: anvilCardRef.current,
+            skill: 'vocab',
+          });
+          if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+            juice('combo.milestone', { combo: next.combo, anchor: anvilCardRef.current });
+          }
           triggerSparks(anvilCardRef.current, next.combo, scored.xpEarned ?? 0);
         } else {
-          juice('answer.miss');
+          reportAnswer({
+            correct: false,
+            attempt: prev.isRetry ? 2 : 1,
+            anchor: anvilCardRef.current,
+            skill: 'vocab',
+          });
           triggerAnvilShake();
         }
       }
@@ -701,10 +731,24 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
+        reportAnswer({
+          correct: true,
+          attempt: prev.isRetry ? 2 : 1,
+          combo: next.combo,
+          anchor: anvilCardRef.current,
+          skill: 'vocab',
+        });
+        if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+          juice('combo.milestone', { combo: next.combo, anchor: anvilCardRef.current });
+        }
         triggerSparks(anvilCardRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        juice('answer.miss');
+        reportAnswer({
+          correct: false,
+          attempt: prev.isRetry ? 2 : 1,
+          anchor: anvilCardRef.current,
+          skill: 'vocab',
+        });
         triggerAnvilShake();
       }
     }
@@ -720,10 +764,24 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
+        reportAnswer({
+          correct: true,
+          attempt: state.isRetry ? 2 : 1,
+          combo: next.combo,
+          anchor: toiWrapRef.current,
+          skill: 'vocab',
+        });
+        if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+          juice('combo.milestone', { combo: next.combo, anchor: toiWrapRef.current });
+        }
         triggerSparks(toiWrapRef.current, next.combo, scored.xpEarned ?? 0);
       } else {
-        juice('answer.miss');
+        reportAnswer({
+          correct: false,
+          attempt: state.isRetry ? 2 : 1,
+          anchor: toiWrapRef.current,
+          skill: 'vocab',
+        });
         triggerAnvilShake(toiWrapRef.current);
       }
     }
@@ -757,14 +815,28 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
     const scored = events.find((e) => e.type === 'answer_scored');
     if (scored && scored.type === 'answer_scored') {
       if (scored.correct) {
-        juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
         const sprintTurnXp = scored.xpEarned ?? 0;
         if (sprintTurnXp > 0 && !state.isRetry) {
           firstAttemptProdXpRef.current += sprintTurnXp;
         }
+        reportAnswer({
+          correct: true,
+          attempt: state.isRetry ? 2 : 1,
+          combo: next.combo,
+          anchor: sprintWrapRef.current,
+          skill: 'vocab',
+        });
+        if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+          juice('combo.milestone', { combo: next.combo, anchor: sprintWrapRef.current });
+        }
         triggerSparks(sprintWrapRef.current, next.combo, sprintTurnXp);
       } else {
-        juice('answer.miss');
+        reportAnswer({
+          correct: false,
+          attempt: state.isRetry ? 2 : 1,
+          anchor: sprintWrapRef.current,
+          skill: 'vocab',
+        });
         triggerAnvilShake(sprintWrapRef.current);
       }
     }
@@ -1071,7 +1143,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
 
       {/* Forge Header hợp nhất HUD + Đe từ khoá gọn (SR-42; ẩn trên mobile khi đang quiz NUNG) */}
       <div className={isMobileNungQuiz ? 'hidden sm:block' : ''}>
-      <LiveCard skill="writing" tilt={false} breathing={false} examMode={isExam}>
+      <GameCard skill="writing" tilt={false} examMode={isExam}>
         <motion.div
           ref={anvilCardRef}
           variants={prefersReduced ? undefined : wrongShakeVariants}
@@ -1328,14 +1400,14 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             </div>
           )}
         </motion.div>
-      </LiveCard>
+      </GameCard>
       </div>
 
       {/* ================================================================= */}
       {/* STAGE 1: NUNG (Warmup preview + choose 2 authentic sentences)     */}
       {/* ================================================================= */}
       {state.stage === 'nung' && (
-        <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
+        <GameCard skill="vocab" tilt={false} examMode={isExam}>
         <motion.div
           ref={nungQuizCardRef}
           variants={prefersReduced ? undefined : wrongShakeVariants}
@@ -1603,7 +1675,7 @@ const V2CollocationForge: React.FC<GameProps> = ({ mode, level, onExit, nextTask
             </div>
           )}
         </motion.div>
-        </LiveCard>
+        </GameCard>
       )}
 
       {/* ================================================================= */}

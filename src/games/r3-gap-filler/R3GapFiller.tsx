@@ -69,7 +69,8 @@ import {
 } from './engine';
 import { loadR3Passages } from './loader';
 import type { R3PassageV2, R3QuestionType } from './types';
-import { juice } from '../../design/juice';
+import { GameCard } from '../../design/card';
+import { juice, reportAnswer } from '../../design/juice';
 
 type R3ActiveMode = 'training' | 'exam' | 'reverse';
 
@@ -259,7 +260,12 @@ export const R3GapFiller: React.FC<GameProps> = ({
     setSession(next);
     const grade = next.results[entry.question.qid];
     if (grade) {
-      juice(grade.correct ? 'answer.perfect' : 'answer.miss');
+      reportAnswer({
+        correct: grade.correct,
+        attempt: 1,
+        partial: grade.correct ? 1 : grade.pointsEarned > 0 ? 0.6 : 0,
+        skill: 'reading',
+      });
     }
   }, [session]);
 
@@ -698,7 +704,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
 
     return (
       <div className="space-y-3 sm:space-y-4">
-        <Card padding="md" className="space-y-3.5" data-testid="r3-question-card">
+        <GameCard skill="reading" padding="md" className="space-y-3.5" examMode={isExam} data-testid="r3-question-card">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b" style={{ borderColor: 'var(--color-border)' }}>
             <div className="flex items-center gap-1.5">
               <Pill tone="reading">
@@ -834,6 +840,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
                       type="button"
                       disabled={Boolean(activeGrade)}
                       aria-pressed={selected}
+                      data-ui="choice"
                       data-testid={`r3-wb-${opt.key}`}
                       onClick={() => {
                         setSession((prev) =>
@@ -947,7 +954,7 @@ export const R3GapFiller: React.FC<GameProps> = ({
               </div>
             )}
           </div>
-        </Card>
+        </GameCard>
 
         {/* STEP 3: Graded Feedback + ExplanationV2Card (Training mode) */}
         {!isExam && activeGrade && (

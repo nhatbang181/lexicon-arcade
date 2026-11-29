@@ -23,7 +23,6 @@ import { eventRepo } from '../../core/storage/repos/eventRepo';
 import {
   Button,
   EmptyState,
-  LiveCard,
   Pill,
   RecapScreen,
   Skeleton,
@@ -61,7 +60,8 @@ import {
   type CharSpan,
   type V3EngineState,
 } from './engine';
-import { juice } from '../../design/juice';
+import { GameCard } from '../../design/card';
+import { juice, reportAnswer } from '../../design/juice';
 
 const V3_PREV_AVG_KV_KEY = 'v3_prev_avg_sec';
 const V3_RECENT_ITEMS_KV_KEY = 'v3_recent_items';
@@ -391,14 +391,26 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
           if (activeBet === 'sure' && !prev.isRetry) {
             sureBetCorrectCountRef.current += 1;
           }
-          juice(next.combo >= 3 ? 'combo.milestone' : 'answer.perfect', { combo: next.combo });
+          reportAnswer({
+            correct: true,
+            attempt: prev.isRetry ? 2 : 1,
+            combo: next.combo,
+            skill: 'vocab',
+          });
+          if (next.combo === 3 || next.combo === 5 || next.combo === 10) {
+            juice('combo.milestone', { combo: next.combo });
+          }
           // Hiệu ứng mở vùng paraphrase: 10 hạt tại vùng chữ (03§3 #11)
           // highlight SFX & numberPop +XP lệch 80ms sau correct (03§3 #11, #15)
           window.setTimeout(() => {
             if (!isExam) juice('answer.reveal');
           }, 80);
         } else {
-          juice('answer.miss');
+          reportAnswer({
+            correct: false,
+            attempt: prev.isRetry ? 2 : 1,
+            skill: 'vocab',
+          });
           // Sai: lắc thẻ ±6px × 3 / 300ms + dịu sáng 150ms, 0 hạt, không rung màn hình (L-7)
           if (!isExam && fx.allowShake) {
             void cardControls.start('wrong');
@@ -1006,7 +1018,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
               transition: 'filter 150ms ease',
             }}
           >
-          <LiveCard skill="vocab" tilt={false} breathing={false} examMode={isExam}>
+          <GameCard skill="vocab" tilt={false} examMode={isExam}>
           <div className="space-y-2.5 sm:space-y-4">
             {/* Prominent Question Phrase — V3-1: ẩn Band trước khi trả lời; gọn lại trên mobile khi đã khoá để nút Lượt tiếp nằm gọn 375×667 */}
             <div
@@ -1522,7 +1534,7 @@ const V3ParaphraseRadar: React.FC<GameProps> = ({ mode, level, onExit, nextTask,
               )}
             </AnimatePresence>
           </div>
-          </LiveCard>
+          </GameCard>
           </motion.div>
         </motion.div>
       </AnimatePresence>

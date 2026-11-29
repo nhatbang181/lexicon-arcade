@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Check, Lock, Sparkles } from 'lucide-react';
 import type { GameId } from '../../../core/planner/today';
-import { Button, LiveCard, Pill, Sheet } from '../../../design/components';
+import { Button, Pill, Sheet } from '../../../design/components';
+import { GameCard } from '../../../design/card';
 import {
   CHARM_CATALOG,
   MAX_EQUIPPED_CHARMS,
@@ -45,14 +46,14 @@ export const CharmsSheet: React.FC<CharmsSheetProps> = ({
     setLimitNotice(null);
     const res = await toggleEquip(id);
     if (res.reason === 'max_equipped') {
-      juice('answer.miss');
+      juice('card.discard');
       setLimitNotice(
         `Đã đeo tối đa ${MAX_EQUIPPED_CHARMS}/${MAX_EQUIPPED_CHARMS} Bùa — hãy tháo bớt 1 Bùa trước khi chọn thêm.`,
       );
       return;
     }
     if (res.changed) {
-      juice(res.reason === 'equipped' ? 'answer.perfect' : 'ui.tap');
+      juice(res.reason === 'equipped' ? 'card.select' : 'card.deselect');
     }
   };
 
@@ -133,10 +134,9 @@ export const CharmsSheet: React.FC<CharmsSheetProps> = ({
               : false;
 
             return (
-              <LiveCard
+              <GameCard
                 key={charm.id}
                 skill={charm.skill}
-                edition={isEquipped ? 'mastered' : 'default'}
                 tilt={false}
                 className={isUnlocked ? '' : 'opacity-75'}
               >
@@ -237,7 +237,7 @@ export const CharmsSheet: React.FC<CharmsSheetProps> = ({
                     )}
                   </div>
                 </div>
-              </LiveCard>
+              </GameCard>
             );
           })}
         </div>

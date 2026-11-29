@@ -31,7 +31,7 @@ import {
   type RegisterTier,
   type RegisterTripleItem,
 } from './submodesEngine';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 const REASON_TYPE_LABEL_VI: Record<PrecisionDuelItem['reasonType'], string> = {
   nuance: 'Sắc thái nghĩa',
@@ -389,6 +389,7 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                       key={ro.id}
                       type="button"
                       disabled={isFeedback}
+                      data-ui="choice"
                       data-testid={`duel-reason-${ro.id}`}
                       onClick={() => {
                         setDuelSession((prev) => {
@@ -396,11 +397,11 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                           const next = selectDuelReason(prev, ro.id);
                           const outcome = next.lastResult?.outcome;
                           if (outcome === 'perfect') {
-                            juice('answer.perfect');
+                            reportAnswer({ correct: true, attempt: 1, skill: 'vocab' });
                           } else if (outcome === 'partial') {
-                            juice('answer.reveal');
+                            reportAnswer({ correct: false, partial: 0.6, skill: 'vocab' });
                           } else {
-                            juice('answer.miss');
+                            reportAnswer({ correct: false, skill: 'vocab' });
                           }
                           return next;
                         });
@@ -786,10 +787,13 @@ export const V2SubmodesPanel: React.FC<V2SubmodesPanelProps> = ({
                 setRegSession((prev) => {
                   if (!prev) return prev;
                   const next = submitRegisterRound(prev);
-                  if (next.lastResult?.allCorrect) {
-                    juice('answer.perfect');
-                  } else {
-                    juice('answer.miss');
+                  const last = next.lastResult;
+                  if (last) {
+                    reportAnswer({
+                      correct: Boolean(last.allCorrect),
+                      attempt: 1,
+                      skill: 'writing',
+                    });
                   }
                   return next;
                 });

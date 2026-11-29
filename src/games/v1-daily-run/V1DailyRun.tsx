@@ -110,7 +110,7 @@ import {
   V1ChoiceItem,
   V1FeedbackSection,
 } from './V1JuiceBits';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 export function resolveV1AudioUrl(audioPath: string): string {
   if (audioPath.startsWith('/api/') || /^https?:\/\//i.test(audioPath)) {
@@ -1296,7 +1296,19 @@ export const V1DailyRun: React.FC<GameProps> = ({
                 );
               }
             } else {
-              juice('answer.perfect', { anchor: cardEl, combo: next.combo, point: origin });
+              const hintUsed =
+                snapshotNode.hintsUsed > 0 ||
+                snapshotNode.revealedLetters > 0 ||
+                snapshotNode.eliminatedChoices.length > 0;
+              reportAnswer({
+                correct: status === 'correct',
+                attempt: snapshotNode.retryCount + 1,
+                hintUsed,
+                partial: status === 'partial' ? 0.65 : undefined,
+                combo: next.combo,
+                anchor: cardEl,
+                skill: 'vocab',
+              });
             }
             if (
               snapshotNode.face !== 'ltrap_replay' &&
@@ -1322,7 +1334,12 @@ export const V1DailyRun: React.FC<GameProps> = ({
 
           scheduleEffects(0, () => {
             // Sai (≥ 3 kênh, CẤM hạt & CẤM rung cả màn hình theo L-7/Kao 2020)
-            juice('answer.miss', { anchor: cardEl });
+            reportAnswer({
+              correct: false,
+              attempt: snapshotNode.retryCount + 1,
+              anchor: cardEl,
+              skill: 'vocab',
+            });
 
             // Vỡ combo (khi đang có chuỗi >= 3): rơi +12px mờ 300ms + 6 hạt smoke, KHÔNG phát tiếng phạt
             if (prevCombo >= 3 && next.combo === 0) {

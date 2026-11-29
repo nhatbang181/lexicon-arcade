@@ -35,7 +35,7 @@ import {
   type AudioWalkTrack,
 } from '../../core/vocab/gymEngines';
 import type { PersonalVocabRecord, VocabGymModeId } from '../../core/vocab/types';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 interface GymModeMeta {
   id: VocabGymModeId;
@@ -558,7 +558,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
     if (!item || selectedChoice !== null) return;
     setSelectedChoice(choice);
     const ok = choice.toLowerCase() === item.answerLead.toLowerCase();
-    juice('ui.tap');
+    reportAnswer({ correct: ok, attempt: 1, skill: 'vocab' });
     if (ok) setScore((s) => s + 1);
     void incrementVocabExposures([item.recordId]);
   };
@@ -568,7 +568,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
     if (!item || selectedChoice !== null) return;
     setSelectedChoice(choice);
     const ok = choice.toLowerCase() === item.targetTerm.toLowerCase();
-    juice('ui.tap');
+    reportAnswer({ correct: ok, attempt: 1, skill: 'vocab' });
     if (ok) setScore((s) => s + 1);
 
     const card = cardById.get(item.targetCardId);
@@ -596,7 +596,7 @@ export const VocabGymScreen: React.FC<VocabGymScreenProps> = ({ mode: rawMode })
     if (!item || selectedChoice !== null) return;
     setSelectedChoice(choice);
     const ok = choice.toLowerCase() === item.targetForm.toLowerCase();
-    juice('ui.tap');
+    reportAnswer({ correct: ok, attempt: 1, skill: 'vocab' });
     if (ok) setScore((s) => s + 1);
 
     const card = item.cardId ? cardById.get(item.cardId) : undefined;

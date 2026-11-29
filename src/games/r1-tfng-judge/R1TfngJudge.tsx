@@ -39,10 +39,8 @@ import {
   AnswerInput,
   Button,
   Card,
-  ChoiceButton,
   EmptyState,
   KeyHint,
-  LiveCard,
   Pill,
   QuestionNav,
   RecapScreen,
@@ -115,7 +113,8 @@ import {
   setR1Kv,
   type PassageCatalogItem,
 } from './readingLoader';
-import { juice } from '../../design/juice';
+import { ChoiceCard, GameCard } from '../../design/card';
+import { juice, reportAnswer } from '../../design/juice';
 
 type R1ActiveMode = 'judge' | 'passage_training' | 'passage_exam';
 
@@ -316,7 +315,7 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {choices.map((c) => (
-            <ChoiceButton
+            <ChoiceCard
               key={c.key}
               indexLabel={c.key === 'NOT GIVEN' ? 'NG' : c.key[0]}
               label={c.label}
@@ -339,7 +338,7 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
         </p>
         <div className="space-y-2">
           {group.headings.map((h) => (
-            <ChoiceButton
+            <ChoiceCard
               key={h.key}
               indexLabel={h.key}
               label={h.text}
@@ -367,7 +366,7 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
         </p>
         <div className="space-y-2">
           {group.options.map((opt) => (
-            <ChoiceButton
+            <ChoiceCard
               key={opt.key}
               indexLabel={opt.key}
               label={opt.text}
@@ -396,7 +395,7 @@ const PassageQuestionInput: React.FC<PassageQuestionInputProps> = ({
         </p>
         <div className="grid grid-cols-1 gap-2">
           {group.options.map((opt) => (
-            <ChoiceButton
+            <ChoiceCard
               key={opt.key}
               indexLabel={opt.key}
               label={opt.text}
@@ -1022,7 +1021,14 @@ export const R1TfngJudge: React.FC<GameProps> = ({
 
         if (isPerfect) {
           const newCount = consecutiveChuanCount + 1;
-          juice('answer.perfect', { combo: newCount });
+          reportAnswer({
+            correct: true,
+            attempt: 1,
+            hintUsed: Boolean(judgeState.hintedParagraph),
+            combo: newCount,
+            anchor: statementCardRef.current,
+            skill: 'reading',
+          });
           // Highlight bằng chứng: highlight SFX + 4 tia sáng (03§3 #10; dùng statementCardRef đã mount sẵn nên không bao giờ null)
           if (!isExam) {
             window.setTimeout(() => {
@@ -1037,14 +1043,23 @@ export const R1TfngJudge: React.FC<GameProps> = ({
             }
           }
         } else if (next.lastResult.outcome === 'lucky') {
-          juice('answer.reveal');
+          reportAnswer({
+            correct: false,
+            partial: 0.6,
+            anchor: statementCardRef.current,
+            skill: 'reading',
+          });
           if (!isExam) {
             setConsecutiveChuanCount(0);
             setLuckyFlash(true);
             window.setTimeout(() => setLuckyFlash(false), 450);
           }
         } else {
-          juice('answer.miss');
+          reportAnswer({
+            correct: false,
+            anchor: statementCardRef.current,
+            skill: 'reading',
+          });
           // Lắc thẻ ±6px × 3 / 300ms + tối nhẹ brightness(.85) 150ms, 0 hạt, không rung body (L-7)
           if (!isExam && fx.allowShake) {
             void statementControls.start('wrong');
@@ -2227,7 +2242,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
         >
           <div className="space-y-2 sm:space-y-4">
             {/* Statement ("LỜI KHAI") Card — bỏ padding kép trong LiveCard để gọn trên 375×667 */}
-            <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
+            <GameCard skill="reading" tilt={false} examMode={isExam}>
             <motion.div
               ref={statementCardRef}
               variants={prefersReduced ? undefined : wrongShakeVariants}
@@ -2452,6 +2467,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                         }
                         transition={{ duration: 0.12 }}
                         onClick={() => handleJudgeVerdict(opt.verdict)}
+                        data-ui="choice"
                         data-testid={`r1-verdict-${opt.verdict.replace(/\s+/g, '_')}`}
                         className="min-h-[44px] sm:min-h-[48px] px-1.5 sm:px-2.5 py-2 rounded-[var(--radius-md)] border text-xs sm:text-sm font-bold flex flex-col items-center justify-center gap-0.5 sm:gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                         style={{ backgroundColor: bg, borderColor: border, color }}
@@ -2469,7 +2485,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                 </div>
               </div>
             </motion.div>
-            </LiveCard>
+            </GameCard>
 
             {/* JUDGE FEEDBACK PANEL (quote bôi vàng + trapType pill + steps + explanationVi + paraphrase SRS) */}
             <AnimatePresence>
@@ -2562,6 +2578,7 @@ export const R1TfngJudge: React.FC<GameProps> = ({
                   {/* Gold evidence quote (synced with yellow auto-scroll highlight in PassageView) */}
                   {lastResult.goldEvidence.length > 0 && (
                     <div
+                      data-ui="passage"
                       className="p-3 rounded-[var(--radius-sm)] border-l-4 text-sm italic reading-prose"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--color-partial) 12%, var(--color-surface-2))',

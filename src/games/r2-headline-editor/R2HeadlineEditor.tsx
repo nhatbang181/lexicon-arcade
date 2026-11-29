@@ -31,7 +31,6 @@ import {
   Card,
   EmptyState,
   Highlighter,
-  LiveCard,
   Pill,
   RecapScreen,
   Sheet,
@@ -100,7 +99,8 @@ import {
   setR2Kv,
   type HeadlineCatalogItem,
 } from './readingLoader';
-import { juice } from '../../design/juice';
+import { GameCard } from '../../design/card';
+import { juice, reportAnswer } from '../../design/juice';
 
 const R2_RECENT_PASSAGES_KV_KEY = 'r2_recent_passages_v1';
 const R2_RECENT_TTL_MS = 14 * 86_400_000;
@@ -473,7 +473,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
       if (rejected) {
         setRejectedHeadingKey(headingKey);
         setShakeTrigger((n) => n + 1);
-        juice('answer.miss');
+        juice('card.discard');
         window.setTimeout(() => setRejectedHeadingKey(null), 500);
         return;
       }
@@ -497,11 +497,11 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
         pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, gradedEvt.srsCard];
       }
       if (gradedEvt.result.headingCorrect) {
-        juice('answer.perfect');
+        reportAnswer({ correct: true, attempt: 1, skill: 'reading' });
         // Spark + numberPop '+XP' tại vùng đoạn hiện tại (03§3)
       } else {
         setShakeTrigger((n) => n + 1);
-        juice('answer.miss');
+        reportAnswer({ correct: false, skill: 'reading' });
       }
     }
     void persistSnapshot(transition.state, false);
@@ -530,8 +530,13 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
     if (gradedEvt && gradedEvt.type === 'passage_graded') {
       pendingSrsCardsRef.current = [...pendingSrsCardsRef.current, ...gradedEvt.srsCards];
       // R2-4: phản hồi âm thanh khi nộp cả bài
-      const anyCorrect = gradedEvt.results.some((r) => r.headingCorrect);
-      juice(anyCorrect ? 'answer.perfect' : 'answer.miss');
+      const correctCount = gradedEvt.results.filter((r) => r.headingCorrect).length;
+      const totalCount = gradedEvt.results.length;
+      reportAnswer({
+        correct: totalCount > 0 && correctCount === totalCount,
+        partial: totalCount > 0 ? correctCount / totalCount : 0,
+        skill: 'reading',
+      });
       // Lật nhịp Balatro: lần lượt hiện kết quả từng đoạn, cách nhau 120ms theo TỔNG số đoạn của passage (01-GAME §6.3, SR-85)
       if (!isExam && fx.tier !== 'reduced' && fx.tier !== 'exam') {
         const totalDisplayParas = passage ? passage.paragraphs.length : gradedEvt.results.length;
@@ -541,7 +546,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
             setRevealedParaCount(i);
             const r = gradedEvt.results[i - 1];
             if (r) {
-              juice(r.headingCorrect ? 'timer.warn' : 'ui.tap', { combo: Math.min(i, 10) });
+              juice(r.headingCorrect ? 'score.tick' : 'ui.tap', { combo: Math.min(i, 10) });
             }
           }, i * 120);
         }
@@ -1596,6 +1601,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
 
           {/* Paragraph List */}
           <div
+            data-ui="passage"
             data-paper-mode={activePaperMode}
             data-paper={activePaperMode === 'default' ? undefined : toCanonicalDataPaper(activePaperMode)}
             className="p-1 sm:p-4 space-y-2 sm:space-y-4 min-[900px]:max-h-[calc(100vh-355px)] min-[900px]:overflow-y-auto transition-colors"
@@ -1858,7 +1864,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
           aria-label="Kho tiêu đề"
           className="hidden min-[900px]:flex min-[900px]:col-span-5 flex-col gap-4 min-[900px]:sticky min-[900px]:top-4"
         >
-          <LiveCard skill="reading" tilt={false} breathing={false} examMode={isExam}>
+          <GameCard skill="reading" tilt={false} examMode={isExam}>
           <div className="p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-2">
@@ -1890,7 +1896,7 @@ export const R2HeadlineEditor: React.FC<GameProps> = ({
               {isDesktop ? renderHeadlineBankList(true) : null}
             </div>
           </div>
-          </LiveCard>
+          </GameCard>
 
           {/* Immediate Feedback Card (per_paragraph mode) */}
           <AnimatePresence mode="wait">
