@@ -1,4 +1,5 @@
 import { db as defaultDb, type LexiconV3DB } from './db';
+import { buildManifestLookup, versionedPath, type ManifestLookup, type VaultManifestV2 } from './vaultManifest';
 
 /**
  * Cấu trúc chính xác của chỉ mục cột `lex-idx.json.gz` (khớp 100% `D:\English-vault\04_dist_shards\index\lex-idx.json.gz`).
@@ -404,6 +405,32 @@ export class ShardLoader {
   private readonly lru: LruMap<string, unknown>;
   private indexView: LexIndexView | null = null;
   private inFlight = new Map<string, Promise<unknown>>();
+  private manifest: ManifestLookup | null = null;
+
+  /** OPT-4: gắn manifest ⇒ URL có `?v=<sha12>`, bản IDB lệch sha bị bỏ qua và tải lại. */
+  useManifest(manifest: VaultManifestV2 | null): void {
+    this.manifest = manifest ? buildManifestLookup(manifest, LEX_INDEX_CACHE_ID) : null;
+    if (manifest) {
+      this.lru.clear();
+      this.indexView = null;
+    }
+  }
+
+  private expectedSha(id: string): string | undefined {
+    return this.manifest?.shaById.get(id);
+  }
+
+  /** Bản ghi IDB dùng được: không có manifest, hoặc bản ghi không có sha (BYOD/cũ), hoặc sha khớp. */
+  private isFresh(id: string, sha256?: string): boolean {
+    const want = this.expectedSha(id);
+    if (!want || !sha256) return true;
+    return sha256.toLowerCase() === want;
+  }
+
+  private pathFor(id: string, fallback: string): string {
+    const file = this.manifest?.fileById.get(id) ?? fallback;
+    return versionedPath(file, this.expectedSha(id));
+  }
 
   constructor(options: ShardLoaderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? '/vault').replace(/\/+$/, '');
@@ -421,8 +448,9 @@ export class ShardLoader {
     }
 
     // Fallback đọc bản `.json` chưa nén nếu máy chủ/dev chỉ phục vụ JSON thuần
-    if (gzRelativePath.endsWith('.json.gz')) {
-      const plainUrl = `${this.baseUrl}/${gzRelativePath.slice(0, -3).replace(/^\/+/, '')}`;
+    const [gzPath, query = ''] = gzRelativePath.split('?');
+    if (gzPath.endsWith('.json.gz')) {
+      const plainUrl = `${this.baseUrl}/${gzPath.slice(0, -3).replace(/^\/+/, '')}${query ? `?${query}` : ''}`;
       const plainRes = await this.fetcher(plainUrl);
       if (plainRes.ok) {
         const buf = await plainRes.arrayBuffer();
@@ -449,20 +477,24 @@ export class ShardLoader {
     const work = (async () => {
       if (!options.forceRefresh) {
         const cached = await this.database.shardCache.get(LEX_INDEX_CACHE_ID);
-        if (cached?.payload) {
+        if (cached?.payload && this.isFresh(LEX_INDEX_CACHE_ID, cached.sha256)) {
           const view = new LexIndexView(cached.payload as ColumnarLexIndex);
           this.indexView = view;
           return view;
         }
       }
 
-      const raw = await this.fetchJsonWithFallback<ColumnarLexIndex>('index/lex-idx.json.gz');
+      const raw = await this.fetchJsonWithFallback<ColumnarLexIndex>(
+        this.pathFor(LEX_INDEX_CACHE_ID, 'index/lex-idx.json.gz'),
+      );
       const view = new LexIndexView(raw);
       this.indexView = view;
+      const idxSha = this.expectedSha(LEX_INDEX_CACHE_ID);
       await this.database.shardCache.put({
         id: LEX_INDEX_CACHE_ID,
         domain: 'index',
         payload: raw,
+        ...(idxSha ? { sha256: idxSha } : {}),
         updatedAt: Date.now(),
       });
       return view;
@@ -495,19 +527,21 @@ export class ShardLoader {
     const work = (async () => {
       if (!options.forceRefresh) {
         const dbHit = await this.database.shardCache.get(shardId);
-        if (dbHit?.payload !== undefined) {
+        if (dbHit?.payload !== undefined && this.isFresh(shardId, dbHit.sha256)) {
           this.lru.set(shardId, dbHit.payload);
           return dbHit.payload as T;
         }
       }
 
-      const relPath = options.relativePath ?? `shards/${shardId}.json.gz`;
+      const relPath = options.relativePath ?? this.pathFor(shardId, `shards/${shardId}.json.gz`);
       const payload = await this.fetchJsonWithFallback<T>(relPath);
       this.lru.set(shardId, payload);
+      const sha = this.expectedSha(shardId);
       await this.database.shardCache.put({
         id: shardId,
         domain,
         payload,
+        ...(sha ? { sha256: sha } : {}),
         updatedAt: Date.now(),
       });
       return payload;

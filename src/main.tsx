@@ -59,6 +59,17 @@ const schedulePostLoadDiagnostics = () => {
       .then((m) => m.installGlobalDiagnostics())
       .catch(() => undefined);
   }, 25_000);
+  // OPT-4: đọc manifest vault (NetworkFirst 3 s) ⇒ gắn phiên bản theo hash + dọn bản cũ/mồ côi.
+  window.setTimeout(() => {
+    void Promise.all([import('./core/storage/vaultManifest'), import('./core/storage/shardLoader'), import('./core/storage/db')])
+      .then(async ([vm, sl, dbm]) => {
+        const manifest = await vm.fetchVaultManifest((u) => fetch(u));
+        if (!manifest) return;
+        sl.shardLoader.useManifest(manifest);
+        await vm.pruneByManifest(manifest, dbm.db);
+      })
+      .catch(() => undefined);
+  }, 30_000);
   window.setTimeout(() => {
     void import('./core/storage/integrity')
       .then((m) => m.scheduleIdleIntegrityCheck())

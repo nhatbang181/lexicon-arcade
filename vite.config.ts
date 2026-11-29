@@ -395,6 +395,17 @@ export default defineConfig(() => ({
             },
           },
           {
+            // OPT-4: manifest luôn thử mạng trước (3 s) để thấy bản dữ liệu mới; mất mạng thì dùng bản đệm.
+            urlPattern: ({ url }) => /\/vault\/shard-manifest\.json$/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'lexicon-manifest',
+              networkTimeoutSeconds: 3,
+              expiration: { maxEntries: 10 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: ({ url }) =>
               url.pathname.includes('/vault/') && /\.(json|gz|lexpack)$/.test(url.pathname),
             handler: 'CacheFirst',

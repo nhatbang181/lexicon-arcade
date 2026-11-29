@@ -56,6 +56,16 @@ if (fs.existsSync(manFile)) {
     const sha = crypto.createHash('sha256').update(fs.readFileSync(idxFile)).digest('hex');
     check('manifest: sha256 chỉ mục khớp', sha === man.index.sha256, sha.slice(0, 12));
   }
+  if (Array.isArray(man.shards)) {
+    const listed = new Set(man.shards.map((x) => path.basename(x.file)));
+    const badSha = man.shards.filter((x) => {
+      const f = path.join(DIR, x.file);
+      return !fs.existsSync(f) || crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') !== x.sha256;
+    });
+    check('manifest: sha256 từng shard khớp', badSha.length === 0, badSha.slice(0, 5).map((x) => x.shardId).join(', '));
+    const orphans = lex.filter((f) => !listed.has(f));
+    check('không có lex-shard mồ côi (ngoài manifest)', orphans.length === 0, orphans.slice(0, 5).join(', '));
+  }
   if (typeof man.totalShards === 'number') {
     check('manifest: totalShards khớp số lex-shard', man.totalShards === lex.length, `${man.totalShards} vs ${lex.length}`);
   }
