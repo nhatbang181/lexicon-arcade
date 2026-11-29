@@ -1587,6 +1587,7 @@ export const X1ExamRoom: React.FC<GameProps> = ({ onExit, onExamModeChange }) =>
                     </span>
                   </div>
                   <textarea
+                    data-ui="passage"
                     value={
                       session.currentWritingTask === 'task1'
                         ? session.writingTask1Text

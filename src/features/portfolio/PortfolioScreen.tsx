@@ -406,6 +406,7 @@ export const PortfolioScreen: React.FC = () => {
 
       {/* Hero Kho bài viết — luôn render ngay (M1 ≥ 15% diện tích khung nhìn, M3 Lexi 72px, M4 sống, D6 1 primary) */}
       <div
+        data-ui="card"
         className="relative overflow-hidden rounded-[var(--radius-lg)] border p-2.5 sm:p-5 min-h-[144px] sm:min-h-[195px] md:min-h-[215px] flex flex-col justify-between gap-1.5 sm:gap-3"
         style={{
           backgroundColor: 'var(--color-surface)',
@@ -1190,6 +1191,7 @@ export const PortfolioScreen: React.FC = () => {
                           <span>Nội dung bài làm</span>
                         </div>
                         <p
+                          data-ui="passage"
                           className="reading-prose text-sm sm:text-base leading-relaxed whitespace-pre-line"
                           style={{ color: 'var(--color-text)' }}
                         >

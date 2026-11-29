@@ -1126,6 +1126,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
                 </label>
                 <textarea
                   id="n3-rewrite-textarea"
+                  data-ui="passage"
                   data-testid="n3-rewrite-textarea"
                   rows={8}
                   value={rewriteText}

@@ -150,7 +150,7 @@ import {
   type ClicheEntry,
   type Task1IndexEntry,
 } from './writingLoader';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 // ---------------------------------------------------------------------------
 // Constants & Helpers
@@ -201,7 +201,7 @@ const WritingStarsStrip: React.FC<{
       const idx = i;
       const t = window.setTimeout(() => {
         setLitCount(idx);
-        juice('timer.warn');
+        juice('score.tick');
       }, idx * 180);
       timers.push(t);
     }
@@ -1304,7 +1304,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 : 'Đã nộp bài thi. Tiếp tục tự chấm & chấm với Claude.',
             );
           } else if (wordEval.meetsMinimum && !pastedFlag && !isRetryPromptRef.current) {
-            juice('answer.perfect');
+            reportAnswer({ correct: true, skill: 'writing' });
             showToast(
               'Đã lưu bài viết. Chấm bài & tự sửa Draft 2 để mở khóa bài mẫu (+60 Mastery XP)!',
             );
@@ -1317,7 +1317,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
           }
         } else {
           if (essayMode !== 'exam') {
-            juice('answer.perfect');
+            reportAnswer({ correct: true, attempt: lifecycle.revisionNumber + 1, skill: 'writing' });
           }
           showToast(`Đã lưu bản sửa v${lifecycle.revisionNumber + 1}. Sao chép gói chấm lại cho Claude!`);
         }
@@ -1363,7 +1363,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
     if (manualChecklistDone && !checklistAwarded && lifecycle.stage === 'review') {
       setChecklistAwarded(true);
       if (essayMode !== 'exam') {
-        juice('answer.perfect');
+        reportAnswer({ correct: true, skill: 'writing' });
       }
       showToast('Đã hoàn thành danh mục tự chấm.');
     }
@@ -1500,7 +1500,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             setSessionXpEarned((x) => x + claimed.awardedXp);
             setBonusXpParts((prev) => [...prev, `+${claimed.awardedXp} sửa bài Draft 2`]);
             emitProfileUpdated();
-            juice('answer.perfect');
+            reportAnswer({ correct: true, skill: 'writing' });
             showToast(`Hoàn thành Draft 2 — mở khóa Giai đoạn 2 (+${claimed.awardedXp} Mastery XP)!`);
           }
         }
@@ -1693,7 +1693,6 @@ export const W1EssayLab: React.FC<GameProps> = ({
           });
         }
         const leftFxX = 24;
-        const rightFxX = Math.max(64, window.innerWidth - 24);
         const topFxY = 36;
 
         if (effectiveDelta >= 0.5) {
@@ -1745,7 +1744,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
             }, 850);
           }
         } else {
-          juice('answer.perfect', { point: { x: rightFxX - 24, y: topFxY } });
+          reportAnswer({ correct: true, skill: 'writing' });
         }
       }
 
@@ -2984,6 +2983,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
                 )}
 
                 <textarea
+                  data-ui="passage"
                   value={essayText}
                   onChange={(e) => setEssayText(e.target.value)}
                   onPaste={handleEditorPaste}
@@ -3020,6 +3020,7 @@ export const W1EssayLab: React.FC<GameProps> = ({
               {taskType === 'task1' && (
                 <div className="space-y-3">
                   <textarea
+                    data-ui="passage"
                     value={essayText}
                     onChange={(e) => setEssayText(e.target.value)}
                     onPaste={handleEditorPaste}

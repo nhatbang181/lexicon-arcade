@@ -37,7 +37,7 @@ import {
   type Step4CompletionResult,
 } from './engine';
 import { loadN2OverviewForge, type N2ForgeItem } from './n2Loader';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 const ALL_CHART_KINDS: readonly ChartKind[] = [
   'bar',
@@ -191,7 +191,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
     if (!activeItem) return;
     const res = evaluateGroupingPartition(buckets, activeItem);
     setStep2Eval(res);
-    juice(res.passed ? 'answer.perfect' : 'answer.miss');
+    reportAnswer({ correct: res.passed, skill: 'writing' });
   };
 
   const handleToggleFeature = (id: string) => {
@@ -206,7 +206,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
   const handleCheckStep3 = () => {
     const res = evaluateStep3Selection(selectedFeatureIds, step3Candidates);
     setStep3Eval(res);
-    juice(res.passed ? 'answer.perfect' : 'answer.miss');
+    reportAnswer({ correct: res.passed, skill: 'writing' });
   };
 
   const handleConfirmStep4 = async () => {
@@ -230,7 +230,11 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
         .catch(() => undefined);
       juice('level.up');
     } else {
-      juice(result.perfect3of3 ? 'answer.perfect' : 'ui.tap');
+      reportAnswer({
+        correct: result.perfect3of3,
+        partial: !result.perfect3of3 && result.checklistScore >= 2 ? 0.66 : 0,
+        skill: 'writing',
+      });
     }
 
     if (!step4SavedRef.current || result.isNewChartKindMastered) {
@@ -525,6 +529,7 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                         <button
                           key={opt}
                           type="button"
+                          data-ui="choice"
                           disabled={step1Checked}
                           onClick={() => setStep1Answers((p) => ({ ...p, [q.id]: idx }))}
                           data-testid={`n2-s1-${q.id}-${idx}`}
@@ -560,8 +565,13 @@ export const N2OverviewForge: React.FC<GameProps> = ({ level, onExit }) => {
                 disabled={Object.keys(step1Answers).length < step1Checks.length}
                 onClick={() => {
                   setStep1Checked(true);
-                  const allOk = step1Checks.every((q) => step1Answers[q.id] === q.correctIndex);
-                  juice(allOk ? 'answer.perfect' : 'ui.tap');
+                  const correctCount = step1Checks.filter((q) => step1Answers[q.id] === q.correctIndex).length;
+                  const allOk = correctCount === step1Checks.length;
+                  reportAnswer({
+                    correct: allOk,
+                    partial: step1Checks.length > 0 ? correctCount / step1Checks.length : 0,
+                    skill: 'writing',
+                  });
                 }}
                 data-testid="n2-s1-check-btn"
               >
