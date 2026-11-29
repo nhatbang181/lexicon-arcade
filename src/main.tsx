@@ -27,6 +27,29 @@ import '@fontsource/jetbrains-mono/latin-700.css';
 import '@fontsource/jetbrains-mono/vietnamese-700.css';
 import './design/tokens.css';
 import { App } from './app/App';
+import {
+  detectUncleanExit,
+  formatUncleanExit,
+  startCleanExitTracking,
+} from './core/diagnostics/cleanExit';
+
+// OPT-2: cờ thoát sạch — đọc đồng bộ trạng thái lần trước rồi bắt đầu theo dõi lần này.
+// Lần trước chết khi đang hiện (nghi jetsam) ⇒ ghi 1 dòng `unclean-exit` vào `diag` (nạp lười Dexie).
+{
+  const unclean = detectUncleanExit();
+  startCleanExitTracking();
+  if (unclean) {
+    void import('./core/diagnostics/log')
+      .then((m) =>
+        m.recordDiagnosticError({
+          kind: 'unclean-exit',
+          message: formatUncleanExit(unclean),
+          route: unclean.lastRoute,
+        }),
+      )
+      .catch(() => undefined);
+  }
+}
 
 // PB-04, PB-18, PB-23: Nạp lười bộ chẩn đoán & kiểm toàn vẹn hằng tuần sau khi giao diện ổn định
 // để không kéo thêm code vào bundle khởi động và không tranh CPU lúc LCP / tương tác đầu.

@@ -15,7 +15,8 @@ export type DiagnosticKind =
   | 'audio'
   | 'chunk'
   | 'quota'
-  | 'integrity';
+  | 'integrity'
+  | 'unclean-exit';
 
 export interface DiagnosticEntry {
   ts: number;
