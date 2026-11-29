@@ -175,3 +175,47 @@ jobs:
           path: out/audit-ui/
           if-no-files-found: ignore
           retention-days: 7
+
+  scale:
+    # OPT-7 (`nang-cap-max/22` §10.2): cổng quy mô chạy theo lịch đêm hoặc nhãn PR `scale`, không chặn deploy.
+    name: scale e2e (nhập gói 300 MB, unclean-exit, phiên dài)
+    if: github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'scale')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Cache trình duyệt Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Cài phụ thuộc và Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Chạy cổng quy mô
+        env:
+          SCALE_E2E: '1'
+          SCALE_PACK_MB: '300'
+          LONG_SESSION_ROUNDS: '15'
+        run: npx playwright test e2e/lexpack-import.spec.ts e2e/long-session.spec.ts --project=chromium
+
+      - name: Lưu kết quả
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scale-e2e
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
