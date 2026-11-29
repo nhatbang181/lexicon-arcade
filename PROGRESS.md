@@ -1,6 +1,21 @@
-# PROGRESS.md – Lexicon Arcade V3 "Lộ trình 8.0" (Level Max)
+# PROGRESS.md – Lexicon Arcade V3 "Lộ trình 8.0" (Level Max + Skin Studio)
 
-## Trạng thái hiện tại: **HOÀN TẤT 100% TOÀN DỰ ÁN LEVEL MAX (`Chặng 0 → Chặng 7` · `Cổng G0 → G7` ĐẠT CHÍNH THỨC TRÊN `master`)**
+## Trạng thái hiện tại: **SKIN STUDIO — CHẶNG 0/1/3/4 ĐÃ MERGE `master` (`f6e76c0`) · TASTE GATE PAPER ĐẠT (`9.33/10`) · DỪNG AN TOÀN THEO LUẬT QUOTA (`Gemini 9% < 10%`, `Claude 429` tới `17:32 VN`)**
+- 2026-11-29 12:37 · **Điểm dừng an toàn Skin Studio (`D-SK-01..10`) — Sẵn sàng Bang duyệt Paper & nối tiếp lúc `17:32 VN`:**
+  - **Trên `master` (`D:\English` @ `f6e76c0`):**
+    - **Chặng 0 (`GS0` · `d7a1dfb`):** ĐẠT (`rv-gs0`, `503/503` WCAG AA, `0` leaks, `goi-ngu-canh-skin.mjs`, `devLocalVaultSkins`).
+    - **Chặng 1 (`GS1` · `D:\English-assets\skins\`):** ĐẠT (`rv-gs1`, `65/65` file, `19/19` `.woff2` 0 thiếu dấu Việt, Ark Pixel 12px ĐẠT, 8 track Phonk `beatgrid.json`).
+    - **Chặng 3 (`GS3` · `599741a`):** `r-s3a-shell` + `r-s3b-codemod` + `f-gs3` đã vá sạch 3 lỗi CHẶN (`a11y 40/40`, `juice-bus 2/2`, `juice 24/24`, `motion 10/10`, `skin-perf 2/2` liên tiếp PASS với `answerLongOver150 = 0`, `over33Pct = 3.57%/4.18% <= 5%`, `inpP98 = 56ms`, `idleRafCount = 0`, `heapDeltaMb = 1.07 MB`).
+    - **Chặng 4 (`r-s4-a` `eb994e8` + `r-s4-b` `81ecef3` → merge `f6e76c0`):** Di trú toàn bộ 18 game + `ExamFrame`/`PassageView`/`Portfolio`/`Charms`/`VocabGym`; `tsc = 0`, `vitest = 120/120 (1048/1048 PASS)`, `qa:juice/skin-contract/colors/jargon/calm-zone = 0`. Chờ `rv-gs4` (`waiting`, brief `#83`) chạy lượt Playwright GS4 + hậu kiểm GS3 trên `master`.
+  - **Trên `D:\English-wt\SK-T` (`feat/skin-taste` @ `aba788d`):**
+    - **Taste Gate Paper (`standard`):** **ĐẠT CẢ 2 REVIEWER MÙ VÒNG 2** (`rv-tg-paper-2a`: **`9.45/10`**, `rv-tg-paper-2b`: **`9.20/10`**, TB **`9.33/10` · `0/10` AI slop**, `fold-375x667` `cardTop = 57px` & `4/4` lựa chọn, `stampThunk` `+8.7 dB`) → **CHỜ `Bang DUYỆT`**.
+    - **Taste Gate Phonk (`phonk`):** Vòng 1 xong (`aba788d`); 2 reviewer mù chấm xong (`rv-tg-phonk-a`: `9.40/10` · `0` slop; `rv-tg-phonk-b` Claude Opus: `7.40/10` · `1` slop P3 + `1` chưa chứng minh 60fps P4 → `CẦN SỬA Vòng 1/2`). Brief sửa 8 mục (`#82`) đã gắn sẵn cho `r-tg-phonk` (`waiting`).
+  - **Bước nối tiếp khi quota Claude hồi (`~17:32 VN`):**
+    1. Đánh thức `@rv-gs4` (`claude-sonnet-5-5-high`, brief `#83`) xác nhận `ĐẠT GS3 + GS4` trên `master`.
+    2. Đánh thức `@r-tg-phonk` (`claude-opus-5-5-high`, brief `#82`) sửa Vòng 1 Phonk + quay video 60fps + log beat-sync → 2 reviewer mù chấm Vòng 2 → trình Bang duyệt Phonk (đủ Wave 1).
+    3. Sau khi Bang duyệt Wave 1 (Paper + Phonk) → Chặng 5 (`r-s5-paper` ∥ `r-s5-phonk`) ∥ Chặng 6a (`r-tg-lofi` → `r-tg-pixel` → dừng xin Bang duyệt Wave 2) → Chặng 6b → Chặng 7 (`GS7`).
+
+## Lịch sử trước đó: **HOÀN TẤT 100% TOÀN DỰ ÁN LEVEL MAX (`Chặng 0 → Chặng 7` · `Cổng G0 → G7` ĐẠT CHÍNH THỨC TRÊN `master`)**
 - 2026-11-27 19:04 · **KÝ KHÓA CHÍNH THỨC CỔNG CUỐI `G7` (`9.35 / 10` · `0 CHẶN` · `0 NẶNG` · `Δ = +4.70`):**
   - **2 Reviewer độc lập ký khóa nghiệm thu cuối cùng trên `master` (`1447f50`):**
     - [`REVIEW-G7-LOCK-A.md`](docs/plan-tong-max/REVIEW-G7-LOCK-A.md) (`rv-g7-lock-a` · `Gemini 4 Carbon High`): **`ĐẠT`** · Điểm tổng có trọng số **`9.42 / 10`** (thấp nhất `9.3 >= 8.5`), **`0 CHẶN · 0 NẶNG · 0 NHẸ`**, chênh lệch chấm mù 160 ảnh **`Δ = +5.37 >= +3.00`** ([`REVIEW-G7-R2-A.md`](docs/plan-tong-max/REVIEW-G7-R2-A.md)).
