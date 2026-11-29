@@ -95,7 +95,7 @@ export type FetchLike = (input: string) => Promise<{
 export interface ShardLoaderOptions {
   /** Gốc URL phục vụ vault (mặc định `'/vault'`). */
   baseUrl?: string;
-  /** Số shard tối đa giữ trong bộ nhớ đệm LRU RAM (mặc định 12 = 3.000 mục, giữ RAM nhẹ). */
+  /** Số shard tối đa giữ trong bộ nhớ đệm LRU RAM (mặc định 6 = 1.500 mục, OPT-3). */
   lruCapacity?: number;
   /** Dexie DB instance (mặc định `db`). */
   database?: LexiconV3DB;
@@ -104,7 +104,8 @@ export interface ShardLoaderOptions {
 }
 
 export const LEX_INDEX_CACHE_ID = 'lex-idx';
-export const DEFAULT_LRU_CAPACITY = 12;
+// OPT-3 (`22` §2.3): giữ tối đa 6 shard trong RAM (≈ 1 500 mục), đủ cho V1 mở ≤ 3 shard.
+export const DEFAULT_LRU_CAPACITY = 6;
 
 export function formatLexShardId(shardIdx: number): string {
   return `lex-shard-${String(Math.max(0, Math.floor(shardIdx))).padStart(3, '0')}`;

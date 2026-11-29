@@ -14,6 +14,7 @@
     "shots": "playwright test e2e/screenshots.spec.ts",
     "validate:data:release": "node scripts/validate/run_all.mjs --require-audio --require-blind",
     "qa:budget": "node scripts/qa/size-budget.mjs",
+    "qa:vault-shards": "node scripts/qa/vault-shard-budget.mjs",
     "qa:colors": "node scripts/qa/hardcoded-colors.mjs",
     "qa:jargon": "node scripts/qa/internal-jargon.mjs",
     "qa:contrast": "node scripts/qa/contrast.mjs",
