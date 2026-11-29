@@ -1051,13 +1051,13 @@ export async function finalizeX1ExamSession(params: X1FinalizeParams): Promise<X
   let officialStatusMessageVi: string;
   if (isOfficialGoldRecorded) {
     officialStatusMessageVi =
-      'Đã ghi vào đường Band chính thức & xét Cổng Band (gói Chuẩn Vàng · lần đầu chưa xem đáp án).';
+      'Đã ghi vào đường Band chính thức & xét mốc Band (gói Chuẩn Vàng · lần đầu chưa xem đáp án).';
   } else if (session.provenanceTier === 'GOLD_CAMBRIDGE' && !isFirstAttempt) {
     officialStatusMessageVi =
       'Lần làm lại trên bộ đề Chuẩn Vàng — chỉ lần thi đầu tiên chưa xem đáp án mới ghi vào đường Band chính thức.';
   } else {
     officialStatusMessageVi =
-      'Đề mô phỏng phòng thi · Nhập gói .lexpack Chuẩn Vàng để ghi vào đường Band chính thức & mở Cổng Band.';
+      'Đề mô phỏng phòng thi · Nhập gói .lexpack Chuẩn Vàng để ghi vào đường Band chính thức & mở mốc Band.';
   }
 
   return {

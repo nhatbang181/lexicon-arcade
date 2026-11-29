@@ -269,7 +269,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
           // Graceful fallback to coverageByBand
         });
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Không tải được dữ liệu Vườn Input.');
+      setLoadError(err instanceof Error ? err.message : 'Không tải được kho bài đọc mở rộng.');
     } finally {
       setLoading(false);
     }
@@ -759,7 +759,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
     return (
       <div className="max-w-3xl mx-auto p-3 sm:p-4">
         <EmptyState
-          title="Chưa nạp được kho bài Vườn Input"
+          title="Chưa nạp được kho bài đọc mở rộng"
           description={loadError}
           action={
             <Button
@@ -783,7 +783,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
           scoreLabel={recapData?.scoreLabel ?? 'Hoàn thành'}
           xpEarned={recapData?.xpEarned ?? 0}
           winStatement={
-            recapData?.winStatement ?? 'Bạn vừa tích luỹ thêm input có nghĩa trong Vườn Input.'
+            recapData?.winStatement ?? 'Bạn vừa hoàn thành một bài đọc mở rộng nạp từ.'
           }
           accuracyPercent={recapData?.accuracyPercent}
           durationSec={recapData?.durationSec}
@@ -830,7 +830,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
                   >
                     <Sprout className="w-4 h-4" />
                   </span>
-                  <Pill tone="reading">N4 · Vườn Input</Pill>
+                  <Pill tone="reading">N4 · Extensive Reading</Pill>
                   <Pill tone="vocab" icon={<Sprout className="w-3.5 h-3.5" />}>
                     {encounterStats.seeds} hạt giống · {encounterStats.crystallized} thẻ V1
                   </Pill>
@@ -955,7 +955,7 @@ export const N4InputGarden: React.FC<GameProps> = ({
           {filteredArticles.length === 0 ? (
             <EmptyState
               title="Không tìm thấy bài đọc khớp bộ lọc"
-              description="Thử bỏ lọc chủ đề hoặc xoá từ khoá tìm kiếm để xem lại toàn bộ Vườn Input."
+              description="Thử bỏ lọc chủ đề hoặc xoá từ khoá tìm kiếm để xem lại toàn bộ bài đọc."
               icon={<Compass className="w-7 h-7" />}
               action={
                 <Button

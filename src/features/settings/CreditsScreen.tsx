@@ -122,15 +122,15 @@ export const CreditsScreen: React.FC = () => {
           </div>
           <ul className="space-y-1.5 text-sm leading-relaxed list-disc list-inside" style={{ color: 'var(--color-text)' }}>
             <li>
-              <strong>100% lưu cục bộ:</strong> Toàn bộ thẻ ôn, bài viết, lịch sử học, nhật ký lỗi và
-              mẫu đo hiệu năng lưu trực tiếp trong IndexedDB trên thiết bị của bạn.
+              <strong>Lưu 100% trên máy:</strong> Toàn bộ thẻ ôn, bài viết, lịch sử học và nhật ký
+              lỗi đều nằm ngay trên thiết bị của bạn.
             </li>
             <li>
-              <strong>Không gọi API trả phí:</strong> Tính năng chấm Writing/Speaking hoạt động bằng
-              cách tạo gói chấm để bạn tự dán vào cuộc trò chuyện Claude và dán kết quả lại.
+              <strong>Không tốn phí chấm tự động:</strong> Phần chấm Writing/Speaking hoạt động bằng
+              cách tạo sẵn nội dung để bạn tự dán vào Claude và dán kết quả lại.
             </li>
             <li>
-              <strong>Toàn quyền kiểm soát:</strong> Bạn có thể xuất sao lưu JSON, khôi phục Gộp hoặc
+              <strong>Toàn quyền kiểm soát:</strong> Bạn có thể xuất bản sao lưu, khôi phục gộp hoặc
               xoá dữ liệu 2 bước (có tuỳ chọn giữ lại bản ghi âm) bất cứ lúc nào tại mục Cài đặt.
             </li>
           </ul>

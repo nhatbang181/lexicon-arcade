@@ -64,7 +64,7 @@ const STEPS = [
   { id: 1, label: 'Chào mừng' },
   { id: 2, label: 'Mục tiêu 8.0' },
   { id: 3, label: 'Thiết bị' },
-  { id: 4, label: 'Định vị đầu vào' },
+  { id: 4, label: 'Kiểm tra đầu vào' },
 ] as const;
 
 type StepNumber = 1 | 2 | 3 | 4;
@@ -355,8 +355,8 @@ export const OnboardingScreen: React.FC = () => {
                     Chào mừng tới Lộ trình IELTS 8.0
                   </h1>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                    Từ khoảng 6.0 lên 8.0 Academic cần nhịp học thật 30–60 phút mỗi ngày trong 9–18
-                    tháng. Không API tốn phí, dữ liệu lưu ngay trên máy của bạn.
+                    Từ 6.0 lên 8.0 IELTS Academic cần nhịp học đều 30–60 phút mỗi ngày trong 9–18
+                    tháng. Hoàn toàn miễn phí, dữ liệu lưu ngay trên máy của bạn.
                   </p>
                 </div>
               </div>
@@ -538,7 +538,7 @@ export const OnboardingScreen: React.FC = () => {
                     Mục tiêu cá nhân
                   </Pill>
                   <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-                    Chọn mục tiêu Band & Thời lượng ngày
+                    Chọn mục tiêu Band & thời lượng mỗi ngày
                   </h1>
                   <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
                     Kế hoạch Hôm nay sẽ tự động ưu tiên kỹ năng đang cách xa mục tiêu nhất.
@@ -789,7 +789,7 @@ export const OnboardingScreen: React.FC = () => {
               </div>
 
               <ul className="space-y-1.5 text-sm" style={{ color: 'var(--color-text-dim)' }}>
-                <li>1. Writing và Speaking được Claude chấm, không dùng API và không tốn tiền.</li>
+                <li>1. Writing và Speaking được Claude chấm, hoàn toàn miễn phí.</li>
                 <li>2. App tạo sẵn nội dung để bạn dán vào Claude, rồi dán kết quả về lại app.</li>
                 <li>3. Bài viết và ghi âm chỉ lưu trên máy của bạn.</li>
               </ul>
@@ -852,8 +852,8 @@ export const OnboardingScreen: React.FC = () => {
                     Định vị nhanh vốn từ học thuật
                   </h1>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-                    15 câu trắc nghiệm phân tầng Band 5.5 → 8.5 (chỉ mất ~3 phút). Hệ thống sẽ ước
-                    lượng band từ vựng ban đầu và nạp sẵn 15 thẻ khởi đầu vào Daily Run (V1).
+                    15 câu trắc nghiệm từ Band 5.5 đến 8.5 (chỉ mất ~3 phút) để ước lượng vốn từ ban
+                    đầu và nạp sẵn 15 thẻ khởi động vào Daily Run (V1).
                   </p>
                 </div>
               </div>
@@ -886,7 +886,7 @@ export const OnboardingScreen: React.FC = () => {
                     disabled={saving}
                     data-testid="onboarding-start-placement"
                   >
-                    Làm bài định vị từ vựng (3 phút)
+                    Kiểm tra từ vựng (3 phút)
                   </Button>
                 </div>
               </div>

@@ -112,9 +112,9 @@ Biến thể `examLock` (X1): giữ nguyên giấy/mực, **tắt** bút đỏ t
 | guilloche chứng nhận | CSS `repeating-radial-gradient` | 0 KB |
 
 ## 10. Giọng chữ
-- Giám khảo trung tính, ngắn: "Bắt đầu làm bài", "Còn 5 phút", "Bút xuống", "Đã nộp". Khen bằng ký hiệu chấm (◎, hanamaru), không bằng chữ ồn ào.
+- Chuẩn `ielts-vn-copy` (mentor IELTS gọn sạch, không giọng công văn hành chính): tên skin **"Phòng thi giấy"**, tiêu đề Hôm nay **"Bài luyện hôm nay"**, CTA chính **"Vào làm bài"** (giữ "Vào phòng thi" riêng cho `X1 Mock Test`), Sảnh **"Kho bài luyện"**, vùng đọc **"Bài đọc · Passage 2"**, kết quả **"Kết quả bài làm"**, nộp bài **"Đã nộp bài"**. Khen bằng ký hiệu chấm (◎, hanamaru), không chữ ồn ào hay hành chính ("Biên bản", "Phiếu giao bài", "Hội đồng khảo thí").
 - Judgement: `PERFECT ◎ · GREAT ○ · GOOD △ · NEAR "gần đúng" · MISS ✗`.
-- Rank hiện trong con dấu: "BAND-LIKE S" không — dùng chữ rank chung (S/A/B…) + dòng nhận xét cụ thể ("Collocation tốt hơn hôm qua 20%").
+- Rank hiện trong con dấu: không gắn "Band" lên huy hiệu hạng (`INV-SK-05`) — dùng chữ rank chung (**"Hạng S · Rất chắc tay"**) + dòng nhận xét cụ thể bằng số thật ("Đúng 17/18 câu. Xem lại bẫy mức độ ở câu 04.").
 
 ## 11. Calm zone & thi thật
 - Đoạn Reading dài: luôn calm (0 idle/tilt/hạt; chỉ tô chì & tick ở phiếu bên cạnh, không trên chữ).

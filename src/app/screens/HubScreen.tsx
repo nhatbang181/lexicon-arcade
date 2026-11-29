@@ -87,7 +87,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     order: 2,
     titleVi: 'Khu 2 · Phòng Đọc',
     shortLabelVi: 'Phòng Đọc',
-    subtitleVi: 'Phán quyết TFNG/MCQ, ghép tiêu đề–đoạn và điền từ chuẩn giới hạn',
+    subtitleVi: 'Luyện TFNG/MCQ, nối tiêu đề đoạn (Matching Headings) và điền từ',
     accentSkill: 'reading',
     gameIds: ['r1', 'r2', 'r3'],
     iconPath: 'assets/icons/zones/zone_2_reading.webp',
@@ -97,7 +97,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     order: 3,
     titleVi: 'Khu 3 · Phòng Nghe',
     shortLabelVi: 'Phòng Nghe',
-    subtitleVi: 'Bắt bẫy Part 1–4 đa giọng và bậc thang chép chính tả–nhại',
+    subtitleVi: 'Bắt bẫy nhiễu (Distractor) Part 1–4 và nghe chép chính tả (Dictation)',
     accentSkill: 'listening',
     gameIds: ['l1', 'l2'],
     iconPath: 'assets/icons/zones/zone_3_listening.webp',
@@ -107,7 +107,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     order: 4,
     titleVi: 'Khu 4 · Xưởng Viết',
     shortLabelVi: 'Xưởng Viết',
-    subtitleVi: 'Chuỗi Task 1 (N2 → W2 → W1), Essay Lab chấm 2 bước và Xưởng Tái tạo',
+    subtitleVi: 'Chuỗi Task 1 (N2 → W2 → W1), Essay Lab và dịch ngược Back-Translation',
     accentSkill: 'writing',
     gameIds: ['n2', 'w2', 'w1', 'n3'],
     iconPath: 'assets/icons/zones/zone_4_writing.webp',
@@ -117,7 +117,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     order: 5,
     titleVi: 'Khu 5 · Phòng Nói',
     shortLabelVi: 'Phòng Nói',
-    subtitleVi: 'Phản xạ 3 giây, thi thử Mock Examiner Part 1–3 và Prosody Lab',
+    subtitleVi: 'Phản xạ 3 giây, luyện nói Mock Examiner Part 1–3 và Prosody Lab',
     accentSkill: 'speaking',
     gameIds: ['s2', 's1', 'n5'],
     iconPath: 'assets/icons/zones/zone_5_speaking.webp',
@@ -127,7 +127,7 @@ const ARCADE_ZONES: readonly ArcadeZoneDef[] = [
     order: 6,
     titleVi: 'Khu 6 · Đấu Trường & Thi Thử',
     shortLabelVi: 'Đấu Trường',
-    subtitleVi: 'Diệt Boss lỗi N1, Vườn Input mở rộng từ và Phòng thi X1 chuẩn máy tính',
+    subtitleVi: 'Sửa lỗi ngữ pháp N1, đọc mở rộng nạp từ N4 và phòng thi thử X1',
     accentSkill: 'exam',
     gameIds: ['n1', 'n4', 'x1'],
     iconPath: 'assets/icons/zones/zone_6_arena_exam.webp',
@@ -514,10 +514,10 @@ export const HubScreen: React.FC = () => {
               hoặc bật nhanh chế độ Ngược.
             </p>
 
-            {/* Huy hiệu 4 Cổng Band Gate (6.5 / 7.0 / 7.5 / 8.0) */}
+            {/* Huy hiệu 4 mốc Band (6.5 / 7.0 / 7.5 / 8.0) */}
             <div
               className="flex flex-wrap items-center gap-1.5 pt-0.5"
-              aria-label="Huy hiệu Cổng Band"
+              aria-label="Mốc Band"
               data-testid="hub-band-gates"
             >
               {HUB_BAND_GATE_LEVELS.map((lvl) => {
@@ -545,7 +545,7 @@ export const HubScreen: React.FC = () => {
                       decoding="async"
                       className="w-8 h-8 object-contain shrink-0"
                     />
-                    <span>Gate {lvl.toFixed(1)}</span>
+                    <span>Mốc {lvl.toFixed(1)}</span>
                     <span>({count}/4)</span>
                   </span>
                 );
@@ -583,8 +583,8 @@ export const HubScreen: React.FC = () => {
                 <span className="inline-flex items-center gap-2">
                   <span>
                     {charmsSummary.charmsEnabledFlag
-                      ? `Bộ Bùa Học Tập · ${charmsSummary.rawEquippedCount}/${MAX_EQUIPPED_CHARMS}`
-                      : 'Bộ Bùa Học Tập (Đang tắt)'}
+                      ? `Bùa hỗ trợ · ${charmsSummary.rawEquippedCount}/${MAX_EQUIPPED_CHARMS}`
+                      : 'Bùa hỗ trợ (Đang tắt)'}
                   </span>
                   {charmsSummary.charmsEnabledFlag && charmsSummary.equippedCharms.length > 0 && (
                     <span className="inline-flex items-center gap-0.5 shrink-0" aria-hidden="true">
@@ -804,7 +804,7 @@ export const HubScreen: React.FC = () => {
                           <div className="space-y-1">
                             <div className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--color-text)' }}>
                               <Repeat className="w-4 h-4" style={{ color: 'var(--color-info)' }} />
-                              <span>Biến thể {REVERSE_LABEL_VI[activeGame.id] ?? 'Học ngược'}</span>
+                              <span>{REVERSE_LABEL_VI[activeGame.id] ?? 'Luyện ngược'}</span>
                             </div>
                             <p
                               className="text-xs leading-relaxed"

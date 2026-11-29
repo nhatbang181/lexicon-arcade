@@ -469,7 +469,7 @@ export const RecapScreen: React.FC<RecapScreenProps> = ({
           >
             <div className="flex items-center justify-between gap-2 text-xs font-bold">
               <span style={{ color: 'var(--color-partial)' }}>
-                Thưởng Bùa Học Tập
+                Thưởng bùa hỗ trợ
               </span>
               <span
                 className="tabular-nums"

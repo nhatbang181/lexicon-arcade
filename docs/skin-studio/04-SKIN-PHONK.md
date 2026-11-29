@@ -117,9 +117,9 @@ Luật riêng: một sự kiện lớn mỗi lần (x10 trùng câu cuối → g
 | beatgrid.json | ≤ 1 KB/bài | script offline |
 
 ## 10. Giọng chữ
-- Ngắn, gắt vừa phải, chen chữ xe/đường: "VÀO SỐ", "NHẢ PHANH", "DRIFT!", "FULL GA", "QUA CUA". **Không** dọa nạt, không bạo lực, không IN HOA cả câu dài (chỉ tem 1–2 từ).
+- Chuẩn `ielts-vn-copy` (nhịp đêm gọn sắc, rõ nghĩa IELTS — **không** ép ẩn dụ đua xe lên tên chức năng học): tên skin **"Nhịp đêm (Phonk)"**, tiêu đề Hôm nay **"Vào nhịp hôm nay"**, CTA chính **"Bắt đầu ngay"** (hoặc "Vào nhịp"), Sảnh **"Chọn bài luyện"**, vùng đọc **"Đọc tập trung · Passage 2"**, kết quả **"Tổng kết lượt chạy"**. Không dùng chữ đua xe làm mờ nghĩa ("Phiếu xuất phát chặng đêm", "Ngăn độ xe", "Khúc cua", "Xếp hạng tay lái"). Chỉ dùng tem ngắn 1–2 từ khi nổ nhịp.
 - Judgement: PERFECT / NGON / ỔN / SUÝT / MISS.
-- Rank (DMC kiểu Việt): D "Đang Nổ Máy", C "Chạy Êm", B "Bốc", A "Áp Sát", S "Siêu", SS "Siêu Sạch", SSS "Sấm Sét".
+- Rank: chữ hạng chung + lời khen ngắn đúng chất (**"Hạng S · Quá mượt"**; D "Khởi động", C "Vào guồng", B "Chắc nhịp", A "Sắc nét", S "Quá mượt", SS "Cực chuẩn", SSS "Đỉnh cao") — không gắn "Band" lên huy hiệu hạng (`INV-SK-05`).
 
 ## 11. Calm zone & thi
 - Reading/Writing: "vào hầm" (§6). Listening/Speaking: BGM dừng (ducking sẵn có), SFX = 0 khi audio học/mic.

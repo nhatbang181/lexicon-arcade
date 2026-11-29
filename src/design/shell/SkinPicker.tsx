@@ -204,16 +204,16 @@ export const SkinPicker: React.FC<SkinPickerProps> = ({
               <span>Không gian luyện tập</span>
             </div>
             <h2 id={titleId} className="text-xl sm:text-2xl font-bold leading-tight">
-              Chọn sân chơi của bạn
+              Chọn không gian học
             </h2>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
-              Chạm vào một thẻ để xem trước 3 giây, rồi bấm chọn sân chơi để áp dụng ngay.
+              Chạm vào một thẻ để xem trước 3 giây, rồi bấm chọn để áp dụng ngay.
             </p>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Đóng bộ chọn sân chơi"
+            aria-label="Đóng bộ chọn không gian học"
             data-testid="skin-picker-close"
             className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-[var(--radius-md)] border cursor-pointer shrink-0"
             style={{
@@ -229,7 +229,7 @@ export const SkinPicker: React.FC<SkinPickerProps> = ({
         {/* 4 thẻ xếp bài */}
         <div
           role="radiogroup"
-          aria-label="Danh sách 4 sân chơi"
+          aria-label="Danh sách 4 không gian học"
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
         >
           {ATMOSPHERE_IDS.map((id, idx) => {
@@ -353,7 +353,7 @@ export const SkinPicker: React.FC<SkinPickerProps> = ({
             }}
           >
             <span className="text-sm font-medium">
-              Bạn đang trong phiên luyện. Đổi sau khi xong phiên hay áp dụng sân{' '}
+              Bạn đang trong phiên luyện. Đổi sau khi xong phiên hay áp dụng{' '}
               <strong>{ATMOSPHERE_PRESETS[deferredNotice].name}</strong> ngay bây giờ?
             </span>
             <div className="flex items-center gap-2">
@@ -418,7 +418,7 @@ export const SkinPicker: React.FC<SkinPickerProps> = ({
                 color: 'var(--color-on-accent)',
               }}
             >
-              Chọn sân này
+              Chọn không gian này
             </button>
           </div>
         </div>

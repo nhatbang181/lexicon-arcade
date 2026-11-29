@@ -118,9 +118,9 @@
 | polaroid khung | CSS + 1 PNG băng keo | tự làm |
 
 ## 10. Giọng chữ
-- Ấm, động viên, nhỏ nhẹ (chuẩn `tuoi-teen`: ≤ 1 trợ từ mỗi câu, không dấu chấm cuối nút/toast): "Ổn áp nè", "Thêm một câu nữa nha", "Nghỉ xíu, pha trà nha". Không chữ "CORRECT!" to. <!-- peer-R1 -->
+- Chuẩn `ielts-vn-copy` (ấm, gọn, nhẹ nhàng): tên skin **"Góc học mưa (Lofi)"**, tiêu đề Hôm nay **"Góc học tối nay"**, CTA chính **"Bắt đầu học"**, Sảnh **"Chọn bài học"**, vùng đọc **"Bài đọc · Passage 2"**, kết quả **"Tổng kết buổi học"**. Câu gợi nhẹ (≤ 1 trợ từ, không dấu chấm cuối nút/toast): "Ổn áp nè", "Thêm một câu nữa nha", "Nghỉ xíu, pha trà nha". Không chữ "CORRECT!" to. <!-- peer-R1 -->
 - Judgement: Tuyệt / Ổn áp / Được nè / Gần rồi / Chưa đúng.
-- Rank: chữ cái chung + 1 câu nhận xét cụ thể ghi tay trên polaroid.
+- Rank: chữ hạng chung (**"Hạng S · Rất đều tay"**) + 1 câu nhận xét cụ thể bằng số thật ghi tay trên polaroid.
 
 ## 11. Calm zone & chống buồn ngủ
 - Đoạn đọc dài luôn trên giấy kem (`--color-text` 11.59:1), không đặt trên cảnh tối. Calm: mưa vẫn chạy (ở khung cửa sổ, ngoài vùng chữ), tắt hạt/idle trên thẻ.

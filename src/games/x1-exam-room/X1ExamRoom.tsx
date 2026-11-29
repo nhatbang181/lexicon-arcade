@@ -1705,7 +1705,7 @@ export const X1ExamRoom: React.FC<GameProps> = ({ onExit, onExamModeChange }) =>
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 shrink-0" style={{ color: 'var(--color-partial)' }} />
                   <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                    Chúc mừng vượt Cổng Band mới!
+                    Chúc mừng vượt mốc Band mới!
                   </h2>
                 </div>
                 <Pill tone="partial" icon={<Award className="w-3.5 h-3.5" />}>
@@ -1788,7 +1788,7 @@ export const X1ExamRoom: React.FC<GameProps> = ({ onExit, onExamModeChange }) =>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                 {report.calibrationAccurate
                   ? `Độ lệch ${report.calibrationDelta?.toFixed(1)} (≤ 0.5) — tự đánh giá sát thực tế.`
-                  : 'Hoàn thành phòng thi không cộng XP thường; chỉ thưởng XP khi hiệu chuẩn sát hoặc vượt Cổng Band.'}
+                  : 'Hoàn thành phòng thi không cộng XP thường; chỉ thưởng XP khi hiệu chuẩn sát hoặc vượt mốc Band.'}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

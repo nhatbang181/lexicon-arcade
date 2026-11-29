@@ -52,8 +52,8 @@ const PLACEMENT_HIGHLIGHTS = [
   { iconPath: 'assets/icons/zones/zone_2_reading.webp', label: 'Đọc hiểu' },
   { iconPath: 'assets/icons/fluent/ui/clock.webp', label: '~3 phút' },
   { iconPath: 'assets/icons/fluent/ui/goal.webp', label: 'Mục tiêu Band' },
-  { iconPath: 'assets/icons/fluent/ui/rocket.webp', label: 'Thẻ khởi tạo' },
-  { iconPath: 'assets/icons/fluent/ui/shield.webp', label: 'Bảo mật cục bộ' },
+  { iconPath: 'assets/icons/fluent/ui/rocket.webp', label: 'Bộ thẻ ban đầu' },
+  { iconPath: 'assets/icons/fluent/ui/shield.webp', label: 'Lưu riêng trên máy' },
 ] as const;
 
 export const PlacementScreen: React.FC = () => {
@@ -424,7 +424,7 @@ export const PlacementScreen: React.FC = () => {
         <Card skillAccent="listening" padding="lg" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-              Hoàn tất Bước 3 · Định vị Listening
+              Xong Bước 3 · Kiểm tra Listening
             </Pill>
             <span
               className="text-xs font-semibold tabular-nums"
@@ -525,7 +525,7 @@ export const PlacementScreen: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Pill tone="listening" icon={<Headphones className="w-3.5 h-3.5" />}>
-                Bước 3 · Định vị Nghe hiểu
+                Bước 3 · Kiểm tra Listening
               </Pill>
               <Pill tone="neutral">Part {currentListeningQ.part}</Pill>
               <Pill tone="neutral">Band {currentListeningQ.bandTier.toFixed(1)}</Pill>
@@ -698,7 +698,7 @@ export const PlacementScreen: React.FC = () => {
         <Card skillAccent="reading" padding="lg" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Pill tone="reading" icon={<BookOpenText className="w-3.5 h-3.5" />}>
-              Hoàn tất Bước 2 · Định vị Reading
+              Xong Bước 2 · Kiểm tra Reading
             </Pill>
             <span
               className="text-xs font-semibold tabular-nums"
@@ -766,10 +766,10 @@ export const PlacementScreen: React.FC = () => {
             <div className="space-y-0.5">
               <div className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--color-text)' }}>
                 <Headphones className="w-4 h-4" style={{ color: 'var(--color-listening)' }} />
-                <span>Bước 3 (tuỳ chọn): Định vị kỹ năng Listening</span>
+                <span>Bước 3 (tùy chọn): Kiểm tra Listening</span>
               </div>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                6 câu ngắn phủ đủ Part 1–4 (Completion, MCQ, Map) để định vị level L1 &amp; L2.
+                6 câu ngắn phủ đủ Part 1–4 (Completion, MCQ, Map) để ước lượng Band và mức luyện L1 &amp; L2.
               </p>
             </div>
             <Button
@@ -820,7 +820,7 @@ export const PlacementScreen: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Pill tone="reading" icon={<BookOpenText className="w-3.5 h-3.5" />}>
-                Bước 2 · Định vị Đọc hiểu
+                Bước 2 · Kiểm tra Reading
               </Pill>
               <Pill tone="neutral">Band {currentReadingQ.bandTier.toFixed(1)}</Pill>
             </div>
@@ -953,7 +953,7 @@ export const PlacementScreen: React.FC = () => {
         <Card skillAccent="vocab" padding="lg" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Pill tone="vocab" icon={<Award className="w-3.5 h-3.5" />}>
-              Hoàn tất định vị từ vựng
+              Xong phần từ vựng
             </Pill>
             <span
               className="text-xs font-semibold tabular-nums"
@@ -1032,10 +1032,10 @@ export const PlacementScreen: React.FC = () => {
             <div className="space-y-0.5">
               <div className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--color-text)' }}>
                 <BookOpenText className="w-4 h-4" style={{ color: 'var(--color-reading)' }} />
-                <span>Bước 2 (tuỳ chọn): Định vị kỹ năng Reading</span>
+                <span>Bước 2 (tùy chọn): Kiểm tra Reading</span>
               </div>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                1 mini-passage + 6 câu (TFNG, Paraphrase, Inference) để tinh chỉnh level R1 & R2.
+                1 đoạn đọc ngắn + 6 câu (TFNG, Paraphrase, Inference) để ước lượng Band và mức luyện R1 & R2.
               </p>
             </div>
             <Button
@@ -1060,10 +1060,10 @@ export const PlacementScreen: React.FC = () => {
             <div className="space-y-0.5">
               <div className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--color-text)' }}>
                 <Headphones className="w-4 h-4" style={{ color: 'var(--color-listening)' }} />
-                <span>Bước 3 (tuỳ chọn): Định vị kỹ năng Listening</span>
+                <span>Bước 3 (tùy chọn): Kiểm tra Listening</span>
               </div>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                6 câu ngắn phủ đủ Part 1–4 để ước lượng Band Listening và tinh chỉnh level L1 &amp; L2.
+                6 câu ngắn phủ đủ Part 1–4 để ước lượng Band Listening và mức luyện L1 &amp; L2.
               </p>
             </div>
             <Button
@@ -1129,7 +1129,7 @@ export const PlacementScreen: React.FC = () => {
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone="vocab" icon={<BookA className="w-3.5 h-3.5" />}>
-                Bài định vị Từ vựng
+                Kiểm tra từ vựng
               </Pill>
               <Pill tone="neutral">Band {currentQuestion.bandTier.toFixed(1)}</Pill>
               <span
@@ -1140,17 +1140,17 @@ export const PlacementScreen: React.FC = () => {
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
-              Định vị năng lực IELTS đầu vào
+              Kiểm tra đầu vào IELTS
             </h1>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--color-text-dim)' }}>
-              Chọn nghĩa khớp nhất trong ngữ cảnh để đo nhanh dải Band 5.5 → 8.5 và mở sẵn 15 thẻ
-              khởi đầu cho hành trình hằng ngày.
+              Chọn nghĩa đúng nhất theo ngữ cảnh để ước lượng Band từ 5.5 đến 8.5 và mở sẵn 15 thẻ
+              ban đầu cho bài ôn mỗi ngày.
             </p>
           </div>
           <Mascot
             state="suy-nghi"
             size={76}
-            say="Định vị nhanh trong 3 phút!"
+            say="Kiểm tra nhanh trong 3 phút!"
             className="shrink-0"
           />
         </div>

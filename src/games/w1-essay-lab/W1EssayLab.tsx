@@ -1597,12 +1597,12 @@ export const W1EssayLab: React.FC<GameProps> = ({
           setSessionXpEarned((x) => x + gateEvaluation.masteryXpEarned);
           setBonusXpParts((prev) => [
             ...prev,
-            `+${gateEvaluation.masteryXpEarned} Cổng Band`,
+            `+${gateEvaluation.masteryXpEarned} Mốc Band`,
           ]);
           emitProfileUpdated();
           const unlockedLabels = gateEvaluation.newlyUnlocked.map((g) => g.level.toFixed(1)).join(', ');
           showToast(
-            `Mở khóa Cổng Band Writing ${unlockedLabels} (+${gateEvaluation.masteryXpEarned} Mastery XP)!`,
+            `Đạt mốc Band Writing ${unlockedLabels} (+${gateEvaluation.masteryXpEarned} Mastery XP)!`,
           );
         }
         if (savedEssayId) {

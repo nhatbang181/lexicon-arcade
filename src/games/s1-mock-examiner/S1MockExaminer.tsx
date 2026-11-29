@@ -1324,7 +1324,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
           emitProfileUpdated();
           const labels = gateEvaluation.newlyUnlocked.map((g) => g.level.toFixed(1)).join(', ');
           showToast(
-            `Mở khóa Cổng Band Speaking ${labels}!`,
+            `Đạt mốc Band Speaking ${labels}!`,
             `+${gateEvaluation.masteryXpEarned} Mastery XP ngoài trần ngày.`,
             'correct',
           );

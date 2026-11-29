@@ -691,7 +691,7 @@ export const TodayDashboard: React.FC = () => {
                 decoding="async"
                 className="w-8 h-8 object-contain shrink-0"
               />
-              <Pill tone="info">Chuyến hôm nay · {data?.studyPhase ?? 'G-A'}</Pill>
+              <Pill tone="info">Bài hôm nay · {data?.studyPhase ?? 'G-A'}</Pill>
               {data?.placementVocabBand !== null && data?.placementVocabBand !== undefined && (
                 <Pill tone="vocab">
                   Từ vựng đầu vào: Band {data.placementVocabBand.toFixed(1)}
@@ -854,8 +854,8 @@ export const TodayDashboard: React.FC = () => {
                 Cá nhân hoá lộ trình 6.0 → 8.0 & nạp sẵn thẻ ôn từ vựng
               </h2>
               <p className="text-xs leading-snug" style={{ color: 'var(--color-text-dim)' }}>
-                Chọn mục tiêu từng kỹ năng, làm nhanh 15 câu định vị từ vựng để mở kế hoạch học tự
-                động mỗi ngày — hoặc bạn có thể vào thẳng Hub chơi thử.
+                Chọn mục tiêu từng kỹ năng, làm nhanh 15 câu kiểm tra từ vựng để mở kế hoạch học tự
+                động mỗi ngày — hoặc bạn có thể vào thẳng kho bài luyện thử.
               </p>
             </div>
           </div>
@@ -1026,7 +1026,7 @@ export const TodayDashboard: React.FC = () => {
             <span>
               {data.backupDaysSince !== null
                 ? `Đã ${data.backupDaysSince} ngày bạn chưa sao lưu dữ liệu học.`
-                : 'Bạn đã có tiến độ học mới — nên xuất 1 bản sao lưu .json để tránh mất dữ liệu trên trình duyệt.'}
+                : 'Bạn đã có tiến độ học mới — nên xuất 1 bản sao lưu để tránh mất dữ liệu trên trình duyệt.'}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -1245,7 +1245,7 @@ export const TodayDashboard: React.FC = () => {
                 />
               }
               title="Chưa có lịch học cá nhân hoá cho hôm nay"
-              description="Bạn chưa làm bài định vị đầu vào hoặc chưa bắt đầu phiên học đầu tiên. Hãy định vị nhanh để hệ thống tự xếp Chuyến hôm nay, hoặc khám phá ngay Sảnh 6 Khu (18 chế độ)."
+              description="Bạn chưa làm bài kiểm tra đầu vào hoặc chưa bắt đầu phiên học đầu tiên. Làm nhanh bài kiểm tra để xếp bài hôm nay, hoặc khám phá ngay kho 18 bài luyện."
               action={
                 <Button
                   variant={data && !data.onboardingDone && !data.onboardingSkipped ? 'secondary' : 'primary'}
@@ -1429,7 +1429,7 @@ export const TodayDashboard: React.FC = () => {
               <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>
-                    Câu đố Paraphrase Hôm nay
+                    Câu đố Paraphrase hôm nay
                   </span>
                   <Pill tone="vocab">1,5 phút</Pill>
                 </div>
@@ -1572,7 +1572,7 @@ export const TodayDashboard: React.FC = () => {
                 >
                   {estBands.overall !== null
                     ? `Band ${estBands.overall.toFixed(1)}`
-                    : 'Chưa định vị (–)'}
+                    : 'Chưa kiểm tra (–)'}
                 </strong>
               </div>
 

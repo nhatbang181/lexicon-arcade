@@ -123,9 +123,9 @@ Quy ước: mọi chuyển động `steps()`, không chặn input; `juiceLevel: 
 | **Không dùng** | LPC (CC-BY-SA/GPL), Zpix, RPGUI nguyên thư mục PNG (~18 KB/ảnh), NES.css nguyên gói (34 KB gzip + Press Start 2P) |
 
 ## 10. Giọng chữ
-- Kiểu game cũ thân thiện, tiếng Việt là chính, chữ Anh chỉ cho tem cố định: "LÊN CẤP!", "Bạn nhận được…", "Trượt rồi!", "Chuỗi ×5!".
+- Chuẩn `ielts-vn-copy` (game 16-bit thân thiện, rõ việc IELTS ngay lập tức): tên skin **"Hành trình Pixel"**, tiêu đề Hôm nay **"Nhiệm vụ hôm nay"**, CTA chính **"Bắt đầu chơi"**, Sảnh **"Bản đồ luyện tập"**, vùng đọc **"Bài đọc · Passage 2"**, kết quả **"Hoàn thành màn"**, khen Hạng S **"Hạng S · Qua màn gọn"**. Tiếng Việt là chính, chữ Anh chỉ cho tem cố định: "LÊN CẤP!", "Bạn nhận được…", "Trượt rồi!", "Chuỗi ×5!".
 - Judgement: CRITICAL! / HIT! / OK! / SƯỢT! / MISS.
-- Tên vùng: Rừng Tiếng Vọng (Listening), Thư Viện Cổ (Reading), Tháp Bút Lông (Writing), Quán Trọ Lắm Lời (Speaking), Hầm Ngục Từ Vựng (Vocab), Đấu Trường (Thi thử / boss).
+- Tên vùng (luôn kèm tên kỹ năng IELTS rõ ràng): Rừng Tiếng Vọng (Listening), Thư Viện Cổ (Reading), Tháp Bút Lông (Writing), Quán Trọ Lắm Lời (Speaking), Hầm Ngục Từ Vựng (Vocab), Đấu Trường (Mock Test).
 
 ## 11. Calm zone
 Đoạn đọc/viết: cuộn giấy sáng, font thường 18px, CRT tắt, 0 idle, mascot im (không blip). Listening: BGM + blip tắt.

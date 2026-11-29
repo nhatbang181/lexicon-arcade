@@ -492,7 +492,7 @@ export const PortfolioScreen: React.FC = () => {
                 className="font-display text-lg sm:text-2xl font-extrabold leading-tight"
                 style={{ color: 'var(--color-text)' }}
               >
-                Kho bài viết & Tiến bộ Band
+                Kho bài viết & tiến bộ Band
               </h1>
               <p className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--color-text-dim)' }}>
                 Lưu bài luận, theo dõi tiến bộ Band ước lượng và đối chiếu điểm thật.

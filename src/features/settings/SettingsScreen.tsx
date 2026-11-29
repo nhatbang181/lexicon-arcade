@@ -304,7 +304,7 @@ export const SettingsScreen: React.FC = () => {
       setHasCustomWeights(false);
       setNotice({
         tone: 'info',
-        title: 'Đã đặt lịch ôn về bộ trọng số mặc định',
+        title: 'Đã đặt lại lịch ôn mặc định',
       });
       return;
     }
@@ -317,7 +317,7 @@ export const SettingsScreen: React.FC = () => {
       setNotice({
         tone: 'wrong',
         title: `Cần nhập đúng ${FSRS6_WEIGHT_COUNT} số hợp lệ`,
-        desc: `Bạn đang nhập ${tokens.length} giá trị. Hãy dán đúng ${FSRS6_WEIGHT_COUNT} trọng số cách nhau bằng dấu phẩy hoặc mảng JSON.`,
+        desc: `Bạn đang nhập ${tokens.length} giá trị. Hãy dán đủ ${FSRS6_WEIGHT_COUNT} số cách nhau bằng dấu phẩy.`,
       });
       return;
     }
@@ -327,7 +327,7 @@ export const SettingsScreen: React.FC = () => {
     setNotice({
       tone: 'correct',
       title: 'Đã lưu 21 trọng số lịch ôn cá nhân',
-      desc: 'Các phiên ôn thẻ tiếp theo sẽ tự áp dụng bộ tham số mới của bạn.',
+      desc: 'Các phiên ôn thẻ tiếp theo sẽ áp dụng lịch ôn mới của bạn.',
     });
   };
 
@@ -337,7 +337,7 @@ export const SettingsScreen: React.FC = () => {
     setHasCustomWeights(false);
     setNotice({
       tone: 'info',
-      title: 'Đã khôi phục bộ trọng số lịch ôn mặc định',
+      title: 'Đã đặt lại lịch ôn mặc định',
     });
   };
 
@@ -348,20 +348,20 @@ export const SettingsScreen: React.FC = () => {
     if (granted === true) {
       setNotice({
         tone: 'correct',
-        title: 'Đã bật chế độ giữ dữ liệu bền vững',
-        desc: 'Trình duyệt sẽ ưu tiên không tự xoá dữ liệu học khi máy ít dung lượng.',
+        title: 'Đã bật bảo vệ dữ liệu trên máy',
+        desc: 'Trình duyệt sẽ ưu tiên giữ lại dữ liệu học khi máy ít dung lượng.',
       });
     } else if (granted === false) {
       setNotice({
         tone: 'info',
-        title: 'Trình duyệt chưa cấp quyền bền vững tự động',
-        desc: 'Trên Safari/iPhone, hãy thêm ứng dụng ra Màn hình chính và sao lưu JSON định kỳ mỗi tuần.',
+        title: 'Trình duyệt chưa cho phép khóa bộ nhớ tự động',
+        desc: 'Trên Safari/iPhone, hãy thêm ứng dụng ra Màn hình chính và sao lưu định kỳ mỗi tuần.',
       });
     } else {
       setNotice({
         tone: 'info',
-        title: 'Trình duyệt này không hỗ trợ API giữ bộ nhớ bền vững',
-        desc: 'Bạn nên xuất tệp sao lưu .json mỗi tuần để an toàn tuyệt đối.',
+        title: 'Trình duyệt này chưa hỗ trợ tính năng khóa bộ nhớ',
+        desc: 'Bạn nên xuất tệp sao lưu định kỳ mỗi tuần để giữ dữ liệu an toàn.',
       });
     }
   };
@@ -451,8 +451,8 @@ export const SettingsScreen: React.FC = () => {
     } catch (err) {
       setNotice({
         tone: 'wrong',
-        title: isQuotaExceededError(err) ? 'Bộ nhớ trình duyệt đã đầy' : 'Khôi phục thất bại',
-        desc: err instanceof Error ? err.message : 'Lỗi ghi IndexedDB.',
+        title: isQuotaExceededError(err) ? 'Bộ nhớ trình duyệt đã đầy' : 'Chưa khôi phục được, thử lại nhé',
+        desc: err instanceof Error ? err.message : 'Không lưu được vào bộ nhớ máy.',
       });
     } finally {
       setImporting(false);
@@ -506,7 +506,7 @@ export const SettingsScreen: React.FC = () => {
       setNotice({
         tone: 'info',
         title: 'Đã dọn nhạc và hiệu ứng đã tải',
-        desc: 'Dữ liệu học và thẻ ôn trong IndexedDB vẫn được giữ nguyên. Âm thanh sẽ tự tải lại khi cần.',
+        desc: 'Dữ liệu học và thẻ ôn trên máy vẫn được giữ nguyên. Âm thanh sẽ tự tải lại khi cần.',
       });
     } finally {
       setClearingAudioCache(false);
@@ -527,8 +527,8 @@ export const SettingsScreen: React.FC = () => {
     triggerJsonDownload(`lexicon-diagnostics-${envelope.exportedAt.slice(0, 10)}.json`, envelope);
     setNotice({
       tone: 'correct',
-      title: 'Đã xuất tệp chẩn đoán cục bộ',
-      desc: `Gồm ${envelope.errorCount} mục nhật ký lỗi và ${envelope.perfCount} mẫu hiệu năng LCP/INP (không gửi mạng).`,
+      title: 'Đã xuất tệp kiểm lỗi',
+      desc: `Gồm ${envelope.errorCount} mục nhật ký lỗi và ${envelope.perfCount} mẫu tốc độ trang (chỉ lưu trên máy).`,
     });
   };
 
@@ -541,7 +541,7 @@ export const SettingsScreen: React.FC = () => {
       desc:
         envelope.total > 0
           ? `Gồm ${envelope.total} mục đã gắn cờ để đối chiếu và sửa dữ liệu.`
-          : 'Hiện chưa có câu hỏi nào bị gắn cờ — tệp JSON rỗng vẫn được xuất theo đúng chuẩn.',
+          : 'Hiện chưa có câu hỏi nào bị gắn cờ, vẫn xuất tệp trống để bạn kiểm tra.',
     });
   };
 
@@ -576,7 +576,7 @@ export const SettingsScreen: React.FC = () => {
       setNotice({
         tone: 'wrong',
         title: 'Không thể xoá dữ liệu',
-        desc: err instanceof Error ? err.message : 'Lỗi thao tác IndexedDB.',
+        desc: err instanceof Error ? err.message : 'Không thao tác được với bộ nhớ máy.',
       });
     } finally {
       setDeleting(false);
@@ -603,7 +603,7 @@ export const SettingsScreen: React.FC = () => {
       setNotice({
         tone: 'wrong',
         title: 'Không thể khôi phục bản trước nâng cấp',
-        desc: err instanceof Error ? err.message : 'Lỗi thao tác IndexedDB.',
+        desc: err instanceof Error ? err.message : 'Không thao tác được với bộ nhớ máy.',
       });
     } finally {
       setRestoringPreUpgrade(false);
@@ -699,7 +699,7 @@ export const SettingsScreen: React.FC = () => {
                 className="w-8 h-8 object-contain shrink-0"
               />
               <Pill tone="info" className="shrink-0 whitespace-nowrap">
-                Lưu cục bộ trên máy
+                Lưu riêng trên máy
               </Pill>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--color-text)' }}>
@@ -745,7 +745,7 @@ export const SettingsScreen: React.FC = () => {
               Hồ sơ người học
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Đổi tên hiển thị ở màn Hôm nay (lưu cục bộ trên máy).
+              Đổi tên hiển thị ở màn Hôm nay (lưu riêng trên máy).
             </p>
           </div>
         </div>
@@ -854,14 +854,14 @@ export const SettingsScreen: React.FC = () => {
               onClick={openSkinPicker}
               data-testid="settings-open-skin-picker"
             >
-              Chọn sân chơi
+              Chọn không gian học
             </Button>
             <Button
               variant="secondary"
               onClick={openAtmosphereDrawer}
               data-testid="settings-open-atmosphere"
             >
-              Mở Không gian học
+              Tuỳ chỉnh âm thanh & nền
             </Button>
           </div>
         </div>
@@ -881,7 +881,7 @@ export const SettingsScreen: React.FC = () => {
           />
           <div>
             <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-              Chuyển động, Hiệu ứng & Nhân vật
+              Chuyển động, hiệu ứng & nhân vật
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
               Tôn trọng cài đặt giảm chuyển động của hệ điều hành và cho phép tinh chỉnh riêng từng nhóm hiệu
@@ -1176,7 +1176,7 @@ export const SettingsScreen: React.FC = () => {
           />
           <div>
             <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-              Mục tiêu Band & Lịch nhắc học
+              Mục tiêu Band & lịch nhắc học
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
               Mặc định lộ trình 8.0 Overall: Listening 8.5 · Reading 8.5 · Writing 7.5 · Speaking 7.5
@@ -1448,7 +1448,7 @@ export const SettingsScreen: React.FC = () => {
             )}
             <div>
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                Âm thanh & Hiệu ứng (SFX)
+                Âm thanh & hiệu ứng
               </h2>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                 Tự động tắt trong chế độ Thi máy hoặc khi đang phát bài nghe / thu âm.
@@ -1495,7 +1495,7 @@ export const SettingsScreen: React.FC = () => {
           />
           <div>
             <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-              Cài ứng dụng trên iPhone & Bảo vệ bộ nhớ
+              Cài trên iPhone & bảo vệ bộ nhớ
             </h2>
             <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
               Thêm vào Màn hình chính để học toàn màn hình, hạn chế iOS tự dọn bộ nhớ trình duyệt.
@@ -1563,9 +1563,9 @@ export const SettingsScreen: React.FC = () => {
                 Trạng thái giữ dữ liệu:{' '}
                 <strong>
                   {storageInfo?.persisted === true
-                    ? 'Bền vững (đã bảo vệ)'
+                    ? 'Đã khóa bảo vệ'
                     : storageInfo?.persisted === false
-                      ? 'Mặc định (nên bật bền vững)'
+                      ? 'Mặc định (nên bật khóa bảo vệ)'
                       : 'Chưa xác định'}
                 </strong>
               </div>
@@ -1577,7 +1577,7 @@ export const SettingsScreen: React.FC = () => {
             onClick={() => void handleRequestPersist()}
             data-testid="settings-request-persist"
           >
-            Giữ dữ liệu bền vững
+            Giữ dữ liệu trên máy
           </Button>
         </div>
       </Card>
@@ -1680,7 +1680,7 @@ export const SettingsScreen: React.FC = () => {
             />
             <div>
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                Sao lưu & Khôi phục dữ liệu (IndexedDB)
+                Sao lưu & khôi phục dữ liệu
               </h2>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                 Toàn bộ thẻ ôn, mục tự tạo, bài viết và bản thu nằm ngay trên máy của bạn, không gửi
@@ -1703,7 +1703,7 @@ export const SettingsScreen: React.FC = () => {
             disabled={exporting}
             data-testid="settings-export-backup"
           >
-            {exporting ? 'Đang xuất...' : 'Xuất bản sao lưu (.json)'}
+            {exporting ? 'Đang xuất...' : 'Xuất bản sao lưu'}
           </Button>
           <Button
             variant="secondary"
@@ -2011,10 +2011,10 @@ export const SettingsScreen: React.FC = () => {
               />
               <div>
                 <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                  Chẩn đoán cục bộ & Báo lỗi câu hỏi
+                  Kiểm lỗi & báo lỗi câu hỏi
                 </h2>
                 <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                  Lưu tối đa 200 lỗi gần nhất và 20 mẫu tốc độ LCP/INP ngay trên máy (0 gửi mạng).
+                  Lưu tối đa 200 lỗi gần nhất và 20 mẫu tốc độ ngay trên máy, không gửi ra ngoài.
                 </p>
               </div>
             </div>
@@ -2032,7 +2032,7 @@ export const SettingsScreen: React.FC = () => {
               onClick={() => void handleExportDiagnostics()}
               data-testid="settings-export-diagnostics"
             >
-              Xuất chẩn đoán
+              Xuất tệp kiểm lỗi
             </Button>
             <Button
               variant="secondary"
@@ -2047,7 +2047,7 @@ export const SettingsScreen: React.FC = () => {
               onClick={() => setDiagExpanded((prev) => !prev)}
               data-testid="settings-toggle-diag-details"
             >
-              {diagExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết cục bộ'}
+              {diagExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}
             </Button>
           </div>
 
@@ -2082,7 +2082,7 @@ export const SettingsScreen: React.FC = () => {
                 </div>
               )}
               {diagErrors.length === 0 ? (
-                <div>Chưa ghi nhận lỗi cục bộ nào.</div>
+                <div>Chưa ghi nhận lỗi nào.</div>
               ) : (
                 <ul className="space-y-1 max-h-40 overflow-y-auto" tabIndex={0}>
                   {diagErrors
@@ -2116,13 +2116,13 @@ export const SettingsScreen: React.FC = () => {
             className="w-8 h-8 object-contain shrink-0"
           />
           <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-            Quyền riêng tư & Ghi công
+            Quyền riêng tư & ghi công
           </h2>
         </div>
         <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-dim)' }}>
-          <strong>Quyền riêng tư:</strong> Lexicon Arcade lưu 100% dữ liệu học trong IndexedDB ngay
-          trên thiết bị của bạn, không theo dõi người dùng và không gọi API AI trả phí. Phần chấm
-          Writing/Speaking hoạt động bằng cách bạn tự dán bài vào Claude chat.
+          <strong>Quyền riêng tư:</strong> Lexicon Arcade lưu toàn bộ dữ liệu học ngay trên máy của
+          bạn, không theo dõi và không tốn phí chấm tự động. Phần chấm Writing/Speaking hoạt động
+          bằng cách bạn tự dán bài vào Claude chat.
         </p>
         <div
           className="p-3 rounded-[var(--radius-md)] border text-xs space-y-1.5"

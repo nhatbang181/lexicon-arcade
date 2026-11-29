@@ -147,7 +147,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
       setPassages(loadedPassages);
       setQueueRecords(queue);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Không tải được dữ liệu Xưởng Tái tạo.');
+      setLoadError(err instanceof Error ? err.message : 'Không tải được dữ liệu Back-Translation.');
     } finally {
       setLoading(false);
     }
@@ -452,7 +452,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
                 color: 'var(--color-text)',
               }}
             >
-              <strong>Lưu ý chống học vẹt:</strong> Bản viết của bạn trùng gần như nguyên văn đoạn mẫu. Mục tiêu của Xưởng Tái tạo là làm chủ cụm từ và cấu trúc diễn đạt, không phải chép thuộc lòng 100%.
+              <strong>Lưu ý chống học vẹt:</strong> Bản viết của bạn trùng gần như nguyên văn đoạn mẫu. Mục tiêu của Back-Translation là làm chủ cụm từ và cấu trúc diễn đạt, không phải chép thuộc lòng 100%.
             </div>
           )}
         </Card>
@@ -812,7 +812,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
           scoreLabel={recapData?.scoreLabel ?? 'Hoàn thành'}
           xpEarned={recapData?.xpEarned ?? 0}
           winStatement={
-            recapData?.winStatement ?? 'Bạn đã hoàn thành vòng luyện Xưởng Tái tạo.'
+            recapData?.winStatement ?? 'Bạn đã hoàn thành vòng luyện Back-Translation.'
           }
           accuracyPercent={recapData?.accuracyPercent}
           durationSec={recapData?.durationSec}
@@ -845,7 +845,7 @@ export const N3BackTranslation: React.FC<GameProps> = ({
       <Card padding="sm" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Pill tone="writing">N3 · Xưởng Tái tạo</Pill>
+            <Pill tone="writing">N3 · Back-Translation</Pill>
             <span className="text-xs truncate" style={{ color: 'var(--color-text-dim)' }}>
               Lấp khoảng cách diễn đạt Band 6 ↔ 8
             </span>

@@ -74,7 +74,7 @@ export const ATMOSPHERE_IDS: readonly AtmosphereId[] = SKIN_IDS;
 export const ATMOSPHERE_PRESETS: Readonly<Record<AtmosphereId, AtmospherePresetMeta>> = {
   standard: {
     id: 'standard',
-    name: 'Phòng thi',
+    name: 'Phòng thi giấy',
     tagline: 'Tờ đề giấy, bút chì, dấu đỏ chuẩn thi',
     tone: 'light',
     hasBgmPlaylist: false,
@@ -87,7 +87,7 @@ export const ATMOSPHERE_PRESETS: Readonly<Record<AtmosphereId, AtmospherePresetM
   },
   phonk: {
     id: 'phonk',
-    name: 'Phonk',
+    name: 'Nhịp đêm (Phonk)',
     tagline: 'Đêm tốc độ, bass mạnh, tem rơi đúng phách',
     tone: 'dark',
     hasBgmPlaylist: true,
@@ -104,7 +104,7 @@ export const ATMOSPHERE_PRESETS: Readonly<Record<AtmosphereId, AtmospherePresetM
   },
   lofi: {
     id: 'lofi',
-    name: 'Lofi',
+    name: 'Góc học mưa (Lofi)',
     tagline: 'Phòng đêm mưa, đèn ấm, sổ tay êm tai',
     tone: 'light',
     hasBgmPlaylist: true,
@@ -121,7 +121,7 @@ export const ATMOSPHERE_PRESETS: Readonly<Record<AtmosphereId, AtmospherePresetM
   },
   pixel: {
     id: 'pixel',
-    name: 'Pixel',
+    name: 'Hành trình Pixel',
     tagline: 'Bản đồ RPG 16-bit, hộp thoại và điểm kinh nghiệm',
     tone: 'dark',
     hasBgmPlaylist: false,

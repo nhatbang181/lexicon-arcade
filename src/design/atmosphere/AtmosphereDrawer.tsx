@@ -246,7 +246,7 @@ export const AtmosphereDrawer: React.FC = () => {
             >
               <span className="inline-flex items-center gap-2 min-w-0">
                 <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Chọn sân chơi (xem trước 3 giây)</span>
+                <span className="truncate">Chọn không gian học (xem trước 3 giây)</span>
               </span>
               <span className="text-xs opacity-90 shrink-0">{activePreset.name}</span>
             </button>

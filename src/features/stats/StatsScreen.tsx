@@ -702,7 +702,7 @@ export const StatsScreen: React.FC = () => {
             />
             <div>
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                Tiến độ 4 Cổng Band (6.5 → 8.0)
+                Tiến độ 4 mốc Band (6.5 → 8.0)
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                 Band Nghe/Đọc chuẩn chỉ tính từ lần thi đầu tiên ở Phòng thi X1 (đề Chuẩn Vàng).
@@ -896,7 +896,7 @@ export const StatsScreen: React.FC = () => {
             />
             <div>
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                Sổ tay 5 Cấp Độ Bền thẻ từ vựng
+                5 mức độ nhớ thẻ từ vựng
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                 Mầm mới (&lt;3 ngày) → Đang bén rễ (3–14 ngày) → Vững vàng (15–45 ngày) → Thuần thục
@@ -1105,7 +1105,7 @@ export const StatsScreen: React.FC = () => {
             />
             <div>
               <h2 className="text-lg font-bold" style={{ color: 'var(--color-text)' }}>
-                Bộ sưu tập 12 Huy hiệu
+                12 huy hiệu thành tích
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                 Tự động mở khoá theo kỷ luật chuỗi ngày, số thẻ vững, bài viết/nói và cột mốc Band.
