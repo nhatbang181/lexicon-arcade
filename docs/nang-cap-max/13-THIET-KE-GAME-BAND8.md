@@ -1,5 +1,7 @@
 # 13 · THIẾT KẾ GAME THEO BAND 8 · thứ tự: band 8 → người giỏi → IOE/app → game design chung
 
+> **Chốt 29/11 (`DECISIONS.md`):** retention theo tầng 0,88 (nhận diện) / 0,91 (sản xuất) / 0,93 (nước rút), thay các số 0,85 và 0,93–0,95 bên dưới. Streak: ≥ 5 thẻ ôn hoặc ≥ 1 phiên/ngày; ≤ 2 ngày nghỉ có kế hoạch/tuần không tốn lượt đóng băng.
+
 > Nguồn: R2 (descriptor, quy đổi), R3 (thiết kế game học, effect size), R5 + R6 (người Việt đạt 8–9 học thế nào), plan cũ `antigravity/09`, `13`.
 > Luật vàng: **hành động chơi = hành động học**. Mỗi cơ chế phải trỏ được tới (a) một cụm descriptor band 8, (b) một ngưỡng 35/40, hoặc (c) một phương pháp có bằng chứng. Không trỏ được thì bỏ.
 > Giữ công đã làm: 9 game cũ **nâng cấp tại chỗ** (SR-90). Game mới thêm sau.

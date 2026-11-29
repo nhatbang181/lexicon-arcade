@@ -721,9 +721,9 @@ Một tiền tệ duy nhất: **XP** (→ level người chơi → Bùa/trang tr
 
 | Luật | Nội dung |
 |---|---|
-| Ngày học | Giờ VN, đổi ngày lúc **04:00** (đã có). Tính khi xong **≥ 1 chặng** có ≥ 5 phút hoạt động thật **và** (≥ 15 lượt truy xuất **hoặc** 1 output: 1 vòng S2, 1 sprint W2, 1 bài W1) |
+| Ngày học | Giờ VN, đổi ngày lúc **04:00** (đã có). Tính khi **≥ 5 thẻ đã ôn hoặc ≥ 1 phiên hoàn thành** (chốt 29/11 theo code `qualifiesForStreak`, `DECISIONS.md` 29/11) |
 | Ngưỡng thấp | 1 ván V1 ~5' là đủ; streak **tách khỏi mục tiêu ngày** (Duolingo D14 +3,3% [V, R3]) |
-| Ngày nghỉ | **2 ngày nghỉ có kế hoạch/tuần**, đặt trước trong lịch, tự áp dụng (Duolingo freeze ×2: DAU +0,38%, không làm nghỉ nhiều hơn [V, R3]). Ngày lỡ không kế hoạch: 1 "băng" tự động nếu tuần đó đã có ≥ 4 ngày học |
+| Ngày nghỉ | **2 ngày nghỉ có kế hoạch/tuần**, đặt trước trong lịch, tự áp dụng (Duolingo freeze ×2: DAU +0,38%, không làm nghỉ nhiều hơn [V, R3]). Không tốn lượt đóng băng. Ngày lỡ ngoài kế hoạch: tự dùng 1 lượt đóng băng (PP-14: +1 mỗi 7 ngày liên tiếp, giữ tối đa 2) |
 | Mốc | E3 ở 7 / 30 / 100 / 365 ngày, mỗi mốc 1 lần |
 | Gãy streak | Hiện "chuỗi dài nhất" + "bắt đầu lại từ hôm nay", không phạt XP, không Lexi buồn |
 | Nhắc | 1 lần/ngày giờ Bang chọn, lời trung tính; **không** "sắp mất streak" (R3 KHÔNG NÊN) |

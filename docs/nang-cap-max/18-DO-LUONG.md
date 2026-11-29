@@ -1,5 +1,7 @@
 # 18 · ĐO LƯỜNG · tiến bộ thật, band estimator, tự thí nghiệm 1 người
 
+> **Chốt 29/11 (`DECISIONS.md`):** retention theo tầng 0,88 (nhận diện) / 0,91 (sản xuất) / 0,93 (nước rút), thay các số 0,85 và 0,93–0,95 bên dưới. Streak: ≥ 5 thẻ ôn hoặc ≥ 1 phiên/ngày; ≤ 2 ngày nghỉ có kế hoạch/tuần không tốn lượt đóng băng.
+
 > Nguồn: R3 §3, §6. Mọi dữ liệu chỉ lưu cục bộ (không analytics bên ngoài).
 
 ## 1. Chỉ số (NC6-A ghi log sự kiện, NC6-C hiển thị)

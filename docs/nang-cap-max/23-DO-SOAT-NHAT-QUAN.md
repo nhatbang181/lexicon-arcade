@@ -145,8 +145,8 @@ Năm việc quan trọng nhất:
 | N1, N2, N3, N28 (sổ 400 MB, opus, clip người thật, gói audio host ở đâu) | **Đóng.** Bỏ trần 400 MB; `.mp3` 48 kbps cho lõi trong repo, `.m4a` AAC-LC cho vault qua proxy `/vault/*` cùng origin | D-MAX-01, D-MAX-11 |
 | N20, N21 (chấm 2–3 lần, SD ≤ 0,25) | **Thay.** Chấm 1 lượt chuẩn `w-2.0/s-2.0` + mở khoá 2 giai đoạn qua Draft 2 | D-MAX-04 |
 | N8 (X1 không có chủ) | **Đóng.** X1 Exam Room nằm trong 18 mode | D-MAX-05 |
-| N26 (retention theo nhóm) | **Một phần.** D-MAX-07 sửa thứ tự cứu thẻ theo R giảm dần; **retention vẫn 0,90 (A5)**, chưa có dòng đổi nhóm 0,85/0,93 | D-MAX-07, A5 |
-| N22, L20 (streak/freeze) | **Còn mở**, D-MAX không nhắc | — |
+| N26 (retention theo nhóm) | **Đóng 29/11.** Retention theo tầng 0,88/0,91/0,93 | D-MAX-07, A5 |
+| N22, L20 (streak/freeze) | **Đóng 29/11** | `DECISIONS.md` 29/11 |
 | N31 (G0–G4 do AD duyệt) | **Đóng trên thực tế.** Bang chốt "cứ làm all xong rồi chấm sau" (DECISIONS 29/11) | DECISIONS 29/11 |
 | L17 (Web Speech ngoại lệ SR-72) | **Thay.** Speaking Zero-AI 4 bước, không ASR trong trình duyệt | D-MAX-03 |
 | N29, L12 (enum `source`, nơi ghi công) | **Còn mở** cho `LUAT.md`; vault ghi nguồn trong metadata riêng (`plan-tong-max/01`) | — |
@@ -193,7 +193,7 @@ Năm việc quan trọng nhất:
 | `audit-max/BAO-CAO.md` | Không cần tạo nữa: báo cáo cuối đã ở `plan-tong-max/REVIEW-G7-*` → sửa 4 chỗ nhắc file này thành "`docs/plan-tong-max/REVIEW-G7-LOCK-A.md`" | L13 |
 
 ### 6.5 Việc còn mở cho AD (thay §5)
-1. Streak/freeze: chốt PP-14/PP-15 (N22, L20).
-2. Retention theo nhóm 0,85/0,93 có ghi `DECISIONS.md` hay giữ 0,90 cố định (N26).
+1. ~~Streak/freeze (N22, L20)~~ ✅ chốt 29/11 trong `DECISIONS.md`, theo code `streak.ts`.
+2. ~~Retention (N26)~~ ✅ chốt 29/11: 0,88 / 0,91 / 0,93 theo `fsrsAdapter.ts`.
 3. ~~Áp các dòng ở §6.4 vào `docs/audit-max/`~~ ✅ đã áp 29/11.
 4. OPT-1…OPT-8 ở `02` §5 (gộp từ `22`).
