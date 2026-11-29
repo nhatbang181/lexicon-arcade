@@ -1,6 +1,6 @@
 # GÓI NGỮ CẢNH SKIN STUDIO · r-tg-phonk · builder
 
-> Tạo bởi `docs/skin-studio/cong-cu/goi-ngu-canh-skin.mjs` từ commit `d7a1dfb` + **1 file tài liệu chưa commit** lúc 2026-11-28T04:47:24.043Z. **Đừng sửa tay**: chạy lại script.
+> Tạo bởi `docs/skin-studio/cong-cu/goi-ngu-canh-skin.mjs` từ commit `c301f5c` + **1 file tài liệu chưa commit** lúc 2026-11-28T05:57:29.670Z. **Đừng sửa tay**: chạy lại script.
 > Mọi đoạn dưới đây chép nguyên văn từ tài liệu nguồn (ưu tiên `<!-- lead-R1 -->` thắng `<!-- peer-R1 -->`).
 
 ## Phạm vi của task

@@ -1,19 +1,13 @@
 # PROGRESS.md – Lexicon Arcade V3 "Lộ trình 8.0" (Level Max + Skin Studio)
 
-## Trạng thái hiện tại: **SKIN STUDIO — CHẶNG 0/1/3/4 ĐÃ MERGE `master` (`f6e76c0`) · TASTE GATE PAPER ĐẠT (`9.33/10`) · DỪNG AN TOÀN THEO LUẬT QUOTA (`Gemini 9% < 10%`, `Claude 429` tới `17:32 VN`)**
-- 2026-11-29 12:37 · **Điểm dừng an toàn Skin Studio (`D-SK-01..10`) — Sẵn sàng Bang duyệt Paper & nối tiếp lúc `17:32 VN`:**
-  - **Trên `master` (`D:\English` @ `f6e76c0`):**
-    - **Chặng 0 (`GS0` · `d7a1dfb`):** ĐẠT (`rv-gs0`, `503/503` WCAG AA, `0` leaks, `goi-ngu-canh-skin.mjs`, `devLocalVaultSkins`).
-    - **Chặng 1 (`GS1` · `D:\English-assets\skins\`):** ĐẠT (`rv-gs1`, `65/65` file, `19/19` `.woff2` 0 thiếu dấu Việt, Ark Pixel 12px ĐẠT, 8 track Phonk `beatgrid.json`).
-    - **Chặng 3 (`GS3` · `599741a`):** `r-s3a-shell` + `r-s3b-codemod` + `f-gs3` đã vá sạch 3 lỗi CHẶN (`a11y 40/40`, `juice-bus 2/2`, `juice 24/24`, `motion 10/10`, `skin-perf 2/2` liên tiếp PASS với `answerLongOver150 = 0`, `over33Pct = 3.57%/4.18% <= 5%`, `inpP98 = 56ms`, `idleRafCount = 0`, `heapDeltaMb = 1.07 MB`).
-    - **Chặng 4 (`r-s4-a` `eb994e8` + `r-s4-b` `81ecef3` → merge `f6e76c0`):** Di trú toàn bộ 18 game + `ExamFrame`/`PassageView`/`Portfolio`/`Charms`/`VocabGym`; `tsc = 0`, `vitest = 120/120 (1048/1048 PASS)`, `qa:juice/skin-contract/colors/jargon/calm-zone = 0`. Chờ `rv-gs4` (`waiting`, brief `#83`) chạy lượt Playwright GS4 + hậu kiểm GS3 trên `master`.
-  - **Trên `D:\English-wt\SK-T` (`feat/skin-taste` @ `aba788d`):**
-    - **Taste Gate Paper (`standard`):** **ĐẠT CẢ 2 REVIEWER MÙ VÒNG 2** (`rv-tg-paper-2a`: **`9.45/10`**, `rv-tg-paper-2b`: **`9.20/10`**, TB **`9.33/10` · `0/10` AI slop**, `fold-375x667` `cardTop = 57px` & `4/4` lựa chọn, `stampThunk` `+8.7 dB`) → **CHỜ `Bang DUYỆT`**.
-    - **Taste Gate Phonk (`phonk`):** Vòng 1 xong (`aba788d`); 2 reviewer mù chấm xong (`rv-tg-phonk-a`: `9.40/10` · `0` slop; `rv-tg-phonk-b` Claude Opus: `7.40/10` · `1` slop P3 + `1` chưa chứng minh 60fps P4 → `CẦN SỬA Vòng 1/2`). Brief sửa 8 mục (`#82`) đã gắn sẵn cho `r-tg-phonk` (`waiting`).
-  - **Bước nối tiếp khi quota Claude hồi (`~17:32 VN`):**
-    1. Đánh thức `@rv-gs4` (`claude-sonnet-5-5-high`, brief `#83`) xác nhận `ĐẠT GS3 + GS4` trên `master`.
-    2. Đánh thức `@r-tg-phonk` (`claude-opus-5-5-high`, brief `#82`) sửa Vòng 1 Phonk + quay video 60fps + log beat-sync → 2 reviewer mù chấm Vòng 2 → trình Bang duyệt Phonk (đủ Wave 1).
-    3. Sau khi Bang duyệt Wave 1 (Paper + Phonk) → Chặng 5 (`r-s5-paper` ∥ `r-s5-phonk`) ∥ Chặng 6a (`r-tg-lofi` → `r-tg-pixel` → dừng xin Bang duyệt Wave 2) → Chặng 6b → Chặng 7 (`GS7`).
+## Trạng thái hiện tại: **SKIN STUDIO — TẠM DỪNG BÀN GIAO SANG CLAUDE (`master` @ `ffc0346`, `SK-T` @ `ce8cbc4`) — ĐÃ LẬP [`PROMPT-BAN-GIAO-CLAUDE.md`](docs/skin-studio/PROMPT-BAN-GIAO-CLAUDE.md)**
+- 2026-11-29 13:54 · **Trạng thái bàn giao sang Claude (mọi worker Antigravity đã dừng sạch, 0 tiến trình nền):**
+  - **Đã chốt thêm so với bản `12:37`:**
+    - Tạo skill ngôn ngữ IELTS tiếng Việt tự nhiên **`ielts-vn-copy`** (`C:\Users\nhatb\.gemini\config\skills\ielts-vn-copy\{SKILL.md,references\glossary.md}`), gắn luật `D-SK-11` vào `AGENTS.md`/`DECISIONS.md`, mở `BPM` hợp lệ cho trình phát nhạc trong `internal-jargon.mjs`.
+    - **`r-copy-app` (`ffc0346`, đã merge `master`):** rà & sửa copy tiếng Việt chuẩn `ielts-vn-copy` trên 23 file (19 `src/**` + 4 `docs/skin-studio/03..06`), `tsc = 0`, `vitest = 120/120 (1048/1048 PASS)`, `qa:* = 0`.
+    - **`rv-gs4` (`REVIEW-GS4.md`):** 114/121 E2E PASS; chỉ đích danh đúng 4 lỗi CHẶN GS3+GS4 (`#/settings` tràn ngang 14px ở 375×667; L1/L2 thiếu `popTexts`/`highlight` qua `juice(...)`; `PlayScreen` gắn `calm` lên `<main>` chặn hạt W1/W2 + `PlayStage` remount `W1EssayLab`; `skin-perf` `over33Pct=6.21%`/`answerLong100To150=2`). `SK-A` có 1 file WIP `SettingsScreen.tsx` sửa dở.
+    - **`r-tg-phonk` Vòng 2 (`SK-T` @ `ce8cbc4`):** sửa trọn 8 lỗi Phonk Vòng 1 (`60 fps` + `beat-sync-{390,1280}.json` `0.11–1.00f`, Anton khổng lồ nghiêng Sảnh/Hôm nay, `0px` shift K4, tia chạm Magic Tiles, `HẠNG S · QUÁ MƯỢT`, cel shadow) + áp `ielts-vn-copy` cho cả Paper & Phonk (đã chụp/quay lại cả 2 bộ). **Reviewer mù 2A đã ĐẠT `9.40/10 · 0 slop`** (`REVIEW-TG-phonk-2A.md`); còn 1 reviewer mù 2B (`REVIEW-TG-phonk-2B.md`) để đóng Wave 1.
+  - **Đọc toàn bộ kế hoạch & bước tiếp theo trong:** [`docs/skin-studio/PROMPT-BAN-GIAO-CLAUDE.md`](docs/skin-studio/PROMPT-BAN-GIAO-CLAUDE.md).
 
 ## Lịch sử trước đó: **HOÀN TẤT 100% TOÀN DỰ ÁN LEVEL MAX (`Chặng 0 → Chặng 7` · `Cổng G0 → G7` ĐẠT CHÍNH THỨC TRÊN `master`)**
 - 2026-11-27 19:04 · **KÝ KHÓA CHÍNH THỨC CỔNG CUỐI `G7` (`9.35 / 10` · `0 CHẶN` · `0 NẶNG` · `Δ = +4.70`):**
