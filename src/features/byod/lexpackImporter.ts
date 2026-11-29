@@ -15,7 +15,7 @@ export const DEFAULT_VAULT_MANIFEST_URL = '/vault/shard-manifest.json';
 export const ProvenanceTierSchema = z.enum(['GOLD_CAMBRIDGE', 'VERIFIED_OPEN', 'BYOD']);
 export type ByodProvenanceTier = z.infer<typeof ProvenanceTierSchema>;
 
-const ColumnarLexIndexSchema = z
+export const ColumnarLexIndexSchema = z
   .object({
     version: z.string().default('1'),
     totalCount: z.number().int().nonnegative(),
@@ -114,7 +114,7 @@ export interface ImportByodResult {
   examSetsImported: number;
 }
 
-function slugifyPackId(raw: string): string {
+export function slugifyPackId(raw: string): string {
   const clean = raw
     .toLowerCase()
     .replace(/\.(lexpack|json\.gz|json|gz)$/i, '')
@@ -136,7 +136,7 @@ export async function listByodPacks(
   }
 }
 
-async function saveByodPacks(
+export async function saveByodPacks(
   entries: ByodPackIndexEntry[],
   database: LexiconV3DB = defaultDb,
 ): Promise<void> {
@@ -404,11 +404,11 @@ export async function syncFromPrivateVault(options: {
     for (const item of packList) {
       const packRes = await fetcher(item.url);
       if (!packRes.ok) continue;
-      const buf = await packRes.arrayBuffer();
-      await importByodLexPack(buf, {
-        fileName: item.name ?? `${item.id}.lexpack`,
-        database,
-      });
+      // OPT-1: gói vault đi qua bộ nhập theo luồng (Blob, không parse cả khối khi là NDJSON).
+      const { importLexpackFile } = await import('./lexpackStream');
+      const blob = await packRes.blob();
+      const named = Object.assign(blob, { name: item.name ?? `${item.id}.lexpack` });
+      await importLexpackFile(named, { database });
       synced += 1;
     }
 

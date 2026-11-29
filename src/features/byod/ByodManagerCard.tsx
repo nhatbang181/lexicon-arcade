@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { CloudDownload, FileArchive, Play, Trash2, Upload } from 'lucide-react';
 import { Button, Card, Pill } from '../../design/components';
+import { importLexpackFile } from './lexpackStream';
 import {
-  importByodLexPack,
   listByodPacks,
   removeByodPack,
   syncFromPrivateVault,
@@ -31,6 +31,7 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
   const [, navigate] = useLocation();
   const [packs, setPacks] = useState<ByodPackIndexEntry[]>([]);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{
     tone: 'correct' | 'info' | 'wrong';
@@ -56,10 +57,14 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
     setImporting(true);
     setStatusMsg(null);
     try {
-      const buf = await file.arrayBuffer();
-      const res = await importByodLexPack(buf, { fileName: file.name });
+      // OPT-1: nhập theo luồng (lô 500 dòng, tiếp tục được nếu bị ngắt giữa chừng).
+      const res = await importLexpackFile(file, {
+        yieldMs: 0,
+        onProgress: (rows) => setImportProgress(rows),
+      });
       await reloadPacks();
       const parts: string[] = [];
+      if (res.resumedFromRow > 0) parts.push(`tiếp tục từ dòng ${res.resumedFromRow}`);
       if (res.examSetsImported > 0) parts.push(`${res.examSetsImported} bộ đề thi X1`);
       if (res.shardsImported > 0) parts.push(`${res.shardsImported} mảnh dữ liệu`);
       if (res.indexCount > 0) parts.push(`${res.indexCount} mục từ chỉ mục`);
@@ -74,6 +79,7 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
       });
     } finally {
       setImporting(false);
+      setImportProgress(0);
     }
   };
 
@@ -144,7 +150,11 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
           disabled={importing || syncing}
           data-testid="byod-import-btn"
         >
-          {importing ? 'Đang giải nén & kiểm tra...' : 'Nhập gói .lexpack từ máy'}
+          {importing
+            ? importProgress > 0
+              ? `Đang nhập... ${importProgress.toLocaleString('vi-VN')} dòng`
+              : 'Đang giải nén & kiểm tra...'
+            : 'Nhập gói .lexpack từ máy'}
         </Button>
         <Button
           variant="secondary"
@@ -158,7 +168,7 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
         <input
           ref={inputRef}
           type="file"
-          accept=".lexpack,.json,.gz,application/json,application/gzip"
+          accept=".lexpack,.ndjson,.json,.gz,application/json,application/gzip"
           className="hidden"
           onChange={(e) => void handleFileChange(e)}
           aria-label="Chọn tệp gói .lexpack hoặc .json.gz"
