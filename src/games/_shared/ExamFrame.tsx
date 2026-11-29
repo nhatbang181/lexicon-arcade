@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, LogOut } from 'lucide-react';
+import { useAtmosphere } from '../../app/providers/AtmosphereProvider';
 import { playSfx, sfxEngine } from '../../core/audio/sfx';
 import {
   Button,
@@ -54,10 +55,19 @@ export const ExamFrame: React.FC<ExamFrameProps> = ({
   children,
   className = '',
 }) => {
+  const { setExamLock } = useAtmosphere();
   const [internalRemaining, setInternalRemaining] = useState(durationSec);
   const timeoutFiredRef = useRef(false);
 
   const activeRemaining = controlledRemainingSec ?? internalRemaining;
+
+  // Đồng bộ chế độ examLock của Paper trên AtmosphereProvider (INV-SK-13)
+  useEffect(() => {
+    setExamLock(true, 'exam-frame');
+    return () => {
+      setExamLock(false, 'exam-frame');
+    };
+  }, [setExamLock]);
 
   // Reset internal timer if duration changes for a new passage
   useEffect(() => {
@@ -104,8 +114,8 @@ export const ExamFrame: React.FC<ExamFrameProps> = ({
 
   return (
     <div
-      data-theme="exam"
       data-mode="exam"
+      data-calm-zone="true"
       data-testid="exam-frame"
       className={`min-h-[calc(100vh-56px)] flex flex-col ${className}`}
       style={{

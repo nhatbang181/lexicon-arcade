@@ -487,6 +487,7 @@ const PassageViewBase: React.FC<PassageViewProps> = ({
       <div
         tabIndex={0}
         aria-label="Nội dung bài đọc"
+        data-ui="passage"
         data-paper-mode={activePaperMode}
         data-paper={toCanonicalDataPaper(activePaperMode)}
         className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto min-[900px]:max-h-[calc(100vh-190px)] focus:outline-none focus-visible:ring-2 transition-colors"

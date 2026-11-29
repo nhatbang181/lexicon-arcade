@@ -101,7 +101,7 @@ import {
   type L2MaskPercent,
   type L2SessionState,
 } from './engine';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 const KV_SPELLING_MISS_KEY = 'l2.spellingMiss';
 
@@ -962,7 +962,12 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         const hitStopMs = fx.tier === 'full' ? 55 : 0;
         const triggerCorrect = () => {
           setCorrectPulseKey((k) => k + 1);
-          juice('answer.perfect', { combo: next.combo, point: { x: anchorX, y: anchorY } });
+          reportAnswer({
+            correct: true,
+            combo: next.combo,
+            anchor: xpBadgeRef.current,
+            skill: 'listening',
+          });
         };
         if (hitStopMs > 0) {
           scheduleFx(hitStopMs, triggerCorrect);
@@ -992,14 +997,24 @@ export const L2DictationLadder: React.FC<GameProps> = ({
         }
       } else if (g.effectiveScore >= 0.7) {
         // Gần đúng (03 §3 dòng 5): highlight 0.9x + 6 hạt spark nhẹ trên HUD + nhấp nháy từ sai + haptic
-        juice('answer.reveal', { point: { x: anchorX, y: anchorY } });
+        reportAnswer({
+          correct: false,
+          partial: g.effectiveScore,
+          anchor: xpBadgeRef.current,
+          skill: 'listening',
+        });
         // Vỡ chuỗi khi đang >= 3 (03 §3 dòng 7): khói xám 6 hạt (không phạt âm thanh)
         if (next.prevComboBeforeBreak >= 3) {
           juice('combo.break', { point: { x: anchorX, y: anchorY } });
         }
       } else {
         // Sai (L-7): screenPunch wrong-card ±6px/300ms chỉ trên thẻ câu + wrong SFX + haptic + 0 hạt thưởng
-        juice('answer.miss', { anchor: playCardRef.current });
+        reportAnswer({
+          correct: false,
+          partial: g.effectiveScore,
+          anchor: playCardRef.current,
+          skill: 'listening',
+        });
         // Chỉ phát khói xám khi vỡ chuỗi >= 3 (03 §3 dòng 7), giữ 0 hạt khi câu sai thường
         if (next.prevComboBeforeBreak >= 3) {
           juice('combo.break', { point: { x: anchorX, y: anchorY } });

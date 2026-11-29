@@ -30,7 +30,7 @@ import {
   type V2SprintType,
   type W2SprintsV2Bank,
 } from './v2Sprints';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 export interface V2SprintRunnerProps {
   sprintType: V2SprintType;
@@ -303,7 +303,11 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 const res = scoreUpgrade5Response(upInput, currentUpgrade5);
                 setUpResult(res);
                 setTotalStars((s) => s + res.stars);
-                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
+                reportAnswer({
+                  correct: res.stars >= 2,
+                  partial: res.stars === 1 ? 0.5 : 0,
+                  skill: 'writing',
+                });
               }}
               data-testid="w2-up5-submit-btn"
             >
@@ -438,7 +442,11 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 const res = scoreSpecificityOrder(specOrder, specRewrite);
                 setSpecResult(res);
                 setTotalStars((s) => s + res.stars);
-                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
+                reportAnswer({
+                  correct: res.stars >= 2,
+                  partial: res.stars === 1 ? 0.5 : 0,
+                  skill: 'writing',
+                });
               }}
               data-testid="w2-spec-submit-btn"
             >
@@ -500,7 +508,11 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 const res = scoreNoLinkerResponse(nlInput, currentNoLinker);
                 setNlResult(res);
                 setTotalStars((s) => s + res.stars);
-                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
+                reportAnswer({
+                  correct: res.stars >= 2,
+                  partial: res.stars === 1 ? 0.5 : 0,
+                  skill: 'writing',
+                });
               }}
               data-testid="w2-nolink-submit-btn"
             >
@@ -534,6 +546,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
           </div>
 
           <div
+            data-ui="passage"
             className="rounded-[var(--radius-md)] border p-4 max-h-64 overflow-y-auto text-sm leading-relaxed whitespace-pre-line font-reading"
             style={{
               backgroundColor: 'var(--color-surface-2)',
@@ -618,7 +631,11 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                 );
                 setExResult(res);
                 setTotalStars((s) => s + res.stars);
-                juice(res.stars >= 2 ? 'answer.perfect' : 'answer.miss');
+                reportAnswer({
+                  correct: res.stars >= 2,
+                  partial: res.stars === 1 ? 0.5 : 0,
+                  skill: 'writing',
+                });
               }}
               data-testid="w2-examiner-submit-btn"
             >
@@ -734,7 +751,7 @@ export const V2SprintRunner: React.FC<V2SprintRunnerProps> = ({
                   const summary = evaluateFreewriteSession(fwText, Math.max(30, fwElapsed));
                   setFwSummary(summary);
                   setTotalStars(summary.stars);
-                  juice('answer.perfect');
+                  reportAnswer({ correct: true, skill: 'writing' });
                 }}
                 data-testid="w2-freewrite-finish-btn"
               >

@@ -59,7 +59,7 @@ import {
 } from './sprintLoader';
 import { isV2SprintType } from './v2Sprints';
 import { V2SprintRunner } from './V2SprintRunner';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 // ---------------------------------------------------------------------------
 // Helpers & Distinct Fluent 3D Icon Mapping (M2 / M7: 0 duplicate icons)
@@ -450,7 +450,7 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       if (stars >= 2) {
         setRoundOutcomeTone('correct');
         setBrokenCombo(null);
-        juice('answer.perfect', { combo: nextStreakState.streak });
+        reportAnswer({ correct: true, combo: nextStreakState.streak, skill: 'writing' });
 
 
         // W2-09: Mốc chuỗi x3 / x5 / x10
@@ -465,7 +465,12 @@ export const W2WritingSprints: React.FC<GameProps> = ({
       } else {
         setRoundOutcomeTone('wrong');
         // L-7: Lắc chỉ thẻ câu hỏi ±6 px × 3 trong 300 ms, tuyệt đối không rung body
-        juice('answer.miss', { anchor: questionCardRef.current });
+        reportAnswer({
+          correct: false,
+          partial: stars === 1 ? 0.5 : 0,
+          anchor: questionCardRef.current,
+          skill: 'writing',
+        });
 
         // 03 §3 dòng 7: Vỡ combo (chỉ khi trước đó đang có chuỗi > 0) -> rơi mờ + 6 khói, 0 SFX phạt thêm
         if (prevStreak > 0) {

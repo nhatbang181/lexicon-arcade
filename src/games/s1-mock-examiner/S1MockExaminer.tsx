@@ -2503,6 +2503,7 @@ export const S1MockExaminer: React.FC<GameProps> = ({ mode: routeMode, level, on
               {showTranscriptBox ? (
                 <textarea
                   id="s1-live-transcript"
+                  data-ui="passage"
                   value={turnTranscript}
                   onChange={(e) => {
                     setTurnTranscript(e.target.value);

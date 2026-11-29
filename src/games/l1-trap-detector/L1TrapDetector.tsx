@@ -115,7 +115,7 @@ import {
   type L1EpisodeV2Ext,
 } from './listeningLoader';
 import { ReverseListeningFlow } from './ReverseListeningFlow';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 const KV_EXAM_DONE_KEY = 'l1.examDoneEpisodeIds';
 
@@ -588,7 +588,12 @@ export const L1TrapDetector: React.FC<GameProps> = ({
     setDebriefFilter(firstWrong ? 'wrong' : 'all');
     setActiveDebriefQid(firstWrong?.qid ?? graded.results[0]?.qid ?? null);
     if (graded.mode === 'training') {
-      juice(graded.correctCount >= Math.ceil(graded.totalQuestions * 0.7) ? 'answer.perfect' : 'card.flip');
+      const passed = graded.correctCount >= Math.ceil(graded.totalQuestions * 0.7);
+      if (passed) {
+        reportAnswer({ correct: true, skill: 'listening' });
+      } else {
+        juice('card.flip');
+      }
     }
   }, []);
 
@@ -2605,9 +2610,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                   if (!evt) return;
 
                                   // INV-PERF-01: cập nhật state ngay trong Frame-1 (< 16ms), đẩy SFX/FX sang rAF
-                                  const rect = e.currentTarget.getBoundingClientRect();
-                                  const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
-                                  const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
+                                  const chipEl = e.currentTarget;
                                   const matchedTrap = evt.matched;
 
                                   window.requestAnimationFrame(() => {
@@ -2617,7 +2620,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                     }
 
                                     if (matchedTrap) {
-                                      juice('answer.perfect', { point: { x, y } });
+                                      reportAnswer({ correct: true, anchor: chipEl, skill: 'listening' });
                                       if (highlightTimerRef.current !== null) {
                                         window.clearTimeout(highlightTimerRef.current);
                                       }
@@ -2629,7 +2632,11 @@ export const L1TrapDetector: React.FC<GameProps> = ({
                                       }, 80);
                                     } else {
                                       // L-7: rung nhẹ chỉ trên thẻ câu sai (±6px/300ms), 0 hạt
-                                      juice('answer.miss', { anchor: debriefCardRefs.current[r.qid] });
+                                      reportAnswer({
+                                        correct: false,
+                                        anchor: debriefCardRefs.current[r.qid],
+                                        skill: 'listening',
+                                      });
                                     }
                                   });
                                 }}
@@ -2739,7 +2746,7 @@ export const L1TrapDetector: React.FC<GameProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2 max-h-[65vh] overflow-y-auto pr-1">
+            <div data-ui="passage" className="space-y-2 max-h-[65vh] overflow-y-auto pr-1">
               {session.episode.script.map((line) => {
                 const speaker = speakerMap.get(line.speakerId);
                 const timing = lineTimings[line.lineId] ?? { start: line.start, end: line.end };

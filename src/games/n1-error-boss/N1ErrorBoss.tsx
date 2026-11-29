@@ -42,7 +42,7 @@ import {
   type Round3CheckResult,
 } from './engine';
 import { loadN1BossBaits, type N1BossBaitsPack } from './n1Loader';
-import { juice } from '../../design/juice';
+import { juice, reportAnswer } from '../../design/juice';
 
 type N1Phase = 'lobby' | 'diagnostic' | 'diagnostic_done' | 'arena' | 'arena_done';
 
@@ -156,7 +156,7 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
         quote: currentDiagItem.wrongSentence,
       },
     ]);
-    juice(correct ? 'answer.perfect' : 'answer.miss');
+    reportAnswer({ correct, skill: 'writing' });
   };
 
   const handleDiagNext = async () => {
@@ -232,10 +232,8 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     if (correct) {
       setArenaCorrectCount((c) => c + 1);
       applyHitVisual(ROUND1_HIT_DAMAGE);
-      juice('answer.perfect');
-    } else {
-      juice('answer.miss');
     }
+    reportAnswer({ correct, skill: 'writing' });
   };
 
   const handleRound2Submit = () => {
@@ -257,10 +255,12 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
     if (fixCorrect) {
       setArenaCorrectCount((c) => c + 1);
       applyHitVisual(damage);
-      juice('answer.perfect');
-    } else {
-      juice('answer.miss');
     }
+    reportAnswer({
+      correct: fixCorrect,
+      partial: !fixCorrect && weaponCorrect ? 0.5 : 0,
+      skill: 'writing',
+    });
   };
 
   const handleRound3Submit = () => {
@@ -274,13 +274,11 @@ export const N1ErrorBoss: React.FC<GameProps> = ({ onExit }) => {
       if (result.passed) {
         setArenaCorrectCount((c) => c + 1);
         applyHitVisual(ROUND3_HIT_DAMAGE);
-        juice('answer.perfect');
-      } else {
-        juice('answer.miss');
       }
+      reportAnswer({ correct: result.passed, skill: 'writing' });
     } else if (result.passed && !r3Check.passed) {
       applyHitVisual(Math.round(ROUND3_HIT_DAMAGE * 0.6));
-      juice('answer.perfect');
+      reportAnswer({ correct: true, attempt: 2, skill: 'writing' });
     }
   };
 
