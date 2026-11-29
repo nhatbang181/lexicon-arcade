@@ -6,6 +6,23 @@ import { resolveAssetUrl } from '../content/loaders';
 export const AUDIO_CACHE_NAME = 'lexicon-audio';
 
 /**
+ * OPT-5: audio vault (gói riêng `/vault/*`, D-MAX-11) có cache riêng, không giới hạn mục,
+ * không tự xoá. Chỉ xoá khi người dùng bấm. Nhờ vậy phát hàng nghìn file vault
+ * không đẩy audio lõi ra khỏi `lexicon-audio`.
+ */
+export const VAULT_AUDIO_CACHE_NAME = 'lexicon-vault-audio';
+
+/** Chọn cache theo đường dẫn: `/vault/` → cache vault, còn lại → cache lõi. */
+export function audioCacheNameFor(url: string): string {
+  try {
+    const path = new URL(url, 'http://local.invalid/').pathname;
+    return path.includes('/vault/') ? VAULT_AUDIO_CACHE_NAME : AUDIO_CACHE_NAME;
+  } catch {
+    return url.includes('/vault/') ? VAULT_AUDIO_CACHE_NAME : AUDIO_CACHE_NAME;
+  }
+}
+
+/**
  * Ngưỡng dung lượng tối đa cho cache âm thanh trên thiết bị (INV-DISK-01: <= 400 MB).
  */
 export const AUDIO_CACHE_MAX_BYTES = 400 * 1024 * 1024;
@@ -22,7 +39,7 @@ export interface CacheStorageLike {
 }
 
 export interface WarmAudioOptions {
-  /** Tên cache (mặc định `'lexicon-audio'`). */
+  /** Tên cache. Bỏ trống → tự chọn theo đường dẫn (`/vault/` → `lexicon-vault-audio`, còn lại `lexicon-audio`). */
   cacheName?: string;
   /** Giới hạn dung lượng byte LRU (mặc định 400 MB — INV-DISK-01). */
   maxBytes?: number;
@@ -245,7 +262,50 @@ export async function warmAudio(
   options: WarmAudioOptions = {},
 ): Promise<WarmAudioResult> {
   const inputList = typeof urls === 'string' ? [urls] : urls;
-  const cacheName = options.cacheName ?? AUDIO_CACHE_NAME;
+
+  // OPT-5: không chỉ định cache → chia theo đường dẫn (lõi / vault) rồi gộp kết quả.
+  if (options.cacheName === undefined) {
+    const groups = new Map<string, string[]>();
+    for (const raw of inputList) {
+      const name = audioCacheNameFor(resolveAudioAssetUrl(raw, options.baseUrl) || raw);
+      const list = groups.get(name) ?? [];
+      list.push(raw);
+      groups.set(name, list);
+    }
+    if (groups.size === 0) groups.set(AUDIO_CACHE_NAME, []);
+    const parts = await Promise.all(
+      Array.from(groups.entries()).map(([name, list]) =>
+        warmAudio(list, {
+          ...options,
+          cacheName: name,
+          // Vault: không có trần LRU (D-MAX-01 bỏ trần 400 MB cho gói riêng).
+          maxBytes:
+            name === VAULT_AUDIO_CACHE_NAME
+              ? Number.POSITIVE_INFINITY
+              : options.maxBytes,
+        }),
+      ),
+    );
+    const merged: WarmAudioResult = {
+      warmed: [],
+      alreadyCached: [],
+      skipped: [],
+      failed: [],
+      evictedUrls: [],
+      totalBytes: 0,
+    };
+    for (const part of parts) {
+      merged.warmed.push(...part.warmed);
+      merged.alreadyCached.push(...part.alreadyCached);
+      merged.skipped.push(...part.skipped);
+      merged.failed.push(...part.failed);
+      merged.evictedUrls.push(...part.evictedUrls);
+      merged.totalBytes += part.totalBytes;
+    }
+    return merged;
+  }
+
+  const cacheName = options.cacheName;
   const maxBytes = Math.max(1, options.maxBytes ?? AUDIO_CACHE_MAX_BYTES);
   const nowFn = options.now ?? (() => Date.now());
   const fetchFn = options.fetchImpl ?? globalThis.fetch;

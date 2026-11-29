@@ -450,12 +450,43 @@ export default defineConfig(() => ({
           },
           {
             urlPattern: ({ url }) =>
-              (url.pathname.includes('/audio/') || url.pathname.includes('/vault/')) &&
+              // OPT-5: chỉ audio lõi. Audio vault có route + cache riêng bên dưới.
+              url.pathname.includes('/audio/') &&
+              !url.pathname.includes('/vault/') &&
               /\.(mp3|m4a|webm|ogg|opus)$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'lexicon-audio',
               expiration: { maxEntries: 1500, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+              rangeRequests: true,
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) => {
+                    if (
+                      !response ||
+                      response.status !== 200 ||
+                      response.redirected ||
+                      response.type === 'opaqueredirect'
+                    ) {
+                      return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (ct.includes('text/html')) return null;
+                    return response;
+                  },
+                },
+              ],
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              // OPT-5: audio vault (D-MAX-11) — không ExpirationPlugin, chỉ xoá khi người dùng bấm.
+              url.pathname.includes('/vault/') &&
+              /\.(mp3|m4a|webm|ogg|opus)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lexicon-vault-audio',
               cacheableResponse: { statuses: [200] },
               rangeRequests: true,
               plugins: [

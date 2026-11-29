@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUDIO_CACHE_MAX_BYTES,
   AUDIO_CACHE_NAME,
+  VAULT_AUDIO_CACHE_NAME,
+  audioCacheNameFor,
   clearWarmAudioStateForTest,
   configureCrossOriginAudio,
   getWarmAudioCacheStats,
@@ -220,5 +222,38 @@ describe('warmAudio (B2, B5, INV-DISK-01)', () => {
     const blobEl: { crossOrigin?: string | null } = { crossOrigin: null };
     configureCrossOriginAudio(blobEl, 'blob:https://example.com/123');
     expect(blobEl.crossOrigin).toBeNull();
+  });
+});
+
+describe('OPT-5: tách cache audio lõi / vault', () => {
+  beforeEach(() => {
+    clearWarmAudioStateForTest();
+  });
+
+  it('chọn cache theo đường dẫn', () => {
+    expect(audioCacheNameFor('/audio/listening/a.mp3')).toBe(AUDIO_CACHE_NAME);
+    expect(audioCacheNameFor('/vault/cam18/t1.m4a')).toBe(VAULT_AUDIO_CACHE_NAME);
+    expect(audioCacheNameFor('https://x.test/vault/a.m4a?v=1')).toBe(VAULT_AUDIO_CACHE_NAME);
+  });
+
+  it('nạp 2 000 file vault không đẩy audio lõi ra khỏi cache lõi', async () => {
+    const { storage, stores } = createMemoryCacheStorage();
+    const fetchImpl = (async () =>
+      makeMockResponse({ status: 200, contentType: 'audio/mpeg', sizeBytes: 1000 })) as unknown as typeof fetch;
+
+    await warmAudio(['/audio/core/a.mp3', '/audio/core/b.mp3'], {
+      fetchImpl,
+      cacheStorage: storage,
+      maxBytes: 5000,
+    });
+    const vaultUrls = Array.from({ length: 2000 }, (_, i) => `/vault/pack/${i}.m4a`);
+    const res = await warmAudio(vaultUrls, { fetchImpl, cacheStorage: storage, maxBytes: 5000 });
+
+    expect(res.warmed).toHaveLength(2000);
+    expect(res.evictedUrls).toEqual([]);
+    expect(stores.get(VAULT_AUDIO_CACHE_NAME)?.size).toBe(2000);
+    expect(stores.get(AUDIO_CACHE_NAME)?.has('/audio/core/a.mp3')).toBe(true);
+    expect(stores.get(AUDIO_CACHE_NAME)?.has('/audio/core/b.mp3')).toBe(true);
+    expect(stores.get(AUDIO_CACHE_NAME)?.size).toBe(2);
   });
 });

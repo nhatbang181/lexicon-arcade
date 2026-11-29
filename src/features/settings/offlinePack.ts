@@ -5,6 +5,7 @@ import { GAME_REGISTRY } from '../../games/registry';
 
 export const DATA_CACHE_NAME = 'lexicon-data';
 export const AUDIO_CACHE_NAME = 'lexicon-audio';
+export const VAULT_AUDIO_CACHE_NAME = 'lexicon-vault-audio';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 const CORE_DATA_FILES = [
@@ -119,7 +120,17 @@ export async function estimateOfflineCacheStats(): Promise<AudioCacheStats> {
   }
 }
 
-/** Xoá bộ nhớ đệm âm thanh (`lexicon-audio`) để giải phóng dung lượng (PB-07, PB-17). */
+/** OPT-5: xoá audio vault (`lexicon-vault-audio`). Chỉ gọi khi người dùng bấm. */
+export async function clearVaultAudioCache(): Promise<boolean> {
+  if (typeof caches === 'undefined') return false;
+  try {
+    return await caches.delete(VAULT_AUDIO_CACHE_NAME);
+  } catch {
+    return false;
+  }
+}
+
+/** Xoá bộ nhớ đệm âm thanh lõi (`lexicon-audio`) để giải phóng dung lượng (PB-07, PB-17). */
 export async function clearAudioCache(): Promise<boolean> {
   if (typeof caches === 'undefined') return false;
   try {
