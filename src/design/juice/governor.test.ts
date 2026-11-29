@@ -223,6 +223,23 @@ describe('design/juice/governor', () => {
     expect(four.recipe.haptic).toEqual([10, 20]);
   });
 
+  it('G9: thông báo trợ năng (copy.aria) không bao giờ bị cắt, không chiếm chỗ kênh giác quan', () => {
+    const gov = createJuiceGovernor();
+    const out = gov.admit(
+      makePlan('answer.good', {
+        motion: { target: 'anchor', keyframes: [{ opacity: 1 }, { opacity: 0.9 }], durationMs: 120 },
+        sound: { cue: 'correct' },
+        vfx: { preset: 'dot', count: [4, 8], from: 'anchor' },
+        copy: { pool: ['Đúng'], aria: true },
+        haptic: 8,
+      }),
+      1_000,
+    );
+    expect(out.recipe.copy).toEqual({ pool: ['Đúng'], aria: true });
+    expect(out.recipe.motion && out.recipe.sound && out.recipe.vfx).toBeTruthy();
+    expect(out.recipe.haptic).toBe(8);
+  });
+
   it('G11: throttles non-exempt major celebrations to <= 1 per 5 minutes while exempting combo milestones 5/10/20/50', () => {
     const gov = createJuiceGovernor();
 

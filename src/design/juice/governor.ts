@@ -238,9 +238,13 @@ export function createJuiceGovernor(): JuiceGovernor {
         }
       }
 
-      // G9: Giới hạn số kênh đồng thời (lặp <= 3, hiếm <= 5)
+      // G9: Giới hạn số kênh đồng thời (lặp <= 3, hiếm <= 5).
+      // Thông báo trợ năng (`copy.aria`, vùng sr-only aria-live) KHÔNG phải kênh giác quan → không bao giờ bị cắt.
       const isRare = RARE_EVENTS.has(plan.event);
+      const a11yCopy = recipe.copy?.aria ? recipe.copy : undefined;
+      if (a11yCopy) delete recipe.copy;
       trimChannels(recipe, isRare ? RARE_MAX_CHANNELS : REPEATING_MAX_CHANNELS, isRare ? RARE_CHANNEL_PRIORITY : REPEATING_CHANNEL_PRIORITY);
+      if (a11yCopy) recipe.copy = a11yCopy;
 
       // G8: Giới hạn hạt (<= 24 thường / <= 60 kết quả, tổng sống <= 150, TTL 900ms)
       const liveCount = pruneParticles(nowMs);
