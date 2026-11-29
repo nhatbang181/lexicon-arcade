@@ -1,4 +1,5 @@
 import { resolveAssetUrl } from '../content/loaders';
+import { getSpriteClip, loadSpriteMap } from './spriteMap';
 
 /**
  * Kiểm file audio có THẬT trên máy chủ không (L1-01, L2-01). Không tin cờ trong JSON:
@@ -35,6 +36,11 @@ export function audioFileExists(
   const fetchFn = options.fetchImpl ?? globalThis.fetch;
   const probe = (async () => {
     if (typeof fetchFn !== 'function') return true;
+    // OPT-6: từ đã nằm trong sprite ⇒ có audio thật, không cần HEAD từng file.
+    if (cacheable && /(^|\/)audio\/vocab\//.test(relativePath)) {
+      await loadSpriteMap(fetchFn, options.baseUrl);
+      if (getSpriteClip(relativePath)) return true;
+    }
     try {
       const res = await fetchFn(url, { method: 'HEAD' });
       if (!res.ok) return false;

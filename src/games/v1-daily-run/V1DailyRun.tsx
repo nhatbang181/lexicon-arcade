@@ -39,6 +39,7 @@ import { registerProgressSaver } from '../../core/adaptive/progressSaver';
 import { formatBandLabel } from '../../core/adaptive/sessionLevel';
 import { acquireAudioPriority } from '../../core/audio/duckingCoordinator';
 import { sfxEngine } from '../../core/audio/sfx';
+import { getSpriteClip, loadSpriteMap } from '../../core/audio/spriteMap';
 import { resolveAssetUrl } from '../../core/content/loaders';
 import {
   applyArenaDamageInDb,
@@ -834,6 +835,11 @@ export const V1DailyRun: React.FC<GameProps> = ({
   }, [activeNode?.nodeId, activeNode?.face]);
 
   // Play audio from static file (NEVER calling speechSynthesis)
+  // OPT-6: nạp sẵn bản đồ sprite vocab (1 request) để thẻ đầu đã phát từ sprite.
+  useEffect(() => {
+    void loadSpriteMap();
+  }, []);
+
   const playCardAudio = useCallback(
     (
       audioRelativePath?: string,
@@ -841,7 +847,10 @@ export const V1DailyRun: React.FC<GameProps> = ({
       playOptions: { clip?: { start: number; end: number }; silent?: boolean } = {},
     ) => {
       if (!runState) return;
-      const { clip, silent = false } = playOptions;
+      const { silent = false } = playOptions;
+      // OPT-6: từ có trong sprite ⇒ phát đoạn [start, end] của file sprite chung.
+      const sprite = playOptions.clip ? null : getSpriteClip(audioRelativePath);
+      const clip = playOptions.clip ?? (sprite ? { start: sprite.start, end: sprite.end } : undefined);
 
       const quotaNodeId = checkPlayQuota ? getActiveNode(runState)?.nodeId : undefined;
       if (checkPlayQuota) {
@@ -883,7 +892,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
       try {
         if (audioElRef.current) audioElRef.current.pause();
         releaseVocabAudioPriority();
-        const url = resolveV1AudioUrl(audioRelativePath);
+        const url = resolveV1AudioUrl(sprite ? sprite.spritePath : audioRelativePath);
         const audio = new Audio(url);
         audioElRef.current = audio;
         vocabAudioPriorityReleaseRef.current = acquireAudioPriority('vocab_tts');
@@ -901,12 +910,21 @@ export const V1DailyRun: React.FC<GameProps> = ({
               // ignore
             }
           });
+          let stopped = false;
+          const stopClip = () => {
+            if (stopped) return;
+            stopped = true;
+            audio.pause();
+            setAudioPlaying(false);
+            releaseVocabAudioPriority();
+          };
           audio.addEventListener('timeupdate', () => {
-            if (audio.currentTime >= clip.end) {
-              audio.pause();
-              setAudioPlaying(false);
-              releaseVocabAudioPriority();
-            }
+            if (audio.currentTime >= clip.end) stopClip();
+          });
+          // `timeupdate` chỉ ~4 lần/giây: hẹn giờ dừng chính xác để không lấn sang từ kế tiếp trong sprite.
+          audio.addEventListener('playing', () => {
+            const remainMs = Math.max(0, (clip.end - audio.currentTime) * 1000);
+            window.setTimeout(stopClip, remainMs);
           });
         }
 

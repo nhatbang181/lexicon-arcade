@@ -19,3 +19,6 @@ public/vault-audio/
 
 # gói ngữ cảnh sinh ra bởi docs/audit-max/cong-cu/goi-ngu-canh.mjs (tạo lại mỗi lần giao task)
 docs/audit-max/goi/*.md
+
+# OPT-6: sprite audio sinh lúc build (scripts/audio/build-sprites.mjs)
+public/audio/sprites/

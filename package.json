@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/audio/build-sprites.mjs && tsc -b && vite build",
+    "audio:sprites": "node scripts/audio/build-sprites.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
