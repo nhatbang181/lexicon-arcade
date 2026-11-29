@@ -1,5 +1,7 @@
 # 22 · TỐI ƯU MAX · hiệu năng và độ tin cậy ở quy mô mới (iPhone Safari ưu tiên 1)
 
+> **Cập nhật 29/11 (D-MAX thắng):** host là Cloudflare Pages + R2, không phải GitHub Pages; bỏ trần 400 MB; CSP giữ `self` và bỏ toàn bộ §6 (model/WASM) theo D-MAX-01/03/10/11. 4 lỗi code ở §0 đã kiểm: 3 đã sửa, 1 huỷ (`23` §6.3). Việc còn mở chuyển sang `02` §5 (OPT-1…OPT-8); §13.4 không dùng nữa. Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Phạm vi: React 19 + Vite 6 PWA trên GitHub Pages công khai, Dexie + FSRS, Howler, Web Worker, ASR on-device, Harper WASM, gói `.lexpack`.
 > Quy mô mới (từ `10`, `10b`, `10c`, `16`): ~15k mục lexicon, 50k câu, 300 passage, 250 episode nghe, audio site ≤ 400 MB, gói riêng nhập vào máy, model ASR 100–150 MB.
 > Nền cũ giữ nguyên: `docs/audit-max/antigravity/14-TOI-UU-WEB.md`, `15-PRODUCTION-BO-SUNG.md`, `nang-cap-max/17`. File này **thay số** ở những chỗ quy mô mới làm số cũ hết đúng (xem §13).

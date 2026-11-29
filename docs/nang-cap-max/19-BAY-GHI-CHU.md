@@ -1,5 +1,7 @@
 # 19 · BẪY VÀ GHI CHÚ (bổ sung `docs/audit-max/antigravity/16-GHI-CHU-BAY.md`)
 
+> **Cập nhật 29/11 (D-MAX thắng):** B-20 (chấm 2 lần) thay bằng D-MAX-04; B-33 (trần 400 MB, MP3) thay bằng D-MAX-01/11; B-38 đóng (DECISIONS đã có mục E). Bẫy mới ở `plan-tong-max/03` (B1–B11). Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 ## Dữ liệu và license
 - **B-01** "Non-profit" **không** cho phép đăng lại nội dung giữ mọi quyền. Đề thật chỉ dùng qua **gói riêng** trên thiết bị (`10b`).
 - **B-02** CC **ND**:

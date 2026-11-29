@@ -1,5 +1,11 @@
 # 10 · DỮ LIỆU: đủ nhiều, chuẩn, hợp pháp, lấy bằng cách nào (ưu tiên số 1)
 
+> **Cập nhật 29/11 (D-MAX-01, D-MAX-02 thắng mọi dòng "công khai / hợp pháp / không dùng" bên dưới):** app **riêng tư 100%** sau Cloudflare Access, chỉ Bang dùng. Mục tiêu là **nhiều nguồn, nhiều dữ liệu, chất lượng cao nhất**; license không còn là bộ lọc. Ràng buộc còn lại:
+> - **Không vào Git, build công khai hay artifact CI**: mọi tài liệu bản quyền và dữ liệu thô nằm ở `D:\English-vault\` (ngoài Git, `plan-tong-max/01`), phục vụ qua `/vault/*`.
+> - **Phân hạng**: đề hạng `GOLD_CAMBRIDGE` (Cambridge 10–21, ưu tiên 18–21; Official Guide; Trainer; Plus; Road to IELTS) là nguồn duy nhất tính band thật ở X1 và Band Gate. Mọi kho khác (đề recall, forecast, bộ đề từ web luyện thi, repo không license, sách luyện) vào hạng mở, phải qua bộ lọc tự động + kiểm đồng thuận trước khi dùng (`plan-tong-max/01`).
+> - **Nguồn file gốc**: Bang tự thả file vào `D:\English-vault_raw_byod\` (kho mở tự tải vào `02_raw_open\`); pipeline nhận mọi định dạng (PDF, ảnh scan, audio, zip), OCR, cắt audio, gắn hạng. Vẫn ghi nguồn (nguồn, ngày, hạng) theo schema vault để truy nguồn và kiểm chất lượng, không phải để xin phép.
+> - Quy tắc "không cào trái ToS" ở cuối §2 **giữ** về kỹ thuật (tránh bị chặn IP/khoá tài khoản): ưu tiên bản tải về/xuất file hơn là cào trang.
+
 > Nguồn nghiên cứu: `nghien-cuu/R1-DATA-NGUON.md` (license đã kiểm từng nguồn), R4 (công cụ), R5/R6 (người học dùng gì).
 > **Bang (25/11): dự án phi lợi nhuận → lấy thoải mái.** Áp dụng như sau:
 > - Mọi nguồn **miễn phí** đều dùng được, **kể cả NC (phi thương mại) và SA**. Đây là mở rộng so với plan cũ, ghi `DECISIONS.md` (**chưa ghi** tính tới 25/11 → làm ở `02` NC-0 bước 0; chưa ghi thì chưa import kênh B).
@@ -59,6 +65,29 @@
 | FEVER, SQuAD, BoolQ, SNLI/MNLI | Mẫu sinh/kiểm TFNG, câu hỏi | CC BY-SA | Few-shot, kiểm "đúng 1 đáp án" |
 | irfanhossainsust/ielts-style-reading-passage3 | 1.051 passage P3 + 14.188 câu có giải thích | MIT (do Claude sinh) | Seed; **fact-check** |
 
+**Kênh A2 · Repo GitHub (gộp từ `nghien-cuu/R7-GITHUB-REPO-TIENG-ANH.md`, kiểm 25/11 qua GitHub API)**
+| Repo / nguồn | Lấy gì | License | Dùng ở | Ghi chú |
+|---|---|---|---|---|
+| Wiktextract / kaikki.org | IPA, định nghĩa EN, ví dụ, từ nguyên, bản dịch Việt | CC BY-SA | NC1-A lõi lexicon | Nguồn gloss Việt mở lớn nhất; trùng hàng kaikki ở trên |
+| Open English WordNet | Synset, hypernym, phân biệt nghĩa | CC BY 4.0 | V3 Paraphrase, V2 | Trùng hàng OEWN ở trên |
+| CMUdict + `g2p_en` | ARPAbet/IPA, trọng âm, âm tiết | BSD / Apache | N5 Prosody, L2 | |
+| word-atlas | 7.298 từ IELTS + collocation + word family (+ audio UK ElevenLabs) | CC BY 4.0 (nội dung AI) | V2 Collocation Forge seed | Cờ "AI sinh, chưa duyệt" |
+| DictionaryByGPT4 | 8.000 từ: gốc từ, mẹo nhớ | CC BY-SA 4.0 | Thẻ V1 mặt sau | AI sinh, QA |
+| ECDICT | `frq`, `bnc`, `exchange`, `lemma`; **D-MAX-01: lấy cả `translation`/`definition` vào vault** | MIT (nội dung lẫn nguồn) | Xương sống tần suất + biến cách; gloss Việt/Trung tham chiếu | Đối chiếu với kaikki trước khi hiện |
+| FrequencyWords en_50k + wordfreq | Hạng/Zipf | MIT / CC BY-SA | Thang độ khó | Kiểm chéo 2 nguồn |
+| SCOWL (en-wl) + dwyl/english-words | Từ hợp lệ, biến thể Anh/Mỹ | tự do / Unlicense | `spellingVariants.ts`, chấm gõ | |
+| Tatoeba (dump tatoeba.org) | Câu ngắn + cặp Anh–Việt | CC BY 2.0 FR / CC0 | L2 Dictation, câu-cloze | Trùng hàng Tatoeba ở trên |
+| ts-fsrs + awesome-fsrs | Lõi lập lịch, tham số tối ưu | MIT / CC0 | V1, NC6-B | Đã dùng |
+| OpenIELTS-AI, IELTS-Speaking-Simulator, ielts-claude-skills (bản free) | Rubric, JSON schema, prompt giám khảo | MIT / Apache / MIT | Gói chấm `w-2.0/s-2.0`, S1 | Chỉ lấy cấu trúc, đối chiếu descriptor thật |
+| ERRANT + Harper (offline) | Phân loại lỗi, bắt lỗi ngữ pháp | MIT / Apache-2.0 | Pipeline gắn mã lỗi cho N1 Error Boss; **không** nhúng trình duyệt (D-MAX-10) | |
+| ELLIPSE | ~6.500 bài L2 có điểm phân tích | CC BY 4.0 | Anchor tương đối chấm Writing | Trùng hàng ELLIPSE ở trên |
+| whisper.cpp / sherpa-onnx | STT cục bộ trên PC | MIT / Apache-2.0 | QA audio TTS (WER), timestamp clip thật | Chỉ chạy ở PC (D-MAX-03) |
+| Kokoro, Piper | TTS đa giọng | Apache-2.0 / MIT (license từng giọng khác nhau) | Render audio vault | Nghe thử trước khi chốt giọng |
+| yvoronoy/awesome-english | Danh mục link | CC0 | Kênh E | |
+| Nhóm "chỉ tham khảo cơ chế": qwerty-learner, earthworm, MuJing, DashPlayer | UX gõ từ, phụ đề, shadowing | GPL/AGPL | Học cơ chế cho V1, L2, N4 | Không chép code vào repo (license code lây sang repo) |
+| Nhóm R7 §4 (repo không license, scrape từ điển thương mại, chứa sách/đề bản quyền) | Từ vựng, đề, audio | không có / bản quyền | **D-MAX-01:** chỉ vào vault ngoài Git, hạng mở, qua bộ lọc | Danh sách và cách nạp do `plan-tong-max/01` quản; agent không đẩy lên Git/build |
+| Chưa kiểm (R7 §5) | Common Voice, VOA, Kaikki ToS, license data wordfreq/SCOWL/CMUdict, CLEC/ICLE/NUCLE | — | — | Kiểm khi nạp; ghi kết quả vào metadata nguồn của vault |
+
 **Kênh B · Nguồn phi thương mại hoặc không-sửa (mở khoá nhờ phi lợi nhuận; mới so với plan cũ)**
 | Nguồn | Lấy gì | License | Cách dùng hợp lệ |
 |---|---|---|---|
@@ -100,7 +129,7 @@
 - Lấy nhãn chủ đề từ forecast Speaking mỗi quý (IELTS Bro, IELTS Fighter, ielts-mentor…) và đề Writing được thí sinh nhắc trên MXH (`03`).
 - Chỉ lưu **nhãn chủ đề + quý**. Câu hỏi do mình soạn lại theo chủ đề.
 
-**Không dùng** (giữ nguyên R1 "Không dùng / cấm"):
+**Không dùng** (giữ nguyên R1 "Không dùng / cấm") — *29/11: các dòng về đề/repo bản quyền chỉ còn nghĩa "không vào Git/build"; trong vault riêng thì dùng được (D-MAX-01/02). Dòng ToS giữ vì lý do kỹ thuật.*
 - Đề Cambridge/IELTS.org/IDP/BC/ieltsonlinetests trong app công khai.
 - Repo GitHub chứa đề Cambridge (hefengxian/my-ielts, zeeklog/IELTS, EthanLin-TWer/ielts).
 - mini-ielts "Recent Actual Tests".

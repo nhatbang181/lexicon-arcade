@@ -1,5 +1,7 @@
 # 25 · ART STYLE CHÍNH THỨC: "SOFT 3D PASTEL" (chốt 25/11/2026)
 
+> **Cập nhật 29/11 (D-MAX thắng):** hệ skin `D-SK-01..11` (4 skin `standard/phonk/lofi/pixel`, Skin Engine 8 lớp) quyết màu, khối, chuyển động. "Soft 3D Pastel" giữ làm bộ icon/asset của skin `standard` và nguồn icon mode chung. Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > AD ghi `DECISIONS.md` mục D. Khi lệch với file khác về **phong cách hình**, file này thắng. Token màu, chữ, motion chi tiết: `21-UI-UX-ANIMATION-ASSET-MAX.md`.
 
 ## 1. Vì sao chọn

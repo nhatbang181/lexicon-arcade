@@ -38,14 +38,16 @@
 - Daily Paraphrase: lật ô kiểu Wordle (dùng mẫu lật thẻ an toàn WebKit của plan cũ).
 - Speaking: im lặng khi ghi âm; phản hồi sau khi dừng.
 
-## 5. Tối ưu (mới)
+## 5. Tối ưu (mới) · viết lại 29/11 theo `22` + D-MAX-01/03/10/11
 | Tài nguyên | Ngân sách | Cách giữ |
 |---|---|---|
-| Model ASR (Moonshine/Whisper base) | ≤ 150 MB, tải khi bật Speaking lần đầu | Cache Storage theo phiên bản; nút xoá; tiến độ tải |
-| wav2vec2 phoneme (pha 2) | ≤ 250 MB, tuỳ chọn | Chỉ tải khi bật chế độ phát âm |
-| Harper WASM | đo thật, lazy ở màn Writing | Không vào entry |
-| Dữ liệu v2 | Tải theo game/unit; lõi lexicon < 1 MB | Lõi + chi tiết lười (D17) |
-| Audio v2 | MP3 mono 48–64 kbps (`DECISIONS.md` L-6; opus chỉ khi AD đổi L-6) | Không precache; trên site theo sổ ngân sách `02` §3b (trần 400 MB); phần vượt vào gói audio riêng (`10b` §0) |
-| Gói riêng | Tuỳ Bang | IndexedDB + Cache Storage; hiện dung lượng ở Cài đặt |
-- **CI:** thêm `@lhci/cli` (mobile, ngân sách cũ của plan cũ) + `rollup-plugin-visualizer` (bắt transformers/harper lọt vào entry) + `npx impeccable detect src/` (báo cáo, không chặn tới hết NC-7).
-- **RUM cục bộ:** `web-vitals` ghi LCP/INP vào Dexie (PB-23 plan cũ).
+| ~~Model ASR / wav2vec2 trong trình duyệt~~ | 0 | **Bỏ** (D-MAX-03). Speaking = VAD RMS `< 15 KB` + chia sẻ `.m4a` sang Gemini/Claude (`plan-tong-max/02`) |
+| ~~Harper WASM~~ | 0 | **Bỏ** khỏi bundle (D-MAX-10). Kiểm lỗi bề mặt: `src/core/text/surfaceLint.ts` `< 8 KB` gz, `< 1 ms`. Harper/ERRANT chỉ chạy offline trong pipeline dữ liệu |
+| CSP | giữ `script-src 'self'`, `connect-src 'self'` | Không nới (D-MAX-10). `22` §6.2 huỷ |
+| Dữ liệu v2 / vault | Không file nào > 150 KB gz ngoài chỉ mục; chỉ mục lexicon ≤ 150 KB gz | Chỉ mục cột + shard 250 mục + chi tiết lười, LRU 6 shard trong RAM (`22` §2; task OPT-3). Không bao giờ nạp cả kho |
+| Audio | Không còn trần 400 MB (D-MAX-01) | Lõi `.mp3` 48 kbps mono; vault `.m4a` AAC-LC 48 kbps 24 kHz qua `/vault/*` (D-MAX-11). Nạp trước nguyên file 200 bằng `warmAudio` rồi SW cắt 206 từ cache (đã có). Tách cache lõi/vault (OPT-5) |
+| Lưu trữ trên máy | ≤ 60% đĩa iPhone (quota WebKit) | `persist()` đã gọi khi standalone; cảnh báo ở 70% quota; thanh dung lượng theo tầng (OPT-8); không tự xoá gói riêng hay dữ liệu người học |
+| Gói riêng `.lexpack` | Tuỳ Bang | Nhập theo luồng `Blob.slice`, lô 500 hàng, tiếp tục được, kiểm quota trước (OPT-1) |
+- **CI:** `@lhci/cli` (mobile, 3 lần/URL) + `rollup-plugin-visualizer` + `size-budget` có ngưỡng shard; phiên dài và nhập gói 300 MB chạy theo lịch (`22` §10.2, OPT-7).
+- **RUM cục bộ:** `web-vitals` ghi LCP/INP vào Dexie, đọc p75 (INP Safari có lúc cao bất thường). Cờ thoát sạch để phát hiện jetsam (OPT-2).
+- **Luật khung hình đầu < 16 ms** và 4 mức hiệu năng `Tier 0–3` (D-MAX-08) thay "ba cấp thiết bị" ở `22` §1.3.

@@ -2,6 +2,7 @@
 
 > Ngày 25/11/2026. Phạm vi: `docs/audit-max/BAN-GIAO-AGENT.md`, `TASKS.md`, `LUAT.md`, `KIEM-THU.md`, `07-QUY-TRINH-KIEM-CHEO.md`, `antigravity/00–16`, `docs/nang-cap-max/00–19, 10b, 10c`, `DECISIONS.md`. Đọc lướt `audit-max/01–06, 08` và báo cáo nghiên cứu. **Không** soát `20–22` (đang viết) và `24–25` (file mới của agent khác).
 > Đối chiếu với repo thật: `git log` (HEAD `f4ef278`), `.gitignore`, `package.json`, `src/core/{band,scoring,grading,speech}`, `public/data/writing`, `public/audio` (86,9 MB).
+> **Cập nhật 29/11:** thêm §6 (soát `20–25`, đối chiếu D-MAX-01..11, kiểm 4 lỗi code của `22`, đề xuất mới cho `audit-max`). §5 cũ giữ để tra lịch sử; việc còn mở xem §6.5.
 > **Số dòng** là của bản commit `f4ef278` (trước khi sửa). Cột "Sửa đề xuất" ghi đúng chữ cần thay. Mục có dấu ✅ đã được sửa trong `docs/nang-cap-max/` (xem §4). Mục ghi **[AD]** cần điều phối quyết.
 
 ## 0. Tóm tắt
@@ -126,3 +127,72 @@ Năm việc quan trọng nhất:
 4. Chốt số anchor tối thiểu có điểm thật và ai dán gói chấm lúc hiệu chỉnh (N20).
 5. Chốt PP-14/PP-15: ngưỡng giữ streak và số ngày nghỉ/tuần (N22, L20).
 6. Sửa các file `docs/audit-max/` theo đề xuất: N30 (`antigravity/01`), N13 (dải port `antigravity/01:85`), N32 (`TASKS.md:126`, `antigravity/05:94`), L13 (tạo `BAO-CAO.md`), L14 (`TASKS.md:50`), L15 (`BAN-GIAO-AGENT.md:12`).
+
+---
+
+## 6. Soát bổ sung 29/11/2026 (sau commit `9098ca8` + `DECISIONS.md` mục E `D-MAX-01..11`)
+
+> Phạm vi lượt này: `20`, `21`, `22`, `24`, `25` (lượt 25/11 chưa soát), đối chiếu toàn bộ `00–25` với **`docs/plan-tong-max/` + `DECISIONS.md` mục E** (nay là nguồn thẩm quyền cao nhất theo `docs/00-MUC-LUC-TONG.md:4`), và với code thật ở HEAD `b6e01d7`.
+> Quy tắc xử lý: **không viết lại** các file chuyên đề. Mỗi file bị ảnh hưởng có thêm 1 dòng "Cập nhật 29/11" ở đầu, trỏ về đúng mục D-MAX và về bảng này. Chỗ nào bảng này nói khác file chuyên đề thì bảng này thắng.
+
+### 6.1 Mục [AD] cũ đã được D-MAX giải quyết
+
+| Mục cũ | Trạng thái | Căn cứ |
+|---|---|---|
+| C1 (gói riêng Cambridge chưa có dòng DECISIONS) | **Đóng.** App riêng tư 100%, Cambridge là hạng `GOLD_CAMBRIDGE` | D-MAX-01, D-MAX-02 |
+| C2 (kênh B NC/ND chưa ghi DECISIONS) | **Đóng.** Bỏ rào NC/ND và cả repo Trung Quốc | D-MAX-01 |
+| C4 (G4 kẹt vì `INV-S4=841`) | **Đóng.** M5 hợp nhất, render đủ 841 audio | D-MAX-09 |
+| N1, N2, N3, N28 (sổ 400 MB, opus, clip người thật, gói audio host ở đâu) | **Đóng.** Bỏ trần 400 MB; `.mp3` 48 kbps cho lõi trong repo, `.m4a` AAC-LC cho vault qua proxy `/vault/*` cùng origin | D-MAX-01, D-MAX-11 |
+| N20, N21 (chấm 2–3 lần, SD ≤ 0,25) | **Thay.** Chấm 1 lượt chuẩn `w-2.0/s-2.0` + mở khoá 2 giai đoạn qua Draft 2 | D-MAX-04 |
+| N8 (X1 không có chủ) | **Đóng.** X1 Exam Room nằm trong 18 mode | D-MAX-05 |
+| N26 (retention theo nhóm) | **Một phần.** D-MAX-07 sửa thứ tự cứu thẻ theo R giảm dần; **retention vẫn 0,90 (A5)**, chưa có dòng đổi nhóm 0,85/0,93 | D-MAX-07, A5 |
+| N22, L20 (streak/freeze) | **Còn mở**, D-MAX không nhắc | — |
+| N31 (G0–G4 do AD duyệt) | **Đóng trên thực tế.** Bang chốt "cứ làm all xong rồi chấm sau" (DECISIONS 29/11) | DECISIONS 29/11 |
+| L17 (Web Speech ngoại lệ SR-72) | **Thay.** Speaking Zero-AI 4 bước, không ASR trong trình duyệt | D-MAX-03 |
+| N29, L12 (enum `source`, nơi ghi công) | **Còn mở** cho `LUAT.md`; vault ghi nguồn trong metadata riêng (`plan-tong-max/01`) | — |
+
+### 6.2 Mâu thuẫn mới giữa `nang-cap-max` và D-MAX (đã gắn dòng cập nhật ở đầu file)
+
+| # | Vị trí | Nội dung cũ | D-MAX thắng | Xử lý |
+|---|---|---|---|---|
+| M1 | `00` §1 dòng "Dữ liệu phải hợp pháp…", `10` đầu file + "Không dùng", `10b` §0, `04` NC-SR-02 | Site công khai, cấm đề Cambridge/đề bản quyền trong app | D-MAX-01/02: app riêng tư sau Cloudflare Access; mọi nguồn được dùng ở tầng vault ngoài Git | ✅ `00` §1 viết lại; dòng cập nhật ở `04`, `10`, `10b` |
+| M2 | `04:41`, `10b:11,23`, `10c`, `17` §5, `19` B-33, `22` §0/§5, `02` §3b | Trần audio site 400 MB, sổ ngân sách 392 MB | D-MAX-01 bỏ trần; ràng buộc mới là cầu chì đĩa `D: ≥ 8 GB` (`plan-tong-max/01`) | ✅ dòng cập nhật; `02` §3b ghi "đã bỏ" |
+| M3 | `22` toàn file, `10b:4-19` | Host GitHub Pages (chỉ gzip, ≤ 1 GB, không COOP/COEP) | Cloudflare Pages + R2 + Zero Trust (`plan-tong-max/HUONG-DAN-CLOUDFLARE-PRIVATE.md`) | ✅ dòng cập nhật `22`, `10b`. Số liệu nén/shard của `22` §2 vẫn dùng được |
+| M4 | `16` §1 ASR, `17` §5 (model ≤ 150/250 MB), `20:553`, `22` §6, `12:47`, `15` §2 "Trình duyệt" | Moonshine/Whisper ONNX, wav2vec2 trong trình duyệt | D-MAX-03: không nhúng; VAD RMS < 15 KB + chia sẻ `.m4a` sang Gemini/Claude | ✅ dòng cập nhật `16`, `17` §5 viết lại, `15` §2 ghi chú |
+| M5 | `12:99`, `20:486`, `21:388-402, 593`, `22` §6.2, `15` §2–3, `02` NC3-A | Harper WASM trong trình duyệt + mở `'wasm-unsafe-eval'` | D-MAX-10: Zero WASM, CSP `script-src 'self'` giữ nguyên; thay bằng `src/core/text/surfaceLint.ts` | ✅ dòng cập nhật `12`, `20`, `21`, `22`; `17` §5 viết lại. Harper/ERRANT vẫn dùng **offline trong pipeline Python/Node** |
+| M6 | `12:12`, `19` B-20, `20` (3 chỗ) | "Luôn chấm 2 lần" | D-MAX-04: 1 lượt chuẩn | ✅ dòng cập nhật `12`, `19`, `20` |
+| M7 | `21:729,733,785`, `24:60,69,103`, `10b:44`, `16:9` | SFX/nhạc/gói riêng xuất opus/webm | D-MAX-11: `.mp3` (lõi) / `.m4a` AAC-LC (vault); Safari iOS không cần webm | ✅ dòng cập nhật `21`, `24`, `10b`, `16` |
+| M8 | `13`, `20` §0 (12 mode + 6 mới + N6) | 18 mode, N6 tách | D-MAX-05: 18 mode trong 6 Khu Arcade; N6 = công tắc "Ngược" (khớp `20` §3.19) | Khớp, không sửa |
+| M9 | `20` §4.4 XP | XP chỉ từ mastery | D-MAX-06 thêm trần 400 XP/ngày | ✅ dòng cập nhật `20` |
+| M10 | `25` (Soft 3D Pastel một phong cách) | 1 art style toàn app | `DECISIONS.md` D-SK-01..11 (28–29/11): 4 skin `standard/phonk/lofi/pixel`, Skin Engine 8 lớp | ✅ dòng cập nhật `25`: Soft 3D Pastel = bộ icon/asset nền cho skin `standard`; màu/khối theo skin |
+| M11 | `21` §4.3, `24:75` (Rive) | Rive chỉ khi cần nhép miệng | `00-TONG-HOP` hàng 18: không thêm runtime Rive | Khớp (21 đã nói "không cần Rive"); `24` chỉ là nguồn tham khảo |
+
+### 6.3 Bốn lỗi code nêu ở `22` (kiểm trên HEAD `b6e01d7`, 29/11)
+
+| Lỗi trong `22` | Hiện trạng code | Kết luận |
+|---|---|---|
+| Cache audio chỉ nhận 200, `<audio>` stream chỉ lấy 206 nên không bao giờ có file đầy đủ (`22` §0 mục 5, §5.4) | `src/core/audio/warmAudio.ts` tải nguyên file 200 không kèm `Range` vào `lexicon-audio`, có test (`warmAudio.test.ts:91`); `vite.config.ts:451-478` giữ `rangeRequests: true` + chặn 302/HTML | **Đã sửa** |
+| `maxEntries` 200 đẩy shard dữ liệu khỏi cache | Tách cache: `lexicon-data` 250, `lexicon-vault-shards` 300, `lexicon-audio` 1 500, `lexicon-vocab-media` 500 (`vite.config.ts:249-431`) | **Đã sửa.** Còn lại: audio vault và audio lõi chung cache `lexicon-audio` → đề xuất OPT-5 ở `02` §5 |
+| Chưa gọi `navigator.storage.persist()` | `src/app/App.tsx:131-140` (khi standalone), `src/core/storage/backup.ts:314` (nút ở Cài đặt) | **Đã sửa** |
+| CSP chặn WASM và chặn tải model | CSP vẫn `script-src 'self'`, `connect-src 'self'` (`vite.config.ts:45-56`) | **Không còn là lỗi**: D-MAX-03 + D-MAX-10 bỏ WASM và model trong trình duyệt. Mọi đề xuất nới CSP ở `22` §6.2 **huỷ** |
+
+### 6.4 Đề xuất sửa `docs/audit-max/` (gom lại, thay §5 mục 6)
+
+| File | Sửa đề xuất (exact text) | Vì sao |
+|---|---|---|
+| `audit-max/antigravity/01-TRANG-THAI.md` §2–§3 | Thêm đầu file: "`> Lưu trữ 29/11: plan audit-max đã đóng (G4 qua theo D-MAX-09). Trạng thái hiện tại: docs/00-MUC-LUC-TONG.md.`" | N30: tránh agent "nối lại" task đã merge |
+| `audit-max/LUAT.md` C1 | Thêm cuối: "`Đã thay bằng DECISIONS D-MAX-01/02 (app riêng tư; tài liệu bản quyền chỉ ở vault ngoài Git).`" | M1 |
+| `audit-max/LUAT.md` C2 | Thêm giá trị `source`: `corpus:<tên>`, `vault:<hạng>` (`GOLD_CAMBRIDGE`, `OPEN_FILTERED`), `private-pack` | N29 |
+| `audit-max/LUAT.md` C3 | "… `public/data/ATTRIBUTION.md` (v1), `public/data/v2/LICENSES.md` (v2), metadata nguồn của vault (`plan-tong-max/01`); màn Credits đọc cả ba" | L12 |
+| `audit-max/antigravity/04-LUAT-CUNG.md` SR-72, SR-88 | Thêm: "`Thay một phần bởi D-MAX-01 (SR-88 chỉ còn áp cho Git/build/artifact) và D-MAX-03 (Speaking chia sẻ .m4a do người dùng tự bấm)`" | M1, L17 |
+| `audit-max/antigravity/14-TOI-UU-WEB.md` | Thêm đầu file: "`> 29/11: host đổi sang Cloudflare Pages + R2 (D-MAX-01); CSP giữ 'self' (D-MAX-10); audio .mp3/.m4a (D-MAX-11).`" | M3 |
+| `audit-max/TASKS.md:50` | "onboarding 4 bước, tới câu hỏi đầu ≤ 60 s chỉ bằng Enter (L-4)" | L14 (vẫn mở) |
+| `audit-max/TASKS.md:126`, `antigravity/05:94` | Như N32 | N32 (vẫn mở, chỉ còn giá trị lịch sử) |
+| `audit-max/BAN-GIAO-AGENT.md:12` | Như L15 | L15 |
+| `audit-max/BAO-CAO.md` | Không cần tạo nữa: báo cáo cuối đã ở `plan-tong-max/REVIEW-G7-*` → sửa 4 chỗ nhắc file này thành "`docs/plan-tong-max/REVIEW-G7-LOCK-A.md`" | L13 |
+
+### 6.5 Việc còn mở cho AD (thay §5)
+1. Streak/freeze: chốt PP-14/PP-15 (N22, L20).
+2. Retention theo nhóm 0,85/0,93 có ghi `DECISIONS.md` hay giữ 0,90 cố định (N26).
+3. Áp các dòng ở §6.4 vào `docs/audit-max/` (lượt này **không** sửa `audit-max`, đúng phạm vi).
+4. OPT-1…OPT-8 ở `02` §5 (gộp từ `22`).

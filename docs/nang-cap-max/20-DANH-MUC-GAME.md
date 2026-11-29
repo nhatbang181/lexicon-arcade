@@ -1,5 +1,7 @@
 # 20 · DANH MỤC GAME · khung chọn, ma trận phủ, đặc tả cuối từng mode, hệ thống xuyên game
 
+> **Cập nhật 29/11 (D-MAX thắng):** các chỗ nhắc Harper WASM, Moonshine/wav2vec2 và "chấm 2 lần" thay theo D-MAX-10, D-MAX-03, D-MAX-04. Kinh tế XP §4.4 thêm trần 400 XP/ngày (trừ hạ Boss và qua Gate, D-MAX-06). Danh mục 18 mode + công tắc "Ngược" khớp D-MAX-05. Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Viết 25/11/2026. **Bản chi tiết cuối cùng** cho từng mode của Lexicon Arcade V3. Khi lệch với `13-THIET-KE-GAME-BAND8.md` thì **file này thắng**. Khi lệch với `DECISIONS.md` / `docs/audit-max/LUAT.md` thì hai file đó thắng (theo `00` §4); chỗ cần AD ghi `DECISIONS.md` được đánh dấu **[AD]**.
 > Đầu vào: `00`, `01`, `02`, `04`, `10`, `10c`, `11`, `12`, `13`, `14`, `16`, `18`; R2, R3, R5, R6; plan cũ `audit-max/01-GAME.md`, `antigravity/09`, `13`, báo cáo "Nghiên cứu plan game học IELTS" (bảng *Từng game*); code hiện có `src/games/registry.ts` + 9 thư mục game.
 > **Quy ước bằng chứng:**

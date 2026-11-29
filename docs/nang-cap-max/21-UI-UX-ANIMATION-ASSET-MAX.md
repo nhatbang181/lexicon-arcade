@@ -1,5 +1,7 @@
 # 21 · UI/UX, ANIMATION, ÂM THANH, ASSET · BẢN TỐI ĐA (thắng khi lệch)
 
+> **Cập nhật 29/11 (D-MAX thắng):** gạch chân lỗi Writing lấy từ `surfaceLint.ts`, không Harper (D-MAX-10). SFX/nhạc xuất `.mp3` (lõi) hoặc `.m4a` (vault), không webm/opus (D-MAX-11). Màu và hình khối theo 4 skin `D-SK-01..11`; Soft 3D Pastel (`25`) là bộ icon/asset của skin `standard`. Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Ngày viết: 25/11/2026. Người dùng: 1 người (Bang). Thiết bị: iPhone ưu tiên 1, iPad và laptop ưu tiên 2.
 > Phong cách: **"Focus Arcade pastel"**: khung và viền là game, mộng mơ, pastel, "satisfying/OCD" (snap gọn, âm kiểu ASMR); **vùng chữ học sạch như trang giấy**. Lexi là mèo Fluent Emoji.
 > Stack: React 19, Tailwind 4, `motion/react` 14, Howler, Dexie, PWA.

@@ -1,5 +1,7 @@
 # 12 · CHẤM ĐIỂM VÀ HIỆU CHỈNH
 
+> **Cập nhật 29/11 (D-MAX thắng):** "chấm 2 lần" thay bằng chấm 1 lượt chuẩn `w-2.0/s-2.0` + mở khoá 2 giai đoạn qua Draft 2 (D-MAX-04). Harper.js không nhúng trình duyệt, thay bằng `src/core/text/surfaceLint.ts` (D-MAX-10). wav2vec2 bỏ (D-MAX-03). Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Bối cảnh:
 > - LLM chấm essay có xu hướng **nén điểm về giữa thang**: chấm thấp bài mạnh, chấm cao bài yếu (R3 §3.4).
 > - Một nghiên cứu nội bộ của ielts.international giảm MAE từ 0,84 xuống 0,52 nhờ 4 việc: một rubric chung, bắt dẫn chứng trước khi cho điểm, bỏ con số band trong ví dụ, temperature 0 (R2 §D).

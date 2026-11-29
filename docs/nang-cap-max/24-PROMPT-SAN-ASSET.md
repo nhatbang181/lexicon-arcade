@@ -1,5 +1,7 @@
 # 24 · PROMPT "SĂN ASSET" (dán nguyên khối dưới đây cho 1 agent có trình duyệt và tải file được)
 
+> **Cập nhật 29/11 (D-MAX thắng):** âm thanh xuất `.mp3` + `.m4a`, không webm/opus (D-MAX-11). Asset tải về vẫn chỉ ghi vào `D:\English-assets\`. Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Dùng cho Antigravity, Claude Code có trình duyệt, hoặc agent bất kỳ.
 > Agent chỉ **tải, chọn, xử lý và xếp vào khu chờ** `D:\English-assets\`. Agent **không** sửa code hay `public/assets/` của repo. Việc đưa asset vào app do task T3-A/NC7 làm sau khi Bang hoặc AD duyệt contact sheet.
 

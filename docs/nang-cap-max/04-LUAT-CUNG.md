@@ -1,5 +1,7 @@
 # 04 · LUẬT CỨNG (NC-SR) · cộng thêm vào luật plan cũ
 
+> **Cập nhật 29/11 (D-MAX thắng):** NC-SR-02 (gói riêng chờ DECISIONS) và điểm dừng "audio vượt 400 MB" ở §9 hết hiệu lực: app riêng tư (D-MAX-01), không còn trần 400 MB; chỉ còn luật tài liệu bản quyền không vào Git/build và cầu chì đĩa `D: ≥ 8 GB`. NC-SR-22 bỏ "Harper" (D-MAX-10). Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Mọi luật trong `docs/audit-max/LUAT.md` và `docs/audit-max/antigravity/04-LUAT-CUNG.md` (SR-01…SR-93) **vẫn áp dụng nguyên**. Vi phạm NC-SR = **CHẶN**.
 
 ## 1. Dữ liệu và bản quyền

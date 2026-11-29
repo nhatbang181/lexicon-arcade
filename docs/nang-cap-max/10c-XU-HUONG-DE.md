@@ -1,5 +1,7 @@
 # 10c · XU HƯỚNG RA ĐỀ · đọc, đo, đón đầu (dữ liệu mức max)
 
+> **Cập nhật 29/11 (D-MAX thắng):** bỏ trần audio 400 MB và opus (D-MAX-01, D-MAX-11). Đề recall/forecast và Cambridge được nạp thẳng vào vault (D-MAX-02). Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Mục tiêu: kho đề và nội dung **nhiều nhất, đúng nhất, hay nhất**, và **đi trước** xu hướng đề thật một quý.
 > Mọi kết luận "xu hướng" phải có **số đếm** từ nguồn ghi rõ. Phần dự báo ghi nhãn **[Dự báo]** và kiểm lại mỗi quý. Không chép đề; chỉ đếm **nhãn chủ đề, dạng câu, đặc điểm**.
 

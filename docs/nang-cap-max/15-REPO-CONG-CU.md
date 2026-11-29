@@ -1,5 +1,6 @@
 # 15 · REPO VÀ CÔNG CỤ · theo phase (đã kiểm sao, commit, license ngày 25/11/2026)
 
+> **Cập nhật 29/11:** gộp R7 (§1b). Dòng "Trình duyệt" ở §2 và lệnh `npm i @huggingface/transformers … harper.js` ở §3 **bị huỷ** theo D-MAX-03 và D-MAX-10 (không ASR/WASM trong trình duyệt). Các công cụ đó chỉ chạy offline trên PC trong pipeline.
 > Chi tiết đánh giá từng repo: `nghien-cuu/R4-REPO-PRODUCTION.md`. Số sao không phải thước đo chất lượng; **kiểm owner và ngày tạo trước khi clone** (vd `RVC-Boss/GPT-SoVITS` là repo mới 18 sao, repo gốc là `bilibili/GPT-SoVITS`).
 
 ## 1. 21 repo Bang gửi (`C:\Users\nhatb\Downloads\Repo Khá nổi`): kết luận
@@ -17,6 +18,20 @@
 | openai/whisper | BỎ (dùng bản port) | → whisper.cpp / transformers.js |
 | VoxCPM | BỎ (cần ~8 GB VRAM; máy có 4 GB) | – |
 | tensorflow, pytorch, LLMs-from-scratch, ML/GenAI-for-beginners, prompts.chat, open-design, OpenMontage, GPT-SoVITS, RVC | BỎ | Không khớp nhu cầu hoặc quá nặng |
+
+## 1b. Công cụ từ repo GitHub tiếng Anh (gộp từ `nghien-cuu/R7-GITHUB-REPO-TIENG-ANH.md`)
+| Repo | Kết luận | Chạy ở | Dùng vào |
+|---|---|---|---|
+| **open-spaced-repetition/ts-fsrs** + awesome-fsrs | **DÙNG** (đã có) | App | V1, optimizer NC6-B |
+| **ggml-org/whisper.cpp**, **k2-fsa/sherpa-onnx** | **DÙNG** | PC (pipeline) | QA WER audio TTS, timestamp clip người thật; sherpa-onnx thêm VAD/TTS dự phòng |
+| **hexgrad/kokoro** (+ `kokoro-onnx`) | **DÙNG** | PC | Giọng chính render audio vault |
+| **rhasspy/piper** (→ OHF-Voice/piper1-gpl) | **DÙNG** (repo gốc archived) | PC | Giọng UK/Úc bổ sung; kiểm license từng giọng |
+| **chrisjbryant/errant** | **DÙNG** | PC | Phân loại lỗi cho N1 Error Boss, đo grader |
+| **Automattic/harper** | **DÙNG offline** | PC/Node | Gắn nhãn lỗi bề mặt trong pipeline; app dùng `surfaceLint.ts` (D-MAX-10) |
+| **Kyubyong/g2p** (`g2p_en`) + CMUdict | **DÙNG** | PC | Phiên âm từ ngoài CMUdict cho N5 |
+| OpenIELTS-AI, IELTS-Speaking-Simulator, ielts-claude-skills | **THAM KHẢO** | — | Cấu trúc rubric/prompt/JSON cho gói chấm `w-2.0/s-2.0` |
+| qwerty-learner, earthworm, MuJing, DashPlayer | **THAM KHẢO cơ chế** (GPL/AGPL, không chép code) | — | UX gõ từ, phụ đề song ngữ, lặp đoạn |
+| ChatTTS, espeak-ng, OpenPronounce, languagetool | **BỎ** | — | AGPL/GPL lây code hoặc model hạn chế; LanguageTool server Java vẫn được chạy cục bộ cho QA câu (§2) |
 
 ## 2. Stack theo phase
 **Dữ liệu (Python, venv cục bộ `scripts/data2/.venv`):**
@@ -68,7 +83,7 @@ npm i -D @lhci/cli rollup-plugin-visualizer @ladle/react impeccable
 Mỗi thư viện mới phải: đo gzip trước, ghi 1 dòng `DECISIONS.md`, nằm trong dynamic `import()` nếu > 50 KB. Lệnh `npm i` sửa `package.json`/`package-lock.json`: chỉ AD chạy (hoặc task được AD cấp 2 file này), và chỉ sau G4, vì `LUAT.md` A5 / SR-71 giới hạn thư viện trong audit-max.
 
 ## 4. Không dùng
-- Repo/dataset chứa đề Cambridge hoặc đề crawl.
+- Repo/dataset chứa đề Cambridge hoặc đề crawl **trong Git/build** (vault riêng thì được, D-MAX-01/02).
 - OpenMoji (share-alike lên asset).
 - `lottie-web` (đứng yên; nếu cần Lottie thì dùng dotlottie).
 - vosk-browser (bỏ hoang).

@@ -1,5 +1,7 @@
 # 10b · CHẾ ĐỘ DÙNG RIÊNG (local) + GÓI ĐỀ RIÊNG · tối ưu cho 1 người dùng
 
+> **Cập nhật 29/11 (D-MAX thắng):** site không còn công khai: Cloudflare Pages + R2 + Zero Trust Access (D-MAX-01, `plan-tong-max/HUONG-DAN-CLOUDFLARE-PRIVATE.md`). Bỏ trần 400 MB. Gói riêng xuất `.m4a` AAC-LC thay opus (D-MAX-11). `.lexpack` vẫn dùng cho nhập thủ công (BYOD). Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Quyết định của Bang (25/11/2026): **app chỉ mình Bang dùng** → được phép dùng tài liệu mà Bang có quyền dùng **cá nhân** (đề Cambridge đã mua, sample IELTS.org cho phép "personal and non-commercial use", đề BC/IDP familiarisation, đề Bang tự làm trên web khác…).
 > Ràng buộc kỹ thuật duy nhất: repo `nhatbang181/lexicon-arcade` và site GitHub Pages đang **công khai**. Vì vậy tài liệu có bản quyền **không bao giờ** được commit, build hay deploy. Giải pháp: **Gói riêng (`.lexpack`)** build trên máy, nhập thẳng vào IndexedDB của từng thiết bị.
 > AD ghi `DECISIONS.md` mục D: "Chế độ dùng riêng + Gói riêng; tài liệu cá nhân không vào repo/public" (**chưa ghi** tính tới 25/11; phải ghi trước khi build gói, vì `DECISIONS.md` B8, `LUAT.md` C1, SR-88 hiện cấm cả scan/chuyển thể đề Cambridge – `02` NC-0 bước 0).

@@ -1,5 +1,7 @@
 # 16 · SPEAKING · pipeline trong trình duyệt (kỹ năng yếu nhất của người Việt: 5.61)
 
+> **Cập nhật 29/11 (D-MAX thắng):** không ASR/model trong trình duyệt (Moonshine, Whisper ONNX, wav2vec2 đều bỏ). Thay bằng Speaking Zero-AI 4 bước: VAD RMS `< 15 KB`, cổng 30 s tự chép đoạn vấp, chia sẻ `.m4a` sang Gemini/Claude (D-MAX-03, `plan-tong-max/02`). Ghi âm lưu `.m4a`, không webm/opus (D-MAX-11). Chi tiết: `23-DO-SOAT-NHAT-QUAN.md` §6.
+
 > Nguồn: R2 §A2/§C, R3 A.2/S1/S2/N5, R4 §2b. Hiện có `src/core/speech/` (M5): recorder, VAD, ASR dùng **Web Speech API** (auto-restart, ghép transcript), metrics. **Giữ API cũ, bổ sung provider mới.**
 > Ràng buộc A3 của plan cũ: `src/games/s1-*`, `s2-*`, `public/audio/speaking/**` thuộc M5. Chỉ làm khi M5 đã merge hoặc Bang cho tiếp quản.
 

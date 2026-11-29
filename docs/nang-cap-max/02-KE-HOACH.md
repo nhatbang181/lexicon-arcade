@@ -2,6 +2,7 @@
 
 > Mã task: `NCx-y`. Mỗi task chạy theo vòng đời cũ: KE-HOACH → làm → kiểm → BAO-CAO → review khác model → fixer → merge (`docs/audit-max/antigravity/03`). Worktree `D:\English-wt\NCx-y`, nhánh `nang-cap/NCx-y`.
 > **Ưu tiên:** dữ liệu/đề (NC-1, NC-2) → chấm/đo (NC-3, NC-6) → game band 8 (NC-4) → Speaking (NC-5) → UI/tối ưu (NC-7). NC-8 chạy nền.
+> **Cập nhật 29/11:** thẩm quyền cao nhất là `docs/plan-tong-max/04-KE-HOACH-DIEU-PHOI-TONG.md` (Chặng 0–7) + `DECISIONS.md` mục E (D-MAX-01..11). Phase NC ở file này giữ làm đặc tả chuyên đề; ánh xạ và mâu thuẫn ở `23` §6. Việc **mới** của lượt này: đợt NC-OPT ở §5 (gộp từ `22`).
 > Báo cáo cho Bang mỗi phase (≤ 8 dòng), không dừng chờ duyệt (giống plan cũ). Điểm dừng hỏi Bang: `04-LUAT-CUNG.md` §9.
 
 ## 0. Điều kiện bắt đầu
@@ -142,6 +143,7 @@ Task code thứ k dùng **vite = 5400 + 10·k**, Playwright = +1, vite preview =
 k: NC1-P 0 · NC1-Q 1 · NC3-A 2 · NC3-B 3 · NC3-C 4 · NC4-A 5 · NC4-B 6 · NC4-C 7 · NC4-D 8 · NC4-E 9 · NC4-F 10 · NC5-A 11 · NC5-B 12 · NC5-C 13 · NC6-A 14 · NC6-B 15 · NC6-C 16 · NC7-A 17 · NC7-B 18 · NC7-C 19. Kiểm port treo trong dải **5199–5600** (không chỉ 5199–5240).
 
 ### 3b. Sổ ngân sách audio site công khai (trần 400 MB, `10b` §0)
+> **Đã bỏ 29/11 (D-MAX-01, D-MAX-11):** không còn trần 400 MB. Lõi M0–M5 giữ `.mp3` 48 kbps mono trong repo; kho mở rộng `.m4a` AAC-LC 48 kbps 24 kHz ở `D:\English-vault` qua `/vault/*`. Ràng buộc thay thế: cầu chì đĩa `D: ≥ 8 GB` (`plan-tong-max/01`). Bảng dưới chỉ giữ để tra lịch sử.
 | Phần | Trần |
 |---|---|
 | Hiện có (`public/audio`, 25/11) | 87 MB |
@@ -162,3 +164,24 @@ k: NC1-P 0 · NC1-Q 1 · NC3-A 2 · NC3-B 3 · NC3-C 4 · NC4-A 5 · NC4-B 6 · 
 | **NC-G4 Game band 8** | Hết NC-4 + NC-6 | Mỗi mode mới/nâng cấp đạt rubric ≥ 8,5 (2 reviewer chấm mù) **và** có ≥ 1 chỉ số học (`18`) chạy được; E2E chéo: lỗi ở W1 → Error Boss → V1. Mode mới không có ảnh gốc ở `anh-goc/` → chỉ áp ngưỡng tuyệt đối, bỏ điều kiện "hơn ảnh gốc ≥ 3"; mode nâng cấp tại chỗ so với ảnh chụp lúc đạt G4 |
 | **NC-G5 Speaking** | Hết NC-5 | Ghi âm/ASR chạy trên iPhone thật ở chế độ cài app (**Bang tự chạy checklist `16` §5**, agent không điều khiển iPhone); pause phân loại; P chỉ là proxy, ghi rõ; MAE chấm Speaking trên anchor S |
 | **NC-G6 Cuối** | Hết NC-7 | Toàn bộ `KIEM-THU.md` §2 đạt (25 dòng cũ + dòng mới AD thêm theo `18` §5); ngân sách hiệu năng giữ; báo cáo cuối cho Bang |
+
+## 5. Đợt NC-OPT · tối ưu ở quy mô mới (gộp từ `22-TOI-UU-MAX.md`, kiểm code HEAD `b6e01d7` ngày 29/11)
+
+> Thay §13.4 của `22`. Các dòng "Đã xong" giữ để agent không làm lại. Mỗi việc còn mở là một task code: worktree `D:\English-wt\OPT-n`, port theo §3a với k = 20 + n.
+
+| Mã | Việc | Ưu tiên | Trạng thái 29/11 | File độc quyền · Done |
+|---|---|---|---|---|
+| OPT-0a | Audio stream 206 không vào cache → nạp trước nguyên file 200 | P0 | **Đã xong** | `src/core/audio/warmAudio.ts` (+ test `:91`), `vite.config.ts:451-478` (`rangeRequests` + chặn 302/HTML) |
+| OPT-0b | `maxEntries` 200 đẩy shard dữ liệu khỏi cache | P0 | **Đã xong** | Tách `lexicon-data` 250 / `lexicon-vault-shards` 300 / `lexicon-audio` 1 500 / `lexicon-vocab-media` 500 |
+| OPT-0c | Gọi `navigator.storage.persist()` | P0 | **Đã xong** | `src/app/App.tsx:131-140` (standalone), `src/core/storage/backup.ts:314` (nút Cài đặt) |
+| OPT-0d | CSP chặn WASM + chặn tải model | — | **Huỷ** (không còn là lỗi) | D-MAX-03 + D-MAX-10: không WASM, không model trong trình duyệt; CSP giữ `script-src 'self'`, `connect-src 'self'` |
+| OPT-1 | Nhập `.lexpack` theo luồng: `Blob.slice`, lô 500 hàng, bảng `importJobs` tiếp tục được, kiểm quota trước, rollback (`22` §3.6) | P0 | **Mở**: `src/features/byod/lexpackImporter.ts:407` còn `arrayBuffer()` cả file | `src/features/byod/**` · gói giả 300 MB nhập xong, đỉnh heap ≤ 150 MB, khoá máy giữa chừng rồi tiếp tục được |
+| OPT-2 | Cờ thoát sạch + dấu tác vụ nặng → `diag` (phát hiện jetsam, `22` §11.1–2) | P0 | **Mở** (grep `clean-exit` = 0) | `src/core/diagnostics/**` · E2E giả kill (đóng tab khi `alive`) ghi được 1 dòng `unclean-exit` |
+| OPT-3 | Chỉ mục cột lexicon + shard 250 mục + LRU 6 shard (`22` §2.2–2.3), áp cho kho từ vault | P0 | **Mở** (chưa có `lex/idx`) | `scripts/data2/export*` + `src/core/data/loadShard.ts` · `lex/idx` ≤ 150 KB gz; V1 mở ≤ 3 shard; mỗi shard ≤ 150 KB gz |
+| OPT-4 | Tên file dữ liệu có hash + `manifest.json` (NetworkFirst 3 s) + dọn cache theo manifest (`22` §2.1, §8) | P1 | **Mở** | exporter + route Workbox · `validate:data:v2` kiểm hash khớp, không file mồ côi |
+| OPT-5 | Tách cache audio lõi và audio vault: `lexicon-audio` (lõi) và `lexicon-vault-audio` (không dùng `ExpirationPlugin` cho gói riêng; chỉ xoá khi người dùng bấm) | P1 | **Mở**: `vite.config.ts:452-454` gộp `/audio/` và `/vault/` chung một cache 1 500 mục | `vite.config.ts` (AD cấp) · phát 2 000 file vault không đẩy audio lõi ra khỏi cache |
+| OPT-6 | Sprite audio theo shard cho vocab/dictation (1 Howl/sprite, `22` §5.3) | P2 | **Mở** | `scripts/audio/**` + `src/core/audio/**` · số request V1 10 câu ≤ 3 audio |
+| OPT-7 | CI quy mô mới: `size-budget` thêm ngưỡng shard, `e2e/long-session.spec.ts` (nightly), `e2e/lexpack-import.spec.ts` (`22` §10.2) | P1 | **Một phần**: có `scripts/qa/size-budget.mjs` | `scripts/qa/**`, `e2e/**` · 3 cổng mới chạy theo nhãn/lịch, verify thường ≤ 6 phút |
+| OPT-8 | Thanh dung lượng theo tầng ở Cài đặt (đếm `Content-Length` lúc `put`, không duyệt `cache.keys()`), nút "Giải phóng" theo thứ tự `22` §4.3 mục 5 | P2 | **Mở** | `src/features/settings/**` · hiện đúng ±5% so với `estimate()` |
+
+Không làm (đã huỷ theo D-MAX): nới CSP `'wasm-unsafe-eval'`, worker ASR + vòng đời model, `codec-probe` opus (đã chốt `.mp3`/`.m4a`), phương án tự host/HF model, OPFS kho tạm.
