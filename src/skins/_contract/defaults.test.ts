@@ -62,6 +62,14 @@ describe('skins/_contract/defaults', () => {
     }
   });
 
+  it("DEFAULT_JUICE['answer.near'] có 5–6 hạt spark nhẹ, ít hơn answer.good, không haptic", () => {
+    const near = DEFAULT_JUICE['answer.near'].vfx;
+    const good = DEFAULT_JUICE['answer.good'].vfx;
+    expect(near).toEqual({ preset: 'spark', count: [5, 6], from: 'anchor' });
+    expect(near!.count[1]).toBeLessThan(good!.count[1]);
+    expect(DEFAULT_JUICE['answer.near'].haptic).toBeUndefined();
+  });
+
   it('DEFAULT_VOICE has complete clean Vietnamese copy with zero internal jargon', () => {
     const jargon = /\b(Juice|VFX|SFX|BGM|BPM|FPS|LUFS|latency|hitstop|FSRS|SRS|API|R2)\b/i;
     const allStrings = [

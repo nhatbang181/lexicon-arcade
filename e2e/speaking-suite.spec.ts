@@ -82,6 +82,51 @@ async function assertNoMobileOverflow(page: Page, label: string): Promise<void> 
   ).toBeLessThanOrEqual(m.innerWidth);
 }
 
+/**
+ * Sau "Xác nhận dừng sớm" Part 2: recorder.stop() là async nên panel Part 2 còn hiện thêm một nhịp, rồi máy
+ * trạng thái mới sang câu rounding-off (examiner_asking → tự sang candidate_speaking khi audio giám khảo kết thúc)
+ * hoặc thẳng Recap. Kiểm tra tức thời bằng isVisible() (tham số timeout bị bỏ qua) từng bắt nhầm nút "Xong câu này"
+ * của panel Part 2 sắp gỡ → click treo tới hết 150s. Ở đây chờ theo trạng thái cho tới khi tới Recap.
+ */
+async function finishRemainingS1Turns(page: Page): Promise<void> {
+  await expect(page.getByTestId('s1-force-finish-p2-btn')).toHaveCount(0, { timeout: 10_000 });
+  const recap = page.getByTestId('s1-recap');
+  const beginAnswer = page.getByTestId('s1-begin-answer-btn');
+  const finishTurn = page.getByTestId('s1-finish-turn-btn');
+  for (let i = 0; i < 6; i++) {
+    await expect(recap.or(beginAnswer).or(finishTurn).first()).toBeVisible({ timeout: 10_000 });
+    if (await recap.isVisible()) return;
+    if (await beginAnswer.isVisible()) {
+      // Audio giám khảo có thể tự chuyển lượt đúng lúc này → nút biến mất; khi đó bỏ qua click.
+      await beginAnswer.click({ timeout: 2_000 }).catch(() => undefined);
+      await expect(recap.or(finishTurn).first()).toBeVisible({ timeout: 10_000 });
+      if (await recap.isVisible()) return;
+    }
+    if (await finishTurn.isVisible()) {
+      await finishTurn.click({ timeout: 2_000 }).catch(() => undefined);
+      // Chờ lượt hiện tại thực sự kết thúc (nút gỡ, hoặc đã sang câu hỏi/Recap) trước vòng kế.
+      await page.waitForFunction(
+        () => !!document.querySelector('[data-testid="s1-recap"], [data-testid="s1-begin-answer-btn"]') ||
+          !document.querySelector('[data-testid="s1-finish-turn-btn"]'),
+        undefined,
+        { timeout: 2_000 },
+      ).catch(() => undefined);
+    }
+  }
+  await expect(recap).toBeVisible({ timeout: 10_000 });
+}
+
+/** Phòng thi: nút "Bắt đầu chuẩn bị" có thể chưa kịp hiện (hoặc đã tự bỏ qua) — chờ một trong hai trạng thái. */
+async function enterPart2Prep(page: Page, readyTestId: string): Promise<void> {
+  const beginPrepBtn = page.getByTestId('s1-begin-prep-btn');
+  const ready = page.getByTestId(readyTestId);
+  await expect(beginPrepBtn.or(ready).first()).toBeVisible({ timeout: 5_000 });
+  if (await beginPrepBtn.isVisible()) {
+    await beginPrepBtn.click({ timeout: 2_000 }).catch(() => undefined);
+  }
+  await expect(ready).toBeVisible({ timeout: 5_000 });
+}
+
 function attachErrorCollectors(page: Page): {
   consoleErrors: string[];
   pageErrors: string[];
@@ -357,11 +402,7 @@ test.describe('Cổng G5 · Cụm Speaking Zero-AI (S2 · S1 v2 · Ngược-S ·
     await assertNoMobileOverflow(page, 'S1 Active Room');
 
     // Chuyển từ câu dẫn giám khảo sang 60s chuẩn bị rồi vào nói Part 2
-    const beginPrepBtn = page.getByTestId('s1-begin-prep-btn');
-    if (await beginPrepBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await beginPrepBtn.click();
-    }
-    await expect(page.getByTestId('s1-part2-notes')).toBeVisible({ timeout: 5_000 });
+    await enterPart2Prep(page, 's1-part2-notes');
     await page.getByTestId('s1-part2-notes').fill('Mr Minh - physics - flat bicycle tyre');
     await page.getByTestId('s1-start-p2-talk-btn').click();
 
@@ -377,16 +418,8 @@ test.describe('Cổng G5 · Cụm Speaking Zero-AI (S2 · S1 v2 · Ngược-S ·
     await expect(page.getByTestId('s1-force-finish-p2-btn')).toBeVisible();
     await page.getByTestId('s1-force-finish-p2-btn').click();
 
-    // Câu rounding-off cuối Part 2 (nếu có)
-    const beginRounding = page.getByTestId('s1-begin-answer-btn');
-    if (await beginRounding.isVisible({ timeout: 2_500 }).catch(() => false)) {
-      await beginRounding.click();
-    }
-    const finishRounding = page.getByTestId('s1-finish-turn-btn');
-    if (await finishRounding.isVisible({ timeout: 2_500 }).catch(() => false)) {
-      await page.waitForTimeout(350);
-      await finishRounding.click();
-    }
+    // Câu rounding-off cuối Part 2 (nếu có) → Recap, chờ theo trạng thái
+    await finishRemainingS1Turns(page);
 
     // --- 2C. Bước 2: Cổng 30s tự chép đoạn vấp (VerbatimGate) + Cảnh báo học thuộc ≥ 60% n-gram ---
     await expect(page.getByTestId('s1-recap')).toBeVisible({ timeout: 10_000 });
@@ -634,24 +667,15 @@ test.describe('Cổng G5 · Cụm Speaking Zero-AI (S2 · S1 v2 · Ngược-S ·
     await expect(page.getByTestId('s1-part-transition')).toBeVisible();
     await page.getByTestId('s1-transition-continue-btn').click();
 
-    const beginPrepBtn = page.getByTestId('s1-begin-prep-btn');
-    if (await beginPrepBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await beginPrepBtn.click();
-    }
+    await enterPart2Prep(page, 's1-start-p2-talk-btn');
     await page.getByTestId('s1-start-p2-talk-btn').click();
+    await expect(page.getByTestId('s1-speaking-panel')).toBeVisible();
+    // Chờ MediaRecorder thu được chunk âm thanh từ fake MediaStream (cần file cho màn Recap)
     await page.waitForTimeout(600);
     await page.getByTestId('s1-finish-turn-btn').click();
     await page.getByTestId('s1-force-finish-p2-btn').click();
 
-    const beginRounding = page.getByTestId('s1-begin-answer-btn');
-    if (await beginRounding.isVisible({ timeout: 2_500 }).catch(() => false)) {
-      await beginRounding.click();
-    }
-    const finishRounding = page.getByTestId('s1-finish-turn-btn');
-    if (await finishRounding.isVisible({ timeout: 2_500 }).catch(() => false)) {
-      await page.waitForTimeout(300);
-      await finishRounding.click();
-    }
+    await finishRemainingS1Turns(page);
 
     await expect(page.getByTestId('s1-recap')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('s1-export-file-badge')).toBeVisible();

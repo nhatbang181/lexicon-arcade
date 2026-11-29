@@ -81,6 +81,11 @@ export const Card: React.FC<CardProps> = ({
     }
   };
 
+  // Chỉ dùng longhand cho màu viền: trộn shorthand `borderColor` với `border*Color` làm React cảnh báo khi rerender.
+  // `style.borderColor` của nơi gọi được bung ra 3 cạnh trên/phải/dưới (cạnh trái giữ màu nhấn kỹ năng như trước).
+  const { borderColor: styleBorderColor, ...restStyle } = style ?? {};
+  const sideColor = styleBorderColor ?? 'var(--color-border)';
+
   return (
     <div
       data-ui="card"
@@ -116,11 +121,13 @@ export const Card: React.FC<CardProps> = ({
       } ${className}`}
       style={{
         backgroundColor: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
+        borderTopColor: sideColor,
+        borderRightColor: sideColor,
+        borderBottomColor: sideColor,
         borderLeftWidth: skillAccent ? '4px' : '1px',
         borderLeftColor: skillAccent ? skillVarMap[skillAccent] : 'var(--color-border)',
         boxShadow: elevated ? 'var(--shadow-card)' : 'none',
-        ...style,
+        ...restStyle,
       }}
       {...rest}
     >

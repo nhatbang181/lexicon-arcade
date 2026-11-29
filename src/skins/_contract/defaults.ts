@@ -188,6 +188,8 @@ export const DEFAULT_JUICE: Readonly<Record<JuiceEvent, JuiceRecipe>> = {
       spring: 'soft',
     },
     sound: { cue: 'highlight', pitch: 'fixed', gainDb: -3, quantize: 'none' },
+    // 03 §3 dòng 5: 5–6 hạt spark nhẹ (ít hơn answer.good 4–8 chấm, không haptic) — skin vẫn ghi đè được.
+    vfx: { preset: 'spark', count: [5, 6], from: 'anchor' },
     copy: { pool: ['Gần đúng rồi!', 'Suýt nữa thôi!'], aria: true },
   },
   'answer.miss': {

@@ -7,7 +7,8 @@ import { isRankAtLeast } from '../../core/gamification/rank';
  * - G6: Flash <= 120ms, <= 1/s, toàn khung tối đa 1/phiên ở màn kết quả.
  * - G7: Hitstop trần 70ms (perfect) / 130ms (milestone/boss.hit) / 200ms (rank S+ / level.up / boss.defeat), 0 cho miss.
  * - G8: Hạt <= 24 thường / <= 60 kết quả, tổng hạt sống <= 150 (TTL 900ms).
- * - G9: Sự kiện lặp <= 3 kênh, sự kiện hiếm <= 5 kênh.
+ * - G9: Sự kiện lặp <= 3 kênh, sự kiện hiếm <= 5 kênh — chỉ đếm kênh giác quan motion/sound/vfx/copy
+ *   (+ screen/stamp); `haptic` (Android, iOS bỏ qua) không thuộc danh sách nên không tính vào trần, không bị cắt.
  * - G11: Ăn mừng lớn <= 1 / 5 phút trừ các mốc combo 5, 10, 20, 50.
  */
 
@@ -53,7 +54,8 @@ const RESULT_PARTICLE_EVENTS: ReadonlySet<JuiceEvent> = new Set<JuiceEvent>([
 
 const RESULT_FLASH_EVENTS: ReadonlySet<JuiceEvent> = new Set<JuiceEvent>(['session.end', 'session.rank']);
 
-type ChannelKey = keyof JuiceRecipe;
+/** Kênh tính vào trần G9 — cố ý loại `haptic` (02 §G9: motion + sound + 1 trong vfx/copy). */
+type ChannelKey = Exclude<keyof JuiceRecipe, 'haptic'>;
 
 const REPEATING_CHANNEL_PRIORITY: readonly ChannelKey[] = [
   'motion',
@@ -62,7 +64,6 @@ const REPEATING_CHANNEL_PRIORITY: readonly ChannelKey[] = [
   'copy',
   'screen',
   'stamp',
-  'haptic',
 ];
 
 const RARE_CHANNEL_PRIORITY: readonly ChannelKey[] = [
@@ -72,7 +73,6 @@ const RARE_CHANNEL_PRIORITY: readonly ChannelKey[] = [
   'stamp',
   'screen',
   'copy',
-  'haptic',
 ];
 
 interface ParticleBatch {

@@ -69,23 +69,6 @@ const POP_EVENTS: ReadonlySet<string> = new Set<string>([
 /** Mốc quan trọng vẫn nổi chữ khi fxTier tự hạ 'low' (vẫn tắt ở Exam và reduced-motion). */
 const MILESTONE_POP_EVENTS: ReadonlySet<string> = new Set<string>(['combo.milestone', 'level.up']);
 
-/**
- * Governor G9 cắt kênh theo thứ tự ưu tiên nên haptic của answer.* bị rơi khi đã đủ motion + sound + vfx.
- * Xúc giác không chiếm thị giác/thính giác, nên executor tự bù lại đúng mức mặc định (03 §3: đúng = rung nhẹ)
- * — chỉ khi công thức không còn haptic, và vẫn bỏ qua nếu điểm neo nằm trong Calm Zone (G15).
- */
-const ANSWER_HAPTIC_FALLBACK: Readonly<Record<string, number>> = {
-  'answer.perfect': 14,
-  'answer.great': 10,
-  'answer.good': 8,
-};
-
-/**
- * Hạt nhẹ mặc định cho "gần đúng" (03 §3 dòng 5: 6 hạt spark trên HUD) khi công thức của skin không khai báo vfx.
- * Vẫn đi qua kiểm tra Calm Zone và reduced-motion như mọi hạt khác; Exam đã bị chặn từ resolve.
- */
-const NEAR_FALLBACK_VFX = { preset: 'spark', count: [5, 6] as [number, number], from: 'anchor' as const };
-
 const VFX_PRESET_MAP: Readonly<Record<string, FxEmitKind>> = {
   spark: 'spark',
   dot: 'circle' as FxEmitKind,
@@ -524,17 +507,14 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
     typeof plan.context.label === 'string' && plan.context.label.trim().length > 0 && POP_EVENTS.has(plan.event)
       ? plan.context.label.trim()
       : null;
-  const vfx = recipe.vfx ?? (plan.event === 'answer.near' ? NEAR_FALLBACK_VFX : undefined);
-  const hapticFallback = recipe.haptic === undefined ? ANSWER_HAPTIC_FALLBACK[plan.event] : undefined;
+  const vfx = recipe.vfx;
   let vfxPoint: { x: number; y: number } | null = null;
   let popPoint: { x: number; y: number } | null = null;
-  let hapticAllowed = false;
-  if ((vfx || popLabel || hapticFallback !== undefined) && !reducedMotion) {
+  if ((vfx || popLabel) && !reducedMotion) {
     const pt = resolveVfxPoint(plan);
     if (pt && !isPointInsideCalmZone(pt.x, pt.y)) {
       if (vfx) vfxPoint = pt;
       if (popLabel) popPoint = pt;
-      hapticAllowed = hapticFallback !== undefined;
     }
   }
 
@@ -587,9 +567,6 @@ export function executeJuicePlan(plan: ResolvedJuicePlan, deps: JuiceExecuteDeps
   if (recipe.haptic !== undefined) {
     const hapticFn = deps.hapticFn ?? haptic;
     hapticFn(recipe.haptic);
-  } else if (hapticAllowed && hapticFallback !== undefined) {
-    const hapticFn = deps.hapticFn ?? haptic;
-    hapticFn(hapticFallback);
   }
 
   if (recipe.copy?.aria) {

@@ -164,7 +164,9 @@ describe('design/juice/governor', () => {
       }),
       1_000,
     );
-    const repeatingChannels = Object.keys(repeating.recipe).filter((k) => repeating.recipe[k as keyof JuiceRecipe] !== undefined);
+    const repeatingChannels = Object.keys(repeating.recipe).filter(
+      (k) => k !== 'haptic' && repeating.recipe[k as keyof JuiceRecipe] !== undefined,
+    );
     expect(repeatingChannels.length).toBeLessThanOrEqual(3);
 
     const rare = gov.admit(
@@ -183,8 +185,42 @@ describe('design/juice/governor', () => {
       ),
       2_000,
     );
-    const rareChannels = Object.keys(rare.recipe).filter((k) => rare.recipe[k as keyof JuiceRecipe] !== undefined);
+    const rareChannels = Object.keys(rare.recipe).filter(
+      (k) => k !== 'haptic' && rare.recipe[k as keyof JuiceRecipe] !== undefined,
+    );
     expect(rareChannels.length).toBeLessThanOrEqual(5);
+  });
+
+  it('G9: haptic không tính vào trần kênh — sự kiện lặp motion+sound+vfx+haptic giữ đủ 3 kênh + haptic', () => {
+    const gov = createJuiceGovernor();
+    const out = gov.admit(
+      makePlan('answer.good', {
+        motion: { target: 'anchor', keyframes: [{ opacity: 1 }, { opacity: 0.9 }], durationMs: 120 },
+        sound: { cue: 'correct' },
+        vfx: { preset: 'dot', count: [4, 8], from: 'anchor' },
+        haptic: 8,
+      }),
+      1_000,
+    );
+    expect(out.recipe.motion).toBeDefined();
+    expect(out.recipe.sound).toBeDefined();
+    expect(out.recipe.vfx).toBeDefined();
+    expect(out.recipe.haptic).toBe(8);
+
+    // Thêm copy (kênh thứ 4) → copy bị cắt, haptic vẫn còn
+    const four = gov.admit(
+      makePlan('answer.perfect', {
+        motion: { target: 'anchor', keyframes: [{ opacity: 1 }, { opacity: 0.9 }], durationMs: 120 },
+        sound: { cue: 'correct' },
+        vfx: { preset: 'spark', count: [6, 12], from: 'anchor' },
+        copy: { pool: ['Tốt!'] },
+        haptic: [10, 20],
+      }),
+      5_000,
+    );
+    expect(four.recipe.copy).toBeUndefined();
+    expect(four.recipe.motion && four.recipe.sound && four.recipe.vfx).toBeTruthy();
+    expect(four.recipe.haptic).toEqual([10, 20]);
   });
 
   it('G11: throttles non-exempt major celebrations to <= 1 per 5 minutes while exempting combo milestones 5/10/20/50', () => {

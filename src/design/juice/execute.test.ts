@@ -275,31 +275,29 @@ describe('design/juice/execute — WAAPI, sfxEngine/sfxBank, fxCanvas, haptic, G
     expect(popSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('answer.near không có vfx trong công thức vẫn bắn hạt nhẹ; answer.perfect bị governor cắt haptic vẫn rung nhẹ', () => {
+  it('executor chỉ chạy đúng công thức đã duyệt: không tự bù hạt cho answer.near hay haptic cho answer.*', () => {
     const emitSpy = vi.fn(() => 5);
     const hapticSpy = vi.fn(() => true);
     const deps = { emitFn: emitSpy, hapticFn: hapticSpy, isReducedMotion: () => false };
 
+    // Công thức không có vfx/haptic → executor không bịa thêm (mặc định nằm ở DEFAULT_JUICE, cắt kênh ở governor)
     executeJuicePlan(plan('answer.near', { point: { x: 300, y: 200 } }), deps);
+    executeJuicePlan(plan('answer.perfect', { point: { x: 300, y: 200 } }), deps);
+    expect(emitSpy).not.toHaveBeenCalled();
+    expect(hapticSpy).not.toHaveBeenCalled();
+
+    // Công thức có vfx + haptic → chạy đúng như khai báo
+    executeJuicePlan(
+      plan('answer.near', { point: { x: 300, y: 200 } }, { vfx: { preset: 'spark', count: [5, 6], from: 'anchor' }, haptic: 6 }),
+      deps,
+    );
     expect(emitSpy).toHaveBeenCalledTimes(1);
     const emitted = emitSpy.mock.calls[0] as unknown as [string, { count: number }];
+    expect(emitted[0]).toBe('spark');
     expect(emitted[1].count).toBeGreaterThanOrEqual(5);
-
-    executeJuicePlan(plan('answer.perfect', { point: { x: 300, y: 200 } }), deps);
-    expect(hapticSpy).toHaveBeenCalledWith(14);
-
-    // Công thức đã có haptic thì dùng đúng haptic đó, không bù thêm
-    hapticSpy.mockClear();
-    executeJuicePlan(plan('answer.perfect', { point: { x: 300, y: 200 } }, { haptic: 20 }), deps);
+    expect(emitted[1].count).toBeLessThanOrEqual(6);
     expect(hapticSpy).toHaveBeenCalledTimes(1);
-    expect(hapticSpy).toHaveBeenCalledWith(20);
-
-    // answer.miss không bao giờ được bù haptic/hạt
-    hapticSpy.mockClear();
-    emitSpy.mockClear();
-    executeJuicePlan(plan('answer.miss', { point: { x: 300, y: 200 } }), deps);
-    expect(hapticSpy).not.toHaveBeenCalled();
-    expect(emitSpy).not.toHaveBeenCalled();
+    expect(hapticSpy).toHaveBeenCalledWith(6);
   });
 
   it('G19 + reducedMotion qua motionPref chặn transform ngay từ tầng bus', () => {

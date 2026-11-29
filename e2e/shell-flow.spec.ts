@@ -266,7 +266,7 @@ test.describe('T1-B · Onboarding 4 bước chỉ bằng Enter', () => {
     await expect(page.locator('#onboarding-display-name')).toBeFocused();
 
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Chọn mục tiêu Band & Thời lượng ngày' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chọn mục tiêu Band & thời lượng mỗi ngày' })).toBeVisible();
     await expect(page.getByTestId('onboarding-goal-15')).toBeVisible();
     await expect(page.getByTestId('onboarding-goal-90')).toHaveCount(0);
 
@@ -297,7 +297,7 @@ test.describe('T1-B · Onboarding bước 2: không control gốc (D10), tiêu �
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoApp(page, '#/onboarding');
     await page.keyboard.press('Enter');
-    const h2 = page.getByRole('heading', { name: 'Chọn mục tiêu Band & Thời lượng ngày' });
+    const h2 = page.getByRole('heading', { name: 'Chọn mục tiêu Band & thời lượng mỗi ngày' });
     await expect(h2).toBeVisible();
 
     await expect(page.locator('select')).toHaveCount(0);

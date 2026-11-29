@@ -54,7 +54,7 @@ test.describe('M1 Full Flow: Onboarding -> Placement -> Today -> V1/V2/V3 -> Sta
     await expect(page.getByRole('heading', { name: 'Chào mừng tới Lộ trình IELTS 8.0' })).toBeVisible();
 
     await page.getByTestId('onboarding-next-1').click();
-    await expect(page.getByRole('heading', { name: 'Chọn mục tiêu Band & Thời lượng ngày' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chọn mục tiêu Band & thời lượng mỗi ngày' })).toBeVisible();
 
     await page.getByTestId('onboarding-goal-45').click();
     await page.getByTestId('onboarding-next-2').click();
@@ -107,7 +107,7 @@ test.describe('M1 Full Flow: Onboarding -> Placement -> Today -> V1/V2/V3 -> Sta
     // 7. Stats screen verification
     await page.goto('/#/stats', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: 'Thống kê & Tiến độ' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Bộ sưu tập 12 Huy hiệu' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '12 huy hiệu thành tích' })).toBeVisible();
 
     // 8. Settings backup button verification
     await page.goto('/#/settings', { waitUntil: 'networkidle' });
