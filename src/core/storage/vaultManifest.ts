@@ -110,6 +110,13 @@ export async function pruneByManifest(
     }
   }
 
+  // Job nhập dở (`byod_import_job:*`, OPT-1) chưa vào danh mục gói: giữ mọi khoá đã ghi để tiếp tục được.
+  const jobs = await database.kv.where('key').startsWith('byod_import_job:').toArray();
+  for (const row of jobs) {
+    const job = row.value as { status?: string; writtenKeys?: string[] } | undefined;
+    if (job?.status === 'running') for (const k of job.writtenKeys ?? []) byodIds.add(k);
+  }
+
   const idbDeleted: string[] = [];
   const records = await database.shardCache.toArray();
   for (const r of records) {

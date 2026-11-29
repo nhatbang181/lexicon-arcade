@@ -63,4 +63,15 @@ describe('OPT-4 phiên bản theo hash + dọn theo manifest', () => {
     expect(await db.shardCache.get('lex-shard-500')).toBeTruthy();
     expect(await db.shardCache.get('exam-pack:cam18')).toBeTruthy();
   });
+
+  it('pruneByManifest giữ khoá của job nhập dở', async () => {
+    await db.shardCache.put({ id: 'lex-shard-000', domain: 'lex', payload: [], updatedAt: 1 });
+    await db.kv.put({
+      key: 'byod_import_job:x|1|1',
+      value: { status: 'running', writtenKeys: ['lex-shard-000'] },
+    });
+    const res = await pruneByManifest(manifest(SHA_A), db, null);
+    expect(res.idbDeleted).toEqual([]);
+    expect(await db.shardCache.get('lex-shard-000')).toBeTruthy();
+  });
 });

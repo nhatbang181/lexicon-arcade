@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../design/components';
 import {
+  clearVaultAudio,
   freeUpStorage,
   readCacheIndex,
   rebuildCacheIndex,
@@ -23,11 +24,14 @@ export interface StorageTierPanelProps {
 /** OPT-8: thanh dung lượng theo tầng + nút "Giải phóng" (`22` §4.3 mục 2, 5). */
 export function StorageTierPanel({ usageBytes, onChanged }: StorageTierPanelProps) {
   const [tiers, setTiers] = useState<TierUsage[]>([]);
-  const [busy, setBusy] = useState<null | 'measure' | 'free'>(null);
+  const [busy, setBusy] = useState<null | 'measure' | 'free' | 'vault'>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    setTiers(summarizeTiers(await readCacheIndex()));
+    const index = await readCacheIndex();
+    // Sổ trống (lần đầu, hoặc audio do Service Worker ghi) ⇒ đo một lần để thanh không hiện 0 sai.
+    const empty = Object.values(index).every((t) => !t || t.count === 0);
+    setTiers(summarizeTiers(empty ? await rebuildCacheIndex() : index));
   }, []);
 
   useEffect(() => {
@@ -57,6 +61,24 @@ export function StorageTierPanel({ usageBytes, onChanged }: StorageTierPanelProp
           ? `Đã giải phóng ~${fmt(res.freedBytes)}. Gói riêng và dữ liệu học được giữ nguyên.`
           : 'Không có gì để giải phóng.',
       );
+      onChanged?.();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const clearVault = async () => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Xoá toàn bộ âm thanh gói riêng đã lưu trên máy? Lần nghe sau sẽ tải lại từ kho.')
+    ) {
+      return;
+    }
+    setBusy('vault');
+    try {
+      const bytes = await clearVaultAudio();
+      await reload();
+      setNote(`Đã xoá âm thanh gói riêng (~${fmt(bytes)}).`);
       onChanged?.();
     } finally {
       setBusy(null);
@@ -103,6 +125,9 @@ export function StorageTierPanel({ usageBytes, onChanged }: StorageTierPanelProp
         </Button>
         <Button variant="secondary" size="md" disabled={busy !== null} onClick={() => void free()} data-testid="storage-tier-free">
           {busy === 'free' ? 'Đang giải phóng...' : 'Giải phóng'}
+        </Button>
+        <Button variant="secondary" size="md" disabled={busy !== null} onClick={() => void clearVault()} data-testid="storage-tier-clear-vault">
+          {busy === 'vault' ? 'Đang xoá...' : 'Xoá audio gói riêng'}
         </Button>
       </div>
       {note && (

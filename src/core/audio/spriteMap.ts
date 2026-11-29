@@ -24,6 +24,9 @@ export interface SpriteClip {
 
 let manifest: SpriteManifest | null = null;
 let loading: Promise<SpriteManifest | null> | null = null;
+/** Lần tải hỏng gần nhất: không thử lại trong 5 phút (tránh mỗi thẻ một request khi chưa build sprite). */
+let failedAt = 0;
+const RETRY_AFTER_MS = 5 * 60 * 1000;
 
 function normalize(relPath: string): string {
   return relPath.replace(/^\.?\//, '').replace(/^.*?(audio\/)/, '$1');
@@ -35,6 +38,7 @@ export function loadSpriteMap(
 ): Promise<SpriteManifest | null> {
   if (manifest) return Promise.resolve(manifest);
   if (loading) return loading;
+  if (failedAt && Date.now() - failedAt < RETRY_AFTER_MS) return Promise.resolve(null);
   if (typeof fetchImpl !== 'function') return Promise.resolve(null);
   loading = (async () => {
     try {
@@ -48,6 +52,7 @@ export function loadSpriteMap(
     } catch {
       return null;
     } finally {
+      if (!manifest) failedAt = Date.now();
       loading = null;
     }
   })();
@@ -67,4 +72,5 @@ export function getSpriteClip(relPath: string | undefined): SpriteClip | null {
 export function setSpriteManifestForTest(m: SpriteManifest | null): void {
   manifest = m;
   loading = null;
+  failedAt = 0;
 }

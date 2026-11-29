@@ -154,6 +154,7 @@ export async function freeUpStorage(
   kv?: KvLike,
 ): Promise<{ freedBytes: number; clearedTiers: StorageTierId[] }> {
   const index = await readCacheIndex(kv);
+  const before = await usageBytes();
   const order = STORAGE_TIERS.filter((t) => t.freeOrder !== null).sort(
     (a, b) => (a.freeOrder ?? 0) - (b.freeOrder ?? 0),
   );
@@ -170,5 +171,34 @@ export async function freeUpStorage(
     clearedTiers.push(tier.id);
     await clearCacheIndexTier(tier.cacheName, kv);
   }
+  // Sổ có thể thiếu mục do Service Worker tự ghi: lấy chênh lệch `estimate()` nếu lớn hơn.
+  const after = await usageBytes();
+  if (before !== null && after !== null) freedBytes = Math.max(freedBytes, before - after);
   return { freedBytes, clearedTiers };
+}
+
+async function usageBytes(): Promise<number | null> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
+    const est = await navigator.storage.estimate();
+    return typeof est.usage === 'number' ? est.usage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Xoá audio gói riêng (`lexicon-vault-audio`). Chỉ gọi khi người dùng xác nhận. */
+export async function clearVaultAudio(
+  storage: CacheStorage | null = typeof caches !== 'undefined' ? caches : null,
+  kv?: KvLike,
+): Promise<number> {
+  const index = await readCacheIndex(kv);
+  const bytes = index['lexicon-vault-audio']?.bytes ?? 0;
+  try {
+    if (storage) await storage.delete('lexicon-vault-audio');
+  } catch {
+    return 0;
+  }
+  await clearCacheIndexTier('lexicon-vault-audio', kv);
+  return bytes;
 }

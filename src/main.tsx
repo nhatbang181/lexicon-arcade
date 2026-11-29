@@ -28,7 +28,7 @@ import '@fontsource/jetbrains-mono/vietnamese-700.css';
 import './design/tokens.css';
 import { App } from './app/App';
 import {
-  detectUncleanExit,
+  detectUncleanExits,
   formatUncleanExit,
   startCleanExitTracking,
 } from './core/diagnostics/cleanExit';
@@ -36,17 +36,20 @@ import {
 // OPT-2: cờ thoát sạch — đọc đồng bộ trạng thái lần trước rồi bắt đầu theo dõi lần này.
 // Lần trước chết khi đang hiện (nghi jetsam) ⇒ ghi 1 dòng `unclean-exit` vào `diag` (nạp lười Dexie).
 {
-  const unclean = detectUncleanExit();
+  const unclean = detectUncleanExits();
   startCleanExitTracking();
-  if (unclean) {
+  if (unclean.length > 0) {
     void import('./core/diagnostics/log')
-      .then((m) =>
-        m.recordDiagnosticError({
-          kind: 'unclean-exit',
-          message: formatUncleanExit(unclean),
-          route: unclean.lastRoute,
-        }),
-      )
+      .then(async (m) => {
+        for (const r of unclean) {
+          await m.recordDiagnosticError({
+            kind: 'unclean-exit',
+            message: formatUncleanExit(r),
+            route: r.lastRoute,
+            ts: r.lastAliveTs,
+          });
+        }
+      })
       .catch(() => undefined);
   }
 }

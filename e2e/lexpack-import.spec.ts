@@ -69,17 +69,13 @@ test.describe('OPT-7 · cổng quy mô', () => {
 
   test('OPT-2 tab chết khi đang hiện ⇒ diag có 1 dòng unclean-exit', async ({ page }) => {
     await page.goto('/#/');
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('lexicon:alive'))).not.toBeNull();
-    // Giả jetsam: trang cũ không kịp ghi `clean` (jetsam không chạy pagehide) và đang nhập gói.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('lexicon:tabs'))).not.toBeNull();
+    // Giả jetsam: một tab cũ chết khi đang hiện, đang nhập gói, nhịp cuối cách đây 2 phút.
     await page.evaluate(() => {
-      const orig = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (k: string, v: string) {
-        if (k === 'lexicon:clean') return;
-        orig.call(this, k, v);
-      };
-      localStorage.removeItem('lexicon:clean');
-      localStorage.setItem('lexicon:alive', String(Date.now()));
-      localStorage.setItem('lexicon:activeHeavy', JSON.stringify({ task: 'import', ts: Date.now() }));
+      const book = JSON.parse(localStorage.getItem('lexicon:tabs') ?? '{}');
+      const t = Date.now() - 120_000;
+      book['killed-tab'] = { a: t, c: 0, r: '#/settings', h: 'import', ht: t - 5_000 };
+      localStorage.setItem('lexicon:tabs', JSON.stringify(book));
     });
     await page.reload();
     const next = page;

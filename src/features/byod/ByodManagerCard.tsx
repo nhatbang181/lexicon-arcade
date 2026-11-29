@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { CloudDownload, FileArchive, Play, Trash2, Upload } from 'lucide-react';
 import { Button, Card, Pill } from '../../design/components';
-import { importLexpackFile } from './lexpackStream';
+import {
+  importLexpackFile,
+  listPendingImportJobs,
+  rollbackImportJob,
+  type ImportJob,
+} from './lexpackStream';
 import {
   listByodPacks,
   removeByodPack,
@@ -40,10 +45,18 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
   const inputRef = useRef<HTMLInputElement | null>(null);
   const baseUrl = import.meta.env.BASE_URL;
 
+  const [pendingJobs, setPendingJobs] = useState<ImportJob[]>([]);
   const reloadPacks = useCallback(async () => {
-    const list = await listByodPacks();
+    const [list, jobs] = await Promise.all([listByodPacks(), listPendingImportJobs().catch(() => [])]);
     setPacks(list);
+    setPendingJobs(jobs);
   }, []);
+
+  const handleCancelJob = async (job: ImportJob) => {
+    const removed = await rollbackImportJob(job.fileKey);
+    await reloadPacks();
+    setStatusMsg({ tone: 'info', text: `Đã huỷ lần nhập dở "${job.fileName}" và dọn ${removed} mục đã ghi.` });
+  };
 
   useEffect(() => {
     void reloadPacks();
@@ -80,6 +93,7 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
     } finally {
       setImporting(false);
       setImportProgress(0);
+      void reloadPacks();
     }
   };
 
@@ -200,6 +214,26 @@ export const ByodManagerCard: React.FC<ByodManagerCardProps> = ({ compact = fals
         >
           {statusMsg.text}
         </div>
+      )}
+
+      {pendingJobs.length > 0 && (
+        <ul className="space-y-2" data-testid="byod-pending-jobs">
+          {pendingJobs.map((job) => (
+            <li
+              key={job.fileKey}
+              className="p-3 rounded-[var(--radius-md)] border text-xs flex flex-wrap items-center justify-between gap-2"
+              style={{ borderColor: 'var(--color-info)', backgroundColor: 'var(--color-surface-2)', color: 'var(--color-text)' }}
+            >
+              <span>
+                Nhập dở <strong>{job.fileName}</strong>: đã ghi {job.rowsDone.toLocaleString('vi-VN')} dòng. Chọn lại đúng
+                tệp này để nhập tiếp.
+              </span>
+              <Button variant="secondary" size="md" onClick={() => void handleCancelJob(job)}>
+                Huỷ
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
 
       {packs.length === 0 ? (

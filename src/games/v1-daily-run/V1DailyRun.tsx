@@ -903,14 +903,36 @@ export const V1DailyRun: React.FC<GameProps> = ({
         }
 
         if (clip) {
-          audio.addEventListener('loadedmetadata', () => {
-            try {
-              audio.currentTime = clip.start;
-            } catch {
-              // ignore
-            }
-          });
+          // Phát ngay trong cử chỉ chạm (iOS cần) nhưng tắt tiếng; tua xong (`seeked`) mới bật tiếng,
+          // để không lộ tiếng đầu sprite khi trình duyệt phát trước lúc tua.
+          audio.preload = 'auto';
+          audio.muted = true;
+          audio.addEventListener(
+            'loadedmetadata',
+            () => {
+              try {
+                audio.currentTime = clip.start;
+              } catch {
+                reportMissing();
+              }
+            },
+            { once: true },
+          );
           let stopped = false;
+          let stopTimer: number | null = null;
+          const scheduleStop = () => {
+            if (stopTimer !== null) window.clearTimeout(stopTimer);
+            const remainMs = Math.max(0, (clip.end - Math.max(audio.currentTime, clip.start)) * 1000);
+            stopTimer = window.setTimeout(stopClip, remainMs);
+          };
+          audio.addEventListener(
+            'seeked',
+            () => {
+              audio.muted = false;
+              scheduleStop();
+            },
+            { once: true },
+          );
           const stopClip = () => {
             if (stopped) return;
             stopped = true;
@@ -922,10 +944,7 @@ export const V1DailyRun: React.FC<GameProps> = ({
             if (audio.currentTime >= clip.end) stopClip();
           });
           // `timeupdate` chỉ ~4 lần/giây: hẹn giờ dừng chính xác để không lấn sang từ kế tiếp trong sprite.
-          audio.addEventListener('playing', () => {
-            const remainMs = Math.max(0, (clip.end - audio.currentTime) * 1000);
-            window.setTimeout(stopClip, remainMs);
-          });
+          audio.addEventListener('playing', scheduleStop);
         }
 
         audio.onplaying = () => {

@@ -129,4 +129,17 @@ describe('OPT-1 nhập .lexpack theo luồng', () => {
     await rollbackImportJob(importFileKey(file), db);
     expect(await db.shardCache.count()).toBe(0);
   });
+
+  it('rollback không xoá shard của gói đã nhập trước (cùng id)', async () => {
+    await importLexpackFile(fileOf(makePack(5), 'a.lexpack'), { database: db });
+    const bad = ndjson([
+      { t: 'header', format: 'lexpack-ndjson', id: 'pack-b' },
+      { t: 'shard', id: 'lex-shard-0000', payload: [{ w: 'b' }] },
+      ...Array.from({ length: 600 }, (_, i) => ({ t: 'shard', id: `b-shard-${i}`, payload: [] })),
+      { t: 'shard' },
+    ]);
+    await expect(importLexpackFile(fileOf(bad, 'b.lexpack'), { database: db })).rejects.toThrow(/thiếu id/);
+    expect(await db.shardCache.get('lex-shard-0000')).toBeTruthy();
+    expect(await db.shardCache.get('b-shard-0')).toBeUndefined();
+  });
 });

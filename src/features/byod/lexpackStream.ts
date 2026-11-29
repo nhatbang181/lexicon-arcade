@@ -16,6 +16,7 @@
 import { db as defaultDb, type LexiconV3DB } from '../../core/storage/db';
 import { LEX_INDEX_CACHE_ID, isGzipBytes } from '../../core/storage/shardLoader';
 import { withHeavyTask } from '../../core/diagnostics/cleanExit';
+import { isQuotaExceededError } from '../../core/storage/quota';
 import {
   ByodExamSetSchema,
   ColumnarLexIndexSchema,
@@ -112,11 +113,19 @@ export async function rollbackImportJob(
 ): Promise<number> {
   const job = await getImportJob(fileKey, database);
   if (!job) return 0;
+  // Không xoá khoá mà gói đã nhập khác còn dùng (cùng id shard / bộ đề).
+  const referenced = new Set<string>();
+  for (const p of await listByodPacks(database)) {
+    for (const id of p.shardIds) referenced.add(id);
+    for (const id of p.examSetIds) referenced.add(`${EXAM_PACK_KEY_PREFIX}${id}`);
+    if (p.indexCount > 0) referenced.add(LEX_INDEX_CACHE_ID);
+  }
+  const toDelete = job.writtenKeys.filter((k) => !referenced.has(k));
   await database.transaction('rw', database.shardCache, database.kv, async () => {
-    if (job.writtenKeys.length > 0) await database.shardCache.bulkDelete(job.writtenKeys);
+    if (toDelete.length > 0) await database.shardCache.bulkDelete(toDelete);
     await database.kv.delete(jobKvKey(fileKey));
   });
-  return job.writtenKeys.length;
+  return toDelete.length;
 }
 
 async function checkQuota(
@@ -383,6 +392,11 @@ export async function importLexpackFile(
     } catch (err) {
       if (err instanceof RowError) {
         await rollbackImportJob(fileKey, database);
+      }
+      if (isQuotaExceededError(err)) {
+        throw new Error(
+          `Hết dung lượng khi đang nhập (đã ghi ${job.rowsDone.toLocaleString('vi-VN')} dòng). Giải phóng bộ nhớ trong Cài đặt rồi chọn lại đúng tệp này để nhập tiếp, hoặc bấm Huỷ ở mục nhập dở.`,
+        );
       }
       throw err;
     }

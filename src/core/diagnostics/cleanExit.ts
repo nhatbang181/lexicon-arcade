@@ -1,30 +1,44 @@
 /**
- * OPT-2 (`nang-cap-max/22` §11.1–2): cờ thoát sạch + dấu tác vụ nặng.
+ * OPT-2 (`nang-cap-max/22` §11.1–2): cờ thoát sạch + dấu tác vụ nặng, theo từng tab.
  *
  * iOS jetsam giết tab mà không gọi `pagehide`/`beforeunload`, nên không bắt được lúc chết.
- * Cách làm: khi trang đang hiện, đặt `alive=<ts>` mỗi 15 s và xoá `clean`; khi ẩn/đóng đặt `clean='1'`.
- * Lần khởi động sau, còn `alive` mà thiếu `clean` ⇒ lần trước chết khi đang hiện ⇒ ghi `diag` `unclean-exit`.
+ * Mỗi lần tải trang có một `tabId` riêng. Sổ `lexicon:tabs` (localStorage) giữ
+ * `{ [tabId]: { a: nhịp alive cuối, c: 1 nếu đã ẩn/đóng sạch, r: route, h: tác vụ nặng, ht } }`.
+ * - Trang hiện: nhịp `a` mỗi 15 s, `c = 0`. Ẩn / `pagehide`: `c = 1`.
+ * - Khởi động: mục `c = 0` mà nhịp đã ngừng (> 20 s) ⇒ tab đó chết khi đang hiện ⇒ ghi `unclean-exit`.
+ *   Mục còn nhịp gần đây là tab khác đang mở (PWA + tab trình duyệt) ⇒ bỏ qua, không báo nhầm.
+ * - `suspicious` = tab chết khi còn dấu tác vụ nặng (dấu chỉ tồn tại trong lúc tác vụ chạy).
  *
  * Chỉ dùng `localStorage` (đọc đồng bộ, sống sót khi bị kill). Không gửi đi đâu.
- * Module nhỏ, không import Dexie: ghi `diag` bằng hàm truyền vào (nạp lười ở `main.tsx`).
  */
 
-export const ALIVE_KEY = 'lexicon:alive';
-export const CLEAN_KEY = 'lexicon:clean';
-export const HEAVY_KEY = 'lexicon:activeHeavy';
-export const LAST_ROUTE_KEY = 'lexicon:lastRoute';
+export const TABS_KEY = 'lexicon:tabs';
 export const ALIVE_INTERVAL_MS = 15_000;
-/** Chết trong ≤ 30 s kể từ nhịp `alive` cuối và đang có tác vụ nặng ⇒ "đáng ngờ" (nghi jetsam). */
-export const SUSPICIOUS_WINDOW_MS = 30_000;
+/** Nhịp ngừng quá mức này ⇒ coi tab đã chết (không phải tab khác đang mở). */
+export const DEAD_AFTER_MS = ALIVE_INTERVAL_MS + 5_000;
+/** Mục quá cũ (đã báo hoặc rác) bị dọn khỏi sổ. */
+const PURGE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type HeavyTask = 'import' | 'audio' | 'export' | 'shard';
 
+interface TabEntry {
+  a: number;
+  c: 0 | 1;
+  r: string;
+  h?: HeavyTask;
+  ht?: number;
+}
+
+type TabBook = Record<string, TabEntry>;
+
 export interface UncleanExitReport {
+  tabId: string;
   lastAliveTs: number;
   sinceMs: number;
   lastRoute: string;
   heavy: HeavyTask | null;
-  heavySinceMs: number | null;
+  /** Tác vụ nặng đã chạy bao lâu tính tới nhịp alive cuối (ms). */
+  heavyRanMs: number | null;
   suspicious: boolean;
   deviceTier: string;
 }
@@ -44,20 +58,31 @@ function getStorage(): StorageLike | null {
   }
 }
 
-function safeSet(store: StorageLike | null, key: string, value: string): void {
+function readBook(store: StorageLike | null): TabBook {
   try {
-    store?.setItem(key, value);
+    const raw = store?.getItem(TABS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as TabBook;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeBook(store: StorageLike | null, book: TabBook): void {
+  try {
+    store?.setItem(TABS_KEY, JSON.stringify(book));
   } catch {
     // Safari private / đầy quota: bỏ qua
   }
 }
 
-function safeRemove(store: StorageLike | null, key: string): void {
-  try {
-    store?.removeItem(key);
-  } catch {
-    // bỏ qua
-  }
+function updateTab(id: string, patch: (e: TabEntry) => TabEntry): void {
+  const store = getStorage();
+  const book = readBook(store);
+  const prev = book[id] ?? { a: Date.now(), c: 0, r: '/' };
+  book[id] = patch(prev);
+  writeBook(store, book);
 }
 
 export function describeDeviceTier(): string {
@@ -67,14 +92,27 @@ export function describeDeviceTier(): string {
   return `mem:${mem ?? '?'}|cores:${cores ?? '?'}`;
 }
 
-/** Đánh dấu một tác vụ nặng bắt đầu (`null` = kết thúc). Gọi quanh nhập gói, xuất file, nạp shard lớn. */
+function newTabId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+let currentTabId: string | null = null;
+
+export function getCurrentTabId(): string | null {
+  return currentTabId;
+}
+
+/** Đánh dấu một tác vụ nặng bắt đầu (`null` = kết thúc) cho tab hiện tại. */
 export function setHeavyTask(task: HeavyTask | null, now: number = Date.now()): void {
-  const store = getStorage();
-  if (task === null) {
-    safeRemove(store, HEAVY_KEY);
-    return;
-  }
-  safeSet(store, HEAVY_KEY, JSON.stringify({ task, ts: now }));
+  if (!currentTabId) return;
+  updateTab(currentTabId, (e) => {
+    const next: TabEntry = { a: e.a, c: e.c, r: e.r };
+    if (task !== null) {
+      next.h = task;
+      next.ht = now;
+    }
+    return next;
+  });
 }
 
 /** Chạy `fn` có gắn dấu tác vụ nặng, luôn gỡ dấu khi xong (kể cả lỗi). */
@@ -87,91 +125,78 @@ export async function withHeavyTask<T>(task: HeavyTask, fn: () => Promise<T>): P
   }
 }
 
-function readHeavy(store: StorageLike | null): { task: HeavyTask; ts: number } | null {
-  try {
-    const raw = store?.getItem(HEAVY_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { task?: HeavyTask; ts?: number };
-    if (!parsed?.task || typeof parsed.ts !== 'number') return null;
-    return { task: parsed.task, ts: parsed.ts };
-  } catch {
-    return null;
-  }
-}
-
 /**
- * Đọc trạng thái lần chạy trước (đồng bộ). Trả báo cáo nếu lần trước thoát không sạch, ngược lại `null`.
- * Không tự ghi gì; gọi `startCleanExitTracking` sau đó để bắt đầu theo dõi lần chạy này.
+ * Đọc sổ (đồng bộ), trả các tab đã chết khi đang hiện và XOÁ chúng khỏi sổ (mỗi lần chết chỉ báo 1 lần).
+ * Gọi trước `startCleanExitTracking`.
  */
-export function detectUncleanExit(now: number = Date.now()): UncleanExitReport | null {
+export function detectUncleanExits(now: number = Date.now()): UncleanExitReport[] {
   const store = getStorage();
-  if (!store) return null;
-  let aliveRaw: string | null = null;
-  let clean: string | null = null;
-  let lastRoute = '/';
-  try {
-    aliveRaw = store.getItem(ALIVE_KEY);
-    clean = store.getItem(CLEAN_KEY);
-    lastRoute = store.getItem(LAST_ROUTE_KEY) ?? '/';
-  } catch {
-    return null;
+  if (!store) return [];
+  const book = readBook(store);
+  const reports: UncleanExitReport[] = [];
+  let changed = false;
+  for (const [tabId, e] of Object.entries(book)) {
+    if (!e || typeof e.a !== 'number') {
+      delete book[tabId];
+      changed = true;
+      continue;
+    }
+    const sinceMs = Math.max(0, now - e.a);
+    if (e.c === 1) {
+      // Đóng sạch: dọn mục (tab còn sống sẽ tự ghi lại khi hiện lại).
+      if (sinceMs > DEAD_AFTER_MS) {
+        delete book[tabId];
+        changed = true;
+      }
+      continue;
+    }
+    if (sinceMs <= DEAD_AFTER_MS) continue; // tab khác đang mở và còn nhịp
+    if (sinceMs <= PURGE_AFTER_MS) {
+      reports.push({
+        tabId,
+        lastAliveTs: e.a,
+        sinceMs,
+        lastRoute: e.r ?? '/',
+        heavy: e.h ?? null,
+        heavyRanMs: e.h && typeof e.ht === 'number' ? Math.max(0, e.a - e.ht) : null,
+        suspicious: Boolean(e.h),
+        deviceTier: describeDeviceTier(),
+      });
+    }
+    delete book[tabId];
+    changed = true;
   }
-  if (!aliveRaw || clean === '1') return null;
-  const lastAliveTs = Number(aliveRaw);
-  if (!Number.isFinite(lastAliveTs)) return null;
-  const heavy = readHeavy(store);
-  const sinceMs = Math.max(0, now - lastAliveTs);
-  return {
-    lastAliveTs,
-    sinceMs,
-    lastRoute,
-    heavy: heavy?.task ?? null,
-    heavySinceMs: heavy ? Math.max(0, now - heavy.ts) : null,
-    suspicious: heavy !== null && sinceMs <= SUSPICIOUS_WINDOW_MS + ALIVE_INTERVAL_MS,
-    deviceTier: describeDeviceTier(),
-  };
+  if (changed) writeBook(store, book);
+  return reports;
 }
 
 export function formatUncleanExit(report: UncleanExitReport): string {
-  const parts = [
-    `unclean-exit`,
+  return [
+    'unclean-exit',
     `route=${report.lastRoute}`,
     `sinceMs=${report.sinceMs}`,
     `heavy=${report.heavy ?? 'none'}`,
+    `heavyRanMs=${report.heavyRanMs ?? '-'}`,
     `suspicious=${report.suspicious ? 1 : 0}`,
     `tier=${report.deviceTier}`,
-  ];
-  return parts.join(' ');
+  ].join(' ');
 }
 
 let stopTracking: (() => void) | null = null;
 
-/**
- * Bắt đầu theo dõi lần chạy này. Trả về hàm dừng (dùng trong test).
- * Gọi càng sớm càng tốt ở `main.tsx`, SAU `detectUncleanExit`.
- */
+/** Bắt đầu theo dõi lần tải trang này (tabId mới). Trả hàm dừng (dùng trong test). */
 export function startCleanExitTracking(win: Window = window): () => void {
   stopTracking?.();
-  const store = getStorage();
-  // Dấu tác vụ nặng của lần trước đã được đọc xong; bỏ để không dính sang lần này.
-  safeRemove(store, HEAVY_KEY);
+  const tabId = newTabId();
+  currentTabId = tabId;
+  const route = () => win.location.hash || win.location.pathname || '/';
 
-  const markAlive = () => {
-    safeSet(store, ALIVE_KEY, String(Date.now()));
-    safeSet(store, LAST_ROUTE_KEY, win.location.hash || win.location.pathname || '/');
-  };
-  const markVisible = () => {
-    safeRemove(store, CLEAN_KEY);
-    markAlive();
-  };
-  const markClean = () => {
-    markAlive();
-    safeSet(store, CLEAN_KEY, '1');
-  };
+  const beat = (clean: 0 | 1) =>
+    updateTab(tabId, (e) => ({ ...e, a: Date.now(), c: clean, r: route() }));
 
   let timer: ReturnType<typeof setInterval> | null = null;
   const startTimer = () => {
-    if (timer === null) timer = setInterval(markAlive, ALIVE_INTERVAL_MS);
+    if (timer === null) timer = setInterval(() => beat(0), ALIVE_INTERVAL_MS);
   };
   const stopTimer = () => {
     if (timer !== null) {
@@ -183,27 +208,27 @@ export function startCleanExitTracking(win: Window = window): () => void {
   const onVisibility = () => {
     if (win.document.visibilityState === 'hidden') {
       stopTimer();
-      markClean();
+      beat(1);
     } else {
-      markVisible();
+      beat(0);
       startTimer();
     }
   };
   const onPageHide = () => {
     stopTimer();
-    markClean();
+    beat(1);
   };
   const onPageShow = () => {
     if (win.document.visibilityState !== 'hidden') {
-      markVisible();
+      beat(0);
       startTimer();
     }
   };
 
   if (win.document.visibilityState === 'hidden') {
-    markClean();
+    beat(1);
   } else {
-    markVisible();
+    beat(0);
     startTimer();
   }
   win.document.addEventListener('visibilitychange', onVisibility);
@@ -215,6 +240,7 @@ export function startCleanExitTracking(win: Window = window): () => void {
     win.document.removeEventListener('visibilitychange', onVisibility);
     win.removeEventListener('pagehide', onPageHide);
     win.removeEventListener('pageshow', onPageShow);
+    if (currentTabId === tabId) currentTabId = null;
     stopTracking = null;
   };
   return stopTracking;
