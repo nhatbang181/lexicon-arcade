@@ -48,7 +48,7 @@ node docs/audit-max/cong-cu/audit-ui.mjs --route <route,route> --vp 390x844,820x
   5. X5/X6: lazy mọi route trừ Today; route `/dev/*` chỉ khi `import.meta.env.DEV`; X10: `ErrorBoundary key={location}`.
   6. U2 nút header 44px; U17 nav dùng link; F10 onboarding 4 bước + `[15,30,45,60]`; F11 bỏ tên cứng; F12 bỏ logic M1 + Enter mở việc đầu.
 - **Kiểm thử:** `npx vitest run src/core/adaptive src/core/gamification`; E2E mới `e2e/shell-flow.spec.ts` (Esc 3 trường hợp; shell = Today; Today → V1 → về `#/`).
-- **Done khi:** tiêu chí ĐẠT F1, F2, F3, F6, X5 (JS ở `#/` ≤ 250 KB gzip), X6, X10 đạt; onboarding 4 bước ≤ 90 s chỉ bằng Enter.
+- **Done khi:** tiêu chí ĐẠT F1, F2, F3, F6, X5 (JS ở `#/` ≤ 250 KB gzip), X6, X10 đạt; onboarding 4 bước, tới câu hỏi đầu ≤ 60 s chỉ bằng Enter (L-4).
 
 ### T1-C · Cổng production + công cụ QA (X1–X4, X7–X9, X13–X17, D3 phần script)
 - **File độc quyền:** `.github/**`, `playwright.config.ts`, `vite.config.ts`, `vitest.config.ts`, `package.json`, `package-lock.json`, `index.html`, `src/main.tsx`, `.gitignore`, `src/app/screens/LegacyScreen.tsx`, `src/app/screens/legacyEntry.ts` (mới), `scripts/validate/**`, `scripts/qa/**` (mới), `e2e/a11y.spec.ts`, `e2e/motion.spec.ts`, `e2e/perf.spec.ts`, `e2e/offline.spec.ts`, `e2e/juice.spec.ts` (mới, khung). **Không** gồm `docs/audit-max/cong-cu/**` (công cụ của AD, `LUAT.md` Q4)

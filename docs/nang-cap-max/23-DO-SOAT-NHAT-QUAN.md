@@ -177,6 +177,7 @@ Năm việc quan trọng nhất:
 | CSP chặn WASM và chặn tải model | CSP vẫn `script-src 'self'`, `connect-src 'self'` (`vite.config.ts:45-56`) | **Không còn là lỗi**: D-MAX-03 + D-MAX-10 bỏ WASM và model trong trình duyệt. Mọi đề xuất nới CSP ở `22` §6.2 **huỷ** |
 
 ### 6.4 Đề xuất sửa `docs/audit-max/` (gom lại, thay §5 mục 6)
+> ✅ **Đã áp 29/11** (commit kế tiếp): tất cả các dòng dưới, trừ N32. N32 hoá ra đã được sửa từ trước (`TASKS.md:127` và `antigravity/05:101` đều ghi C-Bùa "chỉ mở sau khi 9 game đạt E0–E1", không còn câu "merge API trước ngày đầu tiên"). `BAO-CAO.md` không tạo; 6 chỗ nhắc file này đã trỏ sang `plan-tong-max/REVIEW-G7-LOCK-A.md`.
 
 | File | Sửa đề xuất (exact text) | Vì sao |
 |---|---|---|
@@ -194,5 +195,5 @@ Năm việc quan trọng nhất:
 ### 6.5 Việc còn mở cho AD (thay §5)
 1. Streak/freeze: chốt PP-14/PP-15 (N22, L20).
 2. Retention theo nhóm 0,85/0,93 có ghi `DECISIONS.md` hay giữ 0,90 cố định (N26).
-3. Áp các dòng ở §6.4 vào `docs/audit-max/` (lượt này **không** sửa `audit-max`, đúng phạm vi).
+3. ~~Áp các dòng ở §6.4 vào `docs/audit-max/`~~ ✅ đã áp 29/11.
 4. OPT-1…OPT-8 ở `02` §5 (gộp từ `22`).

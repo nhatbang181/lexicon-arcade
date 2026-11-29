@@ -113,4 +113,4 @@ Chấm 6 cột như `01-GAME.md` §1 (Cơ chế, Độ vui, Sư phạm, Độ kh
 
 ## 6. Báo cáo
 - Mỗi task: `docs/audit-max/KE-HOACH-<task>.md`, `BAO-CAO-<task>.md` (builder, không điểm), `REVIEW-<task>-A.md`, `REVIEW-<task>-B.md` (reviewer), ảnh ở `docs/audit-max/anh-sau/<task>/`.
-- Mỗi đợt: AD thêm 1 mục vào `docs/audit-max/BAO-CAO.md`: task đã xong (mã, commit, nhánh) · bảng §2 các dòng liên quan "trước / sau" · tổng `audit-ui.mjs` so với §2.1 · rubric (điểm thấp hơn của 2 reviewer, tên model) · asset mới (rút gọn CREDITS) · việc còn thiếu · tranh chấp đã quyết.
+- Mỗi đợt: AD thêm 1 mục vào `docs/audit-max/BAO-CAO.md` (không tạo; báo cáo cuối: `docs/plan-tong-max/REVIEW-G7-LOCK-A.md`): task đã xong (mã, commit, nhánh) · bảng §2 các dòng liên quan "trước / sau" · tổng `audit-ui.mjs` so với §2.1 · rubric (điểm thấp hơn của 2 reviewer, tên model) · asset mới (rút gọn CREDITS) · việc còn thiếu · tranh chấp đã quyết.

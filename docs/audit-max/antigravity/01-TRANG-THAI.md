@@ -1,5 +1,7 @@
 # 01 · TRẠNG THÁI HIỆN TẠI (cập nhật 26/11/2026 16:08 — TẠM DỪNG & BÀN GIAO THEO LỆNH BANG)
 
+> **Lưu trữ 29/11/2026:** plan audit-max đã đóng (G4 qua theo `DECISIONS.md` D-MAX-09). Không "nối lại" task nào trong file này. Trạng thái hiện tại: `docs/00-MUC-LUC-TONG.md`.
+
 > Đầu mỗi phiên, điều phối **phải tự đối chiếu lại** bằng các lệnh ở §5 trước khi tin file này.
 > File `docs/audit-max/DIEU-PHOI-TRANG-THAI.md` cũ trỏ về đây. Mọi cập nhật tiến độ ghi vào **file này** (§6 nhật ký).
 

@@ -34,9 +34,9 @@
 ## C. Luật nội dung và dữ liệu
 | # | Luật |
 |---|---|
-| C1 | Không nội dung Cambridge IELTS 1–20, sách thương mại, đề thật bị lộ. `grep -ri "cambridge ielts\|official ielts\|ielts [0-9]\{1,2\} test" public/data` phải ra 0 dòng |
-| C2 | Mỗi item có `source` (`authored-llm`, `authored-human`, `wikipedia-ccbysa`, `theconversation-ccbynd`, `wordlist:<tên>`) và `review` (`{by, date, verdict}`). Item không có `review.verdict == "pass"` **không** được vào pool phát hành |
-| C3 | Item gốc CC BY-SA / CC BY-ND phải có ghi công hiển thị trong app (footer của bài đọc) và trong `public/data/ATTRIBUTION.md` |
+| C1 | Không nội dung Cambridge IELTS 1–20, sách thương mại, đề thật bị lộ. `grep -ri "cambridge ielts\|official ielts\|ielts [0-9]\{1,2\} test" public/data` phải ra 0 dòng. *29/11: thay bằng D-MAX-01/02: app riêng tư; tài liệu bản quyền được dùng nhưng chỉ ở vault ngoài Git (`D:\English-vault\`), lệnh grep trên vẫn áp cho `public/data` và Git.* |
+| C2 | Mỗi item có `source` (`authored-llm`, `authored-human`, `wikipedia-ccbysa`, `theconversation-ccbynd`, `wordlist:<tên>`, `corpus:<tên>` (tatoeba, voa, ted, kaikki, oewn, owid…), `vault:<hạng>` (`GOLD_CAMBRIDGE`, `OPEN_FILTERED`), `private-pack` (chỉ trên thiết bị)) và `review` (`{by, date, verdict}`). Item không có `review.verdict == "pass"` **không** được vào pool phát hành |
+| C3 | Item gốc CC BY-SA / CC BY-ND phải có ghi công hiển thị trong app (footer của bài đọc) và trong `public/data/ATTRIBUTION.md` (dữ liệu v1), `public/data/v2/LICENSES.md` (dữ liệu v2) hoặc metadata nguồn của vault (`docs/plan-tong-max/01`); màn Credits đọc cả ba |
 | C4 | Mỗi đáp án TFNG/YNNG/Matching Headings phải qua **blind-solve** bởi ≥ 1 model khác model sinh, khớp 100%. Không khớp → sửa hoặc loại, không "giữ vì gần đúng" |
 | C5 | Mỗi band 4.0–9.0 (bậc 0.5) phải có item cho mọi kỹ năng đã có game. Ngưỡng tối thiểu ở `04-DATA-NOI-DUNG.md` §3 |
 | C6 | File dữ liệu legacy do LLM sinh (`anki_vocab.json`, `ielts_4skills.json`, `ielts_strategies.json`) **không** được game V3 đọc trực tiếp. Chỉ đi qua pipeline `scripts/data` + verifier |

@@ -10,7 +10,7 @@
 
 - **App:** Lexicon Arcade V3 – web app học **IELTS Academic** dạng game, React 19 + TypeScript strict + Tailwind 4 + motion/react + howler + Dexie (IndexedDB) + ts-fsrs + Vite 6, deploy GitHub Pages (`/lexicon-arcade/`). **1 người dùng: Bang** (~6.0 → mục tiêu 8.0), dùng PC Chrome/Edge + điện thoại. Không server, không API AI, không tốn tiền.
 - **12 chế độ:** V1 Daily Run, V2 Collocation Forge, V3 Paraphrase Radar, R1 TFNG Judge, R2 Headline Editor, L1 Trap Detector, L2 Dictation Ladder, W1 Essay Lab, W2 Writing Sprints (9 cái chơi được) + S1, S2, X1 (chưa có, M5/M6 làm ở worktree khác).
-- **Hiện trạng:** rubric ≈ **3,7/10**; công cụ đo đếm **326 lỗi CHẶN, 1 294 lỗi NẶNG**; production trên mạng vẫn là bản cũ (49 commit chưa push).
+- **Hiện trạng:** rubric ≈ **3,7/10**; công cụ đo đếm **326 lỗi CHẶN, 1 294 lỗi NẶNG**; production trên mạng vẫn là bản cũ (49 commit chưa push). (số đo ngày 23/11; trạng thái hiện tại: `docs/00-MUC-LUC-TONG.md`)
 - **Mục tiêu:** ≥ **8,7/10**, 0 lỗi CHẶN, 2 reviewer độc lập chấm mù xác nhận, hơn ảnh gốc ≥ 3 điểm. "Chụp màn hình đưa người lạ xem, họ nói: **game học tiếng Anh làm kỹ, như Duolingo/Balatro – không phải trang web**."
 - **Chủ dự án muốn KẾT QUẢ, không muốn bị hỏi nhiều.** Tự chọn mặc định hợp lý, ghi 1 dòng `DECISIONS.md`, làm tiếp. Chỉ hỏi khi thật sự bị chặn (§9).
 
@@ -200,7 +200,7 @@ Route viết **không có `/` đầu** (Git Bash đổi `/hub` thành đường 
 ## 14. Báo cáo
 - **Builder → điều phối** (≤ 10 dòng): task, mã lỗi đã/chưa sửa, file, số đo trước → sau, đường dẫn BAO-CAO và ảnh.
 - **Điều phối → Bang** sau mỗi đợt (≤ 8 dòng, tiếng Việt): đợt nào xong, ĐẠT/TRẢ VỀ, điểm thấp nhất của 2 reviewer, số lỗi CHẶN/NẶNG còn lại, **đường dẫn tuyệt đối** tới `BAO-CAO.md`, các REVIEW và thư mục ảnh; có cổng thì ghi "chờ duyệt cổng" và dừng.
-- Mỗi đợt cập nhật `docs/audit-max/BAO-CAO.md` (mẫu `KIEM-THU.md` §6) và `PROGRESS.md`.
+- Mỗi đợt cập nhật `docs/audit-max/BAO-CAO.md` (không tạo; báo cáo cuối: `docs/plan-tong-max/REVIEW-G7-LOCK-A.md`) (mẫu `KIEM-THU.md` §6) và `PROGRESS.md`.
 
 ## 15. Checklist trước khi nói "xong"
 - [ ] Mọi mã lỗi của task có ✅ kèm test hoặc ⏳ kèm lý do

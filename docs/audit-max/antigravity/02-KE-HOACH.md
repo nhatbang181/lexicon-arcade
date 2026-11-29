@@ -145,7 +145,7 @@ Lý do: kế hoạch, luật và gói ngữ cảnh đã viết sẵn. Effort cao
 | M-G4 | Toàn bộ | +3–4 ngày |
 | M-PB | Việc production bổ sung còn lại + báo cáo cuối | +1 ngày |
 
-Sau mỗi mốc: push master (CI xanh), kiểm production, ghi một dòng vào `01-TRANG-THAI.md` §6 và `docs/audit-max/BAO-CAO.md`.
+Sau mỗi mốc: push master (CI xanh), kiểm production, ghi một dòng vào `01-TRANG-THAI.md` §6 và `docs/audit-max/BAO-CAO.md` (không tạo; báo cáo cuối: `docs/plan-tong-max/REVIEW-G7-LOCK-A.md`).
 
 ## 6. Định nghĩa "XONG TẤT CẢ" (báo Bang khi đạt)
 

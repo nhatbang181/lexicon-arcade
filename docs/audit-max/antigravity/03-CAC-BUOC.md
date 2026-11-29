@@ -137,7 +137,7 @@ npx tsc --noEmit -p . && npx vitest run 2>&1 | grep -E "Test Files|Tests "
   ```
 - Xung đột thường gặp và cách giải:
   - `docs/audit-max/HANDOFF.md` (mọi task đều ghi vào): **ghép cả hai**, giữ mọi mục, thêm tiêu đề `## Từ <task>`. Không bỏ dòng nào.
-  - `docs/audit-max/BAO-CAO.md`: ghép cả hai.
+  - `docs/audit-max/BAO-CAO.md` (không tạo; báo cáo cuối: `docs/plan-tong-max/REVIEW-G7-LOCK-A.md`): ghép cả hai.
   - File code: **không được xung đột** nếu luật file độc quyền được giữ. Nếu có, nghĩa là đã có người vi phạm A1 → dừng lại, tìm nguyên nhân, ghi nhật ký.
 - Sau merge: `npx tsc --noEmit -p .` + `npx vitest run` + spec E2E của task, chạy **trong worktree task**.
 
@@ -181,7 +181,7 @@ git rev-list --left-right --count origin/master...master     # 0 0
 2. Chạy toàn bộ trên master:
    - `KIEM-THU.md` §2 (ở Cổng G4 đặt `A11Y_STRICT=1 PERF_STRICT=1 MOTION_STRICT=1` cho E2E; với mục #4 `validate:data:release`, theo `DECISIONS.md` mục D ngày 25/11 chỉ còn ngoại lệ `INV-S4` của Speaking M5 bị khoá bởi `SR-05`);
    - `audit-ui.mjs` mọi route × 7 khung (`02` §0) × 2 theme → `docs/audit-max/anh-sau/dot-<N>/`.
-3. Cập nhật `docs/audit-max/BAO-CAO.md` theo mẫu `KIEM-THU.md` §6.
+3. Cập nhật `docs/audit-max/BAO-CAO.md` (không tạo; báo cáo cuối: `docs/plan-tong-max/REVIEW-G7-LOCK-A.md`) theo mẫu `KIEM-THU.md` §6.
 4. Cập nhật `PROGRESS.md`. Chỉ ghi ✅ khi cổng đã đạt theo số đo (Q1).
 5. Ghi một dòng cho Bang (≤ 8 dòng, tiếng Việt) vào nhật ký `01` §6. Nếu đang có kênh báo cho Bang thì gửi luôn. **Không dừng chờ duyệt**; chạy tiếp đợt sau.
 6. Xoá các worktree đã merge và không còn dùng: `git worktree remove ../English-wt/<task>`. Giữ nhánh để tra lịch sử.
