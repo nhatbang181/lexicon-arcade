@@ -1,4 +1,5 @@
 import { resolveAssetUrl } from '../content/loaders';
+import { recordCacheChange } from '../storage/cacheIndex';
 
 /**
  * Tên Cache Storage lưu file âm thanh học (khớp Workbox `RangeRequestsPlugin` — Bẫy B2).
@@ -216,6 +217,7 @@ async function enforceAudioCacheBudget(
   lru: Map<string, LruCacheEntry>,
   maxBytes: number,
   protectedUrls: ReadonlySet<string>,
+  trackName: string | null = null,
 ): Promise<{ evictedUrls: string[]; totalBytes: number }> {
   let totalBytes = 0;
   for (const entry of lru.values()) {
@@ -238,6 +240,7 @@ async function enforceAudioCacheBudget(
     }
     try {
       await cache.delete(entry.url);
+      if (trackName) recordCacheChange(trackName, entry.url, null); // OPT-8
     } catch {
       // Continue freeing metadata even if cache delete failed
     }
@@ -397,6 +400,7 @@ export async function warmAudio(
 
         const bytes = await measureResponseBytes(res);
         await cache.put(url, typeof res.clone === 'function' ? res.clone() : res);
+        if (!options.cacheStorage) recordCacheChange(cacheName, url, bytes); // OPT-8
         lru.set(url, { url, bytes, lastAccessMs: nowFn() });
         return { status: 'warmed', url, bytes };
       } catch (err) {
@@ -436,7 +440,13 @@ export async function warmAudio(
   }
 
   await syncLruWithCacheKeys(cache, lru, nowFn());
-  const budget = await enforceAudioCacheBudget(cache, lru, maxBytes, protectedUrls);
+  const budget = await enforceAudioCacheBudget(
+    cache,
+    lru,
+    maxBytes,
+    protectedUrls,
+    options.cacheStorage ? null : cacheName,
+  );
   result.evictedUrls = budget.evictedUrls;
   result.totalBytes = budget.totalBytes;
 

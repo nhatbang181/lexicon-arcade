@@ -66,6 +66,7 @@ import {
 import { FSRS6_WEIGHT_COUNT, isValidFsrsWeights } from '../../core/srs/fsrsAdapter';
 import { readCharmsEnabled, writeCharmsEnabled } from '../../games/_shared/charms';
 import { ByodManagerCard } from '../byod/ByodManagerCard';
+import { StorageTierPanel } from './StorageTierPanel';
 import { downloadDailyReminderIcs } from '../today/icsReminder';
 
 const BAND_OPTIONS = [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0];
@@ -1582,6 +1583,7 @@ export const SettingsScreen: React.FC = () => {
             Giữ dữ liệu trên máy
           </Button>
         </div>
+        <StorageTierPanel usageBytes={storageInfo?.usageBytes ?? null} />
       </Card>
 
       {/* 4b. Gói học offline & Bộ nhớ đệm âm thanh (PB-07, PB-17, SR-44) */}
